@@ -341,6 +341,16 @@ export interface AssistantFeedback { q: string; lang: Lang; intent: string; rout
 export interface AssistantSuggestion { label: string; q: string }
 export interface AssistantCardLink { screen: string; params?: Record<string, unknown> }
 export type ViewingState = 'booked' | 'confirmed' | 'planned';
+export type AssistantEvidenceFilter = {
+  kind: 'deals' | 'created' | 'assigned' | 'open' | 'followed_up' | 'followed_up_leads' | 'response' | 'response_activity';
+  ids: string[] | null;
+  from?: string;
+  to?: string;
+};
+export type AssistantEvidencePage = {
+  items: { id: string; ref: string; name: string | null; at: string; status?: string; value?: string | number; commission?: string | number; minutes?: number }[];
+  nextOffset: number | null;
+};
 export type AssistantCard =
   | {
       kind: 'stuck_leads';
@@ -353,12 +363,12 @@ export type AssistantCard =
       recommendedBrokers: { id: string; name: string; open: number; avatarUrl?: string | null }[];
       canAssign: boolean;
       canNudge: boolean;
-      items: { ref: string; name: string | null; stage: string; version?: number; assignee: string | null; assigneeId: string | null; avatarUrl?: string | null; createdAt: string | null; viewingState?: ViewingState; at?: string | null; action?: { kind: 'book_viewing'; ref: string; at: string }; lastAutoReminderAt?: string | null }[];
+      items: { ref: string; name: string | null; stage: string; version?: number; assignee: string | null; assigneeId: string | null; avatarUrl?: string | null; createdAt: string | null; attentionSince?: string | null; viewingState?: ViewingState; at?: string | null; action?: { kind: 'book_viewing'; ref: string; at: string }; lastAutoReminderAt?: string | null }[];
     }
   | { kind: 'client_matches'; title?: string; total: number; queue: null; items: { ref: string; name: string | null; brokerName: string | null; brokerId?: string | null; avatarUrl?: string | null; wants: string; matchCount: number }[] }
   | { kind: 'broker_scorecard'; broker: DashboardBoardRow }
   | { kind: 'broker_discipline'; summary: DashboardDisciplineSummary; rows: DashboardBoardRow[] }
-  | { kind: 'metric_row'; items: { label: string; value: number | string; tone?: 'neutral' | 'ok' | 'warn' | 'critical'; unit?: string; /** Change (now minus the previous equal-length period), when the server has it. */ delta?: number | null; /** Whether that change is good news (a lower response time is). */ deltaGood?: boolean }[]; summary?: string; link?: AssistantCardLink }
+  | { kind: 'metric_row'; title?: string; comparisonLabel?: string; items: { label: string; value: number | string; tone?: 'neutral' | 'ok' | 'warn' | 'critical'; unit?: string; evidence?: AssistantEvidenceFilter; /** Change (now minus the previous equal-length period), when the server has it. */ delta?: number | null; /** Whether that change is good news (a lower response time is). */ deltaGood?: boolean }[]; summary?: string; link?: AssistantCardLink }
   | { kind: 'bar_breakdown'; title: string; rows: { key: string; label: string; count: number; valueLabel?: string; value?: number; commission?: number; spend?: number | null; won?: number; avatarUrl?: string | null }[]; summary?: string; link?: AssistantCardLink }
   | { kind: 'trend'; title: string; points: { label: string; value: number }[]; direction: 'rising' | 'falling' | 'flat'; directionLabel: string; changePct: number | null; summary: string; link?: AssistantCardLink }
   | { kind: 'share'; title: string; total: number; parts: { key: string; label: string; value: number; pct: number }[]; summary: string; link?: AssistantCardLink }
@@ -387,6 +397,8 @@ export interface AssistantContext {
   job: string;
   market?: 'resale' | 'primary' | null;
   brokerRole?: 'closer' | 'participant';
+  brokerQuery?: string | null;
+  closedOnly?: boolean;
   areaQuery?: string | null;
   maxPrice?: number | null;
   f?: string | null;
@@ -423,6 +435,7 @@ export interface WinLossGroup { key: string; name?: string; won: number; lost: n
 export interface WinLossData { days: number; won: number; lost: number; rate: number | null; reasons: { key: string; n: number; pct: number }[]; brokers: WinLossGroup[]; sources: WinLossGroup[] }
 export type Row = Record<string, unknown>;
 export interface DealsFilterOpts {
+  closedOnly?: boolean;
   from?: string;
   to?: string;
   brokerId?: string;
@@ -849,6 +862,8 @@ export function createApiClient(opts: ApiClientOptions) {
     nudgeBroker: (id: string) => request<void>('POST', `/brokers/${encodeURIComponent(id)}/nudge`, {}),
     nudgeLead: (ref: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/nudge`, {}),
     assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null }) => request<AssistantQueryResponse>('POST', '/assistant/query', body),
+    assistantEvidence: (filter: AssistantEvidenceFilter, offset: number) =>
+      request<AssistantEvidencePage>('POST', '/assistant/evidence', { filter, offset }),
     assistantFeedback: (body: AssistantFeedback) => request<void>('POST', '/assistant/feedback', body),
     unitMatchingLeads: (code: string) => request<{ partial: boolean; items: { ref: string; name: string | null; reason?: string }[] }>('GET', `/units/${encodeURIComponent(code)}/matching-leads`),
     leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; items: { code: string; title: string | null }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
@@ -937,6 +952,7 @@ export function createApiClient(opts: ApiClientOptions) {
               from: opts.from,
               to: opts.to,
               broker: opts.brokerId,
+              closedOnly: opts.closedOnly ? '1' : undefined,
               brokerRole: opts.brokerRole,
               market: opts.market,
               area: opts.area,

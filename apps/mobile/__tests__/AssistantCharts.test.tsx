@@ -2,10 +2,13 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { AssistantCard } from '@wehdathub/shared';
 import { AssistantCards } from '../src/components/AssistantCards';
+import { MetricRow } from '../src/components/charts/MetricRow';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { api } from '../src/api';
 
 const noop = async () => undefined;
 const cards: AssistantCard[] = [
-  { kind: 'metric_row', items: [{ label: 'Leads', value: 12, delta: 25, deltaGood: true }, { label: 'Response (min)', value: 9, delta: -4, deltaGood: true }, { label: 'Deals', value: 2, delta: -10, deltaGood: false }] },
+  { kind: 'metric_row', title: 'Agency - November', comparisonLabel: 'Compared with October', items: [{ label: 'Leads', value: 12, delta: 25, deltaGood: true }, { label: 'Response (min)', value: 9, delta: -4, deltaGood: true }, { label: 'Deals', value: 2, delta: -10, deltaGood: false }] },
   { kind: 'bar_breakdown', title: 'Deals by broker', summary: 'Deals by broker: Sara 3', rows: [{ key: 'b1', label: 'Sara', count: 3, avatarUrl: 'https://x/a.png' }, { key: 'b2', label: 'Nour', count: 1 }] },
   { kind: 'trend', title: 'Leads per week', points: [{ label: '01/01', value: 2 }, { label: '01/08', value: 9 }], direction: 'rising', directionLabel: 'Rising', changePct: 80, summary: 'Leads per week: Rising', link: { screen: 'Dashboard', params: {} } },
   { kind: 'share', title: 'Won vs lost', total: 4, parts: [{ key: 'w', label: 'Won', value: 3, pct: 75 }, { key: 'l', label: 'Lost', value: 1, pct: 25 }], summary: 'Won vs lost: Won 75%' },
@@ -28,6 +31,8 @@ test('renders every chart kind, delta arrows, budget pill, best value, and unkno
   for (const id of ['card-metric-row', 'card-bar-breakdown', 'card-trend', 'card-share', 'card-price-range', 'card-compare', 'card-text-answer']) {
     expect(screen.getByTestId(id)).toBeTruthy();
   }
+  expect(screen.getByText('Agency - November')).toBeTruthy();
+  expect(screen.getByText('Compared with October')).toBeTruthy();
   expect(screen.getByText('▲ 25')).toBeTruthy();
   expect(screen.getByText('▼ 4')).toBeTruthy();
   expect(screen.getByText('▼ 10')).toBeTruthy();
@@ -37,4 +42,30 @@ test('renders every chart kind, delta arrows, budget pill, best value, and unkno
   expect(screen.getByLabelText('Won vs lost: Won 75%')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Leads per week: Rising'));
   expect(onNavigateLink).toHaveBeenCalledWith('Dashboard', {});
+});
+
+test('opens and pages the records for the selected metric', async () => {
+  const filter = { kind: 'followed_up' as const, ids: null };
+  const detail = jest.spyOn(api, 'assistantEvidence')
+    .mockResolvedValueOnce({ items: [{ id: 'event-a', ref: 'L-0001', name: 'Sara', at: '2026-11-28T09:00:00Z' }], nextOffset: 20 })
+    .mockResolvedValueOnce({ items: [{ id: 'event-b', ref: 'L-0001', name: 'Sara', at: '2026-11-28T10:00:00Z' }], nextOffset: null });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const onOpenLead = jest.fn();
+  try {
+    await render(<QueryClientProvider client={client}>
+      <MetricRow card={{ kind: 'metric_row', items: [{ label: 'Completed follow-ups', value: 2, evidence: filter }] }}
+        lang="en" num={String} onOpenLead={onOpenLead} />
+    </QueryClientProvider>);
+    expect(detail).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Completed follow-ups'));
+    await fireEvent.press(await screen.findByText('L-0001 · Sara'));
+    expect(onOpenLead).toHaveBeenCalledWith('L-0001');
+    await fireEvent.press(screen.getByTestId('assistant-evidence-more'));
+    await screen.findByText(/12:00/);
+    expect(detail.mock.calls).toEqual([[filter, 0], [filter, 20]]);
+    expect(screen.getAllByText('L-0001 · Sara')).toHaveLength(2);
+  } finally {
+    client.clear();
+    detail.mockRestore();
+  }
 });

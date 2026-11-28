@@ -14,6 +14,14 @@ function normalizeForRoute(raw: string): string {
 export function shouldUseAssistantEndpoint(clean: string, mode: AssistantMode, hasContext = false): boolean {
   if (mode !== 'auto') return true;
   const q = normalizeForRoute(clean);
+  if (/\b(?:profit|earnings|revenue)\b|(?:كسبنا|ربحنا|ارباح|عملنا كام)|(?:عدد\s+)?الصفقات\s+المقفوله|(?:احسن|افضل|التوب)\s+سيلز|ايه اللي محتاج تدخلي|what needs my attention/.test(q) ||
+      /(?:عنده\s+كام\s+ليد|(?:ضاف|سجل|دخل|خلص|عمل|كمل)\s+كام\s+(?:ليد|عميل|متابعه)|كام\s+متابعه\s+(?:خلص|عمل|كمل)|(?:كام|كم)\s+(?:ليد|عميل|متابعه).*(?:ضاف|سجل|دخل|خلص|عمل|كمل)|how many follow[ -]?ups did)/.test(q)) return true;
+  if (hasContext && /^(?:(?:طب|طيب|and|what about)\s+)?(?:الشهر (?:ده|اللي فات)|الاسبوع (?:ده|اللي فات)|(?:this|last) (?:month|week)|(?:اخر|last)\s+[\d٠-٩]+\s+(?:ايام|يوم|days?))[؟?!.,]*$/.test(q)) return true;
+  const comparison = /مقارنه|مقابل|^قارن\s|\b(?:compare|compared|versus|vs)\b/.test(q);
+  const performance = /اداء|احصائيات|انتاجيه|عمل ايه|شغل|صفقات|بروكر|تيم|فريق|الشركه|المكتب|\b(?:performance|stats|deals?|brokers?|teams?|agency|how did)\b/.test(q);
+  if ((comparison && performance) ||
+      /^(?:(?:عندنا\s+)?(?:كام|كم|عدد)\s+(?:البروكر|بروكر|الوسطاء|وسطاء|تيم|الفرق|فريق)|how many (?:active )?(?:brokers|teams)|(?:broker|team) count)/.test(q) ||
+      /مين\s+(?:احسن|افضل|عنده\s+(?:معاين|شوينج))|who\s+closed\s+the\s+most\s+deals|\btop\s+broker\b|(?:احسن|افضل)\s+بروكر/.test(q)) return true;
   if (
     hasContext &&
     /^(?:only\s+(?:by|for|closed\s+by)|just\s+(?:for|by)|بس\s+(?:بتوع|لـ|ل|قفلها)|increase\s+budget|raise\s+budget|bump\s+budget|under\s+[\d.,]+|(?:لو\s+)?(?:زودنا|ارفع|علي)\s+الميزاني|بحد\s+اقص[يى])\b/i.test(q)

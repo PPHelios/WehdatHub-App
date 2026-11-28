@@ -69,6 +69,7 @@ export function LeadRulesScreen() {
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>{t(lang, 'rrTitle')}</Text>
       <View style={styles.row}><Text style={[{ color: colors.text }, sx.flex1]}>{t(lang, 'rrOn')}</Text><BusySwitch testID="rr-switch" value={rr} onValueChange={setRr} /></View>
+      <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'rrLoad')}</Text>
       <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>{t(lang, 'ruleTitle')}</Text>
       <View style={styles.row}><Text style={[{ color: colors.text }, sx.flex1]}>{t(lang, 'ruleOn')}</Text><BusySwitch testID="rule-switch" value={on} onValueChange={setOn} /></View>
       <Field label={t(lang, 'ruleWait')} value={wait} onChangeText={setWait} keyboardType="number-pad" testID="rule-wait" />

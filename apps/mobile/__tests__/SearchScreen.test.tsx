@@ -1163,3 +1163,42 @@ test('a unit-results turn still shows the server change_search action', async ()
   await fireEvent.press(screen.getByTestId('search-go'));
   expect(await screen.findByText('Edit my search')).toBeTruthy();
 });
+
+test('owner stays in Search as assignment refreshes queues and a nudge leaves the lead waiting', async () => {
+  const post = jest.mocked(api.assignLead).mockResolvedValueOnce({ lead: { ref: 'L-0041' } } as never);
+  const nudge = jest.mocked(api.nudgeLead).mockResolvedValueOnce(undefined as never);
+  const oldLead = { ref: 'L-0041', name: 'Ali', stage: 'new', version: 4, assignee: null, assigneeId: null, createdAt: '2026-11-01T09:00:00Z', attentionSince: '2026-11-01T09:00:00Z' };
+  const waiting = {
+    kind: 'stuck_leads' as const, queue: 'waiting-over-1h' as const, total: 1, title: 'Waiting for first contact',
+    canAssign: true, canNudge: true, recommendedBrokers: [],
+    items: [{ ...oldLead, assignee: 'Nour', assigneeId: 'b2', version: 5 }],
+  };
+  const brief = { intent: 'crm_owner_priorities', headline: 'Lead queues that need attention', aiUsed: false };
+  mocked.assistantQuery
+    .mockResolvedValueOnce({ ...brief, cards: [{ ...waiting, queue: 'unassigned', title: 'Unassigned leads', recommendedBrokers: [{ id: 'b2', name: 'Nour', open: 1 }], items: [oldLead] }] })
+    .mockResolvedValueOnce({ ...brief, cards: [waiting] })
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ ...brief, cards: [waiting] });
+
+  await wrap();
+  const question = 'What needs my attention right now?';
+  await fireEvent.changeText(screen.getByTestId('search-input'), question);
+  await fireEvent.press(screen.getByTestId('search-go'));
+  expect(await screen.findByTestId('assistant-wait-L-0041')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('assistant-reassign-L-0041-b2'));
+  await screen.findByText('Waiting for first contact');
+  expect(screen.queryByText('Unassigned leads')).toBeNull();
+  expect(screen.getByText('Assigned to Nour')).toBeTruthy();
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(mocked.assistantQuery).toHaveBeenLastCalledWith({ q: question, mode: 'reports', lang: 'en' });
+
+  await fireEvent.press(screen.getByTestId('assistant-nudge-L-0041'));
+  const retry = await screen.findByTestId('assistant-queue-retry');
+  expect(screen.getByText('Nudge sent')).toBeTruthy();
+  expect(screen.getByText('Waiting for first contact')).toBeTruthy();
+  await fireEvent.press(retry);
+  await waitFor(() => expect(screen.queryByTestId('assistant-queue-retry')).toBeNull());
+  expect(screen.getByText('Waiting for first contact')).toBeTruthy();
+  expect(nudge).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledTimes(1);
+});

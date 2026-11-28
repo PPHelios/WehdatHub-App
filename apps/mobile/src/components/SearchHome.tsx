@@ -372,7 +372,9 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
         <View testID="home-metrics" style={styles.metrics}>
           {metrics.map((m) => (
             <Card key={m.key} testID={`home-metric-${m.key}`} style={styles.metric}>
-              <Text variant="title" style={{ color: colors.text }}>{n(m.value)}</Text>
+              <Animated.View key={m.value} entering={FadeIn.duration(220).reduceMotion(ReduceMotion.System)}>
+                <Text variant="title" style={{ color: colors.text, fontVariant: ['tabular-nums'] }}>{n(m.value)}</Text>
+              </Animated.View>
               <Text variant="caption" style={{ color: colors.muted }}>{m.label}</Text>
             </Card>
           ))}

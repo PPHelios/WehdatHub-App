@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { AR_LOCALE, ApiClientError, ltr, type Lang, type AssistantCard, type AssistantQueryResponse, type BrokerDiscipline, type LeadQueue } from '@wehdathub/shared';
+import { api } from '../api';
 import { looksLikePhone } from './PhoneText';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -187,6 +188,10 @@ function CardBody({
           const rowError = rowErrors[item.ref];
           const reminded = reminderLine(item.lastAutoReminderAt, lang);
           const vState = item.viewingState;
+          const minutes = item.attentionSince ? Math.max(0, Math.floor((Date.now() - Date.parse(item.attentionSince)) / 60000)) : NaN;
+          const age = minutes >= 1440 ? `${num(Math.floor(minutes / 1440))} ${t(lang, 'ac_ageDay')}`
+            : minutes >= 60 ? `${num(Math.floor(minutes / 60))} ${t(lang, 'ac_ageHour')}`
+              : `${num(minutes)} ${t(lang, 'ac_min')}`;
           return (
             <View key={item.ref} style={[styles.rowItem, idx < card.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
               <Pressable accessibilityRole="button" onPress={() => onOpenLead(item.ref)} style={styles.rowTop}>
@@ -198,6 +203,9 @@ function CardBody({
               </Pressable>
               <View style={styles.badgeRow}>
                 <Text variant="bodySm" style={{ color: colors.muted }}>{item.stage}</Text>
+                {Number.isFinite(minutes) ? <Text testID={`assistant-wait-${item.ref}`} variant="bodySm" style={{ color: colors.muted }}>
+                  {fill(t(lang, card.queue === 'overdue' ? 'ac_queueLate' : 'ac_queueWaiting'), { age })}
+                </Text> : null}
                 {vState ? <UrgencyBadge testID={`viewing-state-${item.ref}`} tone={vState === 'planned' ? 'neutral' : 'ok'} label={t(lang, vState === 'booked' ? 'vs_booked' : vState === 'confirmed' ? 'vs_confirmed' : 'vs_planned')} /> : null}
               </View>
               {rowError ? <Text variant="bodySm" testID={`assistant-row-error-${item.ref}`} style={{ color: colors.danger }}>{rowError}</Text> : null}
@@ -250,7 +258,7 @@ function CardBody({
     );
   }
 
-  if (card.kind === 'metric_row') return <MetricRow card={card} num={num} onNavigate={onNavigate} />;
+  if (card.kind === 'metric_row') return <MetricRow card={card} lang={lang} num={num} onNavigate={onNavigate} onOpenLead={onOpenLead} />;
   if (card.kind === 'bar_breakdown') return <BarBreakdown card={card} num={num} onNavigate={onNavigate} />;
   if (card.kind === 'trend') return <Trend card={card} onNavigate={onNavigate} />;
   if (card.kind === 'share') return <ShareChart card={card} num={num} onNavigate={onNavigate} />;
@@ -319,7 +327,7 @@ export function AssistantActions({ response, query, ar, onViewAllMarkets, onPivo
 
 /** Renders Option B visual accountability/executive/resale assistant responses with inline actions. */
 export function AssistantCards({
-  response,
+  response: initialResponse,
   query,
   ar,
   onAssignLead,
@@ -369,6 +377,30 @@ export function AssistantCards({
   const [busyRefs, setBusyRefs] = useState<Record<string, boolean>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [actionError, setActionError] = useState<string | null>(null);
+  const [queueRefresh, setQueueRefresh] = useState<{
+    source: AssistantQueryResponse;
+    response?: AssistantQueryResponse;
+    status: 'loading' | 'error' | 'done';
+  }>();
+  const refreshOrder = useRef(0);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const refresh = queueRefresh?.source === initialResponse ? queueRefresh : undefined;
+  const response = refresh?.response ?? initialResponse;
+  const refreshQueues = async () => {
+    if (initialResponse.intent !== 'crm_owner_priorities') return;
+    const order = ++refreshOrder.current;
+    setQueueRefresh((previous) => ({ source: initialResponse, response: previous?.source === initialResponse ? previous.response : undefined, status: 'loading' }));
+    try {
+      const next = await api.assistantQuery({ q: query, lang, mode: 'reports' });
+      if (next.intent !== 'crm_owner_priorities') throw new Error('Queue response unavailable');
+      if (refreshOrder.current === order) {
+        setQueueRefresh({ source: initialResponse, response: next, status: 'done' });
+        setReassigned({});
+      }
+    } catch {
+      if (refreshOrder.current === order) setQueueRefresh((previous) => previous?.source === initialResponse ? { ...previous, status: 'error' } : previous);
+    }
+  };
   const viewAllMarketsAction = response.actions?.find((a) => a.kind === 'view_all_markets');
   const pivotAction = response.actions?.find((a) => a.kind === 'pivot_mode');
   const showPivot = Boolean(response.suggestPrimary || pivotAction);
@@ -401,6 +433,10 @@ export function AssistantCards({
     try {
       await onAssignLead(ref, brokerId, version);
       setReassigned((prev) => ({ ...prev, [ref]: brokerName }));
+      if (initialResponse.intent === 'crm_owner_priorities') {
+        setConfirmation(fill(t(lang, 'ac_queueAssigned'), { name: brokerName }));
+        await refreshQueues();
+      }
     } catch (e) {
       const msg = formatActionError(e);
       setRowErrors((prev) => ({ ...prev, [ref]: msg }));
@@ -420,6 +456,10 @@ export function AssistantCards({
     try {
       await onNudgeLead(ref);
       setNudged((prev) => ({ ...prev, [ref]: true }));
+      if (initialResponse.intent === 'crm_owner_priorities') {
+        setConfirmation(t(lang, 'ac_nudgeSent'));
+        await refreshQueues();
+      }
     } catch (e) {
       const msg = formatActionError(e);
       setRowErrors((prev) => ({ ...prev, [ref]: msg }));
@@ -469,7 +509,7 @@ export function AssistantCards({
     <Root {...rootProps}>
       <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
-          <Text variant="heading" testID="assistant-headline" accessibilityRole="header" style={{ color: colors.text }}>{leadLine ?? response.headline}</Text>
+          <Text variant="heading" testID="assistant-headline" accessibilityRole="header" style={{ color: colors.text }}>{refresh?.response ? response.headline : leadLine ?? response.headline}</Text>
           {response.windowLabel ? <Text variant="bodySm" style={{ color: colors.muted }}>{response.windowLabel}</Text> : null}
         </View>
         <Chip
@@ -481,6 +521,15 @@ export function AssistantCards({
           }}
         />
       </View>
+
+      {confirmation ? <Text testID="assistant-queue-confirmation" accessibilityLiveRegion="polite" variant="bodySm">{confirmation}</Text> : null}
+      {refresh?.status === 'loading' ? <Text accessibilityLiveRegion="polite" variant="bodySm">{t(lang, 'ac_queueRefreshing')}</Text> : null}
+      {refresh?.status === 'error' ? (
+        <View>
+          <Text accessibilityLiveRegion="polite" variant="bodySm">{t(lang, 'ac_queueRefreshFailed')}</Text>
+          <Button testID="assistant-queue-retry" size="sm" variant="quiet" label={t(lang, 'retry')} onPress={refreshQueues} />
+        </View>
+      ) : null}
 
       {actionError ? <Text testID="assistant-action-error" variant="bodySm" style={{ color: colors.danger }}>{actionError}</Text> : null}
 

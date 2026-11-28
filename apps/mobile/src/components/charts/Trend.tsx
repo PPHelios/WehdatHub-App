@@ -8,6 +8,7 @@ import { AppText as Text } from '../AppText';
 import { UrgencyBadge } from '../SectionCard';
 import { ChartFrame } from './ChartFrame';
 import { useGrow } from './motion';
+import { currentLang } from '../../auth';
 
 type Card = Extract<AssistantCard, { kind: 'trend' }>;
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -32,10 +33,10 @@ export function Trend({ card, onNavigate }: { card: Card; onNavigate?: (s: strin
   const tone = card.direction === 'rising' ? 'ok' : card.direction === 'falling' ? 'warn' : 'neutral';
   const arrow = card.direction === 'rising' ? '▲ ' : card.direction === 'falling' ? '▼ ' : '';
   return (
-    <ChartFrame testID="card-trend" title={card.title} summary={card.summary} link={card.link} onNavigate={onNavigate}>
-      <View style={styles.pillRow}>
+    <ChartFrame testID="card-trend" title={card.title} subtitle={card.changePct == null ? undefined : currentLang() === 'ar' ? 'مقارنة بمتوسط الفترات السابقة في الرسم' : 'Compared with the average of earlier points'} summary={card.summary} link={card.link} onNavigate={onNavigate}>
+      {card.directionLabel ? <View style={styles.pillRow}>
         <UrgencyBadge tone={tone} label={`${arrow}${card.directionLabel}${card.changePct == null ? '' : ` ${card.changePct > 0 ? '+' : ''}${card.changePct}%`}`} />
-      </View>
+      </View> : null}
       <View onLayout={(e) => setW(Math.max(120, Math.round(e.nativeEvent.layout.width)))}>
         <Animated.View style={[StyleSheet.absoluteFill, areaStyle]}>
           <Svg width={w} height={H}><Path d={area} fill={colors.chartBar} fillOpacity={0.12} /></Svg>

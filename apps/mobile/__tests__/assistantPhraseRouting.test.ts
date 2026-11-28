@@ -84,3 +84,21 @@ describe('SearchScreen shouldUseAssistantEndpoint phrase coverage', () => {
     expect(shouldUseAssistantEndpoint(q, 'auto', false)).toBe(false);
   });
 });
+
+test.each([
+  'قارن أداء خالد الشهر ده بالشهر اللي فات',
+  'خالد ضاف كام ليد النهارده؟',
+  'خالد خلص كام متابعة النهارده وعلى كام ليد؟',
+  'How many followups did Khaled do?',
+  'How many leads did Khaled add today?',
+  'أداء خالد آخر تلات شهور',
+  'قارن تيم خالد وتيم سارة الشهر ده',
+  'compare agency performance this month vs last month',
+  'كام بروكر عندنا؟',
+  'عندنا كام تيم؟',
+  'مين أحسن بروكر الشهر ده؟',
+  'who closed the most deals this month?',
+  'مين عنده معاينة النهارده؟',
+])('owner Home Search sends %s to assistant', (q) => {
+  expect(shouldUseAssistantEndpoint(q, 'auto')).toBe(true);
+});

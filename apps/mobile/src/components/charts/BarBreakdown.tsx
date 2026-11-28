@@ -13,7 +13,7 @@ type Card = Extract<AssistantCard, { kind: 'bar_breakdown' }>;
 function Bar({ pct, color }: { pct: number; color: string }) {
   const grow = useGrow();
   const style = useAnimatedStyle(() => ({ transform: [{ scaleX: grow.value }] }));
-  return <Animated.View style={[styles.fill, { width: `${Math.max(2, Math.min(100, pct))}%`, backgroundColor: color, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, style]} />;
+  return <Animated.View style={[styles.fill, { width: `${Math.max(0, Math.min(100, pct))}%`, backgroundColor: color, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, style]} />;
 }
 
 /** Label, a track with a bar growing from 0, and the value at the end; an optional 28px avatar per row. */

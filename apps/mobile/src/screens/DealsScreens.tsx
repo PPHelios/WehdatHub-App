@@ -58,6 +58,14 @@ function DiscardSheet({ ask, onClose, lang }: { ask: { body: string; run: () => 
 /** A deal's status in the screen's language (the server sends the English key). */
 export const dealStatusLabel = (s: string, ar: boolean) => (ar ? ({ pending: 'مستني', signed: 'اتوقّع', paid: 'اتدفع', cancelled: 'اتلغى' } as Record<string, string>)[s] : undefined) ?? s;
 
+const cairoFilterDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
+function dealFilterDate(value?: string, end = false): string {
+  if (!value || !value.includes('T')) return value ?? '';
+  const instant = Date.parse(value);
+  if (Number.isNaN(instant)) return value;
+  return cairoFilterDate.format(new Date(end ? instant - 1 : instant));
+}
+
 /** Deals: the monthly totals and the list; whoever may edit a deal can change its status. */
 export function DealsScreen() {
   const { colors } = useTheme();
@@ -69,7 +77,7 @@ export function DealsScreen() {
   const rights = useRights();
   const [fix, setFix] = useState<Record<string, string>>({});
   const [status, setStatus] = useState('');
-  const { from, to, brokerId, brokerRole, market, area } = route.params ?? {};
+  const { from, to, brokerId, brokerRole, market, area, closedOnly } = route.params ?? {};
   const [filters, setFilters] = useState<DealsFilterOpts>(() => ({
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -77,6 +85,7 @@ export function DealsScreen() {
     ...(brokerRole ? { brokerRole } : {}),
     ...(market ? { market } : {}),
     ...(area ? { area } : {}),
+    ...(closedOnly ? { closedOnly } : {}),
   }));
   useEffect(() => {
     setFilters({
@@ -86,9 +95,11 @@ export function DealsScreen() {
       ...(brokerRole ? { brokerRole } : {}),
       ...(market ? { market } : {}),
       ...(area ? { area } : {}),
+    ...(closedOnly ? { closedOnly } : {}),
     });
-  }, [from, to, brokerId, brokerRole, market, area]);
-  const hasFilters = Boolean(filters.from || filters.to || filters.brokerId || filters.market || filters.area);
+    setStatus('');
+  }, [from, to, brokerId, brokerRole, market, area, closedOnly]);
+  const hasFilters = Boolean(filters.closedOnly || filters.from || filters.to || filters.brokerId || filters.market || filters.area);
   const queryKey = hasFilters ? ['deals', status, filters] : ['deals', status];
   const q = useInfiniteQuery({
     queryKey,
@@ -120,13 +131,16 @@ export function DealsScreen() {
           {hasFilters ? (
             <View style={styles.wrapRow}>
               {(filters.from || filters.to) ? (
-                <Button testID="deals-filter-window" size="sm" variant="secondary" label={`${t(lang, 'dlWindow')}: ${(filters.from ?? '').slice(0, 10)} → ${(filters.to ?? '').slice(0, 10)} ×`} onPress={() => setFilters((f) => ({ ...f, from: undefined, to: undefined }))} />
+                <Button testID="deals-filter-window" size="sm" variant="secondary" label={`${t(lang, 'dlWindow')}: ${dealFilterDate(filters.from)} → ${dealFilterDate(filters.to, true)} ×`} onPress={() => setFilters((f) => ({ ...f, from: undefined, to: undefined }))} />
               ) : null}
               {filters.market ? (
                 <Button testID="deals-filter-market" size="sm" variant="secondary" label={`${t(lang, 'dlMarket')}: ${filters.market} ×`} onPress={() => setFilters((f) => ({ ...f, market: undefined }))} />
               ) : null}
               {filters.area ? (
                 <Button testID="deals-filter-area" size="sm" variant="secondary" label={`${t(lang, 'dlArea')}: ${filters.area} ×`} onPress={() => setFilters((f) => ({ ...f, area: undefined }))} />
+              ) : null}
+              {filters.closedOnly ? (
+                <Button testID="deals-filter-closed" size="sm" variant="secondary" label={`${t(lang, 'dlSignedOnly')} ×`} onPress={() => setFilters((f) => ({ ...f, closedOnly: undefined }))} />
               ) : null}
               {filters.brokerId ? (
                 <Button testID="deals-filter-broker" size="sm" variant="secondary" label={`${filters.brokerRole === 'participant' ? t(lang, 'dlInvolved') : t(lang, 'dlCloser')} ×`} onPress={() => setFilters((f) => ({ ...f, brokerId: undefined, brokerRole: undefined }))} />
@@ -148,7 +162,7 @@ export function DealsScreen() {
               ) : null}
             </Card>
           ) : null}
-          <Chips animateFilter testID="deal-status" value={status} onChange={(v) => setStatus(v === status ? '' : v)} options={firstPage.statuses.map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} />
+          <Chips animateFilter testID="deal-status" value={status} onChange={(v) => setStatus(v === status ? '' : v)} options={firstPage.statuses.filter((s) => !filters.closedOnly || s === 'signed' || s === 'paid').map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} />
           <Card variant="elevated" style={styles.cardGap}>
             <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'dlMonthly')}</Text>
             {firstPage.totals.map((m) => <StatRow key={str(m.month)} label={str(m.month)} value={`${num(m.deals)} ${t(lang, 'dlDeals')} · ${num(m.commission ?? m.mine)}`} pct={(Number(m.deals) / Math.max(1, ...firstPage.totals.map((x) => Number(x.deals)))) * 100} />)}
