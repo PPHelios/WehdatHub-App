@@ -323,7 +323,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           </View>
         ) : null}
         <Button testID="share-link" label={t(lang, 'shareLink')} onPress={openClientLink} />
-        {rights.leads && u.status === 'active' ? <Button testID="unit-send-to-lead" variant="secondary" label={lang === 'ar' ? 'ابعت الوحدة لعميل' : 'Send unit to a lead'} onPress={() => { setRecipient(null); setPickLead(true); }} /> : null}
+        {rights.leads && u.status === 'active' ? <Button testID="unit-send-to-lead" variant="secondary" label={lang === 'ar' ? 'ابعت الوحدة لليد' : 'Send unit to a lead'} onPress={() => { setRecipient(null); setPickLead(true); }} /> : null}
         {flyer ? (
           <Modal visible transparent animationType="fade" onRequestClose={() => setFlyer(null)}>
             <View style={styles.flyerBack}>
@@ -341,8 +341,8 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.leadModal, { backgroundColor: colors.bg }]}>
             {recipient ? <>
               <Text style={{ color: colors.text }}>{[unitCode, recipient.name, recipient.ref, recipient.phones[0] ? '•••' + recipient.phones[0].slice(-4) : null].filter(Boolean).join(' · ')}</Text>
-              <Button testID="unit-confirm-lead-send" label={lang === 'ar' ? 'افتح واتساب للعميل ده' : 'Open WhatsApp for this lead'} loading={leadSharing} onPress={sendToLead} />
-              <Button variant="secondary" label={lang === 'ar' ? 'اختار عميل تاني' : 'Choose another lead'} disabled={leadSharing} onPress={() => setRecipient(null)} />
+              <Button testID="unit-confirm-lead-send" label={lang === 'ar' ? 'افتح واتساب لليد ده' : 'Open WhatsApp for this lead'} loading={leadSharing} onPress={sendToLead} />
+              <Button variant="secondary" label={lang === 'ar' ? 'اختار ليد تاني' : 'Choose another lead'} disabled={leadSharing} onPress={() => setRecipient(null)} />
             </> : <LeadPicker onPick={setRecipient} />}
             <Button variant="secondary" label={t(lang, 'cancel')} disabled={leadSharing} onPress={() => setPickLead(false)} />
           </ScrollView>

@@ -42,7 +42,7 @@ export function PipelineScreen() {
         <View style={styles.filterBar}>
           <FilterPicker<string>
             testID="pipe-broker"
-            label={lang === 'ar' ? 'الوسيط' : 'Broker'}
+            label={lang === 'ar' ? 'البروكر' : 'Broker'}
             options={[{ value: '', label: t(lang, 'pipelineAll') }, ...team.data.items.map((m) => ({ value: m.id, label: m.name }))]}
             value={broker}
             onChange={setBroker}

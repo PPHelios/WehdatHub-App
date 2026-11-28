@@ -4,7 +4,7 @@ exports[`lead line per intent (ar) 1`] = `
 {
   "clarify": "ممكن توضّح أكتر؟",
   "deals": "اتفضل ملخص الصفقات. (This month · كقافل)",
-  "leads": "7 عميل في القائمة دي. (Live queue)",
+  "leads": "7 ليدز في القائمة دي. (Live queue)",
   "other": "دي النتيجة.",
   "primary": "اتفضل اللي لقيته في المشاريع.",
   "team": "اتفضل أداء الفريق.",

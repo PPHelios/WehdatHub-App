@@ -18,7 +18,7 @@ const TEXT = {
     description: 'وصف للعميل', describeAgain: 'اكتب الوصف من بيانات الوحدة',
     landLabel: 'مساحة الأرض م²', gardenLabel: 'الجنينة م²', roofLabel: 'الروف م²',
     rentLabel: 'الإيجار الشهري *', priceLabel: 'السعر *',
-    ownerLeadHint: 'كود العميل لو المالك عميل عندك (L-0042)', moreDetails: 'تفاصيل أكتر (عمولة، وسيط، عنوان، لوكيشن)',
+    ownerLeadHint: 'كود الليد لو المالك ليد عندك (L-0042)', moreDetails: 'تفاصيل أكتر (عمولة، بروكر، عنوان، لوكيشن)',
     jumpBlocked: 'ناقص في الخطوة دي. راجعه قبل ما تكمّل.',
   },
   en: {

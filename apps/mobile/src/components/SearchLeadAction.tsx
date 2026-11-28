@@ -23,9 +23,9 @@ type Command = { ref?: string; target?: string; stage?: LeadStage; note?: string
 type Parsed = Command | 'incomplete' | null;
 
 function leadTarget(value: string) {
-  const target = value.trim().replace(/^(?:lead|العميل)\s+/i, '');
+  const target = value.trim().replace(/^(?:lead|العميل|الليد)\s+/i, '');
   if (/^L-\d{1,8}$/i.test(target)) return { ref: target.toUpperCase() };
-  return target && !/^(?:the lead|lead|this lead|العميل)$/i.test(target) ? { target } : null;
+  return target && !/^(?:the lead|lead|this lead|العميل|الليد)$/i.test(target) ? { target } : null;
 }
 
 export function readLeadCommand(text: string): Parsed {
@@ -36,7 +36,7 @@ export function readLeadCommand(text: string): Parsed {
     return target && noteOnly[2].trim() ? { ...target, note: noteOnly[2].trim() } : 'incomplete';
   }
   if (!move && /^(?:add (?:a )?note to|ضيف ملاحظ[ةه])\s+/i.test(text)) return 'incomplete';
-  if (!move && !/^(?:move|change|note|add (?:a )?note|انقل|غير|غيّر|ملاحظ[ةه]|ضيف ملاحظ[ةه])\s+.*(?:L-\d|\blead\b|العميل)/i.test(text)) return null;
+  if (!move && !/^(?:move|change|note|add (?:a )?note|انقل|غير|غيّر|ملاحظ[ةه]|ضيف ملاحظ[ةه])\s+.*(?:L-\d|\blead\b|العميل|الليد)/i.test(text)) return null;
   if (!move) return 'incomplete';
   const stage = stageNames[normalizeSearchWords(move[2].trim().replace(/[.!؟]+$/, ''))];
   const suffix = move[3].trim();
@@ -44,7 +44,7 @@ export function readLeadCommand(text: string): Parsed {
   const lostReason = /[;؛]\s*(?:reason|السبب)\s*:\s*([^;؛]+)/i.exec(suffix)?.[1].trim();
   const rest = suffix.replace(/[;؛]\s*(?:note|ملاحظ[ةه]|reason|السبب)\s*:\s*[^;؛]+/gi, '').trim();
   const target = leadTarget(move[1]);
-  if (!target || (!stage && !/L-\d|lead|العميل/i.test(move[1]))) return target ? null : 'incomplete';
+  if (!target || (!stage && !/L-\d|lead|العميل|الليد/i.test(move[1]))) return target ? null : 'incomplete';
   if (!stage || rest || (stage === 'lost' && !lostReason) || (stage !== 'lost' && lostReason)) return 'incomplete';
   return { ...target, stage, note, lostReason };
 }

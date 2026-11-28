@@ -74,7 +74,7 @@ export function TeamScreen() {
   const styleSelector = rights.agencyOwner && workspace?.tier === 'team' ? (
     <View style={styles.controls}>
       <Button testID="team-style-shared" size="sm" variant={workspace.teamStyle === 'shared' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'فريق مشترك' : 'Shared team'} onPress={() => setStyle('shared')} />
-      <Button testID="team-style-owner" size="sm" variant={workspace.teamStyle === 'structured' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'المالك بيوزّع العملاء' : 'Owner-controlled'} onPress={() => setStyle('structured')} />
+      <Button testID="team-style-owner" size="sm" variant={workspace.teamStyle === 'structured' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'المالك بيوزّع الليدز' : 'Owner-controlled'} onPress={() => setStyle('structured')} />
     </View>
   ) : null;
   const switcher = canManage ? (
@@ -98,7 +98,7 @@ export function TeamScreen() {
       ListHeaderComponent={<View>
         {order ? <Text style={{ color: colors.muted, padding: spacing.lg }}>{order === 'overdue'
           ? (lang === 'ar' ? 'الأكتر في المتابعات المتأخرة الأول' : 'Most overdue follow-ups first')
-          : (lang === 'ar' ? 'الوسطاء اللي مش في إجازة، الأقل في العملاء المفتوحين الأول' : 'Brokers who are not away, fewest open leads first')}</Text> : null}
+          : (lang === 'ar' ? 'البروكرز اللي مش في إجازة، الأقل في الليدز المفتوحين الأول' : 'Brokers who are not away, fewest open leads first')}</Text> : null}
         {canManage ? <View>{switcher}<View style={styles.toolbar}>{styleSelector}<Button testID="team-add" size="sm" label={t(lang, 'invite')} onPress={() => nav.navigate('Invite')} /></View></View> : null}</View>}
       ListEmptyComponent={<EmptyView title={t(lang, 'teamEmpty')} icon="team" actionLabel={t(lang, canManage ? 'invite' : 'askAssistant')} onAction={() => (canManage ? nav.navigate('Invite') : openAssistant(nav))} />}
       renderItem={({ item }) => (

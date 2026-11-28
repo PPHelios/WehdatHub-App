@@ -52,7 +52,7 @@ export function phraseFor(turnId: string, lang: Lang, r: AssistantQueryResponse)
     }
     case 'crm_leads':
       return withTail(ar
-        ? pick(turnId, [n == null ? 'دي قائمة العملاء.' : `عندك ${n} عميل محتاجين متابعة.`, n == null ? 'اتفضل العملاء.' : `${n} عميل في القائمة دي.`])
+        ? pick(turnId, [n == null ? 'دي قائمة الليدز.' : `عندك ${n} ليدز محتاجين متابعة.`, n == null ? 'اتفضل الليدز.' : `${n} ليدز في القائمة دي.`])
         : pick(turnId, [n == null ? 'Here are your leads.' : `${n} leads need your attention.`, n == null ? 'Here is the lead list.' : `${n} leads in this list.`]));
     case 'crm_deals':
       return withTail(ar ? pick(turnId, ['دي الصفقات.', 'اتفضل ملخص الصفقات.']) : pick(turnId, ['Here are the deals.', 'Here is the deals summary.']));

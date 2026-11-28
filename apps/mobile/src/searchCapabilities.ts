@@ -24,7 +24,7 @@ export function normalizeSearchWords(raw: string) {
 
 const noNextStep = /no next step|من غير خطوه|مفيش خطوه جايه/;
 const lastMonth = /last month|الشهر اللي فات|الشهر الماضي/;
-const leadWords = /\bleads?\b|عملاء|عملا|العملاء|عميل/;
+const leadWords = /\bleads?\b|عملاء|عملا|العملاء|عميل|ليدز|الليد/;
 
 /**
  * Fallback/local intent classifier for Home Search:
@@ -36,11 +36,11 @@ export function parseSearchIntent(raw: string, active?: 'leads' | 'deals'): Sear
   const q = normalizeSearchWords(original).replace(/^(?:please\s+|ممكن\s+|لو سمحت\s+)/, '');
   if (!q) return { kind: 'search' };
 
-  const assignedTo = /^(?:(?:show (?:me )?)?leads (?:assigned to|with)|(?:اعرض |هات )?(?:العملاء|عملاء) (?:اللي مع|مع|بتوع|اللي عند))\s+(.+)$/.exec(q);
+  const assignedTo = /^(?:(?:show (?:me )?)?leads (?:assigned to|with)|(?:اعرض |هات )?(?:العملاء|عملاء|الليدز|ليدز) (?:اللي مع|مع|بتوع|اللي عند))\s+(.+)$/.exec(q);
   if (assignedTo && lastMonth.test(q)) return { kind: 'clarify' };
   if (assignedTo && !noNextStep.test(q) && !queues.some(([, pattern]) => pattern.test(q))) return { kind: 'assignee', name: assignedTo[1] };
 
-  const assignee = active === 'leads' && !queues.some(([, pattern]) => pattern.test(q)) && /^(?:only |بس بتوع |بس مع |عملاء )(.+?)(?: بس)?$/.exec(original.toLowerCase().replace(/^(?:ممكن|لو سمحت)\s+/, ''));
+  const assignee = active === 'leads' && !queues.some(([, pattern]) => pattern.test(q)) && /^(?:only |بس بتوع |بس مع |عملاء |ليدز )(.+?)(?: بس)?$/.exec(original.toLowerCase().replace(/^(?:ممكن|لو سمحت)\s+/, ''));
   if (assignee) return { kind: 'assignee', name: normalizeSearchWords(assignee[1].replace(/(?:'s|’s)$/i, '')) };
 
   if (active === 'deals' && /^(?:last month|this month|الشهر اللي فات|الشهر ده)(?: بس| only)?$/.test(q)) {

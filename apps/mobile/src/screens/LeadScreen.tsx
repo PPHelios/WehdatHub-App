@@ -137,7 +137,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       </View>
       {message ? <Text testID="lead-message" style={{ color: colors.danger }}>{message}</Text> : null}
 
-      {q.data.canClaim ? <Button testID="lead-claim" label={lang === 'ar' ? 'استلم العميل' : 'Take lead'} loading={act.isPending} onPress={() => run((l) => api.claimLead(l.ref, l.version))} /> : null}
+      {q.data.canClaim ? <Button testID="lead-claim" label={lang === 'ar' ? 'استلم الليد' : 'Take lead'} loading={act.isPending} onPress={() => run((l) => api.claimLead(l.ref, l.version))} /> : null}
       {canCollaborate ? <>
         <Button testID="lead-called" label={t(lang, 'iCalled')} loading={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version))} />
 
