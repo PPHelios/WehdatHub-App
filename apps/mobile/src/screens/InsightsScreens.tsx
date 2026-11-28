@@ -319,7 +319,7 @@ export function ReportScreen() {
       <Field label={t(lang, 'ixWriteHere')} value={text} onChangeText={setText} multiline testID="report-text" />
       {msg ? <Text testID="report-msg" style={{ color: colors.text }}>{msg}</Text> : null}
       <Button testID="report-send" label={t(lang, 'ixSend')} onPress={send} />
-      <Text selectable style={{ color: colors.muted }}>{t(lang, 'contactEmail')} wehdat.hub@gmail.com</Text>
+      <Text selectable style={{ color: colors.muted }}>{t(lang, 'contactEmail')} support@wehdathub.com</Text>
       <Text style={{ color: colors.muted }}>{t(lang, 'appVersionLabel')}: {APP_VERSION} ({APP_BUILD})</Text>
     </ScrollView>
   );
