@@ -19,6 +19,7 @@ import { currentLang, useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chevron, Icon } from '../components/Icon';
+import type { IconName } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { enter, layout } from '../motion';
 import { Field } from '../components/Field';
@@ -916,12 +917,14 @@ function SummaryGrid({ W, lang, J, post, colors, changed }: { W: ReturnType<type
                 {diff ? <Icon name="edit" size={12} color={colors.text} /> : null}
                 <Text variant="micro" style={{ color: bad ? colors.badInk : diff ? colors.text : colors.muted }}>{c.label}</Text>
               </View>
-              <Text weight="bold" style={{ color: bad ? colors.badInk : colors.text }}>{bad && !c.value ? `⚠️ ${W.missingCell}` : c.value}</Text>
+              {bad && !c.value
+                ? <Marked icon="alert" color={colors.badInk}><Text weight="bold" style={[styles.shrink, { color: colors.badInk }]}>{W.missingCell}</Text></Marked>
+                : <Text weight="bold" style={{ color: bad ? colors.badInk : colors.text }}>{c.value}</Text>}
             </View>
           );
         })}
       </View>
-      {missingNames.length ? <Text testID={`wa-missing-note-${post.id}`} weight="bold" style={{ color: colors.badInk }}>⛔ {fill(W.missingNote, { list: missingNames.join(J) })}</Text> : null}
+      {missingNames.length ? <Marked icon="alert" color={colors.badInk}><Text testID={`wa-missing-note-${post.id}`} weight="bold" style={[styles.shrink, { color: colors.badInk }]}>{fill(W.missingNote, { list: missingNames.join(J) })}</Text></Marked> : null}
     </View>
   );
 }
@@ -1009,15 +1012,26 @@ const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, locked, 
 
 function BadgeLine({ W, badge, colors, willChange }: { W: ReturnType<typeof wi>; badge: CodeBadge; colors: { muted: string; accent: string; danger: string; text: string }; willChange: boolean }) {
   if (badge.kind === 'none') return null;
-  // The code check only says the unit exists; the 🔄 shows only when the server's plan says the post really changes it.
-  const [text, color] =
-    badge.kind === 'update' ? [`${willChange ? '🔄' : '✔'} ${fill(W.badgeUpdate, { c: badge.code })}${badge.photos ? ` · ${fill(W.badgeHas, { n: badge.photos })}` : ''}`, willChange ? colors.accent : colors.muted]
-    : badge.kind === 'new' ? [`🆕 ${fill(W.badgeNew, { c: badge.code })}`, colors.text]
-    : badge.kind === 'taken' ? [`⛔ ${W.badgeTaken}`, colors.danger]
-    : badge.kind === 'dup' ? [`⚠️ ${fill(W.badgeDup, { n: badge.of })}`, colors.danger]
+  // The code check only says the unit exists; the refresh icon shows only when the server's plan says the post really changes it.
+  const [text, color, icon]: [string, string, IconName?] =
+    badge.kind === 'update' ? [`${fill(W.badgeUpdate, { c: badge.code })}${badge.photos ? ` · ${fill(W.badgeHas, { n: badge.photos })}` : ''}`, willChange ? colors.accent : colors.muted, willChange ? 'refresh' : 'check']
+    : badge.kind === 'new' ? [fill(W.badgeNew, { c: badge.code }), colors.text, 'plus']
+    : badge.kind === 'taken' ? [W.badgeTaken, colors.danger, 'ban']
+    : badge.kind === 'dup' ? [fill(W.badgeDup, { n: badge.of }), colors.danger, 'alert']
     : badge.kind === 'checking' ? [W.badgeChecking, colors.muted]
     : [W.badgeFailed, colors.muted];
-  return <Text testID={`wa-badge-${badge.kind}`} weight="bold" style={{ color }}>{text}</Text>;
+  const line = <Text testID={`wa-badge-${badge.kind}`} weight="bold" style={[styles.shrink, { color }]}>{text}</Text>;
+  return icon ? <Marked icon={icon} color={color} iconID={`wa-badge-icon-${badge.kind}`}>{line}</Marked> : line;
+}
+
+/** An icon before a status line. The icon is decoration: screen readers read only the text. */
+function Marked({ icon, color, iconID, children }: { icon: IconName; color: string; iconID?: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.iconRow}>
+      <View testID={iconID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Icon name={icon} size={16} color={color} /></View>
+      {children}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -1036,6 +1050,7 @@ const styles = StyleSheet.create({
   summary: { gap: spacing.xs + 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs + 2 },
