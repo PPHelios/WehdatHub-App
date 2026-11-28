@@ -2,6 +2,8 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
+import type { FlashListRef } from '@shopify/flash-list';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text } from '../components/AppText';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
@@ -16,7 +18,7 @@ import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { Icon } from '../components/Icon';
+import { Chevron, Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { enter, layout } from '../motion';
 import { Field } from '../components/Field';
@@ -40,7 +42,7 @@ import {
   loadAttached, looksLikeZip, missingFor, missingOf, planPosts, postTime, resolveRange, saveAttached, savable, stagePct,
   updatePhotoRoom, withDealType, withDefaultTicks, withImpliedOwner, withOwnerPhone, withPlan, withTextPhoneOnly,
 } from '../whatsappImport';
-import type { ChatInfo, CodeBadge, ImportPost, SinceKind } from '../whatsappImport';
+import type { ChatInfo, CodeBadge, ImportPost, PostKind, SinceKind } from '../whatsappImport';
 import { fill, wi } from '../whatsappImportText';
 import { applyMemory, diffDecisions, forgetAll, load as loadMemory, record as recordMemory, restore as restoreMemory } from '../whatsappImportMemory';
 import type { Memory, Outcome } from '../whatsappImportMemory';
@@ -48,7 +50,7 @@ import { ZipImportError, cancelUnpack, cleanUp, openChat, readChat } from '../zi
 import { toast } from '../components/Toast';
 
 /** Photos drawn per card before the "+N" chip (the rest load when it is tapped). */
-const THUMB_CAP = 8;
+const THUMB_CAP = 4;
 const Gap = () => <View style={styles.sep} />;
 
 type Nav = NativeStackNavigationProp<RootStackParams>;
@@ -70,6 +72,11 @@ export function WhatsAppImportScreen() {
   const W = wi(lang);
   const J = lang === 'en' ? ', ' : '، ';
   const nav = useNavigation<Nav>();
+  const insets = useSafeAreaInsets();
+  const flashRef = useRef<FlashListRef<{ p: ImportPost; index: number; k: PostKind }>>(null);
+  // The bottom bar floats over the list: the list ends at the bar's measured height.
+  const [barH, setBarH] = useState(0);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const route = useRoute<RouteProp<RootStackParams, 'WhatsAppImport'>>();
   const rights = useRights();
   const allowed = rights.manager || rights.agencyOwner || rights.dataEntry;
@@ -421,6 +428,17 @@ export function WhatsAppImportScreen() {
       setReadFailed(true);
     }
   };
+  // The code check failed (network): try it again (ticks are kept).
+  const retryCodes = async () => {
+    const wanted = [...new Set(list.map((p) => p.post.code).filter(Boolean))] as string[];
+    try {
+      const rc = await api.codeCheck(wanted);
+      setCodes(rc.codes);
+      setCodeStatus('done');
+    } catch {
+      setCodeStatus('failed');
+    }
+  };
   // Saved in bulk: ticked, and a valid new or changed unit. Errors, unchanged and discarded units are skipped even when ticked.
   const discard = (p: ImportPost, badge: CodeBadge) => {
     patchPost(p.id, { discarded: true, picked: false });
@@ -580,6 +598,9 @@ export function WhatsAppImportScreen() {
     if (unmounted.current) return;
     setAdding(false);
     setResult({ saved: tally.created + tally.updated, created: tally.created, updated: tally.updated, unchanged: unchanged.filter(Boolean), failed: tally.failed, photosFailed: [...photoFails.current] });
+    if (tally.created + tally.updated > 0) toast(fill(W.savedToast, { n: tally.created + tally.updated }));
+    // The result card is in the list header: bring it into view.
+    flashRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
   // The cards are memoized: every callback below is stable and takes the post's id, so a tick or a note on one card redraws only that card.
@@ -601,8 +622,10 @@ export function WhatsAppImportScreen() {
 
   const counts = importCounts(list, badges);
   const canSave = counts.willSave > 0;
-  const buttonLabel = `${counts.unticked > 0 ? W.saveTicked : W.addSelected} (${counts.willSave})`;
-  const confirmSave = () => setAsk({ title: W.confirmTitle, body: fill(W.confirmBody, { n: counts.willSave, a: counts.newCount, b: counts.updated }), cancel: W.cancel, go: W.confirmGo, onGo: () => { addSelected(); } });
+  const hasTools = bulkCount.deal + bulkCount.owner > 0 || Boolean(bulkNote) || counts.errors + counts.unchanged > 0 || counts.remaining > 0 || viewCounts.unchanged > 0 || memCount > 0 || forgotNote;
+  const buttonLabel = fill(W.saveN, { n: counts.willSave });
+  const willSaveLine = `${fill(W.willSave, { n: counts.willSave, a: counts.newCount, b: counts.updated, m: counts.skipped, x: counts.errors, y: counts.unchanged, z: counts.discarded })}${counts.unticked > 0 ? fill(W.willSaveUnticked, { u: counts.unticked }) : ''}`;
+  const confirmSave = () => setAsk({ title: W.confirmTitle, body: counts.updated > 0 ? `${willSaveLine}\n${W.overwriteNote}` : willSaveLine, cancel: W.cancel, go: W.confirmGo, onGo: () => { addSelected(); } });
 
   // Leaving while a save runs, or with units still ticked, asks first (a save in progress stops at the next post).
   const dirty = useRef(false);
@@ -642,9 +665,15 @@ export function WhatsAppImportScreen() {
   if (phase === 'pick') {
     return (
       <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: colors.muted }}>{W.intro}</Text>
+        {[W.step1, W.step2, W.step3].map((s, n) => (
+          <View key={s} testID={`wa-step-${n + 1}`} accessible accessibilityLabel={`${n + 1}. ${s}`} style={styles.row}>
+            <View style={[styles.stepNum, { backgroundColor: colors.primary }]}><Text weight="bold" style={{ color: colors.onPrimary }}>{n + 1}</Text></View>
+            <Text style={[styles.flex, { color: colors.text }]}>{s}</Text>
+          </View>
+        ))}
+        <Text variant="caption" style={{ color: colors.muted }}>{W.privacyLine}</Text>
         {error ? <Text accessibilityRole="alert" testID="wa-error" style={{ color: colors.danger }}>{error}</Text> : null}
-        <Text style={{ color: colors.muted }}>{W.rulesHint}</Text>
+        <Text variant="caption" style={{ color: colors.muted }}>{W.rulesHint}</Text>
         <Button testID="wa-pick-zip" label={W.pick} onPress={choose} />
       </ScrollView>
     );
@@ -689,19 +718,35 @@ export function WhatsAppImportScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.bg }]}>
       <FlashList
+        ref={flashRef}
         data={rows}
         keyExtractor={(r) => r.p.id}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: barH + spacing.md }]}
         keyboardShouldPersistTaps="handled"
         ItemSeparatorComponent={Gap}
         extraData={listExtra}
         ListHeaderComponent={(
       <View style={styles.headerBox}>
-        <Text testID="wa-summary" weight="bold" style={{ color: colors.text }}>{fill(W.summary, { n: counts.remaining, p: counts.photos })}</Text>
+        <Text testID="wa-summary" weight="bold" style={{ color: colors.text }}>{fill(W.readyLine, { n: counts.willSave, m: counts.errors })}</Text>
         {truncated ? <Text testID="wa-truncated" style={{ color: colors.accent }}>{fill(W.truncated, { n: truncated.shown, m: truncated.total, d: truncated.date })}</Text> : null}
-        {videos ? <Text style={{ color: colors.muted }}>🎞 {fill(W.videos, { n: videos })}</Text> : null}
+        {videos ? <Text style={{ color: colors.muted }}>{fill(W.videos, { n: videos })}</Text> : null}
         {missing ? <Text style={{ color: colors.muted }}>{fill(W.missing, { n: missing })}</Text> : null}
         {counts.saved > 0 ? <Text testID="wa-saved-line" style={{ color: colors.text }}>{fill(W.doneLine, { a: counts.saved })}</Text> : null}
+        {codeStatus === 'failed' ? (
+          <Card testID="wa-codes-failed" accentColor={colors.danger} variant="accent" style={styles.card}>
+            <Text weight="bold" style={{ color: colors.danger }}>{W.codesFailed}</Text>
+            <Button testID="wa-codes-retry" label={W.retry} variant="secondary" disabled={adding} onPress={retryCodes} />
+          </Card>
+        ) : null}
+        {hasTools ? (
+          <Pressable testID="wa-tools-toggle" accessibilityRole="button" accessibilityState={{ expanded: toolsOpen }} onPress={() => setToolsOpen((v) => !v)} style={[styles.row, styles.toolsHead]}>
+            <Icon name="tools" size={16} color={colors.text} />
+            <Text weight="bold" style={[styles.flex, { color: colors.text }]}>{W.tools}</Text>
+            <Chevron color={colors.muted} rtl={lang !== 'en'} expanded={toolsOpen} />
+          </Pressable>
+        ) : null}
+        {toolsOpen ? (
+        <View testID="wa-tools" style={styles.gap}>
         {bulkCount.deal + bulkCount.owner > 0 ? (
           <Card testID="wa-bulk" style={styles.card}>
             <View style={styles.iconRow}><Icon name="tools" size={16} color={colors.text} /><Text weight="bold" style={{ color: colors.text }}>{W.bulkTitle}</Text></View>
@@ -729,6 +774,20 @@ export function WhatsAppImportScreen() {
             {bulkNote ? <Text testID="wa-bulk-done" style={{ color: colors.muted }}>{bulkNote}</Text> : null}
           </Card>
         ) : bulkNote ? <Text testID="wa-bulk-done" style={{ color: colors.muted }}>{bulkNote}</Text> : null}
+        {counts.errors + counts.unchanged > 0 ? <Button testID="wa-discard-errors" label={fill(W.discardErrors, { n: counts.errors + counts.unchanged })} variant="secondary" size="sm" disabled={adding} onPress={discardErrors} /> : null}
+        {counts.remaining > 0 ? <Button testID="wa-select-valid" label={W.selectValid} variant="secondary" size="sm" disabled={adding} onPress={selectValid} /> : null}
+        {viewCounts.unchanged > 0 ? (
+          <Pressable testID="wa-hide-unchanged" accessibilityRole="checkbox" accessibilityState={{ checked: hideUnchanged }} onPress={() => setHideUnchanged((v) => !v)} style={styles.row}>
+            <View style={[styles.box, { borderColor: colors.primary }, hideUnchanged && { backgroundColor: colors.primary }]}>
+              {hideUnchanged ? <Icon name="check" size={16} color={colors.onPrimary} /> : null}
+            </View>
+            <Text style={[styles.flex, { color: colors.text }]}>{W.hideUnchanged}</Text>
+          </Pressable>
+        ) : null}
+        {memCount > 0 ? <Pressable testID="wa-forget" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={confirmForget}><Text style={[styles.underline, { color: colors.muted }]}>{W.forget}</Text></Pressable> : null}
+        {forgotNote ? <Text testID="wa-forgot-note" style={{ color: colors.muted }}>{W.forgotten}</Text> : null}
+        </View>
+        ) : null}
         {readFailed ? (
           <Card testID="wa-read-failed" accentColor={colors.danger} variant="accent" style={styles.card}>
             <Text weight="bold" style={{ color: colors.danger }}>{W.readFailed}</Text>
@@ -761,8 +820,6 @@ export function WhatsAppImportScreen() {
             {result.failed ? <Text style={{ color: colors.danger }}>{fill(W.resultFailed, { n: result.failed })} · {W.failedNext}</Text> : <Text style={{ color: colors.muted }}>{W.resultNext}</Text>}
           </Card>
         ) : null}
-        {counts.errors + counts.unchanged > 0 ? <Button testID="wa-discard-errors" label={fill(W.discardErrors, { n: counts.errors + counts.unchanged })} variant="secondary" size="sm" disabled={adding} onPress={discardErrors} /> : null}
-        {counts.remaining > 0 ? <Button testID="wa-select-valid" label={W.selectValid} variant="secondary" size="sm" disabled={adding} onPress={selectValid} /> : null}
         {kindsShown > 1 ? (
           <View style={styles.chips}>
             {filterSelection.highlight}
@@ -772,13 +829,14 @@ export function WhatsAppImportScreen() {
                 <Text weight={filter === k ? 'bold' : 'regular'} style={{ color: filter === k ? colors.onPrimary : colors.text }}>{label} ({n})</Text>
               </Pressable>
             ))}
-            <Pressable testID="wa-hide-unchanged" accessibilityRole="checkbox" accessibilityState={{ checked: hideUnchanged }} onPress={() => setHideUnchanged((v) => !v)}
-              style={[styles.chip, { borderColor: hideUnchanged ? colors.primary : colors.border }]}>
-              <Text style={{ color: colors.text }}>{hideUnchanged ? '☑' : '☐'} {W.hideUnchanged}</Text>
-            </Pressable>
           </View>
         ) : null}
-        {counts.remaining === 0 ? <Text testID="wa-all-added" weight="bold" style={[styles.tc, { color: colors.text }]}>{W.allAdded}</Text> : null}
+        {counts.remaining === 0 ? (
+          <View style={styles.gap}>
+            <Text testID="wa-all-added" weight="bold" style={[styles.tc, { color: colors.text }]}>{W.allAdded}</Text>
+            <Button testID="wa-see-units" label={W.seeUnits} onPress={() => nav.navigate('UnitsList', {})} />
+          </View>
+        ) : null}
         {priorSaved.length > 0 ? (
           <Card testID="wa-prior-bar" style={styles.card}>
             <View style={styles.row}>
@@ -793,8 +851,6 @@ export function WhatsAppImportScreen() {
             )) : null}
           </Card>
         ) : null}
-        {memCount > 0 ? <Pressable testID="wa-forget" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={confirmForget}><Text style={[styles.underline, { color: colors.muted }]}>{W.forget}</Text></Pressable> : null}
-        {forgotNote ? <Text testID="wa-forgot-note" style={{ color: colors.muted }}>{W.forgotten}</Text> : null}
       </View>
         )}
         renderItem={renderPost}
@@ -805,13 +861,12 @@ export function WhatsAppImportScreen() {
           </Pressable>
         ) : undefined}
       />
-      <View style={[styles.bottom, { borderColor: colors.border, backgroundColor: colors.bg }]}>
-        <Text testID="wa-ready" style={[styles.tc, { color: colors.muted }]}>{`${fill(W.willSave, { n: counts.willSave, a: counts.newCount, b: counts.updated, m: counts.skipped, x: counts.errors, y: counts.unchanged, z: counts.discarded })}${counts.unticked > 0 ? fill(W.willSaveUnticked, { u: counts.unticked }) : ''}`}</Text>
+      <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={[styles.bottom, { borderColor: colors.border, backgroundColor: colors.bg, paddingBottom: spacing.md + insets.bottom }]}>
         <Button testID="wa-add" label={buttonLabel} progress={adding ? progress : undefined} disabled={adding || !canSave} onPress={confirmSave} />
         {adding ? <Text style={[styles.tc, { color: colors.muted }]}>{fill(W.savingLine, { d: Math.round(progress * saveTotal), t: saveTotal })} · {W.leaveWarn}</Text> : null}
       </View>
       <Sheet visible={Boolean(ask)} onClose={() => setAsk(null)} title={ask?.title} testID="wa-ask">
-        {ask?.body ? <Text style={{ color: colors.muted }}>{ask.body}</Text> : null}
+        {ask?.body ? <Text testID="wa-ask-body" style={{ color: colors.muted }}>{ask.body}</Text> : null}
         <Button testID="wa-ask-go" label={ask?.go ?? ''} variant={ask?.destructive ? 'danger' : 'primary'} onPress={() => { const go = ask?.onGo; setAsk(null); go?.(); }} />
         <Button testID="wa-ask-cancel" label={ask?.cancel ?? ''} variant="secondary" onPress={() => setAsk(null)} />
       </Sheet>
@@ -857,7 +912,10 @@ function SummaryGrid({ W, lang, J, post, colors, changed }: { W: ReturnType<type
           const diff = !bad && changed.has(c.k);
           return (
             <View key={c.k} testID={bad ? `wa-missing-${post.id}-${c.k}` : undefined} style={[styles.cell, { backgroundColor: bad ? colors.badSoft : diff ? colors.primarySoft : colors.card, borderColor: bad ? colors.danger : diff ? colors.primary : colors.border }]}>
-              <Text variant="micro" style={{ color: bad ? colors.badInk : diff ? colors.text : colors.muted }}>{diff ? `✎ ${c.label}` : c.label}</Text>
+              <View style={styles.iconRow}>
+                {diff ? <Icon name="edit" size={12} color={colors.text} /> : null}
+                <Text variant="micro" style={{ color: bad ? colors.badInk : diff ? colors.text : colors.muted }}>{c.label}</Text>
+              </View>
               <Text weight="bold" style={{ color: bad ? colors.badInk : colors.text }}>{bad && !c.value ? `⚠️ ${W.missingCell}` : c.value}</Text>
             </View>
           );
@@ -906,6 +964,11 @@ const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, locked, 
         {p.state === 'working' ? <ActivityIndicator color={colors.spinner} /> : null}
       </View>
       <SummaryGrid W={W} lang={lang} J={J} post={p} colors={colors} changed={new Set((changes ?? []).map((c) => c.field.replace(/^details./, '')))} />
+      {missingFor(p).length > 0 && badge.kind !== 'taken' ? (
+        <Pressable testID={`wa-fix-${p.id}`} accessibilityRole="button" disabled={locked} accessibilityState={{ disabled: locked }} onPress={() => onEdit(p.id)} style={[styles.hit, styles.selfStart]}>
+          <Text weight="bold" style={[styles.underline, { color: colors.primaryInk }]}>{W.fixNow}</Text>
+        </Pressable>
+      ) : null}
       <Pressable testID={`wa-desc-${p.id}`} accessibilityRole="button" accessibilityLabel={`${W.originalTitle}: ${open ? W.showLess : W.showMore}`} accessibilityState={{ expanded: open }} onPress={() => onToggleText(p.id)}>
         <View style={styles.iconRow}><Icon name="chat" size={14} color={colors.muted} /><Text variant="caption" weight="bold" style={{ color: colors.muted }}>{W.originalTitle}</Text></View>
         <Text variant="caption" style={{ color: colors.muted }} numberOfLines={open ? undefined : 3}>{p.post.orig || p.post.text}</Text>
@@ -913,13 +976,13 @@ const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, locked, 
       </Pressable>
       {p.photos.length ? (
         <View style={styles.photos}>
-          <Text testID={`wa-count-${p.id}`} style={{ color: colors.muted }}>📷 {fill(W.kept, { k: kept })}{p.post.videos ? `  ·  ${fill(W.videosPost, { n: p.post.videos })}` : ''}</Text>
+          <Text testID={`wa-count-${p.id}`} style={{ color: colors.muted }}>{fill(W.kept, { k: kept })}{p.post.videos ? `  ·  ${fill(W.videos, { n: p.post.videos })}` : ''}</Text>
           {p.photos.length > 15 ? <Text style={{ color: colors.accent }}>{W.pickNote}</Text> : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
             {(moreOpen ? p.photos : p.photos.slice(0, THUMB_CAP)).map((f, n) => (
               <Pressable key={f.uri} testID={`wa-photo-${p.id}-${n}`} accessibilityRole="checkbox" accessibilityLabel={`${fill(W.photoN, { n: n + 1 })}: ${f.notKept ? W.photoOut : W.photoKept}`} accessibilityState={{ checked: !f.notKept, disabled: locked }} disabled={locked} onPress={() => onTogglePhoto(p.id, f.uri)} style={f.notKept ? styles.dim : undefined}>
                 <SmartImage uri={f.uri} style={styles.thumb} />
-                <Text variant="caption" style={[styles.tick, { color: colors.onPrimary, backgroundColor: f.notKept ? colors.border : colors.primary }]}>{f.notKept ? '–' : '✓'}</Text>
+                {f.notKept ? null : <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.tick, { backgroundColor: colors.primary }]}><Icon name="check" size={14} color={colors.onPrimary} /></View>}
               </Pressable>
             ))}
             {!moreOpen && p.photos.length > THUMB_CAP ? (
@@ -932,8 +995,10 @@ const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, locked, 
       ) : null}
       {p.note ? <Text style={{ color: colors.danger }}>{p.state === 'needs_edit' ? `${W.stateNeedsEdit}: ` : ''}{p.note}</Text> : null}
       {p.state === 'failed' && !p.note ? <Text style={{ color: colors.danger }}>{W.stateFailed}</Text> : null}
-      <Button label={badge.kind === 'update' ? W.editUpdate : W.edit} variant="secondary" disabled={locked || badge.kind === 'taken'} onPress={() => onEdit(p.id)} />
-      <Button testID={`wa-discard-${p.id}`} label={fill(W.discardPost, { c: label })} variant="secondary" size="sm" disabled={locked} onPress={() => onDiscard(p.id)} />
+      <Button testID={`wa-edit-${p.id}`} label={badge.kind === 'update' ? W.editUpdate : W.edit} disabled={locked || badge.kind === 'taken'} onPress={() => onEdit(p.id)} />
+      <Pressable testID={`wa-discard-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.discardPost, { c: label })} accessibilityState={{ disabled: locked }} disabled={locked} onPress={() => onDiscard(p.id)} style={[styles.hit, styles.selfCenter]}>
+        <Text style={[styles.underline, { color: colors.muted }]}>{W.discard}</Text>
+      </Pressable>
     </Card>
   );
 }, (a, b) => {
@@ -958,7 +1023,11 @@ function BadgeLine({ W, badge, colors, willChange }: { W: ReturnType<typeof wi>;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.md },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: 220 },
+  content: { padding: spacing.md, gap: spacing.md },
+  stepNum: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  toolsHead: { minHeight: 44 },
+  selfCenter: { alignSelf: 'center' },
+  selfStart: { alignSelf: 'flex-start' },
   tc: { textAlign: 'center' },
   underline: { textDecorationLine: 'underline' },
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

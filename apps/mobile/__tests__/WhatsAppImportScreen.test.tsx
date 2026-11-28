@@ -75,17 +75,27 @@ beforeEach(async () => {
 });
 
 // Unchanged units are hidden by default; most tests look at their cards, so show them.
+const openTools = async () => { const t = screen.queryByTestId('wa-tools-toggle'); if (t && !t.props.accessibilityState?.expanded) await act(async () => { fireEvent.press(t); }); };
 const showUnchanged = async () => { const t = screen.queryByTestId('wa-hide-unchanged'); if (t?.props.accessibilityState.checked) await act(async () => { fireEvent.press(t); }); };
 const open = async () => {
   await act(async () => { render(<WhatsAppImportScreen />); });
   await waitFor(() => expect(screen.getByTestId('wa-range-read')).toBeTruthy());
   await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
   await waitFor(() => expect(screen.getByTestId('wa-summary')).toBeTruthy());
+  await openTools();
   await showUnchanged();
 };
 
 const clearErrors = async () => { await act(async () => { fireEvent.press(screen.getByTestId('wa-discard-errors')); }); };
-const ready = () => screen.getByTestId('wa-ready').props.children as string;
+// The full "will save" sentence is in the Save confirm: open it, read it, close it.
+const ready = async () => {
+  await act(async () => { fireEvent.press(screen.getByTestId('wa-add')); });
+  const t = screen.getByTestId('wa-ask-body').props.children as string;
+  await act(async () => { fireEvent.press(screen.getByTestId('wa-ask-cancel')); });
+  return t;
+};
+const summary = () => screen.getByTestId('wa-summary').props.children as string;
+const saveLabel = (n: number) => screen.getByText(new RegExp(`^(Save ${n} units|احفظ ${n} وحدة)$`));
 const ticked = (id: string) => screen.getByTestId(`wa-pick-${id}`).props.accessibilityState.checked as boolean;
 
 test('the codes are checked once after the read: update, taken and new show their badge; videos are counted', async () => {
@@ -115,8 +125,8 @@ test('every post is read by the server reader once: a summary shows, and a post 
   expect(screen.getByTestId('wa-missing-note-4')).toBeTruthy();
   // The update (HP-1), the taken (HP-2) and the incomplete post (4) are opened by hand: only HP-3 is ready.
   // The 2 left out (update, taken) are blocked and said so: the header total is the 4 unsaved posts, the bar splits them 1 + 1 + 2.
-  expect(ready()).toMatch(/Will save 1 \(1 new, 0 updated\) · skipping 3 \(errors 2, unchanged 1, discarded 0\)|هيتحفظ 1 \(1 جديدة، 0 متحدّثة\) · هيتخطى 3/);
-  expect(screen.getByTestId('wa-summary').props.children).toMatch(/4 posts · 24 photos|4 بوست · 24 صورة/);
+  expect(await ready()).toMatch(/Will save 1 \(1 new, 0 updated\) · skipping 3 \(errors 2, unchanged 1, discarded 0\)|هيتحفظ 1 \(1 جديدة، 0 متحدّثة\) · هيتخطى 3/);
+  expect(summary()).toMatch(/1 ready to save · 2 need editing|1 جاهزة للحفظ · 2 محتاجة تعديل/);
   expect(screen.queryByTestId('wa-ai-review')).toBeNull();
 });
 
@@ -147,7 +157,7 @@ test('the unit form check still decides: a post the form rules reject is left fo
 
 test('Edit opens the add-unit form with the fields the reader found, never AI', async () => {
   await open();
-  await act(async () => { fireEvent.press(screen.getAllByText(/^Edit$|^تعديل$/).slice(-1)[0]); });
+  await act(async () => { fireEvent.press(screen.getByTestId('wa-edit-4')); });
   expect(mockNavigate).toHaveBeenCalledWith('AddUnit', expect.objectContaining({ noAi: true, importId: '4', fields: expect.objectContaining({ property_type: 'apartment' }) }));
 });
 
@@ -189,7 +199,7 @@ test('when the reader cannot be reached the list says so and a retry fills the s
 test('Edit passes the code written in the post, even when the reader found nothing', async () => {
   m.chatRead.mockRejectedValueOnce(new Error('network'));
   await open();
-  await act(async () => { fireEvent.press(screen.getAllByText(/^Edit$|^تعديل$/)[1]); });
+  await act(async () => { fireEvent.press(screen.getByTestId('wa-edit-3')); });
   expect(mockNavigate).toHaveBeenCalledWith('AddUnit', expect.objectContaining({ code: 'HP-3', noAi: true }));
 });
 
@@ -216,9 +226,9 @@ test('an added post leaves the list: its card is gone, the header and bottom cou
   expect(screen.getByTestId('wa-post-1')).toBeTruthy();
   expect(screen.queryByTestId('wa-summary-3')).toBeNull();
   expect(screen.queryByText(/Open|^افتح$/)).toBeNull();
-  expect(split(screen.getByTestId('wa-summary').props.children)).toEqual([3, 23]);
+  expect(split(summary())).toEqual([0, 2]);
   expect(screen.getByTestId('wa-saved-line').props.children).toMatch(/1 added|اتضافت 1/);
-  expect(ready()).toMatch(/Will save 0 \(0 new, 0 updated\) · skipping 3 \(errors 2, unchanged 1, discarded 0\)|هيتحفظ 0/);
+  expect(saveLabel(0)).toBeTruthy();
   expect(screen.getByTestId('wa-result-unchanged').props.children).toMatch(/HP-1/);
 });
 
@@ -229,9 +239,8 @@ test('a post saved in the edit screen (route.params.saved) disappears and the co
   await act(async () => { screen.rerender(<WhatsAppImportScreen />); });
   await waitFor(() => expect(screen.queryByTestId('wa-post-4')).toBeNull());
   expect(screen.queryByTestId('wa-missing-note-4')).toBeNull();
-  const [posts] = split(screen.getByTestId('wa-summary').props.children);
-  expect(posts).toBe(3);
-  expect(ready()).toMatch(/Will save 1 \(1 new, 0 updated\) · skipping 2 \(errors 1, unchanged 1, discarded 0\)|هيتحفظ 1/);
+  expect(split(summary())).toEqual([1, 1]);
+  expect(await ready()).toMatch(/Will save 1 \(1 new, 0 updated\) · skipping 2 \(errors 1, unchanged 1, discarded 0\)|هيتحفظ 1/);
   expect(screen.getByTestId('wa-saved-line')).toBeTruthy();
 });
 
@@ -243,7 +252,8 @@ test('when every post is added a short message replaces the list', async () => {
   }
   await waitFor(() => expect(screen.getByTestId('wa-all-added')).toBeTruthy());
   expect(screen.queryByTestId('wa-post-1')).toBeNull();
-  expect(screen.getByTestId('wa-summary').props.children).toMatch(/0 posts|0 بوست/);
+  expect(summary()).toMatch(/^(0 ready|0 جاهزة)/);
+  expect(screen.getByTestId('wa-see-units')).toBeTruthy();
 });
 
 test('Discard hides a new post and a post matching an existing unit, and the counts shrink', async () => {
@@ -252,7 +262,7 @@ test('Discard hides a new post and a post matching an existing unit, and the cou
   await act(async () => { fireEvent.press(screen.getByTestId('wa-discard-1')); });
   expect(screen.queryByTestId('wa-post-3')).toBeNull();
   expect(screen.queryByTestId('wa-post-1')).toBeNull();
-  expect(split(screen.getByTestId('wa-summary').props.children)[0]).toBe(2);
+  expect(split(summary())).toEqual([0, 2]);
   expect(screen.getByTestId('wa-discarded-bar')).toBeTruthy();
   expect(usage).toHaveBeenCalledWith('wa_import_discard', true, undefined, { kind: 'new' });
   expect(usage).toHaveBeenCalledWith('wa_import_discard', true, undefined, { kind: 'update' });
@@ -280,7 +290,7 @@ test('errors never block Save all: they are skipped and counted, and Discard cle
   expect(screen.queryByTestId('wa-post-2')).toBeNull(); // taken
   expect(screen.queryByTestId('wa-post-4')).toBeNull(); // incomplete
   expect(screen.getByTestId('wa-post-3')).toBeTruthy();
-  expect(ready()).toMatch(/Will save 1 \(1 new, 0 updated\) · skipping 3 \(errors 0, unchanged 0, discarded 3\)|هيتحفظ 1/);
+  expect(await ready()).toMatch(/Will save 1 \(1 new, 0 updated\) · skipping 3 \(errors 0, unchanged 0, discarded 3\)|هيتحفظ 1/);
 });
 
 test('default ticks: only the valid new unit is ticked; errors cannot be ticked; an unchanged unit is unticked and says so', async () => {
@@ -291,7 +301,7 @@ test('default ticks: only the valid new unit is ticked; errors cannot be ticked;
   expect(ticked('4')).toBe(false);
   await act(async () => { fireEvent.press(screen.getByTestId('wa-pick-3')); });
   expect(ticked('3')).toBe(false);
-  expect(ready()).toMatch(/Will save 0 .*unticked 1|هيتحفظ 0/);
+  expect(saveLabel(0)).toBeTruthy();
   expect(screen.getByTestId('wa-add').props.accessibilityState?.disabled ?? screen.getByTestId('wa-add').props.disabled).toBeTruthy();
   await act(async () => { fireEvent.press(screen.getByTestId('wa-select-valid')); });
   expect(ticked('3')).toBe(true);
@@ -331,8 +341,9 @@ test('a post that changes the price is ticked, saved as an edit of that unit wit
   await open();
   expect(ticked('1')).toBe(true);
   expect(screen.getByTestId('wa-changes-1').props.children).toMatch(/9,500,000/);
-  expect(ready()).toMatch(/Will save 2 \(1 new, 1 updated\)|هيتحفظ 2/);
+  expect(await ready()).toMatch(/Will save 2 \(1 new, 1 updated\)|هيتحفظ 2/);
   await act(async () => { fireEvent.press(screen.getByTestId('wa-add')); });
+  expect(screen.getByTestId('wa-ask-body').props.children).toMatch(/overwritten|هتتغطى/);
   await act(async () => { fireEvent.press(screen.getByTestId('wa-ask-go')); });
   await waitFor(() => expect(screen.getByTestId('wa-result')).toBeTruthy());
   expect(m.saveUnitEdit).toHaveBeenCalledTimes(1);
@@ -360,6 +371,55 @@ test('Save asks first (counts, overwrite) and saves nothing until confirmed; lab
   expect(screen.getAllByText(/Review and update|راجع وحدّث/).length).toBeGreaterThan(0);
   expect(screen.queryByText(/Open the unit|افتح الوحدة/)).toBeNull();
   await act(async () => { fireEvent.press(screen.getByTestId('wa-add')); });
-  expect(screen.getByText(/overwritten|هتتغطى/)).toBeTruthy();
+  expect(screen.getByTestId('wa-ask-body').props.children).toMatch(/Will save 1 \(1 new, 0 updated\)|هيتحفظ 1/);
   expect(m.createUnit).not.toHaveBeenCalled();
+});
+
+test('the Tools group is closed by default and opens on tap', async () => {
+  await act(async () => { render(<WhatsAppImportScreen />); });
+  await waitFor(() => expect(screen.getByTestId('wa-range-read')).toBeTruthy());
+  await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
+  await waitFor(() => expect(screen.getByTestId('wa-summary')).toBeTruthy());
+  expect(screen.getByTestId('wa-tools-toggle').props.accessibilityState.expanded).toBe(false);
+  expect(screen.queryByTestId('wa-tools')).toBeNull();
+  expect(screen.queryByTestId('wa-discard-errors')).toBeNull();
+  expect(screen.queryByTestId('wa-select-valid')).toBeNull();
+  await openTools();
+  expect(screen.getByTestId('wa-discard-errors')).toBeTruthy();
+  expect(screen.getByTestId('wa-select-valid')).toBeTruthy();
+  expect(screen.getByTestId('wa-hide-unchanged')).toBeTruthy();
+});
+
+test('the Save button says how many units it saves', async () => {
+  await open();
+  expect(saveLabel(1)).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByTestId('wa-pick-3')); });
+  expect(saveLabel(0)).toBeTruthy();
+});
+
+test('a failed code check says so and Try again runs it again', async () => {
+  m.codeCheck.mockRejectedValueOnce(new Error('network'));
+  await open();
+  expect(screen.getByTestId('wa-codes-failed')).toBeTruthy();
+  expect(screen.queryByTestId('wa-badge-new')).toBeNull();
+  await act(async () => { fireEvent.press(screen.getByTestId('wa-codes-retry')); });
+  await waitFor(() => expect(screen.queryByTestId('wa-codes-failed')).toBeNull());
+  expect(m.codeCheck).toHaveBeenCalledTimes(2);
+  expect(screen.getByTestId('wa-badge-new')).toBeTruthy();
+  expect(screen.getByTestId('wa-badge-taken')).toBeTruthy();
+});
+
+test('a card draws at most 4 photos and a +N chip; the chip shows the rest', async () => {
+  await open();
+  expect(screen.getByTestId('wa-photo-1-3')).toBeTruthy();
+  expect(screen.queryByTestId('wa-photo-1-4')).toBeNull();
+  expect(screen.getByText('+16')).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByTestId('wa-more-1')); });
+  expect(screen.getByTestId('wa-photo-1-19')).toBeTruthy();
+});
+
+test('a post missing details has a direct Complete it link that opens the edit', async () => {
+  await open();
+  await act(async () => { fireEvent.press(screen.getByTestId('wa-fix-4')); });
+  expect(mockNavigate).toHaveBeenCalledWith('AddUnit', expect.objectContaining({ importId: '4' }));
 });
