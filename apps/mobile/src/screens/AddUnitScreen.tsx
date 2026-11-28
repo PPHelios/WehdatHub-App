@@ -313,6 +313,9 @@ export function AddUnitScreen() {
     else scroll.current?.scrollToEnd({ animated: true });
   };
 
+  const showMissing = ready && allBlockers.length > 0;
+  const showWarnings = !reviewing && Boolean(review?.warnings.length) && !allBlockers.length;
+
   const save = async (force = false) => {
     if (saveDisabled) return;
     if (saveBlocked) return goToFirst();
@@ -459,12 +462,6 @@ export function AddUnitScreen() {
           />
         ) : null}
 
-        {ready && allBlockers.length > 0 ? (
-          <View testID="blockers" style={[styles.box, { borderColor: colors.danger, backgroundColor: colors.card }]}>
-            <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{t(lang, 'stillNeeded')}</Text>
-            {allBlockers.map((b) => <Text key={b.field} style={{ color: colors.text }}>• {b.label}</Text>)}
-          </View>
-        ) : null}
         {(duplicate ?? (editCode ? null : review?.duplicate ?? null)) !== null ? (
           <View testID="duplicate" style={[styles.box, { borderColor: colors.accent, backgroundColor: colors.card }]}>
             <Text style={[{ color: colors.text }, sx.fontWeight700]}>{t(lang, 'duplicateAsk')} {duplicate ?? review?.duplicate}</Text>
@@ -546,10 +543,29 @@ export function AddUnitScreen() {
             </View>
           ) : null}
           {review && !reviewing && !allBlockers.length && !review.warnings.length ? <Text testID="no-warnings" style={{ color: colors.muted }}>✓ {t(lang, 'noWarnings')}</Text> : null}
-          {!reviewing && review?.warnings.length && !allBlockers.length ? (
-            <View testID="warnings" style={[styles.box, { borderColor: colors.accent, backgroundColor: colors.card }]}>
-              {review.warnings.map((w) => <Text key={w.field + w.text} style={{ color: colors.text }}>• {w.text}</Text>)}
-              <SwitchRow label={t(lang, 'warnOk')} value={ack} onChange={setAck} testID="ack" />
+          {/* One "before save" box above the Save bar: what is missing (tap a row to go to it), else the warnings to confirm. */}
+          {showMissing || showWarnings ? (
+            <View testID="before-save" style={[styles.box, { borderColor: colors.border, backgroundColor: colors.card }]}>
+              <Text style={[styles.title, { color: colors.text }]}>{t(lang, 'beforeSave')}</Text>
+              {showMissing ? (
+                <View testID="blockers" style={[styles.section, { borderColor: colors.danger }]}>
+                  <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{t(lang, 'stillNeeded')}</Text>
+                  {allBlockers.map((b) => (
+                    <Pressable key={b.field} testID={`missing-${b.field}`} accessibilityRole="button" style={styles.missingRow} onPress={() => { setFailedCheck(true); toBlocked([b]); }}>
+                      <Text style={[styles.flex, { color: colors.text }]}>• {b.label}</Text>
+                      <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{lang === 'ar' ? '‹' : '›'}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {/* Warnings wait until nothing is missing: a broker must not tick "checked" with gaps left. */}
+              {showWarnings && review ? (
+                <View testID="warnings" style={[styles.section, { borderColor: colors.accent }]}>
+                  <Text style={[{ color: colors.accentInk }, sx.fontWeight700]}>{t(lang, 'pleaseCheck')}</Text>
+                  {review.warnings.map((w) => <Text key={w.field + w.text} style={{ color: colors.text }}>• {w.text}</Text>)}
+                  <SwitchRow label={t(lang, 'warnOk')} value={ack} onChange={setAck} testID="ack" />
+                </View>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -585,5 +601,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   locked: { opacity: 0.6 },
   box: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
+  title: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
+  section: { borderStartWidth: 4, paddingStart: spacing.sm, gap: spacing.xs },
+  missingRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   bar: { padding: spacing.md, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
 });

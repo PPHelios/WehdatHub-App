@@ -43,5 +43,7 @@ test('opened from the import, missing required fields are marked red before Save
   await waitFor(() => expect(StyleSheet.flatten(screen.getByTestId('f-owner_phone').props.style).borderColor).toBe(COLORS.light.bad), { timeout: 4000 });
   expect(StyleSheet.flatten(screen.getByTestId('f-area_value').props.style).borderColor).not.toBe(COLORS.light.bad);
   expect(screen.getByTestId('save-summary')).toBeTruthy();
+  expect(screen.getByTestId('blockers')).toBeTruthy();
+  expect(screen.getByTestId('missing-owner_phone')).toBeTruthy();
   usePrefs.setState({ appearance: 'system' });
 });

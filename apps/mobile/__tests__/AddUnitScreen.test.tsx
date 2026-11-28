@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiClientError, COLORS } from '@wehdathub/shared';
@@ -62,6 +62,36 @@ test('review blockers list what is missing; Save then says so next to the button
   await fireEvent.changeText(screen.getByTestId('f-area_value'), '150');
   await waitFor(() => expect(screen.queryByTestId('blockers')).toBeNull());
   expect(screen.queryByTestId('save-summary')).toBeNull();
+});
+
+test('one "before save" box sits below the form; tapping a missing row marks it and scrolls to it, and warnings wait', async () => {
+  usePrefs.setState({ appearance: 'light' });
+  const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+  m.reviewUnit.mockResolvedValue({ ok: false, blockers: [{ field: 'area_value', label: 'Area' }], warnings: [{ field: 'price_value', text: 'Check the price' }], duplicate: null });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+  await wrap();
+  await waitFor(() => expect(screen.getByTestId('blockers')).toBeTruthy());
+  expect(screen.getByText(/Before you save|قبل الحفظ/)).toBeTruthy();
+  expect(screen.queryByTestId('warnings')).toBeNull();
+  expect(screen.queryByTestId('ack')).toBeNull();
+  // The box comes after the last form field, not above step 1.
+  const ids: string[] = [];
+  const walk = (n: unknown) => { const x = n as { props?: { testID?: string }; children?: unknown[] } | string | null; if (!x || typeof x === 'string') return; if (x.props?.testID) ids.push(x.props.testID); x.children?.forEach(walk); };
+  walk(screen.toJSON());
+  expect(ids.indexOf('before-save')).toBeGreaterThan(ids.indexOf('f-area_value'));
+  expect(ids.indexOf('before-save')).toBeGreaterThan(ids.indexOf('describe'));
+  const row = screen.getByTestId('missing-area_value');
+  expect(row.props.accessibilityRole ?? row.props.role).toBe('button');
+  scrollTo.mockClear();
+  await fireEvent.press(row);
+  expect(scrollTo).toHaveBeenCalled();
+  expect(StyleSheet.flatten(screen.getByTestId('f-area_value').props.style).borderColor).toBe(COLORS.light.bad);
+  m.reviewUnit.mockResolvedValue({ ok: true, blockers: [], warnings: [{ field: 'price_value', text: 'Check the price' }], duplicate: null });
+  await fireEvent.changeText(screen.getByTestId('f-area_value'), '150');
+  await waitFor(() => expect(screen.getByTestId('warnings')).toBeTruthy());
+  expect(screen.queryByTestId('blockers')).toBeNull();
+  expect(screen.getByTestId('ack')).toBeTruthy();
+  scrollTo.mockRestore();
 });
 
 test('a rule blocker (villa built-up area) marks the input that fixes it', async () => {
