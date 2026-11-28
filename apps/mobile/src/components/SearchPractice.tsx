@@ -7,8 +7,9 @@ import { Button } from './Button';
 import { AppText as Text } from './AppText';
 import { VoiceBar } from './VoiceBar';
 import { radius, spacing, typeScale, useTheme } from '../theme';
+import { AR_LOCALE } from '@wehdathub/shared';
 
-const LOCALE_AR = 'ar-EG';
+const LOCALE_AR = AR_LOCALE;
 const LOCALE_EN = 'en-GB';
 const appear =FadeInDown.duration(220).reduceMotion(ReduceMotion.System);
 const reveal = StretchInY.duration(260).reduceMotion(ReduceMotion.System);
@@ -62,7 +63,7 @@ export function SearchPractice({ onClose }: { onClose: () => void }) {
         : team ? copy('Tap a broker to see their overdue leads.', 'اختار وسيط عشان تشوف عملاءه اللي متابعتهم اتأخرت.')
           : owner ? copy('Tap a bar to see the deals behind it.', 'اضغط على عمود عشان تشوف الصفقات اللي اتحسبت فيه.')
             : manager ? copy('Assign the demo lead to Sara and watch the queue update.', 'اسند العميل التجريبي لسارة وشوف القائمة وهي بتتحدّث.')
-            : copy('Two leads share this name. Select the lead whose phone ends in 4321.', 'فيه عميلين بنفس الاسم. اختار اللي رقمه آخره ٤٣٢١.');
+            : copy('Two leads share this name. Select the lead whose phone ends in 4321.', 'فيه عميلين بنفس الاسم. اختار اللي رقمه آخره 4321.');
   const row = (key: string, title: string, onPress?: () => void) => (
     <Animated.View key={key} layout={reorder} entering={appear} exiting={disappear} style={[styles.row, { borderColor: colors.border }]}>
       {onPress ? <Pressable testID={key} accessibilityRole="button" onPress={onPress} style={styles.tap}><Text style={{ color: colors.primaryInk }}>{title}</Text></Pressable>
@@ -88,8 +89,8 @@ export function SearchPractice({ onClose }: { onClose: () => void }) {
             {(step === 1 ? units.slice(0, 3) : units.slice(1)).map((unit) => row(unit, unit))}
             {step === 1 ? <Button testID="practice-confirm" label={copy('Confirm DEMO-03', 'أكّد DEMO-03')} onPress={() => done()} /> : null}
           </> : team ? (step === 1 ? <>
-            {row('practice-broker-sara', copy('Sara Hassan · 2 overdue', 'سارة حسن · ٢ متأخرين'), () => done('Sara'))}
-            {row('practice-broker-omar', copy('Omar Ali · 1 overdue', 'عمر علي · ١ متأخر'), () => done('Omar'))}
+            {row('practice-broker-sara', copy('Sara Hassan · 2 overdue', 'سارة حسن · 2 متأخرين'), () => done('Sara'))}
+            {row('practice-broker-omar', copy('Omar Ali · 1 overdue', 'عمر علي · 1 متأخر'), () => done('Omar'))}
           </> : <>
             {row('practice-lead-1', picked === 'Sara' ? 'L-0101' : 'L-0103')}
             {picked === 'Sara' ? row('practice-lead-2', 'L-0102') : null}
@@ -110,11 +111,11 @@ export function SearchPractice({ onClose }: { onClose: () => void }) {
             </View>
             {picked !== undefined ? Array.from({ length: [3, 2, 4][Number(picked)] }, (_, i) => row(`practice-deal-${i}`, `D-0${Number(picked) + 1}0${i + 1}`)) : null}
           </> : step === 1 ? <>
-            {row('practice-sara-4321', copy('Sara Hassan · ends in 4321', 'سارة حسن · آخره ٤٣٢١'), () => done())}
-            {row('practice-sara-8765', copy('Sara Hassan · ends in 8765', 'سارة حسن · آخره ٨٧٦٥'), () => setHint(true))}
-            {hint ? <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>{copy('Look for the phone ending in 4321.', 'دور على الرقم اللي آخره ٤٣٢١.')}</Text> : null}
+            {row('practice-sara-4321', copy('Sara Hassan · ends in 4321', 'سارة حسن · آخره 4321'), () => done())}
+            {row('practice-sara-8765', copy('Sara Hassan · ends in 8765', 'سارة حسن · آخره 8765'), () => setHint(true))}
+            {hint ? <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>{copy('Look for the phone ending in 4321.', 'دور على الرقم اللي آخره 4321.')}</Text> : null}
           </> : <>
-            {row('practice-requirements', copy('Apartment · 2 bedrooms · up to EGP 8m', 'شقة · غرفتين · لحد ٨ مليون جنيه'))}
+            {row('practice-requirements', copy('Apartment · 2 bedrooms · up to EGP 8m', 'شقة · غرفتين · لحد 8 مليون جنيه'))}
             {row('practice-match', 'DEMO-01')}
           </>}
           {step === 2 ? <Button label={copy('Back to Search', 'ارجع للبحث')} onPress={onClose} testID="practice-done" /> : null}

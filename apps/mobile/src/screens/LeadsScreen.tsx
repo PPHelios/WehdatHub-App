@@ -2,7 +2,7 @@ import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ApiLead, Lang, LeadQueue, LeadTab, LeadsPage } from '@wehdathub/shared';
@@ -32,6 +32,9 @@ import { useDebounced } from '../useDebounced';
 import { toast } from '../components/Toast';
 
 const TABS: [LeadTab, StringKey][] = [['all', 'tabAll'], ['due_today', 'tabDue'], ['overdue', 'tabOverdue'], ['new', 'st_new'], ['interested', 'st_interested'], ['viewing', 'st_viewing'], ['negotiation', 'st_negotiation'], ['no_next_step', 'tabNoStep']];
+
+/** A lead changed here: the lists, Home and the inbox show it. */
+const invalidateLeadWork = (queries: QueryClient) => Promise.all(['leads', 'today', 'inbox'].map((key) => queries.invalidateQueries({ queryKey: [key] })));
 
 export function LeadsScreen() {
   const wide = useWide();
@@ -83,7 +86,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   }, []);
   const markLead = useCallback((l: ApiLead) => {
     tick();
-    api.leadCalled(l.ref, l.version).then(() => { tick(); return queries.invalidateQueries({ queryKey: ['leads'] }); }).catch((e) => toast(errorText(e, lang), true));
+    api.leadCalled(l.ref, l.version).then(() => { tick(); return invalidateLeadWork(queries); }).catch((e) => toast(errorText(e, lang), true));
   }, [queries, lang]);
   const quick = useCallback((l: ApiLead) => {
     tick();
@@ -91,7 +94,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       title: l.name || l.ref,
       actions: [
         ...(l.phones[0] ? [{ label: t(lang, 'quickCall'), onPress: () => { Linking.openURL(`tel:${l.phones[0]}`).catch(() => undefined); } }] : []),
-        { label: t(lang, 'markCalled'), onPress: () => { api.leadCalled(l.ref, l.version).then(() => { tick(); return queries.invalidateQueries({ queryKey: ['leads'] }); }).catch((e) => toast(errorText(e, lang), true)); } },
+        { label: t(lang, 'markCalled'), onPress: () => { api.leadCalled(l.ref, l.version).then(() => { tick(); return invalidateLeadWork(queries); }).catch((e) => toast(errorText(e, lang), true)); } },
       ],
     });
   }, [queries, lang]);
@@ -175,7 +178,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         )}
       </View>
       <ChoiceSheet ask={quickAsk} onClose={() => setQuickAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lead-quick-sheet" />
-      {assigning ? <BulkAssign leads={Object.values(sel)} onCancel={() => setAssigning(false)} onDone={() => { setAssigning(false); setSelecting(false); setSel({}); tick(); queries.invalidateQueries({ queryKey: ['leads'] }); }} /> : null}
+      {assigning ? <BulkAssign leads={Object.values(sel)} onCancel={() => setAssigning(false)} onDone={() => { setAssigning(false); setSelecting(false); setSel({}); tick(); invalidateLeadWork(queries); }} /> : null}
     </View>
   );
 }

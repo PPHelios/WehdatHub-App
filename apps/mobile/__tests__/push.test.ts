@@ -1,5 +1,6 @@
-import { onMessage } from '@react-native-firebase/messaging';
-import { screenFor, startFirebase, startPush } from '../src/push';
+import { act, renderHook } from '@testing-library/react-native';
+import { onMessage, requestPermission } from '@react-native-firebase/messaging';
+import { screenFor, startFirebase, startPush, usePushStatus } from '../src/push';
 
 jest.mock('../src/api', () => ({ api: { registerDevice: jest.fn().mockResolvedValue(undefined), removeDevice: jest.fn() } }));
 
@@ -15,6 +16,13 @@ test('Firebase stays off when the server has no identifiers', async () => {
   expect(await startFirebase(undefined)).toBe(false);
   const one = { apiKey: 'k', appId: 'a', projectId: 'p', messagingSenderId: 's' };
   expect(await startFirebase({ android: one, ios: one })).toBe(true);
+});
+
+test('a refused permission is recorded, so the Notifications screen can say alerts are off', async () => {
+  jest.mocked(requestPermission).mockResolvedValueOnce(0);
+  const { result } = await renderHook(() => usePushStatus());
+  await act(async () => { await startPush(jest.fn(), jest.fn()); });
+  expect(result.current).toBe('denied');
 });
 
 test('a foreground alert delivers its message and target without opening the screen', async () => {

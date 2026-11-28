@@ -46,9 +46,10 @@ const MENU_TABS: Partial<Record<string, TabKey>> = {
 /** Preserve server-visible destinations and balance both sides of the Search shortcut. */
 export function tabPlan(nav: Nav | undefined | null, rights: Rights): { tabs: TabSpec[]; initial: TabKey } {
   const n = usableNav(nav);
-  if (!n) {
+  // Data entry's bar comes from the role: Search is a side tab and the centre button (AddUnit) adds units.
+  if (!n || rights.dataEntry) {
     const p = navPlan(rights);
-    return { tabs: p.tabs.map((key) => ({ key, icon: TAB_ICON[key], fab: key === 'Search' })), initial: p.initial };
+    return { tabs: p.tabs.map((key) => ({ key, icon: TAB_ICON[key], fab: key === 'AddUnit' || (key === 'Search' && !rights.dataEntry) })), initial: p.initial };
   }
   const tabs: TabSpec[] = [];
   const publishedSearch = n.tabs.find((tab) => tab.app === 'Search');

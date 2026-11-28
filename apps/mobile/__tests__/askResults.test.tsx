@@ -5,6 +5,7 @@ import { AskResults } from '../src/components/AskResults';
 import { SearchCreditRings, creditRatioColor } from '../src/components/SearchCreditRings';
 import { api } from '../src/api';
 
+jest.mock('../src/rights', () => ({ useRights: () => ({ manager: false, agencyOwner: false }) }));
 jest.mock('../src/api', () => ({ api: { askResults: jest.fn(), askAction: jest.fn().mockResolvedValue(undefined), askReport: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 const jazeel = { id: 'p1', name: 'Jazeel', name_en: 'Jazeel', developer: 'Arabisk', place: 'Obour', governorate: 'Qalyubia', status: 'selling', delivery: 'Q4 2028', price_from: 3000000, facts: [{ label: 'From', value: '3M EGP' }], offers: [{ type: 'apartment', area: 153, floor: null, bedrooms: 3, price: 3000000, down: 300000, monthly: 28000, years: 9, discount_pct: 15 }], offers_total: 7, free_text: null, client_text: 'text' };

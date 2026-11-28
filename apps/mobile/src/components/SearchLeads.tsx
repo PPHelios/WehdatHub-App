@@ -9,6 +9,7 @@ import { normalizeSearchWords } from '../searchCapabilities';
 import { useDebounced } from '../useDebounced';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import { AR_LOCALE } from '@wehdathub/shared';
 import type { LeadMatchAdjustments, LeadMatchField, LeadQueue, LeadStage, LeadTab } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -64,7 +65,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
   });
   const rights = useRights();
   const reduceMotion = useReducedMotion();
-  const number = new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-EG');
+  const number = new Intl.NumberFormat(lang === 'ar' ? AR_LOCALE : 'en-EG');
   const [assigned, setAssigned] = useState<'last' | undefined>(assignedInitially ? 'last' : undefined);
   const [queue, setQueue] = useState<LeadQueue | undefined>(initialQueue);
   const activeQueue = queue;
@@ -112,6 +113,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
         { value: 'unassigned', label: t(lang, 'sl_qUnassigned') },
         { value: 'uncontacted', label: t(lang, 'sl_qUncontacted') },
         ...(initialQueue === 'waiting-over-1h' ? [{ value: 'waiting-over-1h' as const, label: t(lang, 'sl_qWaiting') }] : []),
+        ...(initialQueue === 'new-under-1h' ? [{ value: 'new-under-1h' as const, label: t(lang, 'sl_qNewUnder1h') }] : []),
         ...(initialQueue === 'delayed-first-contact' ? [{ value: 'delayed-first-contact' as const, label: t(lang, 'pq_uncontactedOld') }] : []),
         { value: 'late-response', label: t(lang, 'sl_qLate') },
         { value: 'overdue', label: t(lang, 'tabOverdue') },

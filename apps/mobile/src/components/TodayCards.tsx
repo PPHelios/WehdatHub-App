@@ -80,7 +80,7 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
   return (
     <>
       {info.length ? <View testID="today-card-info" style={styles.info}>{info}</View> : null}
-      {cards.oldUnits ? (
+      {cards.oldUnits?.total ? (
         <View testID="today-card-old" style={styles.info}>
           <HomeRow testID="old-toggle" title={t(lang, 'tcOldUnits')} value={String(cards.oldUnits.total)} icon="units"
             expanded={open} onPress={() => setOpen((v) => !v)} />

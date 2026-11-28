@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { I18nManager, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { I18nManager, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeInDown, ReduceMotion, ZoomIn, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -15,7 +15,7 @@ import { currentLang, useAuth } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { Icon } from '../components/Icon';
+import { Chevron, Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
 import { Pill } from '../components/Pill';
 import { t } from '../i18n';
@@ -139,11 +139,20 @@ export function WelcomeScreen() {
   const dir = I18nManager.isRTL ? 1 : -1;
   const x = useSharedValue(0);
   const base = useSharedValue(0);
-  useEffect(() => {
-    base.value = dir * index * width;
+  // The current slide on the UI thread. The swipe reads it, so a swipe that ends on the same slide still snaps back.
+  const at = useSharedValue(0);
+  const slideTo = useCallback((n: number) => {
+    at.value = n;
+    base.value = dir * n * width;
     x.value = withTiming(base.value, { duration: reduced ? 0 : DURATION.slow });
-  }, [index, width, dir, reduced, base, x]);
-  const go = useCallback((by: number) => setIndex((i) => Math.max(0, Math.min(SLIDES.length - 1, i + by))), []);
+    setIndex(n);
+  }, [at, base, x, dir, width, reduced]);
+  // A new width (rotation) re-anchors the strip without animating.
+  useEffect(() => {
+    base.value = dir * at.value * width;
+    x.value = base.value;
+  }, [width, dir, at, base, x]);
+  const go = useCallback((by: number) => slideTo(Math.max(0, Math.min(SLIDES.length - 1, at.value + by))), [slideTo, at]);
   const pan = Gesture.Pan()
     .activeOffsetX([-16, 16])
     .failOffsetY([-16, 16])
@@ -151,7 +160,11 @@ export function WelcomeScreen() {
     .onEnd((e) => {
       // A drag toward the start edge goes forward: leftwards in English, rightwards in Arabic.
       const forward = dir * e.translationX > 0 ? -1 : 1;
-      if (Math.abs(e.translationX) > width / 4 || Math.abs(e.velocityX) > 600) scheduleOnRN(go, forward);
+      const cur = at.value;
+      const next = Math.max(0, Math.min(SLIDES.length - 1, cur + forward));
+      const accepted = Math.abs(e.translationX) > width / 4 || Math.abs(e.velocityX) > 600;
+      // Every swipe ends on a slide: a real move goes through slideTo, anything else (an edge, a short drag) springs back.
+      if (accepted && next !== cur) scheduleOnRN(slideTo, next);
       else x.value = withTiming(base.value, { duration: DURATION.fast });
     });
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -192,8 +205,21 @@ export function WelcomeScreen() {
           </Animated.View>
         </View>
       </GestureDetector>
-      <View style={styles.dots}>
-        {SLIDES.map((s, i) => <View key={s.title} testID={`welcome-dot-${i}`} style={[styles.dot, i === index && styles.dotOn, { backgroundColor: i === index ? colors.primary : colors.border }]} />)}
+      {/* Row order flips with the layout, so "previous" is always on the start side. Arrows point the way the page moves. */}
+      <View style={styles.nav}>
+        {index > 0 ? (
+          <Pressable testID="welcome-arrow-prev"accessibilityRole="button" accessibilityLabel={t(lang, 'prevPage')} onPress={() => go(-1)} style={styles.arrow} hitSlop={8}>
+            <Chevron color={colors.primaryInk} rtl={lang !== 'ar'} />
+          </Pressable>
+        ) : <View style={styles.arrow} />}
+        <View style={styles.dots}>
+          {SLIDES.map((s, i) => <View key={s.title} testID={`welcome-dot-${i}`} style={[styles.dot, i === index && styles.dotOn, { backgroundColor: i === index ? colors.primary : colors.border }]} />)}
+        </View>
+        {!last ? (
+          <Pressable testID="welcome-arrow-next"accessibilityRole="button" accessibilityLabel={t(lang, 'nextPage')} onPress={() => go(1)} style={styles.arrow} hitSlop={8}>
+            <Chevron color={colors.primaryInk} rtl={lang === 'ar'} />
+          </Pressable>
+        ) : <View style={styles.arrow} />}
       </View>
       <View style={styles.cta}>
         <Button testID="welcome-next" label={t(lang, last ? 'welcomeStart' : 'welcomeNext')} onPress={() => (last ? finish(false) : go(1))} />
@@ -219,7 +245,9 @@ const styles = StyleSheet.create({
   photo: { width: 52, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  dots: { flexDirection: 'row', alignSelf: 'center', gap: spacing.xs, paddingVertical: spacing.lg },
+  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.lg },
+  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },
   dotOn: { width: 22 },
   cta: { paddingHorizontal: spacing.xl },

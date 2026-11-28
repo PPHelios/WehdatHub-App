@@ -39,7 +39,7 @@ jest.mock('@react-native-firebase/crashlytics', () => ({ getCrashlytics: jest.fn
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: jest.fn(() => () => undefined) } }));
 jest.mock('@react-native-firebase/messaging', () => ({ getMessaging: jest.fn(() => ({})), getToken: jest.fn().mockResolvedValue('t'.repeat(30)), requestPermission: jest.fn().mockResolvedValue(1), onMessage: jest.fn(() => () => undefined), onNotificationOpenedApp: jest.fn(() => () => undefined), onTokenRefresh: jest.fn(() => () => undefined), getInitialNotification: jest.fn().mockResolvedValue(null) }));
 
-jest.mock('react-native-contacts', () => ({ __esModule: true, default: { requestPermission: jest.fn().mockResolvedValue('authorized'), getAllWithoutPhotos: jest.fn().mockResolvedValue([]) } }));
+jest.mock('@wehdathub/contact-picker', () => ({ pickContact: jest.fn().mockResolvedValue(null) }));
 jest.mock('@bam.tech/react-native-image-resizer', () => ({ __esModule: true, default: { createResizedImage: jest.fn(async (uri) => ({ uri: `${uri}.min.jpg`, name: 'x.jpg', size: 1000 })) } }));
 jest.mock('react-native-haptic-feedback', () => ({ __esModule: true, trigger: jest.fn(), default: { trigger: jest.fn() } }));
 jest.mock('@callstack/liquid-glass', () => {

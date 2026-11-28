@@ -5,7 +5,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { Lang } from '@wehdathub/shared';
+import { formatEgp, type Lang } from '@wehdathub/shared';
 import type { RootStackParams } from '../navigation';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -105,7 +105,9 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           const val = Number(metricVal(row) ?? 0);
           return (
             <StatRow key={row.id} animate label={row.name}
-              value={metric === 'responseMin' ? formatMinutes(val, lang) : num(val) + (metric === 'commission' ? ' ' + t(lang, 'egp') : '')}
+              value={metric === 'responseMin' ? formatMinutes(val, lang)
+                : metric === 'deals' ? `${num(val)} · ${formatEgp(row.value ?? 0)} ${t(lang, 'egp')}`
+                : num(val) + (metric === 'commission' ? ' ' + t(lang, 'egp') : '')}
               pct={metric === 'responseMin' ? undefined : val / maximum * 100} />
           );
         })}

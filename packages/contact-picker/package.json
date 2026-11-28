@@ -1,0 +1,8 @@
+{
+  "name": "@wehdathub/contact-picker",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Opens the phone's own contact picker and returns one chosen name and number. No contacts permission.",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

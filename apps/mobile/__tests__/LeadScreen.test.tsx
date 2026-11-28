@@ -8,7 +8,7 @@ import { api } from '../src/api';
 import { useAuth } from '../src/auth';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn(), assignLead: jest.fn(), team: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: { ref: 'L-0001' } }), useNavigation: () => ({ goBack: jest.fn() }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const lead = { ref: 'L-0001', name: 'Sara', phones: ['201012345678'], kind: 'buyer', stage: 'new', lostReason: null, source: 'Web', notes: null, nextFollowUpAt: null, followUpKind: null, followUpNote: null, lastContactAt: null, assignee: null, version: 3 };
@@ -72,6 +72,26 @@ test('scheduling actions open their pickers without standalone messaging control
 
   await fireEvent.press(screen.getByTestId('sec-viewing'));
   expect(screen.getByTestId('viewing-save')).toBeTruthy();
+});
+
+test('a team lead sends the lead back to the managers from the assign picker', async () => {
+  m.assignLead.mockResolvedValue({ lead: { ...lead, version: 4 } });
+  m.team.mockResolvedValue({ items: [{ id: 'b1', name: 'Omar', role: 'broker', me: false, away: false, open: 1 }] });
+  const prevStatus = useAuth.getState().status;
+  useAuth.setState({ status: 'signedIn' });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['me'], {
+    rights: { addUnits: true, editUnits: true, leads: true, search: true, team: true, owners: false, manager: false, agencyOwner: false, dataEntry: false, teamLead: true },
+    workspace: { tier: 'agency', mode: 'team', members: 3, solo: false, teamStyle: 'structured', analytics: false },
+  });
+  try {
+    await render(<QueryClientProvider client={client}><LeadScreen /></QueryClientProvider>);
+    await fireEvent.press(await screen.findByTestId('sec-assign'));
+    await fireEvent.press(screen.getByText('ابعته للمدير / Send to manager'));
+    await waitFor(() => expect(m.assignLead).toHaveBeenCalledWith('L-0001', 3, null));
+  } finally {
+    useAuth.setState({ status: prevStatus });
+  }
 });
 
 test('Solo owner without team right keeps LeadActions (merge and erase)', async () => {

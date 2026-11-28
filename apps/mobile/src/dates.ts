@@ -1,3 +1,4 @@
+import { AR_LOCALE } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 
 const formats: Partial<Record<Lang, Intl.DateTimeFormat>> = {};
@@ -6,6 +7,6 @@ const formats: Partial<Record<Lang, Intl.DateTimeFormat>> = {};
 export function rowDate(lang: Lang, value: string | Date): string {
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return 'Invalid Date';
-  const f = (formats[lang] ??= new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }));
+  const f = (formats[lang] ??= new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }));
   return f.format(d);
 }

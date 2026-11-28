@@ -193,3 +193,26 @@ test('dashboard KPIs drill into preserved broker/team queues, agency-wide unassi
   await fireEvent.press(await screen.findByTestId('kpi-waiting-over-1h'));
   expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { queue: 'waiting-over-1h', team: 't1' });
 });
+
+test('the ranking shows each broker\'s deal count and EGP value', async () => {
+  m.dashboard.mockResolvedValueOnce({
+    days: 30,
+    weekly: [],
+    sources: [],
+    pipeline: {},
+    unassigned: 0,
+    uncontacted: 0,
+    overdue: 0,
+    units: { active: 0, stale: 0 },
+    deals: { n: 3, commission: 300, value: 9000000 },
+    leads: 0,
+    board: [
+      { id: 'b1', name: 'Sara', leads: 0, contacted: 0, forward: 0, deals: 2, value: 8000000, commission: 200 },
+      { id: 'b2', name: 'Nour', leads: 0, contacted: 0, forward: 0, deals: 1, value: 1000000, commission: 100 },
+    ],
+  });
+  await wrap(<DashboardScreen ranking />);
+  await waitFor(() => expect(screen.getByText('Sara')).toBeTruthy());
+  expect(screen.getByText(/^2 · 8,000,000 (EGP|جنيه)$/)).toBeTruthy();
+  expect(screen.getByText(/^1 · 1,000,000 (EGP|جنيه)$/)).toBeTruthy();
+});

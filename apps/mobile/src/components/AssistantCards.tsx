@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { ApiClientError, ltr, type Lang, type AssistantCard, type AssistantQueryResponse, type BrokerDiscipline, type LeadQueue } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError, ltr, type Lang, type AssistantCard, type AssistantQueryResponse, type BrokerDiscipline, type LeadQueue } from '@wehdathub/shared';
 import { looksLikePhone } from './PhoneText';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -96,7 +96,7 @@ function CardBody({
 }) {
   const { colors } = useTheme();
   const lang = langOf(ar);
-  const locale = lang === 'ar' ? 'ar-EG' : 'en-GB';
+  const locale = lang === 'ar' ? AR_LOCALE : 'en-GB';
   const num = (v: number) => v.toLocaleString(locale);
 
   if (card.kind === 'broker_scorecard') {

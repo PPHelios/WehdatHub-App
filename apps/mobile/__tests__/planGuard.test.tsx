@@ -228,19 +228,21 @@ describe('plan and usage screen', () => {
     expect(screen.queryByTestId('plan-prices')).toBeNull();
     expect(screen.queryByText(/free plan/i)).toBeNull();
   });
-  test('the unit meter warns from 85 percent; extra seats show only through the seat total', async () => {
+  test('a broker sees no unit meter or warning; extra seats show only through the seat total', async () => {
     asMember(false);
     m.usage.mockResolvedValue({ allowance: allowance({ units: { used: 860, limit: 1000 }, seats: { used: 2, limit: 3 }, extraSeats: 2 }) });
     await wrap(<UsageScreen />);
-    await waitFor(() => expect(screen.getByTestId('units-warning')).toHaveTextContent(/86%/));
-    expect(screen.getByTestId('meter-seats')).toHaveTextContent('2 / 3', { exact: false });
+    await waitFor(() => expect(screen.getByTestId('meter-seats')).toHaveTextContent('2 / 3', { exact: false }));
+    expect(screen.queryByTestId('meter-units')).toBeNull();
+    expect(screen.queryByTestId('units-warning')).toBeNull();
     expect(screen.queryByText(/extra/i)).toBeNull();
     expect(m.plan).not.toHaveBeenCalled(); // a broker never loads the plan, so never sees prices
     expect(screen.queryByTestId('plan-prices')).toBeNull();
   });
-  test('no warning below 85 percent and unlimited units read as unlimited', async () => {
-    asMember(false);
+  test('a manager sees unlimited units read as unlimited, with no warning', async () => {
+    asMember(true);
     m.usage.mockResolvedValue({ allowance: allowance({ units: { used: 5000, limit: 1000000 } }) });
+    m.plan.mockResolvedValue(planReply(allowance()));
     await wrap(<UsageScreen />);
     await waitFor(() => expect(screen.getByTestId('meter-units')).toHaveTextContent(/Unlimited/));
     expect(screen.queryByTestId('units-warning')).toBeNull();

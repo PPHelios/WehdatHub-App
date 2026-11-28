@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { getApps, initializeApp } from '@react-native-firebase/app';
 import { getCrashlytics, recordError, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
@@ -19,16 +20,34 @@ export function screenFor(url: unknown): Screen | null {
 
 let current: string | null = null;
 
+/** 'on': alerts reach this phone. 'denied': the person said no. 'unavailable': this build cannot send them. null: not known yet, nothing to say. */
+export type PushStatus = 'on' | 'denied' | 'unavailable';
+let pushState: PushStatus | null = null;
+const pushListeners = new Set<() => void>();
+function setPushStatus(next: PushStatus) {
+  pushState = next;
+  pushListeners.forEach((l) => l());
+}
+/** The phone's alert status, for the Notifications screen to show when alerts are off. */
+export function usePushStatus(): PushStatus | null {
+  return useSyncExternalStore((cb) => { pushListeners.add(cb); return () => pushListeners.delete(cb); }, () => pushState);
+}
+
 /** Starts Firebase from the identifiers the server sends. Returns false when they are missing, so everything stays off. */
 export async function startFirebase(cfg: AppConfig['firebase']): Promise<boolean> {
   try {
     const mine = cfg?.[Platform.OS === 'ios' ? 'ios' : 'android'];
-    if (!mine) return false;
+    if (!mine) return setUnavailable();
     if (!getApps().length) await initializeApp(mine);
     return true;
   } catch {
-    return false;
+    return setUnavailable();
   }
+}
+
+function setUnavailable(): false {
+  setPushStatus('unavailable');
+  return false;
 }
 
 let crashReportingStarted = false;
@@ -69,7 +88,10 @@ async function allowed(): Promise<boolean> {
 export async function startPush(open: (s: Screen) => void, received: (text: string, screen: Screen | null) => void | Promise<void>): Promise<() => void> {
   const stops: Array<() => void> = [];
   try {
-    if (!(await allowed())) return () => undefined;
+    if (!(await allowed())) {
+      setPushStatus('denied');
+      return () => undefined;
+    }
     const m = getMessaging();
     const platform = Platform.OS === 'ios' ? 'ios' : 'android';
     const save = async (t: string) => {
@@ -77,6 +99,7 @@ export async function startPush(open: (s: Screen) => void, received: (text: stri
       await api.registerDevice(t, platform).catch(() => undefined);
     };
     await save(await getToken(m));
+    setPushStatus('on');
     stops.push(onTokenRefresh(m, (t) => { save(t).catch(() => undefined); }));
     stops.push(onMessage(m, (msg) => {
       const text = [msg.notification?.title, msg.notification?.body].filter(Boolean).join(': ');
@@ -87,7 +110,8 @@ export async function startPush(open: (s: Screen) => void, received: (text: stri
     const s = screenFor(first?.data?.url);
     if (s) open(s);
   } catch {
-    // Alerts are optional: a failure here never blocks the app.
+    // Alerts are optional: a failure here never blocks the app, but the Notifications screen says they are off.
+    setPushStatus('unavailable');
   }
   return () => stops.forEach((f) => f());
 }

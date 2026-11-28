@@ -14,7 +14,7 @@ export const inboxUnreadOptions = { queryKey: ['inbox', 'unread'], queryFn: () =
 /** The bell in the top bar: opens the inbox, with the number of unread notifications on it. */
 export function NotificationBell({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
-  const q = useQuery(inboxUnreadOptions);
+  const q = useQuery({ ...inboxUnreadOptions, refetchOnWindowFocus: 'always' });
   const unread = q.data?.unread ?? 0;
   return (
     <Pressable testID="bell" accessibilityRole="button" accessibilityLabel={t(currentLang(), 'inbox')} hitSlop={8} onPress={onPress} style={styles.btn}>

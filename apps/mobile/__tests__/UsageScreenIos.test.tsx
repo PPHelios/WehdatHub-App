@@ -14,6 +14,7 @@ jest.mock('../src/api', () => ({
 
 jest.mock('../src/rights', () => ({
   useRights: () => ({ agencyOwner: true, manager: true }),
+  useRightsState: () => ({ rights: { agencyOwner: true, manager: true }, ready: true, nav: undefined, workspace: undefined, inviteRoles: undefined }),
 }));
 
 const mockedApi = api as jest.Mocked<typeof api>;

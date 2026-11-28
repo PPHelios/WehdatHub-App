@@ -12,11 +12,13 @@ import { errorText } from '../errors';
 import { t } from '../i18n';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
+import { useRights } from '../rights';
 
-/** Pick a team member and hand every selected lead to them, one by one (each carries its own version). */
+/** Pick a team member and hand every selected lead to them, one by one (each carries its own version). A team lead can also send them back to the managers (null). */
 export function BulkAssign({ leads, onDone, onCancel }: { leads: ApiLead[]; onDone: () => void; onCancel: () => void }) {
   const { colors } = useTheme();
   const lang = currentLang();
+  const rights = useRights();
   const team = useQuery(teamOptions());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -53,7 +55,10 @@ export function BulkAssign({ leads, onDone, onCancel }: { leads: ApiLead[]; onDo
               </Pressable>
             ))}
           </ScrollView>
-          {message ? <Text testID="assign-message" style={{ color: colors.danger }}>{message}</Text> : null}
+          {rights.teamLead ? <Pressable testID="assign-manager" accessibilityRole="button" disabled={busy} onPress={() => run(null)} style={[styles.row, { borderColor: colors.border }]}>
+            <Text style={[{ color: colors.text }, sx.fontWeight600]}>ابعته للمدير / Send to manager</Text>
+          </Pressable> : null}
+          {message ?<Text testID="assign-message" style={{ color: colors.danger }}>{message}</Text> : null}
           <Button variant="secondary" label={t(lang, 'cancel')} onPress={onCancel} disabled={busy} />
         </View>
       </View>

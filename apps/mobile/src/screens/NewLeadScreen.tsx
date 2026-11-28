@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { timed } from '../usage';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,9 +11,11 @@ import { ApiClientError, PlanLockedError, contactPhoneSchema } from '@wehdathub/
 import { phoneHelp } from '../readback';
 import type { ApiLead } from '@wehdathub/shared';
 import { api } from '../api';
-import { currentLang } from '../auth';
+import { currentLang, useAuth } from '../auth';
 import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
+import { teamOptions } from '../queries';
+import { useRightsState } from '../rights';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
@@ -23,6 +25,8 @@ import type { RootStackParams } from '../navigation';
 import { radius, spacing, useTheme } from '../theme';
 
 const KINDS: ApiLead['kind'][] = ['buyer', 'tenant', 'seller', 'landlord'];
+/** The "leave unassigned" choice in the assignee chips (a broker id is never this). */
+const NO_ASSIGNEE = '__none__';
 const KIND_LABEL: Record<ApiLead['kind'], [string, string]> = { buyer: ['مشتري', 'Buyer'], tenant: ['مستأجر', 'Tenant'], seller: ['بائع', 'Seller'], landlord: ['مؤجر', 'Landlord'] };
 
 export function NewLeadScreen() {
@@ -32,6 +36,12 @@ export function NewLeadScreen() {
   const qc = useQueryClient();
   const picked = useRoute<RouteProp<RootStackParams, 'NewLead'>>().params;
   const planState = usePlanState();
+  // Owner and manager (not a solo workspace) choose who gets the new lead before saving.
+  const me = useAuth((s) => s.broker);
+  const { rights, workspace } = useRightsState();
+  const pickAssignee = (rights.manager || rights.agencyOwner) && !(workspace?.solo || workspace?.mode === 'solo');
+  const team = useQuery(teamOptions(pickAssignee));
+  const [assignee, setAssignee] = useState('');
   useEffect(() => {
     if (planState.phase === 'readonly') {
       usePlanLock.getState().show(new PlanLockedError('plan_readonly'));
@@ -40,6 +50,13 @@ export function NewLeadScreen() {
   }, [planState.phase, nav]);
   const [name, setName] = useState(picked?.name ?? '');
   const [phone, setPhone] = useState(picked?.phone ?? '');
+  // Coming back from the contact picker re-uses this mounted screen with new params.
+  useEffect(() => {
+    if (picked?.phone) {
+      setName(picked.name ?? '');
+      setPhone(picked.phone);
+    }
+  }, [picked]);
   const [kind, setKind] = useState<ApiLead['kind']>('buyer');
   const [notes, setNotes] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -69,11 +86,13 @@ export function NewLeadScreen() {
   const save = async () => {
     setMessage(null);
     if (!contactPhoneSchema.safeParse(phone.trim()).success) return setMessage(t(lang, 'badNumber'));
+    if (pickAssignee && !assignee) return setMessage(t(lang, 'nl_pickAssignee'));
     try {
       track('lead_save_started');
-      const r = await api.createLead({ phone1: phone.trim(), name: name.trim() || undefined, kind, notes: notes.trim() || undefined });
+      const assignTo = assignee === NO_ASSIGNEE ? null : assignee;
+      const r = await api.createLead({ phone1: phone.trim(), name: name.trim() || undefined, kind, notes: notes.trim() || undefined, ...(pickAssignee ? { assignTo } : {}) });
       if (r.outcome === 'created') track('lead_created');
-      await qc.invalidateQueries({ queryKey: ['leads'] });
+      for (const key of ['leads', 'today', 'inbox']) await qc.invalidateQueries({ queryKey: [key] });
       nav.replace('Lead', { ref: r.lead.ref });
     } catch (e) {
       if (e instanceof ApiClientError && e.code === 'colleague') return setMessage(t(lang, 'leadColleague'));
@@ -95,6 +114,16 @@ export function NewLeadScreen() {
         <Field label={t(lang, 'leadPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="lead-phone" hint={phoneHelp(lang)} />
         <Chips<ApiLead['kind']> options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k][lang === 'ar' ? 0 : 1] }))} value={kind} onChange={setKind} />
         <Field label={t(lang, 'leadNotes')} value={notes} onChangeText={setNotes} multiline />
+        {pickAssignee ? <>
+          <Text style={{ color: colors.muted }}>{t(lang, 'nl_assignQ')}</Text>
+          <Chips<string> testID="lead-assignee" required invalid={Boolean(message) && !assignee} value={assignee}
+            onChange={setAssignee}
+            options={[
+              ...(me?.id ? [{ value: me.id, label: t(lang, 'nl_assignMe') }] : []),
+              ...(team.data?.items ?? []).filter((m) => !m.me && !m.away).map((m) => ({ value: m.id, label: m.name })),
+              { value: NO_ASSIGNEE, label: t(lang, 'nl_unassigned') },
+            ]} />
+        </> : null}
       </View>
       {message ? <Text testID="lead-form-message" style={{ color: colors.danger }}>{message}</Text> : null}
       <Button testID="lead-save" label={t(lang, 'save')} onPress={save} />

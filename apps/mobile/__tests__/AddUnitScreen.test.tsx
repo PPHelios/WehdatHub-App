@@ -104,9 +104,10 @@ test('a sale shows all form sections on one page without section shortcuts', asy
 test.each(['light', 'dark'] as const)('currency chips switch from muted to green without layout animation in %s mode', async (appearance) => {
   usePrefs.setState({ appearance });
   await wrap();
-  const usd = () => screen.getByRole('button', { name: 'USD' });
+  // The chip shows the currency name in Arabic (the value stays USD).
+  const usd = () => screen.getByRole('button', { name: 'دولار' });
   expect(StyleSheet.flatten(usd().props.style)).toMatchObject({ backgroundColor: COLORS[appearance].soft, borderColor: COLORS[appearance].line });
-  expect(StyleSheet.flatten(screen.getByText('USD').props.style).color).toBe(COLORS[appearance].muted);
+  expect(StyleSheet.flatten(screen.getByText('دولار').props.style).color).toBe(COLORS[appearance].muted);
   expect(usd().props.onLayout).toBeUndefined();
   await fireEvent.press(usd());
   expect(StyleSheet.flatten(usd().props.style)).toMatchObject(greenGradient);

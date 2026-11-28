@@ -1,31 +1,9 @@
-import { PermissionsAndroid, Platform } from 'react-native';
-import Contacts from 'react-native-contacts';
+import { pickContact as pickFromPhone } from '@wehdathub/contact-picker';
 
-export interface PhoneContact { id: string; name: string; phone: string }
+export interface PhoneContact { name: string; phone: string }
 
-/** The phone's contacts that have a number, sorted by name. Returns null when the person said no. */
-export async function loadContacts(): Promise<PhoneContact[] | null> {
-  if (Platform.OS === 'android') {
-    const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS);
-    if (r !== PermissionsAndroid.RESULTS.GRANTED) return null;
-  } else {
-    const r = await Contacts.requestPermission();
-    if (r !== 'authorized' && r !== 'limited') return null;
-  }
-  const all = await Contacts.getAllWithoutPhotos();
-  const out: PhoneContact[] = [];
-  for (const c of all) {
-    const phone = c.phoneNumbers?.[0]?.number;
-    if (!phone) continue;
-    out.push({ id: c.recordID, name: (c.displayName || [c.givenName, c.familyName].filter(Boolean).join(' ')).trim(), phone });
-  }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Contacts matching what was typed, by name or digits. */
-export function filterContacts(list: PhoneContact[], text: string): PhoneContact[] {
-  const q = text.trim().toLowerCase();
-  if (!q) return list;
-  const digits = q.replace(/\D/g, '');
-  return list.filter((c) => c.name.toLowerCase().includes(q) || (digits.length >= 3 && c.phone.replace(/\D/g, '').includes(digits)));
+/** Opens the phone's own contact picker. Null when the person cancels. Only the name and number are kept. */
+export async function pickContact(): Promise<PhoneContact | null> {
+  const c = await pickFromPhone();
+  return c ? { name: c.name.trim(), phone: c.phone.trim() } : null;
 }

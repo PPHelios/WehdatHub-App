@@ -151,7 +151,7 @@ function TabsScreen() {
   const { bg, border, text } = colors;
   const wide = useWide();
   // The only poll of the unread count (once a minute, paused in the background); the bell reads the same query.
-  useQuery({ ...inboxUnreadOptions, refetchInterval: 60_000, enabled: ready });
+  useQuery({ ...inboxUnreadOptions, refetchInterval: 60_000, refetchOnWindowFocus: 'always', enabled: ready });
   const plan = useMemo(() => (ready ? tabPlan(nav, rights) : null), [ready, nav, rights]);
   const hasMoreTab = Boolean(plan?.tabs.some((x) => x.key === 'More'));
   const headerRight = useCallback(() => (

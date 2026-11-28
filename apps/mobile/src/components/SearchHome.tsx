@@ -5,7 +5,7 @@ import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ApiClientError, type Lang, type LeadQueue, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError, type Lang, type LeadQueue, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { t } from '../i18n';
@@ -20,6 +20,7 @@ import { Card } from './Card';
 import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
 import { SectionCard, UrgencyBadge } from './SectionCard';
+import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { OldUnitActions } from './TodayCards';
 import { StarterCard, useStarterDismissed } from './StarterCard';
 import { DecisionCard } from './DecisionCard';
@@ -45,7 +46,6 @@ function tipsForRole(
   if (r === 'data_entry') {
     return [
       { id: 'de-confirm', icon: 'units', label: t(lang, 'sh_tipConfirm'), query: t(lang, 'sh_qConfirm') },
-      { id: 'de-photos', icon: 'units', label: t(lang, 'pc_photos'), query: t(lang, 'sh_qPhotos') },
     ];
   }
   if (r === 'owner' || r === 'manager' || r === 'admin') {
@@ -81,9 +81,11 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const focused = useIsFocused();
   const lang: Lang = broker?.lang === 'en' ? 'en' : 'ar';
-  const locale = lang === 'ar' ? 'ar-EG' : 'en-GB';
+  const locale = lang === 'ar' ? AR_LOCALE : 'en-GB';
   const n = (value: number) => value.toLocaleString(locale);
   const [all, setAll] = useState(false);
+  const [breakdown, setBreakdown] = useState<{ p: SearchHomePriority; v: PriorityView } | null>(null);
+  const [pulling, setPulling] = useState(false);
   const queries = useQueryClient();
   const grid = useColumns() >= 2;
   const wide = useWide();
@@ -137,7 +139,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
         };
       }
     },
-    enabled: focused && Boolean(broker?.id), refetchInterval: 300_000, staleTime: 0,
+    // Polls once a minute while the app is open on this screen (TanStack pauses it in the background).
+    enabled: focused && Boolean(broker?.id), refetchInterval: 60_000, staleTime: 0,
   });
   const overdue = useInfiniteQuery({
     queryKey: ['today', 'overdue-units', broker?.id, lang], queryFn: ({ pageParam }) => api.overdueUnits(pageParam),
@@ -157,14 +160,27 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
   const date = new Intl.DateTimeFormat(locale, { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   const entry = broker?.role === 'data_entry';
   const manager = ['owner', 'manager', 'admin'].includes(broker?.role ?? '');
+  const teamLead = broker?.role === 'team_lead';
+  const { rights, nav: serverNav, workspace } = useRightsState();
+  const isSolo = Boolean(workspace?.solo || workspace?.mode === 'solo');
   const total = all ? overdue.data?.pages[0]?.total ?? data?.units?.total ?? 0 : data?.units?.total ?? 0;
 
   const row = (key: string, title: string, onPress: () => void) => (
     <HomeRow key={key} testID={key} title={title} onPress={onPress} />
   );
 
+  /** Lead-queue cards with a per-broker count open the breakdown; the broker's list then shows only their leads. */
   const openPriorityAction = (p: SearchHomePriority, v: PriorityView) => {
     usage('home_priority_tapped', true, undefined, { screen: p.id });
+    if (p.byBroker?.length && !isSolo) {
+      setBreakdown({ p, v });
+      return;
+    }
+    // The viewer's own item: its list shows only their leads.
+    if ((p.action.kind === 'queue' || p.action.kind === 'leads_tab') && p.action.mine && broker?.id) {
+      openBrokerLeads(p, broker.id);
+      return;
+    }
     if (onTryPrompt && v.chatFirst && v.prompt) {
       onTryPrompt(v.prompt);
       return;
@@ -179,6 +195,12 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
     else if (a.kind === 'lead') nav.navigate('Lead', { ref: a.ref });
     else if (a.kind === 'units_missing_photos') nav.navigate('UnitsList', { missingPhotos: true });
     else if (a.kind === 'units_old') nav.navigate('UnitsList', { old: true });
+  };
+
+  const openBrokerLeads = (p: SearchHomePriority, brokerId: string) => {
+    const a = p.action;
+    if (a.kind === 'queue') nav.navigate('LeadsList', { queue: a.queue, broker: brokerId });
+    else if (a.kind === 'leads_tab') nav.navigate('LeadsList', { tab: a.tab, broker: brokerId });
   };
 
   const askAbout = (p: SearchHomePriority, v: PriorityView) => {
@@ -206,10 +228,17 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
       ...(ops?.uncontactedOld ? [] : item('new-leads', 'medium', data.newLeads, { kind: 'queue', queue: 'uncontacted' })),
     ];
   };
-  // Ids this app version does not know are dropped, never shown raw.
-  const decisions = (serverPriorities ?? legacyPriorities())
+  // Known ids only (never shown raw), and a zero count has nothing to act on.
+  const viewsOf = (list: SearchHomePriority[]) => list
+    .filter((p) => p.count > 0)
     .map((p) => ({ p, v: formatPriority(p, lang) }))
     .filter((x): x is { p: SearchHomePriority; v: PriorityView } => x.v !== null);
+  const decisions = viewsOf(serverPriorities ?? legacyPriorities());
+  // Owner/manager/team lead on a server that splits the list: `decisions` is the agency or team, this is the viewer's own.
+  // Solo has one list (its `mine` is empty), so it never gets section titles.
+  const mine = (manager || teamLead) && !isSolo ? data?.mine : undefined;
+  const splitMine = Array.isArray(mine) ? viewsOf(mine) : null;
+  const allDecisions = [...decisions, ...(splitMine ?? [])];
 
   if (entry) {
     const units = all ? overdue.data?.pages.flatMap((page) => page.items) ?? [] : data?.units?.items ?? [];
@@ -223,42 +252,36 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
       rows.push(<HomeRow key="home-missing-photos" testID="home-missing-photos" title={t(lang, 'pc_photos')} value={n(data.missingPhotos)} icon="units"
         onPress={() => nav.navigate('UnitsList', { missingPhotos: true })} />);
     }
-  } else {
-    decisions.forEach(({ p, v }, i) => {
-      const isViewing = p.id === 'next-viewing';
-      rows.push(
-        <DecisionCard
-          key={v.testID}
-          testID={v.testID}
-          index={i}
-          urgency={p.urgency}
-          label={isViewing ? v.value : t(lang, p.urgency === 'high' ? 'pc_urgent' : p.urgency === 'medium' ? 'pc_today' : 'pc_update')}
-          value={isViewing ? undefined : v.value}
-          title={v.title}
-          why={[p.why, v.detail].filter(Boolean).join(' · ') || undefined}
-          icon={v.icon}
-          primary={{ label: t(lang, 'pc_open'), onPress: () => openPriorityAction(p, v) }}
-          secondary={!v.chatFirst && v.prompt && onTryPrompt ? { label: t(lang, 'pc_ask'), testID: `${v.testID}-ask`, onPress: () => askAbout(p, v) } : undefined}
-          extra={v.callPhone ? <TodayCall phone={v.callPhone} label={t(lang, 'call')} /> : <HomeLeadActions p={p} lang={lang} />}
-        />,
-      );
-    });
   }
+  const card = ({ p, v }: { p: SearchHomePriority; v: PriorityView }, i: number) => {
+    const isViewing = p.id === 'next-viewing';
+    return (
+      <DecisionCard
+        key={v.testID}
+        testID={v.testID}
+        index={i}
+        urgency={p.urgency}
+        label={isViewing ? v.value : t(lang, p.urgency === 'high' ? 'pc_urgent' : p.urgency === 'medium' ? 'pc_today' : 'pc_update')}
+        value={isViewing ? undefined : v.value}
+        title={v.title}
+        why={[p.why, v.detail].filter(Boolean).join(' · ') || undefined}
+        icon={v.icon}
+        primary={{ label: t(lang, 'pc_open'), onPress: () => openPriorityAction(p, v) }}
+        secondary={!v.chatFirst && v.prompt && onTryPrompt ? { label: t(lang, 'pc_ask'), testID: `${v.testID}-ask`, onPress: () => askAbout(p, v) } : undefined}
+        extra={v.callPhone ? <TodayCall phone={v.callPhone} label={t(lang, 'call')} /> : isSolo ? null : <HomeLeadActions p={p} lang={lang} />}
+      />
+    );
+  };
+  if (!entry && !splitMine) decisions.forEach((x, i) => rows.push(card(x, i)));
 
-  const { rights, nav: serverNav, workspace } = useRightsState();
-  const isSolo = Boolean(workspace?.solo || workspace?.mode === 'solo');
   const hasNavApp = (app: string) => Boolean(serverNav && (serverNav.tabs.some((x) => x.app === app) || serverNav.groups.some((g) => g.items.some((i) => i.app === app))));
   const canTeam = !isSolo && (rights.team || hasNavApp('Team'));
   const canSources = !isSolo && hasNavApp('Sources');
   const canWinLoss = !isSolo && hasNavApp('WinLoss');
 
-  const urgentCount = useMemo(
-    () => decisions.filter(({ p }) => p.urgency === 'high').length,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data],
-  );
-  const hasPriority = (id: string) => decisions.some(({ p }) => p.id === id);
-  const decisionCount = data?.summary?.decisions ?? decisions.filter(({ p }) => p.urgency !== 'low').length;
+  const urgentCount = allDecisions.filter(({ p }) => p.urgency === 'high').length;
+  const hasPriority = (id: string) => allDecisions.some(({ p }) => p.id === id);
+  const decisionCount = data?.summary?.decisions ?? allDecisions.filter(({ p }) => p.urgency !== 'low').length;
   const metrics = entry || !data ? [] : [
     { key: 'calls', label: t(lang, 'followUps'), value: data.calls ?? 0 },
     { key: 'new', label: t(lang, 'newLeads'), value: data.newLeads ?? 0 },
@@ -285,6 +308,20 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
   const refresh = all ? overdue : home;
   const loading = all ? overdue.isPending : home.isPending && Boolean(broker?.id);
   const failed = refresh.isError && !refresh.data;
+  const hasRows = entry ? rows.length > 0 : allDecisions.length > 0;
+  // Pull to refresh: local state so the spinner shows at once, and the active Today queries (home included) reload.
+  const pullRefresh = async () => {
+    setPulling(true);
+    try {
+      await queries.refetchQueries({ queryKey: ['today'], type: 'active' });
+    } finally {
+      setPulling(false);
+    }
+  };
+  /** Rows in two columns on wide screens; a plain stack otherwise. */
+  const cells = (items: React.ReactNode[]) => grid && !entry
+    ? <View style={styles.grid}>{items.map((r, i) => <View key={i} style={styles.cell}>{r}</View>)}</View>
+    : <>{items}</>;
 
   const [starterDismissed, dismissStarter] = useStarterDismissed(broker?.id);
   const meQ = useQuery({ queryKey: ['me'], queryFn: ({ signal }) => api.me(signal), staleTime: 60_000 });
@@ -296,9 +333,15 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
     return Math.max(0, Math.ceil((new Date(a.until).getTime() - Date.now()) / 86_400_000));
   }, [planQ.data]);
 
+  const breakdownAsk: ChoiceAsk | null = breakdown?.p.byBroker ? {
+    title: breakdown.v.title,
+    body: t(lang, 'sh_byBroker'),
+    actions: breakdown.p.byBroker.map((b) => ({ label: `${b.name} · ${n(b.count)}`, testID: `breakdown-${b.id}`, onPress: () => openBrokerLeads(breakdown.p, b.id) })),
+  } : null;
+
   return (
-    <ScrollView testID="search-home" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refresh.isRefetching} onRefresh={async () => { await Promise.all([refresh.refetch(), queries.refetchQueries({ queryKey: ['today'], exact: true, type: 'active' })]); }} />}>
+    <ScrollView testID="search-home" keyboardShouldPersistTaps="handled" alwaysBounceVertical contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullRefresh} />}>
       <View style={styles.topRow}>
         <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{date}</Text>
         {trialDaysLeft !== null ? (
@@ -337,9 +380,9 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
       ) : null}
       {summary && !all ? <Text style={{ color: colors.muted }}>{summary}</Text> : null}
       <View style={styles.brief}>
-        {!loading && !failed && entry ? <>
+        {!loading && !failed && entry && total > 0 ? <>
           <HomeRow testID="home-overdue-total" title={heading} value={n(total)} icon="units" featured />
-          {!all && total > 0 ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'sh_longest')}</Text> : null}
+          {!all ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'sh_longest')}</Text> : null}
         </> : null}
         {!entry || loading || failed ? (
           <View style={styles.sectionHead}>
@@ -349,10 +392,20 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
         ) : null}
         {loading ? <Card style={styles.loading}><ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /></Card> :
           failed ? row('home-retry', t(lang, 'sh_retry'), () => { refresh.refetch(); }) :
-          rows.length ? (grid && !entry ? <View style={styles.grid}>{rows.map((r, i) => <View key={(r as React.ReactElement).key ?? i} style={styles.cell}>{r}</View>)}</View> : rows) :
+          hasRows ? (splitMine ? <>
+            {decisions.length ? <View testID={`home-section-${teamLead ? 'team' : 'agency'}`} style={styles.section}>
+              <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, teamLead ? 'sh_secTeam' : 'sh_secAgency')}</Text>
+              {cells(decisions.map((x, i) => card(x, i)))}
+            </View> : null}
+            {splitMine.length ? <View testID="home-section-mine" style={styles.section}>
+              <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'sh_secMine')}</Text>
+              {cells(splitMine.map((x, i) => card(x, i)))}
+            </View> : null}
+          </> : cells(rows)) :
+          entry ? null :
             <Card testID="home-all-clear" style={styles.clear}>
               <Icon name="check" size={20} color={colors.primaryInk} />
-              <Text variant="body" weight="bold" style={{ color: colors.text }}>{entry ? t(lang, 'sh_allUnitsOk') : allClearLine(lang)}</Text>
+              <Text variant="body" weight="bold" style={{ color: colors.text }}>{allClearLine(lang)}</Text>
               <PressableScale testID="home-next-step" onPress={runNextStep} style={[styles.nextBtn, { backgroundColor: colors.primary }]}>
                 <Text variant="bodySm" weight="bold" style={{ color: colors.onPrimary }}>{nextStep.label}</Text>
               </PressableScale>
@@ -419,15 +472,17 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
         </Animated.View>
       ) : null}
       {!all ? children : null}
+      {breakdownAsk ? <ChoiceSheet ask={breakdownAsk} onClose={() => setBreakdown(null)} cancelLabel={t(lang, 'cancel')} testID="home-breakdown" /> : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: 90, gap: spacing.sm },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: 90, gap: spacing.sm, flexGrow: 1 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   trialPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   brief: { marginTop: spacing.md, gap: spacing.sm },
+  section: { gap: spacing.sm },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   sectionTitle: { paddingVertical: spacing.xs },
   loading: { minHeight: 52, justifyContent: 'center' },

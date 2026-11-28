@@ -10,14 +10,16 @@ import { compressPhoto } from '../compress';
 import { pickPhotos } from '../photos';
 import { useRights } from '../rights';
 import { t } from '../i18n';
-import { spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Avatar } from './Avatar';
 import { Button } from './Button';
 import { Field } from './Field';
 import { Icon } from './Icon';
 import { toast } from './Toast';
 
-/** Draft style and quiet line for everyone, with owner switches selected by the server. */
+type SettingsBody = Parameters<typeof api.saveAppSettings>[0];
+
+/** Draft style and quiet line for everyone, with owner switches selected by the server. Each change saves as it happens. */
 export function AppSettings() {
   const { colors } = useTheme();
   const lang = useAuth((s) => s.broker?.lang) ?? 'ar';
@@ -38,6 +40,7 @@ export function AppSettings() {
     setSw(q.data.switches);
   }, [q.data]);
   if (!q.data) return null;
+  const saved = q.data;
   const changeAvatar = async () => {
     const [file] = await pickPhotos(1);
     if (!file) return;
@@ -58,17 +61,31 @@ export function AppSettings() {
       toast(t(lang, 'notifSaveFail'), true);
     }
   };
-  const save = async () => {
+  /** One save. The new value is already on screen; a failure puts `revert`'s value back and says so. */
+  const persist = async (body: SettingsBody, revert: () => void) => {
     setBusy(true);
     try {
-      await api.saveAppSettings({ draftStyle: style, quietLine: quiet, ...(sw ? { switches: sw } : {}) });
-      await Promise.all(['app-settings', 'me', 'unit', 'units', 'lead', 'leads', 'today'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
-      setMsg(t(lang, 'notifSaved'));
+      await api.saveAppSettings(body);
+      for (const key of ['app-settings', 'me', 'unit', 'units', 'lead', 'leads', 'today']) qc.invalidateQueries({ queryKey: [key] });
     } catch {
-      setMsg(t(lang, 'notifSaveFail'));
+      revert();
+      toast(t(lang, 'notifSaveFail'), true);
     } finally {
       setBusy(false);
     }
+  };
+  const saveStyle = () => {
+    if (style !== saved.draftStyle) persist({ draftStyle: style }, () => setStyle(saved.draftStyle));
+  };
+  const setQuietLine = (value: boolean) => {
+    const before = quiet;
+    setQuiet(value);
+    persist({ quietLine: value }, () => setQuiet(before));
+  };
+  const setSwitch = (key: keyof AppSettingsSwitches, value: boolean) => {
+    const before = sw;
+    setSw({ ...before, [key]: value });
+    persist({ switches: { [key]: value } as Partial<AppSettingsSwitches> }, () => setSw(before));
   };
   return (
     <View style={styles.box}>
@@ -82,10 +99,13 @@ export function AppSettings() {
         {me?.avatarUrl ? <Button testID="avatar-remove" size="sm" variant="secondary" label={t(lang, 'avatarRemove')} onPress={removeAvatar} /> : null}
       </View>
       <Text style={[styles.h, { color: colors.text }]}>⚙️ {t(lang, 'myDefaults')}</Text>
-      <Field label={t(lang, 'draftStyleLabel')} value={style} onChangeText={setStyle} multiline />
-      <View style={styles.row}>
-        <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'quietLineLabel')}</Text>
-        <BusySwitch testID="quietline-switch" value={quiet} onValueChange={setQuiet} />
+      <Field label={t(lang, 'draftStyleLabel')} value={style} onChangeText={setStyle} onBlur={saveStyle} multiline testID="draft-style" />
+      <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]} testID="quiet-section">
+        <View style={styles.row}>
+          <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'quietLineLabel')}</Text>
+          <BusySwitch testID="quietline-switch" accessibilityLabel={t(lang, 'quietLineLabel')} value={quiet} disabled={busy} onValueChange={setQuietLine} />
+        </View>
+        <Text style={{ color: colors.muted }}>{t(lang, 'quietLineHint')}</Text>
       </View>
       {sw ? (
         <>
@@ -93,25 +113,23 @@ export function AppSettings() {
           {typeof sw.brokersMayWrite === 'boolean' ? (
             <View style={styles.row}>
               <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'brokersMayWriteLabel')}</Text>
-              <BusySwitch testID="sw-write" value={sw.brokersMayWrite} onValueChange={(v) => setSw({ ...sw, brokersMayWrite: v })} />
+              <BusySwitch testID="sw-write" disabled={busy} value={sw.brokersMayWrite} onValueChange={(v) => setSwitch('brokersMayWrite', v)} />
             </View>
           ) : null}
           {typeof sw.dataEntryOwners === 'boolean' ? (
             <View style={styles.row}>
               <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'dataEntryOwnersLabel')}</Text>
-              <BusySwitch testID="sw-owners" value={sw.dataEntryOwners} onValueChange={(v) => setSw({ ...sw, dataEntryOwners: v })} />
+              <BusySwitch testID="sw-owners" disabled={busy} value={sw.dataEntryOwners} onValueChange={(v) => setSwitch('dataEntryOwners', v)} />
             </View>
           ) : null}
           {([
-            ['dataEntryMissingPhotos', 'Show “Units missing photos” to data entry and managers', 'عرض «وحدات من غير صور» لإدخال البيانات والمديرين', false],
-            ['dataEntryOverdueUnits', 'Show “Units needing review” to data entry and managers', 'عرض «وحدات محتاجة مراجعة» لإدخال البيانات والمديرين', false],
             ['brokersEditColleagueUnits', 'Can edit colleagues’ units', 'البروكرز يقدروا يعدّلوا وحدات زمايلهم', !sw.brokersMayWrite],
             ['brokersSeeAllLeads', 'Brokers see all shared leads', 'البروكرز يشوفوا كل العملاء المشتركين', false],
             ['brokersWorkSharedLeads', 'Brokers can work shared leads', 'البروكرز يقدروا يتابعوا العملاء المشتركين', !sw.brokersSeeAllLeads],
-          ] as const).map(([key, en, ar, disabled]) => typeof sw[key] === 'boolean' && (
+          ] as const).map(([key, en, ar, locked]) => typeof sw[key] === 'boolean' && (
             <View key={key} style={styles.row}>
               <Text style={[styles.flex, { color: colors.text }]}>{lang === 'ar' ? ar : en}</Text>
-              <BusySwitch testID={key} accessibilityLabel={lang === 'ar' ? ar : en} disabled={busy || disabled} value={sw[key]} onValueChange={(value) => setSw({ ...sw, [key]: value })} />
+              <BusySwitch testID={key} accessibilityLabel={lang === 'ar' ? ar : en} disabled={busy || locked} value={sw[key]} onValueChange={(value) => setSwitch(key, value)} />
             </View>
           ))}
         </>
@@ -124,7 +142,6 @@ export function AppSettings() {
         </>
       ) : null}
       {msg ? <Text style={{ color: colors.muted }}>{msg}</Text> : null}
-      <Button testID="save-app-settings" label={t(lang, 'save')} onPress={save} loading={busy} />
     </View>
   );
 }
@@ -134,6 +151,7 @@ const styles = StyleSheet.create({
   h: { fontSize: typeScale.heading.fontSize, fontWeight: '700' },
   avatarBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   camera: { position: 'absolute', right: 0, bottom: 0, width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1 },
 });

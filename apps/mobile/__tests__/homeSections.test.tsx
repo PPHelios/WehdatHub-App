@@ -1,0 +1,108 @@
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SearchScreen } from '../src/screens/SearchScreen';
+import { useAuth } from '../src/auth';
+import type { ApiBroker } from '@wehdathub/shared';
+import { api } from '../src/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+const mockNavigate = jest.fn();
+jest.mock('../src/api', () => ({ api: { me: jest.fn(), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), voiceToText: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assignLead: jest.fn(), nudgeLead: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }) } }));
+jest.mock('../src/voice', () => ({ ensureMic: jest.fn(), startRecording: jest.fn(), stopRecording: jest.fn(), cancelRecording: jest.fn() }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useIsFocused: () => true }));
+
+const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })}><SearchScreen /></QueryClientProvider>);
+/** Lets the home query settle after the mock answers. */
+const settle = () => act(async () => { await new Promise<void>((resolve) => setTimeout(() => resolve(), 20)); });
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  jest.clearAllMocks();
+  mockNavigate.mockReset();
+});
+
+test('data entry with no units to update sees no zero unit tile and no all-clear card', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'entry-zero', role: 'data_entry', name: 'Sara', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({ hour: 9, units: null });
+  try {
+    const result = await wrap();
+    await screen.findByTestId('search-home');
+    await settle();
+    expect(screen.queryByTestId('home-overdue-total')).toBeNull();
+    expect(screen.queryByTestId('home-all-clear')).toBeNull();
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
+test('owner home: agency and mine sections, and zero-count cards are hidden', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'owner-sec', role: 'owner', name: 'Tarek', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({
+    hour: 10,
+    priorities: [
+      { id: 'overdue', urgency: 'high', count: 2, action: { kind: 'leads_tab', tab: 'overdue' }, lead: { ref: 'L-1', dueAt: '2026-11-28T10:00:00Z' } },
+      { id: 'waiting-over-1h', urgency: 'high', count: 0, action: { kind: 'queue', queue: 'waiting-over-1h' } },
+    ],
+    mine: [{ id: 'calls', urgency: 'medium', count: 1, action: { kind: 'leads_tab', tab: 'due_today' } }],
+  });
+  try {
+    const result = await wrap();
+    await screen.findByTestId('home-section-agency');
+    expect(screen.getByTestId('home-section-mine')).toBeTruthy();
+    expect(screen.getByTestId('home-late')).toBeTruthy();
+    expect(screen.getByTestId('home-calls')).toBeTruthy();
+    expect(screen.queryByTestId('home-waiting-1h')).toBeNull();
+    expect(screen.getAllByText('Follow-up past due').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Due:/)).toBeTruthy();
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+test('owner home: a section with nothing in it is not shown', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'owner-empty-mine', role: 'manager', name: 'Nour', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({
+    hour: 10,
+    priorities: [{ id: 'overdue', urgency: 'high', count: 2, action: { kind: 'leads_tab', tab: 'overdue' } }],
+    mine: [],
+  });
+  try {
+    const result = await wrap();
+    await screen.findByTestId('home-section-agency');
+    expect(screen.queryByTestId('home-section-mine')).toBeNull();
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
+test('a lead queue card with a per-broker count opens a breakdown, and a broker opens only their leads', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'owner-breakdown', role: 'owner', name: 'Tarek', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({
+    hour: 10,
+    priorities: [{
+      id: 'unassigned', urgency: 'high', count: 3, action: { kind: 'queue', queue: 'unassigned' },
+      byBroker: [{ id: 'b1', name: 'Ali', count: 2 }, { id: 'b2', name: 'Sara', count: 1 }],
+    }],
+  });
+  try {
+    const result = await wrap();
+    fireEvent.press(await screen.findByTestId('home-unassigned'));
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('breakdown-b1')).toBeTruthy();
+    expect(screen.getByText('Ali · 2')).toBeTruthy();
+    expect(screen.getByText('Sara · 1')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('breakdown-b1'));
+    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned', broker: 'b1' });
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});

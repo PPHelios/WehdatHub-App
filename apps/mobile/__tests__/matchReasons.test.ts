@@ -6,7 +6,7 @@ const u = (over: Partial<ApiUnit> = {}): ApiUnit => ({ code: 'A1', price: 4_650_
 test('budget, beds and area match in English and Arabic', () => {
   const f = { maxPrice: 5_000_000, bedrooms: 3, areaQuery: 'التجمع' };
   expect(matchReasons(u(), f, 'en')).toEqual(['✓ In budget', '✓ 3 beds', '✓ التجمع']);
-  expect(matchReasons(u(), f, 'ar')).toEqual(['✓ في الميزانية', '✓ ٣ غرف', '✓ التجمع']);
+  expect(matchReasons(u(), f, 'ar')).toEqual(['✓ في الميزانية', '✓ 3 غرف', '✓ التجمع']);
 });
 
 test('only true matches are returned', () => {
@@ -35,7 +35,7 @@ const sf = (over: Record<string, unknown> = {}) => ({ bedroomsMin: null, bedroom
 
 test('bedroom range chip, with Arabic digits; null or out of range gives none', () => {
   expect(matchReasons(u({ bedrooms: 3 }), sf({ bedroomsMin: 2, bedroomsMax: 4 }), 'en')).toEqual(['✓ 3 beds']);
-  expect(matchReasons(u({ bedrooms: 4 }), sf({ bedroomsMin: 3 }), 'ar')).toEqual(['✓ ٤ غرف']);
+  expect(matchReasons(u({ bedrooms: 4 }), sf({ bedroomsMin: 3 }), 'ar')).toEqual(['✓ 4 غرف']);
   expect(matchReasons(u({ bedrooms: 2 }), sf({ bedroomsMin: 3 }), 'en')).toEqual([]);
   expect(matchReasons(u({ bedrooms: null }), sf({ bedroomsMin: 3 }), 'en')).toEqual([]);
 });
@@ -55,7 +55,7 @@ test('ready, off plan and delivery-by chips need a delivery year on the unit', (
   expect(matchReasons(u(d(2028)), { deliveryReady: true }, 'en', NOW)).toEqual([]);
   expect(matchReasons(u(d(2028)), { deliveryReady: false }, 'en', NOW)).toEqual(['✓ Off plan']);
   expect(matchReasons(u(d(2027)), { deliveryByYear: 2028 }, 'en', NOW)).toEqual(['✓ Delivery by 2028']);
-  expect(matchReasons(u(d(2027)), { deliveryByYear: 2028 }, 'ar', NOW)).toEqual(['✓ تسليم قبل ٢٠٢٨']);
+  expect(matchReasons(u(d(2027)), { deliveryByYear: 2028 }, 'ar', NOW)).toEqual(['✓ تسليم قبل 2028']);
   expect(matchReasons(u({ delivery: null }), { deliveryReady: true, deliveryByYear: 2030 }, 'en', NOW)).toEqual([]);
 });
 

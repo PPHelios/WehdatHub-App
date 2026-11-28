@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiClientError } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError } from '@wehdathub/shared';
 import type { ApiLead, ViewingSet } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -53,7 +53,7 @@ export function ViewingForm({ lead, unitCode = '', initialAt }: { lead: ApiLead;
   const days = Array.from({ length: 8 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
-    return { value: String(i), label: i === 0 ? t(lang, 'today') : d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
+    return { value: String(i), label: i === 0 ? t(lang, 'today') : d.toLocaleDateString(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
   });
   const save = async () => {
     setError(null);

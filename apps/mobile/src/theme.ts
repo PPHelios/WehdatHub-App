@@ -43,6 +43,8 @@ export const GREEN_PALETTE = {
   primaryLineDark: COLORS.dark['brand-line'],
   primaryInk: COLORS.light['brand-ink'],
   primaryInkDark: COLORS.dark['brand-ink'],
+  creditOkLight: '#2E8B6E',
+  creditOkDark: '#4FB394',
   emerald: COLORS.dark.ok,
   emeraldMint: '#34D399',
   amber: COLORS.dark.warn,
@@ -80,8 +82,8 @@ export function useTheme() {
       requiredField: c['required-field'],
       primaryLine: scheme === 'dark' ? GREEN_PALETTE.primaryLineDark : GREEN_PALETTE.primaryLine,
       primaryHi: GREEN_PALETTE.primaryLight,
-      // Search-credit ring, healthy: brand green on light, a muted mid green on dark.
-      creditOk: scheme === 'dark' ? '#3f8f74' : GREEN_PALETTE.primaryLight,
+      // Search-credit ring, healthy: a clear teal-green, a step off the brand green so it reads as its own colour.
+      creditOk: scheme === 'dark' ? GREEN_PALETTE.creditOkDark : GREEN_PALETTE.creditOkLight,
       primaryStrong: GREEN_PALETTE.primaryDark,
       onPrimary: c['on-brand'].toUpperCase(),
       chartBar: scheme === 'dark' ? GREEN_PALETTE.emerald : GREEN_PALETTE.primary,

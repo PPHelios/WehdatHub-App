@@ -34,8 +34,6 @@ export function filtersFromUnderstood(u: AssistantUnderstood | null | undefined)
 }
 
 const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase();
-const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-const digits = (n: number, lang: Lang) => (lang === 'ar' ? String(n).replace(/\d/g, (d) => AR_DIGITS[Number(d)]) : String(n));
 
 /** Short "✓ ..." labels for each filter the unit really satisfies. A null unit field never matches. */
 export function matchReasons(unit: ApiUnit, understood: MatchFilters | null | undefined, lang: Lang, now: Date = new Date()): string[] {
@@ -46,8 +44,8 @@ export function matchReasons(unit: ApiUnit, understood: MatchFilters | null | un
   // Budgets are EGP; a USD/EUR unit is never compared against them.
   const egp = !unit.currency || unit.currency.toUpperCase() === 'EGP';
   if (hasBudget && egp && unit.price !== null && unit.price <= (f.maxPrice ?? Infinity) && unit.price >= (f.minPrice ?? 0)) out.push(t(lang, 'rBudget'));
-  if (unit.bedrooms !== null && f.bedrooms != null && unit.bedrooms === f.bedrooms) out.push(t(lang, 'rBeds').replace('{n}', digits(unit.bedrooms, lang)));
-  if (unit.bedrooms !== null && f.bedrooms == null && (f.bedroomsMin != null || f.bedroomsMax != null) && unit.bedrooms >= (f.bedroomsMin ?? 0) && unit.bedrooms <= (f.bedroomsMax ?? Infinity)) out.push(t(lang, 'rBeds').replace('{n}', digits(unit.bedrooms, lang)));
+  if (unit.bedrooms !== null && f.bedrooms != null && unit.bedrooms === f.bedrooms) out.push(t(lang, 'rBeds').replace('{n}', String(unit.bedrooms)));
+  if (unit.bedrooms !== null && f.bedrooms == null && (f.bedroomsMin != null || f.bedroomsMax != null) && unit.bedrooms >= (f.bedroomsMin ?? 0) && unit.bedrooms <= (f.bedroomsMax ?? Infinity)) out.push(t(lang, 'rBeds').replace('{n}', String(unit.bedrooms)));
   const q = norm(f.areaQuery);
   if (q) {
     // The query must equal the unit field or be a whole-word part of it: query "New Cairo" is not a hit for city "Cairo", but is for district "New Cairo".
@@ -66,7 +64,7 @@ export function matchReasons(unit: ApiUnit, understood: MatchFilters | null | un
     const nowYear = now.getFullYear();
     if (f.deliveryReady === true && year <= nowYear) out.push(t(lang, 'rReady'));
     else if (f.deliveryReady === false && year > nowYear) out.push(t(lang, 'rOffPlan'));
-    if (f.deliveryByYear != null && year <= f.deliveryByYear) out.push(t(lang, 'rDeliveryBy').replace('{y}', digits(f.deliveryByYear, lang)));
+    if (f.deliveryByYear != null && year <= f.deliveryByYear) out.push(t(lang, 'rDeliveryBy').replace('{y}', String(f.deliveryByYear)));
   }
   return out;
 }

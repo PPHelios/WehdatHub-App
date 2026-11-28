@@ -34,18 +34,20 @@ test('Search is centred while the other tabs retain server labels', () => {
   expect(p.tabs.map((t) => t.key)).toEqual(['AddUnit', 'Leads', 'Search', 'Map', 'Units']);
   expect(p.tabs[0].label?.en).toBe('Add');
   expect(p.initial).toBe('Search');
-  const d = tabPlan(dataEntry, { ...base, dataEntry: true });
-  expect(d.tabs.map((t) => t.key)).toEqual(['Units', 'AddUnit', 'Search', 'Owners', 'Settings']);
-  expect(d.initial).toBe('Search');
+  const d = tabPlan(dataEntry, { ...base, dataEntry: true, owners: false });
+  expect(d.tabs.map((t) => t.key)).toEqual(['Units', 'Search', 'AddUnit', 'Settings', 'More']);
+  expect(d.initial).toBe('Units');
 });
 
-test('Data Entry opens centred Search even when the server omits it and Owners is disabled', () => {
-  const rights = { ...base, dataEntry: true, owners: false, leads: false, search: false };
-  const nav = { ...dataEntry, tabs: dataEntry.tabs.filter((tab) => tab.app !== 'Search' && tab.app !== 'Owners') };
+test('Data Entry opens on Units; Add is the centre button and Search is a normal tab', () => {
+  const rights = { ...base, dataEntry: true, owners: false, leads: false, search: true };
+  const nav = { ...dataEntry, tabs: dataEntry.tabs.filter((tab) => tab.app !== 'Owners') };
   const p = tabPlan(nav, rights);
-  expect(p.initial).toBe('Search');
-  expect(p.tabs.map((tab) => tab.key)).toEqual(['Units', 'AddUnit', 'Search', 'Settings', 'More']);
-  expect(p.tabs[2]).toMatchObject({ key: 'Search', icon: 'search', fab: true });
+  expect(p.initial).toBe('Units');
+  expect(p.tabs.map((tab) => tab.key)).toEqual(['Units', 'Search', 'AddUnit', 'Settings', 'More']);
+  expect(p.tabs[2]).toMatchObject({ key: 'AddUnit', icon: 'add', fab: true });
+  expect(p.tabs[1]).toMatchObject({ key: 'Search', icon: 'search', fab: false });
+  expect(tabPlan(dataEntry, { ...rights, addUnits: false }).tabs.map((tab) => tab.key)).toEqual(['Units', 'Search', 'More']);
 });
 
 test('an old server (no menu) or the product owner keeps the older tabs', () => {
@@ -99,10 +101,10 @@ live('matches the server menu', () => {
   test('every icon the server menu names is in the app', () => {
     for (const name of spec().iconNames()) expect(ICON_NAMES).toContain(iconFor(name));
   });
-  test('each role centres Search, including restricted Data Entry', () => {
-    for (const role of ['broker', 'team_lead', 'manager', 'owner', 'data_entry']) {
+  test('each role centres Search', () => {
+    for (const role of ['broker', 'team_lead', 'manager', 'owner']) {
       for (const owners of [true, false]) {
-        const rights = { ...base, owners, dataEntry: role === 'data_entry' };
+        const rights = { ...base, owners };
         const nav = spec().forBroker(who(role), { rights });
         const p = tabPlan(nav, rights);
         expect(p.initial).toBe('Search');
@@ -113,6 +115,16 @@ live('matches the server menu', () => {
           expect(p.tabs.some((item) => item.key === tab.app)).toBe(true);
         }
       }
+    }
+  });
+  test('Data Entry opens on Units; Add is the only centre button, Search is a side tab', () => {
+    for (const owners of [true, false]) {
+      const rights = { ...base, owners, dataEntry: true, search: true, leads: false };
+      const p = tabPlan(spec().forBroker(who('data_entry'), { rights }), rights);
+      expect(p.initial).toBe('Units');
+      expect(p.tabs.filter((t) => t.fab)).toEqual([expect.objectContaining({ key: 'AddUnit' })]);
+      expect(p.tabs[Math.floor(p.tabs.length / 2)]).toMatchObject({ key: 'AddUnit', fab: true });
+      expect(p.tabs.find((t) => t.key === 'Search')).toMatchObject({ fab: false });
     }
   });
   test('broker and team lead bars open on Search and Add is the first row of More', () => {

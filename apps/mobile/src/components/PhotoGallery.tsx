@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FlatList, I18nManager, Image, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { NativeScrollEvent } from 'react-native';
 import { AppText as Text } from './AppText';
@@ -22,6 +22,12 @@ function PhotoPager({ photos, index, onChange, renderPhoto, testID, maxWidth }: 
   const count = photos.length;
   const loop = count > 1;
   const data = loop ? [photos[count - 1], ...photos, photos[0]] : photos;
+
+  // Warm the two photos either side (wrapping round), so a swipe in either direction, or the jump across a clone page, shows the picture at once.
+  useEffect(() => {
+    if (!loop) return;
+    for (const d of [-2, -1, 1, 2]) Promise.resolve(Image.prefetch(photos[(((index + d) % count) + count) % count].url)).catch(() => undefined);
+  }, [index, count, loop, photos]);
 
   function onEnd({ contentOffset, contentSize, layoutMeasurement }: NativeScrollEvent) {
     if (!loop) return;
@@ -53,6 +59,8 @@ function PhotoPager({ photos, index, onChange, renderPhoto, testID, maxWidth }: 
           initialScrollIndex={loop ? Math.min(index, count - 1) + 1 : 0}
           keyExtractor={(photo, page) => `${photo.id}-${page}`}
           removeClippedSubviews={false}
+          initialNumToRender={3}
+          windowSize={5}
           showsHorizontalScrollIndicator={false}
           getItemLayout={(_, page) => ({ length: width, offset: width * page, index: page })}
           onMomentumScrollEnd={(e) => onEnd(e.nativeEvent)}

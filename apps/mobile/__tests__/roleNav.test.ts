@@ -9,8 +9,14 @@ test('each role gets its own tabs and opening tab', () => {
   expect(navPlan({ ...base, teamLead: true, team: true })).toEqual({ tabs: ['Team', 'Leads', 'Search', 'Units', 'More'], initial: 'Search' });
   expect(navPlan({ ...base, manager: true, team: true, owners: true })).toEqual({ tabs: ['Team', 'Leads', 'Search', 'Dashboard', 'More'], initial: 'Search' });
   expect(navPlan({ ...base, manager: true, agencyOwner: true, team: true })).toEqual({ tabs: ['Team', 'Dashboard', 'Search', 'Leads', 'More'], initial: 'Search' });
-  expect(navPlan({ ...base, dataEntry: true, leads: false, search: false })).toEqual({ tabs: ['Units', 'AddUnit', 'Search', 'Settings', 'More'], initial: 'Search' });
-  expect(navPlan({ ...base, dataEntry: true, owners: true }).tabs).toEqual(['Units', 'AddUnit', 'Search', 'Owners', 'More']);
+  expect(navPlan({ ...base, dataEntry: true, leads: false, search: false })).toEqual({ tabs: ['Units', 'Search', 'AddUnit', 'Settings', 'More'], initial: 'Units' });
+  expect(navPlan({ ...base, dataEntry: true, owners: true }).tabs).toEqual(['Units', 'Search', 'AddUnit', 'Owners', 'More']);
+});
+
+test('data entry opens on Units; Search stays a side tab and the centre button adds units only when allowed', () => {
+  const entry = { ...base, dataEntry: true, search: true, leads: false };
+  expect(navPlan({ ...entry, addUnits: false })).toEqual({ tabs: ['Units', 'Search', 'More'], initial: 'Units' });
+  expect(navPlan({ ...entry, addUnits: false, owners: true })).toEqual({ tabs: ['Units', 'Owners', 'Search', 'Settings', 'More'], initial: 'Units' });
 });
 
 test('More lists sent links first for a broker, and no manager pages', () => {

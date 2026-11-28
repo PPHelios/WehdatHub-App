@@ -27,6 +27,8 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
   const rec = lead.recommendedBroker;
   const reminded = reminderLine(lead.lastAutoReminderAt, lang);
 
+  // The lead's own work changed: Home and the inbox show it at once.
+  const refreshWork = () => { for (const key of ['today', 'inbox']) queries.invalidateQueries({ queryKey: [key] }); };
   const run = async (job: () => Promise<void>, done: () => void) => {
     if (busy) return;
     setBusy(true);
@@ -51,11 +53,11 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
     <View style={styles.row}>
       {p.canAssign && rec && !assignedTo ? (
         <Chip testID={`${p.id}-assign`} disabled={busy} label={`→ ${rec.name}`}
-          onPress={() => { run(() => assignLead(queries, lead.ref, rec.id, lead.version), () => { setAssignedTo(rec.name); toast(`→ ${rec.name}`); }); }} />
+          onPress={() => { run(() => assignLead(queries, lead.ref, rec.id, lead.version), () => { setAssignedTo(rec.name); toast(`→ ${rec.name}`); refreshWork(); }); }} />
       ) : null}
       {p.canNudge && lead.assigneeId ? (
         <Chip testID={`${p.id}-nudge`} disabled={busy || nudged} selected={nudged} label={t(lang, nudged ? 'ac_nudged' : 'ac_askUpdate')}
-          onPress={() => { run(() => nudgeLead(lead.ref), () => { setNudged(true); toast(t(lang, 'ac_nudgeSent')); }); }} />
+          onPress={() => { run(() => nudgeLead(lead.ref), () => { setNudged(true); toast(t(lang, 'ac_nudgeSent')); refreshWork(); }); }} />
       ) : null}
       {p.canNudge && lead.assigneeId && reminded ? <Text testID={`${p.id}-auto`} variant="caption" style={{ color: colors.muted }}>{reminded}</Text> : null}
     </View>

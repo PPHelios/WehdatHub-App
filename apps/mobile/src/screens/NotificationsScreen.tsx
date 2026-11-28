@@ -1,16 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
+import { useBusyDisabled } from '../busy';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { NotificationSettings, NotifyChannel, NotifyFrequency } from '@wehdathub/shared';
+import type { NotificationSettings, NotificationSettingsInput, NotifyChannel, NotifyFrequency } from '@wehdathub/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ErrorView, Loading } from '../components/StateViews';
 import { AppSettings } from '../components/AppSettings';
+import { toast } from '../components/Toast';
 import { t } from '../i18n';
+import { usePushStatus } from '../push';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
@@ -23,15 +26,17 @@ function noWhatsapp(s: NotificationSettings): NotificationSettings {
 }
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
-/** The same choices as the website's Settings: per alert type on/off, channel and frequency; reminders; quiet hours. */
+/** The same choices as the website's Settings: per alert type on/off, channel and frequency; reminders; quiet hours.
+ * Every change saves as it happens (the new value shows at once, and goes back if the save fails). Quiet hours have their own Save. */
 export function NotificationsScreen() {
   const { colors, elev } = useTheme();
   const lang = useAuth((s) => s.broker?.lang) ?? 'ar';
   const queries = useQueryClient();
+  const busy = useBusyDisabled();
+  const pushStatus = usePushStatus();
   const q = useQuery({ queryKey: ['notification-settings'], queryFn: () => api.notificationSettings() });
   const [draft, setDraft] = useState<NotificationSettings | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
+  const [quietBusy, setQuietBusy] = useState(false);
   useEffect(() => {
     if (q.data) setDraft(noWhatsapp(q.data));
   }, [q.data]);
@@ -48,50 +53,70 @@ export function NotificationsScreen() {
     { value: 'hourly', label: t(lang, 'fqHourly') },
     { value: 'daily', label: t(lang, 'fqDaily') },
   ];
-  const setKind = (k: string, patch: Partial<NotificationSettings['kinds'][string]>) => setDraft({ ...draft, kinds: { ...draft.kinds, [k]: { ...draft.kinds[k], ...patch } } });
+
+  /** The body for one save: nothing changed except what the caller sets. Quiet hours are sent as the server has them, since the server overwrites them on every save. */
+  const base = (): NotificationSettingsInput => ({ kinds: {}, reminderMinutes: draft.reminderMinutes, quiet: q.data?.quiet ?? draft.quiet });
+  /** One save. The new value is already on screen; a failure puts `revert`'s value back and says so. */
+  const persist = async (body: Partial<NotificationSettingsInput>, revert: () => void) => {
+    try {
+      await api.saveNotificationSettings({ ...base(), ...body });
+    } catch {
+      revert();
+      toast(t(lang, 'notifSaveFail'), true);
+    }
+  };
+  const setKind = (k: string, patch: Partial<NotificationSettings['kinds'][string]>) => {
+    const before = draft.kinds[k];
+    const next = { ...before, ...patch };
+    setDraft({ ...draft, kinds: { ...draft.kinds, [k]: next } });
+    // Urgent and locked alerts are not saved from this screen.
+    if (before.urgent || before.locked) return;
+    persist({ kinds: { [k]: { on: next.on, channel: next.channel, frequency: next.frequency } } }, () => setDraft((d) => d && { ...d, kinds: { ...d.kinds, [k]: before } }));
+  };
+  const setAgencyUnitChecks = (enabled: boolean) => {
+    const before = draft.agencyUnitChecks;
+    setDraft({ ...draft, agencyUnitChecks: { enabled, locked: false } });
+    persist({ agencyUnitChecks: enabled }, () => setDraft((d) => d && { ...d, agencyUnitChecks: before }));
+  };
+  const toggleReminder = (m: number) => {
+    const before = draft.reminderMinutes;
+    const next = before.includes(m) ? before.filter((x) => x !== m) : [...before, m].sort((a, b) => a - b);
+    setDraft({ ...draft, reminderMinutes: next });
+    persist({ reminderMinutes: next }, () => setDraft((d) => d && { ...d, reminderMinutes: before }));
+  };
   const setQuiet = (patch: Partial<NotificationSettings['quiet']>) => setDraft({ ...draft, quiet: { ...draft.quiet, ...patch } });
   const step = (key: 'start' | 'end', d: number) => setQuiet({ [key]: (draft.quiet[key] + d + 24) % 24 });
-  const toggleReminder = (m: number) => {
-    const has = draft.reminderMinutes.includes(m);
-    setDraft({ ...draft, reminderMinutes: has ? draft.reminderMinutes.filter((x) => x !== m) : [...draft.reminderMinutes, m].sort((a, b) => a - b) });
-  };
-
-  const save = async () => {
-    setBusy(true);
-    setMsg(null);
+  const saveQuiet = async () => {
+    setQuietBusy(true);
     try {
-      const kinds: Record<string, { on?: boolean; channel?: NotifyChannel; frequency?: NotifyFrequency }> = {};
-      for (const [k, v] of Object.entries(draft.kinds)) {
-        if (v.locked || v.urgent) continue;
-        kinds[k] = { on: v.on, channel: v.channel, frequency: v.frequency };
-      }
-      const agencyUnitChecks = draft.agencyUnitChecks?.enabled;
-      const saved = await api.saveNotificationSettings({
-        kinds, reminderMinutes: draft.reminderMinutes, quiet: draft.quiet,
-        ...(!draft.agencyUnitChecks?.locked && agencyUnitChecks !== q.data?.agencyUnitChecks?.enabled ? { agencyUnitChecks } : {}),
-      });
+      const saved = await api.saveNotificationSettings({ ...base(), quiet: draft.quiet });
       queries.setQueryData(['notification-settings'], saved);
-      setDraft(noWhatsapp(saved));
-      setMsg({ text: t(lang, 'notifSaved'), bad: false });
+      toast(t(lang, 'notifSaved'));
     } catch {
-      setMsg({ text: t(lang, 'notifSaveFail'), bad: true });
+      toast(t(lang, 'notifSaveFail'), true);
     } finally {
-      setBusy(false);
+      setQuietBusy(false);
     }
   };
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.body, { backgroundColor: colors.bg }]}>
+      {pushStatus === 'denied' || pushStatus === 'unavailable' ? (
+        <View testID="push-status" style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
+          <Text style={{ color: colors.text }}>{t(lang, pushStatus === 'denied' ? 'pushDenied' : 'pushUnavailable')}</Text>
+          {pushStatus === 'denied' ? <Button testID="push-open-settings" size="sm" variant="secondary" label={t(lang, 'openSettings')} onPress={() => { Linking.openSettings().catch(() => undefined); }} /> : null}
+        </View>
+      ) : null}
       <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>🔔 {t(lang, 'notifWhere')}</Text>
       <Text style={{ color: colors.muted }}>{t(lang, 'notifHint')}</Text>
       {draft.agencyUnitChecks ? <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <View style={styles.row}>
-          <Text variant="body" weight="bold" style={[styles.flex, { color: colors.text }]}>{lang === 'ar' ? 'تنبيهات الوحدات اللي محتاجة تحديث' : 'Overdue unit reminders'}</Text>
-          <BusySwitch testID="agency-unit-checks" accessibilityLabel={lang === 'ar' ? 'تنبيهات الوحدات اللي محتاجة تحديث' : 'Overdue unit reminders'}
-            value={draft.agencyUnitChecks.enabled} disabled={busy || draft.agencyUnitChecks.locked}
-            onValueChange={(enabled) => setDraft({ ...draft, agencyUnitChecks: { enabled, locked: false } })} />
+          <Text variant="body" weight="bold" style={[styles.flex, { color: colors.text }]}>{lang === 'ar' ? 'تذكير الوحدات اللي محتاجة تحديث' : 'Reminders for units needing an update'}</Text>
+          <BusySwitch testID="agency-unit-checks" accessibilityLabel={lang === 'ar' ? 'تذكير الوحدات اللي محتاجة تحديث' : 'Reminders for units needing an update'}
+            value={draft.agencyUnitChecks.enabled} disabled={draft.agencyUnitChecks.locked}
+            onValueChange={setAgencyUnitChecks} />
         </View>
-        <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'لكل الشركة. الوحدات هتفضل ظاهرة في قائمة المراجعة.' : 'Applies to the whole agency. Units stay in the review list.'}</Text>
+        <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'هيوصلك سؤال عن الوحدات اللي محدش أكدها بقالها 21 يوم.' : 'You get asked about units nobody confirmed for 21 days.'}</Text>
         {draft.agencyUnitChecks.locked ? <Text style={{ color: colors.muted }}>{t(lang, 'notifLockedBy')}</Text> : null}
       </View> : null}
       {Object.entries(draft.kinds).map(([k, v]) => {
@@ -107,11 +132,11 @@ export function NotificationsScreen() {
             {fixed ? <Text style={{ color: colors.muted }}>🔒 {t(lang, 'notifLockedBy')}</Text> : null}
             {/* No point choosing a channel for an alert that is switched off. */}
             <Text style={{ color: colors.muted }}>{t(lang, 'notifChannel')}</Text>
-            <Chips testID={`channel-${k}`} options={channels} value={v.channel === 'app' || !draft.telegramLinked ? 'web' : v.channel} disabled={off || fixed} onChange={(channel) => setKind(k, { channel })} />
+            <Chips testID={`channel-${k}`} options={channels} value={v.channel === 'app' || !draft.telegramLinked ? 'web' : v.channel} disabled={off || fixed || busy} onChange={(channel) => setKind(k, { channel })} />
             {v.urgent ? null : (
               <>
                 <Text style={{ color: colors.muted }}>{t(lang, 'notifFreq')}</Text>
-                <Chips testID={`freq-${k}`} options={freqs} value={v.frequency} disabled={off || fixed} onChange={(frequency) => setKind(k, { frequency })} />
+                <Chips testID={`freq-${k}`} options={freqs} value={v.frequency} disabled={off || fixed || busy} onChange={(frequency) => setKind(k, { frequency })} />
               </>
             )}
           </View>
@@ -123,27 +148,28 @@ export function NotificationsScreen() {
         {REMINDERS.map((m) => {
           const on = draft.reminderMinutes.includes(m);
           return (
-            <Pressable key={m} testID={`reminder-${m}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleReminder(m)} style={[styles.chip, { borderColor: on ? colors.primary : colors.border }, on && { backgroundColor: colors.primary }]}>
+            <Pressable key={m} testID={`reminder-${m}`} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: busy }} onPress={() => toggleReminder(m)} style={[styles.chip, { borderColor: on ? colors.primary : colors.border }, on && { backgroundColor: colors.primary }]}>
               <Text style={{ color: on ? colors.onPrimary : colors.text, fontWeight: '600' }}>{t(lang, m === 30 ? 'min30' : m === 60 ? 'min60' : 'min120')}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>🌙 {t(lang, 'quietTitle')}</Text>
-      <View style={styles.row}>
-        <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'quietHold')}</Text>
-        <BusySwitch testID="quiet-switch" value={draft.quiet.enabled} onValueChange={(enabled) => setQuiet({ enabled })} />
-      </View>
-      {(['start', 'end'] as const).map((key) => (
-        <View key={key} style={styles.row}>
-          <Text style={[styles.flex, { color: draft.quiet.enabled ? colors.text : colors.muted }]}>{t(lang, key === 'start' ? 'quietFrom' : 'quietUntil')}</Text>
-          <Pressable testID={`${key}-minus`} accessibilityLabel="-" disabled={!draft.quiet.enabled} onPress={() => step(key, -1)} style={[styles.step, { borderColor: colors.border, opacity: draft.quiet.enabled ? 1 : 0.4 }]}><Text variant="heading" weight="regular" style={{ color: colors.text }}>−</Text></Pressable>
-          <Text testID={`${key}-value`} variant="heading" weight="regular" style={[{ color: colors.text }, sx.minWidth64_textAlignCenter]}>{hh(draft.quiet[key])}</Text>
-          <Pressable testID={`${key}-plus`} accessibilityLabel="+" disabled={!draft.quiet.enabled} onPress={() => step(key, 1)} style={[styles.step, { borderColor: colors.border, opacity: draft.quiet.enabled ? 1 : 0.4 }]}><Text variant="heading" weight="regular" style={{ color: colors.text }}>+</Text></Pressable>
+      <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]} testID="quiet-section">
+        <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>🌙 {t(lang, 'quietTitle')}</Text>
+        <View style={styles.row}>
+          <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'quietHold')}</Text>
+          <BusySwitch testID="quiet-switch" value={draft.quiet.enabled} disabled={quietBusy} onValueChange={(enabled) => setQuiet({ enabled })} />
         </View>
-      ))}
-      {msg ? <Text accessibilityLiveRegion="polite" style={{ color: msg.bad ? colors.danger : colors.muted }}>{msg.text}</Text> : null}
-      <Button testID="save-notifications" label={t(lang, 'save')} onPress={save} loading={busy} />
+        {(['start', 'end'] as const).map((key) => (
+          <View key={key} style={styles.row}>
+            <Text style={[styles.flex, { color: draft.quiet.enabled ? colors.text : colors.muted }]}>{t(lang, key === 'start' ? 'quietFrom' : 'quietUntil')}</Text>
+            <Pressable testID={`${key}-minus`} accessibilityLabel="-" disabled={!draft.quiet.enabled || quietBusy} onPress={() => step(key, -1)} style={[styles.step, { borderColor: colors.border, opacity: draft.quiet.enabled ? 1 : 0.4 }]}><Text variant="heading" weight="regular" style={{ color: colors.text }}>−</Text></Pressable>
+            <Text testID={`${key}-value`} variant="heading" weight="regular" style={[{ color: colors.text }, sx.minWidth64_textAlignCenter]}>{hh(draft.quiet[key])}</Text>
+            <Pressable testID={`${key}-plus`} accessibilityLabel="+" disabled={!draft.quiet.enabled || quietBusy} onPress={() => step(key, 1)} style={[styles.step, { borderColor: colors.border, opacity: draft.quiet.enabled ? 1 : 0.4 }]}><Text variant="heading" weight="regular" style={{ color: colors.text }}>+</Text></Pressable>
+          </View>
+        ))}
+        <Button testID="save-quiet" label={t(lang, 'save')} onPress={saveQuiet} loading={quietBusy} />
+      </View>
       <AppSettings />
     </ScrollView>
   );

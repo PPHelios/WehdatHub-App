@@ -6,7 +6,7 @@ import { brand, COLORS } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
-import { useTheme } from '../theme';
+import { spacing, useTheme } from '../theme';
 
 /** The five-bar mark: dark-green wings in both themes, on a soft-mint tile so it stays visible on dark. */
 function Mark({ height }: { height: number }) {
@@ -30,8 +30,9 @@ function Word({ lang, fontSize }: { lang: Lang; fontSize: number }) {
   const { colors, scheme } = useTheme();
   const s = fontSize / 34;
   const text = [styles.word, { fontSize }];
+  // The English word always reads left to right, so "Wehdat" comes before the "Hub" pill even in an RTL layout.
   return (
-    <View style={styles.wordRow}>
+    <View style={[styles.wordRow, lang === 'en' && styles.ltr]}>
       <Text style={[...text, { color: colors.text }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
       <View
         style={[
@@ -56,8 +57,8 @@ export const BAR_WIDTH = 64;
  *  - bar: for a screen header. A small mark with the name under it, at most BAR_WIDTH wide, so a long centred title never runs into it.
  *  - bilingual: for the splash screen. The mark with the name in English and in Arabic, whatever the app language.
  */
-export function Logo({ size = 1, compact = false, bar = false, bilingual = false }: { size?: number; compact?: boolean; bar?: boolean; bilingual?: boolean }) {
-  const lang = currentLang();
+export function Logo({ size = 1, compact = false, bar = false, bilingual = false, lang: langProp }: { size?: number; compact?: boolean; bar?: boolean; bilingual?: boolean; lang?: Lang }) {
+  const lang = langProp ?? currentLang();
   const fontSize = 34 * size;
   if (bar) {
     return (
@@ -69,7 +70,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
   }
   if (bilingual) {
     return (
-      <View style={[styles.wrap, styles.stacked]} accessibilityRole="image" accessibilityLabel="WehdatHub وحدات هب" testID="logo">
+      <View style={[styles.wrap, styles.splash]} accessibilityRole="image" accessibilityLabel="WehdatHub وحدات هب" testID="logo">
         <Mark height={72 * size} />
         <View style={styles.names}>
           <Word lang="en" fontSize={fontSize} />
@@ -89,12 +90,14 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   stacked: { gap: 12 },
+  splash: { gap: spacing.lg },
+  ltr: { direction: 'ltr' },
   compact: { flexDirection: 'row', gap: 8 },
   tile: { alignItems: 'center', justifyContent: 'center' },
   pill: { borderWidth: 0 },
   pillDark: { borderWidth: 1, borderColor: COLORS.dark['brand-line'] },
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   word: { fontWeight: '800', textAlign: 'center' },
-  names: { alignItems: 'center', gap: 2 },
+  names: { alignItems: 'center', gap: spacing.sm },
   bar: { alignItems: 'center', gap: 2, maxWidth: BAR_WIDTH },
 });

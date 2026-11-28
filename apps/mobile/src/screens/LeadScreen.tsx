@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { tick } from '../haptics';
 import { useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
-import { ApiClientError, LEAD_STAGES } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError, LEAD_STAGES } from '@wehdathub/shared';
 import type { ApiLead, LeadDetail, LeadStage } from '@wehdathub/shared';
 import { api } from '../api';
 import { teamOptions } from '../queries';
@@ -44,7 +44,7 @@ export function FollowUpPicker({ onSave, children }: { onSave: (f: FollowUp) => 
   const days = Array.from({ length: 14 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
-    return { value: String(i), label: i === 0 ? t(lang, 'today') : d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
+    return { value: String(i), label: i === 0 ? t(lang, 'today') : d.toLocaleDateString(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
   });
   const save = async () => {
     const saved = await onSave({ at: new Date(viewingInstant(day, hour)), kind });
@@ -88,7 +88,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     onSuccess: async () => {
       tick();
       setMessage(null);
-      await Promise.all([qc.invalidateQueries({ queryKey: ['lead', ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['lead', ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['inbox'] })]);
     },
     onError: async (e) => {
       setMessage(e instanceof ApiClientError && e.status === 409 ? t(lang, 'leadChanged') : e instanceof ApiClientError && e.code === 'past' ? t(lang, 'pastTime') : e instanceof ApiClientError && e.code === 'note_empty' ? t(lang, 'noteEmpty') : errorText(e, lang));
@@ -147,7 +147,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         </View>
 
         <FollowUpPicker onSave={followUp}>
-          {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
+          {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
           {lead.followUpKind ? <Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'تمت المتابعة' : 'Complete follow-up'} loading={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version))} /> : null}
         </FollowUpPicker>
 
@@ -161,7 +161,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       {(q.data.canAssign ?? rights.team) ? (
         <Section testID="sec-assign" title={t(lang, 'reassign')}>
           <Chips<string>
-            options={[...(team.data?.items ?? []).map((m) => ({ value: m.id, label: m.name })), { value: '', label: t(lang, 'noOne') }]}
+            options={[...(team.data?.items ?? []).map((m) => ({ value: m.id, label: m.name })), { value: '', label: rights.teamLead ? 'ابعته للمدير / Send to manager' : t(lang, 'noOne') }]}
             value={lead.assigneeId ?? ''}
             onChange={(id) => run((l) => api.assignLead(l.ref, l.version, id || null))}
           />

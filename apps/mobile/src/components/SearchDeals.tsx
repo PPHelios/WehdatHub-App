@@ -12,6 +12,7 @@ import { Button } from './Button';
 import { Card } from './Card';
 import { Chips } from './Chips';
 import { ErrorView, Loading } from './StateViews';
+import { AR_LOCALE } from '@wehdathub/shared';
 
 type Period = 'recent' | 'last';
 
@@ -42,7 +43,7 @@ export function SearchDeals({ initialPeriod }: { initialPeriod: Period }) {
   const summary = query.data?.pages[0]?.summary;
   const unavailable = query.isSuccess && !summary;
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const locale = lang === 'ar' ? 'ar-EG' : 'en-EG';
+  const locale = lang === 'ar' ? AR_LOCALE : 'en-EG';
   const count = new Intl.NumberFormat(locale);
   const dates = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EGP', maximumFractionDigits: 0 });

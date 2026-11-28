@@ -12,6 +12,7 @@ import { ErrorView, Loading } from '../components/StateViews';
 import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { toast } from '../components/Toast';
+import { useRights } from '../rights';
 import { t } from '../i18n';
 import { radius, spacing, useTheme } from '../theme';
 import { clearTray } from '../tray';
@@ -31,18 +32,35 @@ const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete }: { n
   );
 });
 
-/** The broker's notifications: newest first, unread in bold. Each can be marked read or deleted (deleted ones stay in the managers' log). */
+type Row = { kind: 'head'; id: string; title: string } | { kind: 'item'; item: InboxItem };
+
+/** The broker's notifications: newest first, unread in bold. Each can be marked read or deleted (deleted ones stay in the managers' log). Owner and manager see two sections: about them, and the agency's. */
 export function InboxScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const qc = useQueryClient();
+  const rights = useRights();
+  const split = rights.manager || rights.agencyOwner;
   const list = useInfiniteQuery({
     queryKey: ['inbox'],
     initialPageParam: 1,
     queryFn: ({ pageParam }) => api.notificationsInbox(pageParam),
     getNextPageParam: (last) => (last.more ? last.page + 1 : undefined),
+    refetchOnWindowFocus: 'always',
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
+  const rows = useMemo<Row[]>(() => {
+    if (!split) return items.map((item) => ({ kind: 'item' as const, item }));
+    // A missing scope is about the viewer (mine).
+    const mine = items.filter((item) => item.scope !== 'agency');
+    const agency = items.filter((item) => item.scope === 'agency');
+    return [
+      ...(mine.length ? [{ kind: 'head' as const, id: 'head-mine', title: t(lang, 'sh_secMine') }] : []),
+      ...mine.map((item) => ({ kind: 'item' as const, item })),
+      ...(agency.length ? [{ kind: 'head' as const, id: 'head-agency', title: t(lang, 'sh_secAgency') }] : []),
+      ...agency.map((item) => ({ kind: 'item' as const, item })),
+    ];
+  }, [items, split, lang]);
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: ['inbox'] }), [qc]);
   const unread = list.data?.pages[0]?.unread;
   // Nothing unread: close what the phone still shows and clear the icon number.
@@ -56,7 +74,9 @@ export function InboxScreen() {
       title: t(lang, 'deleteAll'),
       actions: [{ label: t(lang, 'deleteAll'), variant: 'danger', onPress: () => { api.notificationsDeleteAll().then(refresh).catch(fail); } }],
     });
-  const renderItem = useCallback(({ item }: { item: InboxItem }) => <InboxCard n={item} lang={lang} onRead={read} onDelete={remove} />, [lang, read, remove]);
+  const renderItem = useCallback(({ item: r }: { item: Row }) => (r.kind === 'head'
+    ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.head, { color: colors.text }]}>{r.title}</Text>
+    : <InboxCard n={r.item} lang={lang} onRead={read} onDelete={remove} />), [colors.text, lang, read, remove]);
   if (list.isPending) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><Loading label={t(lang, 'loading')} /></View>;
   if (list.isError) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /></View>;
   return (
@@ -64,8 +84,8 @@ export function InboxScreen() {
     <FlashList
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.pad}
-      data={items}
-      keyExtractor={(n) => n.id}
+      data={rows}
+      keyExtractor={(r) => (r.kind === 'head' ? r.id : r.item.id)}
       renderItem={renderItem}
       onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
       onEndReachedThreshold={0.6}
@@ -86,6 +106,7 @@ const styles = StyleSheet.create({
   pad: { padding: spacing.lg },
   row: { flexDirection: 'row', gap: spacing.sm },
   gap: { marginBottom: spacing.md },
+  head: { paddingVertical: spacing.xs, marginBottom: spacing.xs },
   flex: { flex: 1 },
   footer: { padding: spacing.lg },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm, marginBottom: spacing.md },

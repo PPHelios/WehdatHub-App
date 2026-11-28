@@ -22,7 +22,7 @@ import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { enter, layout } from '../motion';
-import { useRights } from '../rights';
+import { useRightsState } from '../rights';
 import { clientLang } from '../prefs';
 import type { RootStackParams } from '../navigation';
 import { radius, spacing, useTheme } from '../theme';
@@ -116,15 +116,15 @@ function Meter({ label, used, limit, testID }: { label: string; used: number; li
   );
 }
 
-const meters = (a: Allowance, lang: Lang, warn: string, muted: string, showAgencyCredits: boolean) => (
+const meters = (a: Allowance, lang: Lang, warn: string, muted: string, showAgencyCredits: boolean, showUnits: boolean) => (
   <>
     {showAgencyCredits && a.credits ? <>
       <Meter testID="meter-credits" label={t(lang, 'mrCredits')} used={a.credits.used} limit={a.credits.limit} />
       <Text style={{ color: muted }}>{num(Math.max(0, a.credits.limit - a.credits.used))} {t(lang, 'mrRemaining')}</Text>
     </> : null}
     {a.seats ? <Meter testID="meter-seats" label={t(lang, 'mrUsers')} used={a.seats.used} limit={a.seats.limit} /> : null}
-    {a.units ? <Meter testID="meter-units" label={t(lang, 'mrUnitsMeter')} used={a.units.used} limit={a.units.limit} /> : null}
-    {unitWarnPct(a.units) !== null ? <Text testID="units-warning" weight="bold" style={{ color: warn }}>{planT(lang, 'unitsWarn', unitWarnPct(a.units)!)}</Text> : null}
+    {showUnits && a.units ? <Meter testID="meter-units" label={t(lang, 'mrUnitsMeter')} used={a.units.used} limit={a.units.limit} /> : null}
+    {showUnits && unitWarnPct(a.units) !== null ?<Text testID="units-warning" weight="bold" style={{ color: warn }}>{planT(lang, 'unitsWarn', unitWarnPct(a.units)!)}</Text> : null}
   </>
 );
 
@@ -198,7 +198,8 @@ export function UsageScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const li = lang === 'ar' ? 0 : 1;
-  const rights = useRights();
+  const { rights, workspace } = useRightsState();
+  const isSolo = Boolean(workspace?.solo || workspace?.mode === 'solo');
   const qc = useQueryClient();
   const query = useQuery(usageOptions());
   const planQ = useQuery({ queryKey: ['plan'], queryFn: () => api.plan(), enabled: rights.manager || rights.agencyOwner });
@@ -303,7 +304,7 @@ export function UsageScreen() {
               ))}
             </Panel> : null}
             <Panel testID="usage-credits">
-              {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner)}
+              {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo)}
             </Panel>
             {d.ai ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} /> : null}
             {plan?.payments.length ? <Panel><Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrPayments')}</Text>{plan.payments.map((p) => <StatRow key={str(p.id ?? p.reference)} label={str(p.reference)} value={str(p.status)} />)}</Panel> : null}

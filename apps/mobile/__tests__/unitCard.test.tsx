@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { COLORS } from '@wehdathub/shared';
 import type { ApiUnitListItem } from '@wehdathub/shared';
 import { UnitCard, UNIT_PHOTO_WIDTH } from '../src/components/UnitCard';
@@ -13,10 +13,13 @@ const unit = (over: Partial<ApiUnitListItem> = {}): ApiUnitListItem =>
 
 afterEach(() => usePrefs.setState({ appearance: 'system' }));
 
-test('a unit card uses app card tokens, place, facts, finishing and deal pills', async () => {
+test('a unit card uses app card tokens, place, facts and deal pill', async () => {
   await render(<UnitCard unit={unit()} lang="en" onPress={() => undefined} />);
   expect(screen.getByTestId('place-HP-301').props.children).toBe('New Cairo · Cairo');
-  expect(screen.getByTestId('finishing-HP-301')).toBeTruthy();
+  expect(screen.getByLabelText('3 beds')).toHaveTextContent('3');
+  expect(screen.getByLabelText('2 baths')).toHaveTextContent('2');
+  expect(screen.getByLabelText('180 m²')).toHaveTextContent('180 m²');
+  expect(screen.getByTestId('code-HP-301')).toHaveTextContent('HP-301');
   expect(screen.getByTestId('deal-HP-301')).toBeTruthy();
   const cardStyle = StyleSheet.flatten(screen.getByTestId('unit-card-HP-301').props.style);
   expect(cardStyle.borderRadius).toBe(radius.card);
@@ -25,7 +28,6 @@ test('a unit card uses app card tokens, place, facts, finishing and deal pills',
 test('a unit card uses unified Pill styling across Arabic and dark mode with accessible price ink', async () => {
   usePrefs.setState({ appearance: 'dark' });
   await render(<UnitCard unit={unit({ propertyType: 'villa', dealType: 'rent', mine: true })} lang="ar" onPress={() => undefined} />);
-  expect(screen.getByTestId('type-HP-301')).toHaveTextContent('فيلا');
   expect(screen.getByTestId('deal-HP-301')).toHaveTextContent('إيجار');
   expect(screen.getByTestId('owner-HP-301')).toHaveTextContent('وحدتك');
   expect(screen.getByTestId('code-HP-301')).toHaveTextContent('HP-301');
@@ -34,14 +36,34 @@ test('a unit card uses unified Pill styling across Arabic and dark mode with acc
   expect(priceStyle.color).toBe(GREEN_PALETTE.primaryInkDark);
 });
 
-test('a unit card shows the property type in English, also for types off the add form', async () => {
-  await render(<UnitCard unit={unit({ propertyType: 'twin_villa' })} lang="en" onPress={() => undefined} />);
-  expect(screen.getByTestId('type-HP-301')).toHaveTextContent('Twin house');
+test('the your-unit chip shows only on the viewer own unit', async () => {
+  const { rerender } = await render(<UnitCard unit={unit({ mine: true })} lang="en" onPress={() => undefined} />);
+  expect(screen.getByTestId('owner-HP-301')).toHaveTextContent('Your unit');
+  await rerender(<UnitCard unit={unit({ mine: false })} lang="en" onPress={() => undefined} />);
+  expect(screen.queryByTestId('owner-HP-301')).toBeNull();
+  expect(screen.getByTestId('code-HP-301')).toBeTruthy();
 });
 
-test('a unit card with no property type leaves the chip out', async () => {
-  await render(<UnitCard unit={unit({ propertyType: null })} lang="en" onPress={() => undefined} />);
-  expect(screen.queryByTestId('type-HP-301')).toBeNull();
+test('feature chips show the features that fit in two rows and a +N chip for the rest', async () => {
+  const features = ['balcony', 'parking', 'elevator', 'terrace', 'view_garden'];
+  // No type/finishing here: those lead the chips and are covered below.
+  await render(<UnitCard unit={{ ...unit({ propertyType: null, finishing: null }), features } as ApiUnitListItem} lang="en" onPress={() => undefined} />);
+  // Every chip measures 100px and the feature row is 210px: two per row. The "+N" chip needs a slot too, so 3 features show and "+2" closes the row.
+  for (const label of ['Balcony', 'Parking', 'Elevator', 'Terrace', 'Garden view', '+5']) {
+    // The measuring row is hidden from assistive tech, hence includeHiddenElements.
+    await fireEvent(screen.getByTestId(`feat-measure-${label}`, { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { width: 100 } } });
+  }
+  await fireEvent(screen.getByTestId('feats-HP-301'), 'layout', { nativeEvent: { layout: { width: 210 } } });
+  expect(screen.getByText('+2')).toBeTruthy();
+  expect(screen.getByText('Elevator')).toBeTruthy();
+  expect(screen.queryByText('Terrace')).toBeNull();
+  expect(screen.queryByText('Garden view')).toBeNull();
+});
+
+test('type pill sits beside the sale pill on the photo', async () => {
+  await render(<UnitCard unit={unit({ propertyType: 'apartment', finishing: null })} lang="en" onPress={() => undefined} />);
+  expect(screen.getByTestId('deal-HP-301')).toBeTruthy();
+  expect(screen.getByTestId('type-HP-301')).toBeTruthy();
 });
 
 test('with no photo the card keeps a full-height branded photo area with a note', async () => {
@@ -69,10 +91,9 @@ test('last update label and reason chips (max 2) show; no timestamp shows nothin
   expect(screen.queryByTestId('updated-HP-301')).toBeNull();
 });
 
-test('a card with no place or finishing leaves those out', async () => {
-  await render(<UnitCard unit={unit({ district: null, city: null, finishing: null })} lang="en" onPress={() => undefined} />);
+test('a card with no place leaves the place line out', async () => {
+  await render(<UnitCard unit={unit({ district: null, city: null })} lang="en" onPress={() => undefined} />);
   expect(screen.queryByTestId('place-HP-301')).toBeNull();
-  expect(screen.queryByTestId('finishing-HP-301')).toBeNull();
 });
 
 test('a solid green pill uses white text in dark mode', async () => {

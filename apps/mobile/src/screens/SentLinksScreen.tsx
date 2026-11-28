@@ -13,6 +13,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParams } from '../navigation';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
+import { AR_LOCALE } from '@wehdathub/shared';
 
 /** The client links this broker shared, newest first, with how many times each was opened. */
 export function SentLinksScreen() {
@@ -45,10 +46,10 @@ export function SentLinksScreen() {
             <Text style={{ color: item.opens ? colors.accentInk : colors.muted, fontWeight: '700' }}>{item.opens} {t(lang, 'opens')}</Text>
           </View>
           <Text style={{ color: colors.muted }}>
-            {[item.leadName || item.leadRef, item.recipientPhone, new Date(item.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')].filter(Boolean).join(' · ')}
+            {[item.leadName || item.leadRef, item.recipientPhone, new Date(item.createdAt).toLocaleDateString(lang === 'ar' ? AR_LOCALE : 'en-GB')].filter(Boolean).join(' · ')}
           </Text>
           <Text style={{ color: colors.muted }}>
-            {item.lastOpenedAt ? `${t(lang, 'lastOpened')}: ${new Date(item.lastOpenedAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : t(lang, 'notOpenedYet')}
+            {item.lastOpenedAt ? `${t(lang, 'lastOpened')}: ${new Date(item.lastOpenedAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : t(lang, 'notOpenedYet')}
           </Text>
           {item.note ? <Text style={{ color: colors.text }}>{item.note}</Text> : null}
         </View>

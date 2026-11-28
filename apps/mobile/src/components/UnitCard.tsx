@@ -1,11 +1,14 @@
-import React, { memo } from 'react';
+import React, { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import { formatEgp, formatUnitPrice } from '@wehdathub/shared';
 import type { ApiUnit, ApiUnitListItem, Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
+import { featureChip } from '../featureLabels';
 import { ALL_TYPES, FINISHING, labelOf } from '../unitOptions';
-import { radius, spacing, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
+import { Chip } from './Chip';
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { Pill } from './Pill';
@@ -14,6 +17,7 @@ import { SmartImage } from './SmartImage';
 /** Width of the full-height leading photo; the card's height follows its content. */
 export const UNIT_PHOTO_WIDTH = 108;
 const FRESH_DAYS = 14;
+const GAP = spacing.xs;
 
 /** Price split into the number and its muted tail (currency, rent period), built from formatUnitPrice so USD/EUR stay right. */
 export function splitPrice(unit: ApiUnit, lang: Lang): { amount: string; unitLabel: string } | null {
@@ -58,10 +62,84 @@ export function PriceLine({ unit, lang, big }: { unit: ApiUnit; lang: Lang; big?
 }
 
 /**
- * Inventory card: a full-height photo at the start edge (deal pill top, "Mine" pill bottom), then price,
- * title (2 lines), place, facts and a "why it matches" / last-update row.
+ * Whether `widths` (one chip per entry, in order) fit in two rows of `box` px. Chips wrap like a flex row with `GAP` between them.
  */
-export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons }: { unit: ApiUnitListItem; lang: Lang; onPress: (code: string) => void; reasons?: string[] }) {
+function fitsTwoRows(widths: number[], box: number): boolean {
+  let rows = 1;
+  let x = -GAP;
+  for (const w of widths) {
+    if (x + GAP + w > box) {
+      rows += 1;
+      x = -GAP;
+    }
+    if (rows > 2 || w > box) return false;
+    x += GAP + w;
+  }
+  return true;
+}
+
+/**
+ * How many feature chips show: the most that fit in two rows together with the "+N" chip (`more`) when some are left out.
+ * Widths are measured on screen, so Arabic and English labels, font size and RTL all count.
+ */
+export function visibleFeatureCount(widths: number[], more: number, box: number): number {
+  const fits = (n: number) => fitsTwoRows(n === widths.length ? widths : [...widths.slice(0, n), more], box);
+  let n = widths.length;
+  while (n > 0 && !fits(n)) n -= 1;
+  return n;
+}
+
+/** Feature chips: two rows at most, then a "+N" chip for the ones that do not fit. Chips are measured once in a hidden row. */
+function FeatureChips({ keys, lead = [], lang, testID }: { keys: string[]; lead?: string[]; lang: Lang; testID: string }) {
+  const labels = [...lead, ...keys.map((k) => featureChip(k, lang).label)];
+  const more = `+${labels.length}`;
+  const [box, setBox] = useState(0);
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  if (!labels.length) return null;
+  const needed = [...labels, more];
+  const unmeasured = needed.filter((l) => widths[l] === undefined);
+  const ready = box > 0 && unmeasured.length === 0;
+  const count = ready ? visibleFeatureCount(labels.map((l) => widths[l]), widths[more], box) : 0;
+  const measure = (label: string) => (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    setWidths((prev) => (prev[label] === w ? prev : { ...prev, [label]: w }));
+  };
+  return (
+    <View testID={testID} style={styles.feats} onLayout={(e: LayoutChangeEvent) => setBox(e.nativeEvent.layout.width)}>
+      {ready ? (
+        <>
+          {labels.slice(0, count).map((l, i) => <Chip key={`${i}-${l}`} label={l} style={styles.chip} textStyle={styles.chipText} />)}
+          {count < labels.length ? (
+            <Chip label={`+${labels.length - count}`} selected={false} style={styles.moreChip} textStyle={styles.chipText} />
+          ) : null}
+        </>
+      ) : null}
+      {!ready && unmeasured.length ? (
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={styles.measure}>
+          {unmeasured.map((l, i) => <Chip key={`${i}-${l}`} testID={`feat-measure-${l}`} label={l} onLayout={measure(l)} style={styles.chip} textStyle={styles.chipText} />)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A small outlined tag on the price row: unit code, "your unit". */
+function SideTag({ label, testID, check }: { label: string; testID: string; check?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View testID={testID} accessible accessibilityLabel={label} style={[styles.tag, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
+      {check ? <Icon name="check" color={colors.text} size={10} /> : null}
+      <Text variant="micro" weight="bold" style={{ color: colors.text }}>{label}</Text>
+    </View>
+  );
+}
+
+/**
+ * Inventory card: a full-height photo at the start edge (sale/rent and type pills on top), then the price row (price, then the unit code
+ * and "your unit" at the far end), title (2 lines), place, bedrooms / bathrooms / area as icon + number, finishing + feature chips,
+ * and reasons / last update.
+ */
+export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons }: { unit: ApiUnitListItem & { features?: string[] }; lang: Lang; onPress: (code: string) => void; reasons?: string[] }) {
   const { colors, elev } = useTheme();
   const place = [unit.district, unit.city].filter(Boolean).join(' · ');
   const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -69,17 +147,17 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
     .filter((x): x is string => Boolean(x))
     .filter((x, i, all) => all.findIndex((y) => sameText(y, x)) === i);
   const name = unit.compound ? parts.join(' · ') : unit.code;
-  const showCode = Boolean(unit.compound) && !parts.some((x) => sameText(x, unit.code));
-  const typeLabel = unit.propertyType ? labelOf(ALL_TYPES, unit.propertyType, lang) : null;
-  const finishingLabel = unit.finishing ? labelOf(FINISHING, unit.finishing, lang) : null;
-  const facts: { text: string; testID?: string }[] = [
-    typeLabel ? { text: typeLabel, testID: `type-${unit.code}` } : null,
-    unit.bedrooms !== null ? { text: `${unit.bedrooms} ${t(lang, 'beds')}` } : null,
-    unit.bathrooms !== null ? { text: `${unit.bathrooms} ${t(lang, 'baths')}` } : null,
-    unit.area !== null ? { text: `${Math.round(unit.area)} ${t(lang, 'sqm')}` } : null,
-    finishingLabel ? { text: finishingLabel, testID: `finishing-${unit.code}` } : null,
-  ].filter((x): x is { text: string; testID?: string } => x !== null);
+  const facts = [
+    unit.bedrooms !== null ? { icon: 'bed' as const, text: String(unit.bedrooms), label: `${unit.bedrooms} ${t(lang, 'beds')}` } : null,
+    unit.bathrooms !== null ? { icon: 'bath' as const, text: String(unit.bathrooms), label: `${unit.bathrooms} ${t(lang, 'baths')}` } : null,
+    unit.area !== null ? { icon: 'area' as const, text: `${Math.round(unit.area)} ${t(lang, 'sqm')}`, label: `${Math.round(unit.area)} ${t(lang, 'sqm')}` } : null,
+  ].filter((x): x is NonNullable<typeof x> => x !== null);
   const shown = (reasons ?? []).slice(0, 2);
+  const typeLabel = unit.propertyType ? labelOf(ALL_TYPES, unit.propertyType, lang) : null;
+  const deal = unit.dealType === 'sale' || unit.dealType === 'rent' ? t(lang, unit.dealType) : null;
+  // Finishing leads the feature chips; the type sits beside the sale/rent pill on the photo.
+  const finishingLabel = unit.finishing ? labelOf(FINISHING, unit.finishing, lang) : null;
+  const lead = finishingLabel ? [finishingLabel] : [];
 
   return (
     <PressableScale
@@ -97,32 +175,41 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
                 <Text variant="micro" style={[styles.noText, { color: colors.primaryInk }]}>{t(lang, 'noPhotoYet')}</Text>
               </View>
             )}
-          {unit.dealType === 'sale' || unit.dealType === 'rent' ? (
-            <View style={styles.overTop}><Pill solid tone="primary" testID={`deal-${unit.code}`} label={t(lang, unit.dealType)} /></View>
-          ) : null}
-          {unit.mine ? (
-            <View style={styles.overBottom}><Pill solid tone="accent" testID={`owner-${unit.code}`} label={t(lang, 'mine')} /></View>
+          {deal || typeLabel ? (
+            <View style={styles.overTop}>
+              {deal ? <Pill solid tone="primary" testID={`deal-${unit.code}`} label={deal} /> : null}
+              {typeLabel ? <Pill solid tone="primary" testID={`type-${unit.code}`} label={typeLabel} /> : null}
+            </View>
           ) : null}
         </View>
 
         <View style={styles.content}>
-          <PriceLine unit={unit} lang={lang} />
+          <View style={styles.top}>
+            <View style={styles.priceBox}><PriceLine unit={unit} lang={lang} /></View>
+            <View style={styles.tags}>
+              <SideTag label={unit.code} testID={`code-${unit.code}`} />
+              {unit.mine ? <SideTag label={t(lang, 'mine')} testID={`owner-${unit.code}`} check /> : null}
+            </View>
+          </View>
           <Text testID={`title-${unit.code}`} variant="bodySm" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{name}</Text>
-          {place || showCode ? (
-            <View style={styles.placeRow}>
-              {place ? <Text testID={`place-${unit.code}`} variant="caption" style={[styles.flex, { color: colors.muted }]} numberOfLines={1}>{place}</Text> : null}
-              {showCode ? <Text testID={`code-${unit.code}`} variant="caption" style={{ color: colors.muted }}>{unit.code}</Text> : null}
+          {place ? <Text testID={`place-${unit.code}`} variant="caption" style={{ color: colors.muted }} numberOfLines={1}>{place}</Text> : null}
+          {facts.length ? (
+            <View style={styles.facts}>
+              {facts.map((f) => (
+                <View key={f.icon} accessible accessibilityLabel={f.label} style={styles.fact}>
+                  <Icon name={f.icon} color={colors.muted} size={14} />
+                  <Text variant="caption" weight="bold" style={{ color: colors.muted }}>{f.text}</Text>
+                </View>
+              ))}
             </View>
           ) : null}
-          {facts.length ? (
-            <Text variant="caption" weight="bold" style={[styles.facts, { color: colors.muted }]} numberOfLines={1}>
-              {facts.map((f, i) => <Text key={i} testID={f.testID}>{i ? ' · ' : ''}{f.text}</Text>)}
-            </Text>
+          {unit.features?.length || lead.length ? <FeatureChips keys={unit.features ?? []} lead={lead} lang={lang} testID={`feats-${unit.code}`} /> : null}
+          {shown.length || updateInfo(unit, lang) ? (
+            <View style={styles.bottom}>
+              {shown.map((r) => <Pill key={r} tone="primary" label={r} />)}
+              <UpdateLabel unit={unit} lang={lang} />
+            </View>
           ) : null}
-          <View style={styles.bottom}>
-            {shown.map((r) => <Pill key={r} tone="primary" label={r} />)}
-            <UpdateLabel unit={unit} lang={lang} />
-          </View>
         </View>
       </View>
     </PressableScale>
@@ -136,13 +223,21 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: '100%' },
   none: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.sm },
   noText: { textAlign: 'center' },
-  overTop: { position: 'absolute', top: spacing.xs, start: spacing.xs },
-  overBottom: { position: 'absolute', bottom: spacing.xs, start: spacing.xs },
+  // Sale/rent and type side by side; the type wraps under when both do not fit the photo width.
+  overTop: { position: 'absolute', top: spacing.xs, start: spacing.xs, end: spacing.xs, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   content: { flex: 1, minWidth: 0, padding: spacing.md, gap: spacing.xs, justifyContent: 'center' },
-  flex: { flex: 1 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  priceBox: { flexShrink: 1, minWidth: 0 },
+  tags: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  chip: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  moreChip: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 2, backgroundColor: 'transparent' },
+  chipText: { fontSize: typeScale.micro.fontSize, lineHeight: 16, fontWeight: '600' },
   num: { fontVariant: ['tabular-nums'] },
-  placeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  facts: { fontVariant: ['tabular-nums'] },
+  facts: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: 2, fontVariant: ['tabular-nums'] },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  feats: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP, marginTop: spacing.xs, overflow: 'hidden' },
+  measure: { position: 'absolute', top: 0, start: 0, flexDirection: 'row', gap: GAP, opacity: 0 },
   bottom: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
   update: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },

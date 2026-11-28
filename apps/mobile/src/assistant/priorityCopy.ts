@@ -1,4 +1,5 @@
 // Single source for Home priority wording: titles, chat prompts, row details and the all-clear next step.
+import { AR_LOCALE } from '@wehdathub/shared';
 import type { Lang, SearchHomePriority } from '@wehdathub/shared';
 import type { IconName } from '../components/Icon';
 import { t, type StringKey } from '../i18n';
@@ -15,6 +16,8 @@ interface Entry {
 
 const ENTRIES: Record<string, Entry> = {
   unassigned: { testID: 'home-unassigned', icon: 'user-plus', title: 'pc_unassigned', prompt: 'pq_unassigned', chatFirst: true },
+  // Leads a broker or team lead may take (the server counts them); opens the unassigned queue like the other lead cards.
+  'shared-unassigned': { testID: 'home-shared-unassigned', icon: 'leads', title: 'pc_sharedUnassigned' },
   'waiting-over-1h': { testID: 'home-waiting-1h', icon: 'pulse', title: 'pc_waiting', prompt: 'pq_waiting', chatFirst: true },
   'uncontacted-old': { testID: 'home-uncontacted', icon: 'pulse', title: 'pc_uncontactedOld', prompt: 'pq_uncontactedOld', chatFirst: true },
   overdue: { testID: 'home-late', icon: 'bell', title: 'pc_overdue', prompt: 'pq_overdue', chatFirst: true },
@@ -60,15 +63,17 @@ export interface PriorityView {
 export function formatPriority(p: SearchHomePriority, lang: Lang): PriorityView | null {
   const e = ENTRIES[p.id];
   if (!e) return null;
-  const locale = lang === 'ar' ? 'ar-EG' : 'en-GB';
+  const locale = lang === 'ar' ? AR_LOCALE : 'en-GB';
   const extra = p.extra ?? {};
   const num = (k: string) => Number(extra[k] || 0);
   let detail: string | undefined;
   let value = p.count.toLocaleString(locale);
   let callPhone: string | null | undefined;
   if (p.id === 'waiting-over-1h' && num('over24h') > 0) detail = fill(t(lang, 'pc_over24'), num('over24h'), locale);
-  else if (p.id === 'uncontacted-old') detail = lang === 'ar' ? 'أكتر من ٢٤ ساعة' : 'Over 24 hours';
-  else if (p.id === 'intake') {
+  else if (p.id === 'overdue' && p.lead?.dueAt && Number.isFinite(Date.parse(p.lead.dueAt))) {
+    const due = new Date(p.lead.dueAt).toLocaleString(locale, { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    detail = `${t(lang, 'pc_due')} ${due}`;
+  } else if (p.id === 'intake') {
     detail = [num('disconnected') > 0 ? fill(t(lang, 'pc_disc'), num('disconnected'), locale) : '', num('failed') > 0 ? fill(t(lang, 'pc_failed'), num('failed'), locale) : ''].filter(Boolean).join(' · ') || undefined;
   } else if (p.id === 'next-viewing') {
     const at = typeof extra.at === 'string' && Number.isFinite(Date.parse(extra.at))
@@ -83,7 +88,7 @@ export function formatPriority(p: SearchHomePriority, lang: Lang): PriorityView 
 /** "3 things need your decision"; the all-clear line when there are none. */
 export function decisionSummary(decisions: number, lang: Lang): string {
   if (decisions <= 0) return t(lang, 'pc_sumClear');
-  return decisions === 1 ? t(lang, 'pc_sumOne') : fill(t(lang, 'pc_sumMany'), decisions, lang === 'ar' ? 'ar-EG' : 'en-GB');
+  return decisions === 1 ? t(lang, 'pc_sumOne') : fill(t(lang, 'pc_sumMany'), decisions, lang === 'ar' ? AR_LOCALE : 'en-GB');
 }
 
 export type NextStep = { label: string; action: 'add-unit' | 'share-unit' | 'follow-up' };

@@ -21,6 +21,8 @@ export function CoachMark({ id, targetRef, text }: { id: string; targetRef: Reac
   const active = useCoachMarks((s) => s.active === id);
   const [rect, setRect] = useState<Rect | null>(null);
   const win = useWindowDimensions();
+  // The overlay's own height: it covers the whole screen, but window dimensions can differ from it (system bars), and the tip is anchored to its bottom edge.
+  const [room, setRoom] = useState(win.height);
   useEffect(() => { useCoachMarks.getState().request(id, brokerId).catch(() => undefined); }, [id, brokerId]);
   useEffect(() => {
     if (!active) return undefined;
@@ -31,7 +33,7 @@ export function CoachMark({ id, targetRef, text }: { id: string; targetRef: Reac
   if (!active || !rect) return null;
   const lang = currentLang();
   const hole = { left: rect.x - PAD, top: rect.y - PAD, width: rect.w + PAD * 2, height: rect.h + PAD * 2 };
-  const below = hole.top + hole.height / 2 < win.height / 2;
+  const below = hole.top + hole.height / 2 < room / 2;
   // Left/right swap in right-to-left layouts, but measureInWindow is always physical: convert.
   const phys = (x: number, w: number, total = win.width) => (I18nManager.isRTL ? total - x - w : x);
   const wl = Math.max(0, hole.left);
@@ -43,13 +45,13 @@ export function CoachMark({ id, targetRef, text }: { id: string; targetRef: Reac
   const bottom = hole.top + hole.height;
   return (
     <Modal transparent statusBarTranslucent animationType="fade" visible onRequestClose={() => useCoachMarks.getState().dismiss()}>
-      <View style={StyleSheet.absoluteFill} testID={`coach-${id}`}>
+      <View style={StyleSheet.absoluteFill} testID={`coach-${id}`} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
         <View style={[dim, styles.bandTop, { height: Math.max(0, hole.top) }]} />
         <View style={[dim, styles.bandBottom, { top: bottom }]} />
         <View style={[dim, { top: hole.top, height: hole.height, left: phys(0, wl), width: wl }]} />
         <View style={[dim, { top: hole.top, height: hole.height, left: phys(hole.left + hole.width, wr), width: wr }]} />
         <View pointerEvents="none" style={[styles.ring, { borderColor: colors.primaryLine, left: phys(hole.left, hole.width), top: hole.top, width: hole.width, height: hole.height }]} />
-        <View style={[styles.tip, { backgroundColor: colors.card, borderColor: colors.border, width: tipW, left: phys(tipX, tipW), ...(below ? { top: bottom + ARROW } : { bottom: win.height - hole.top + ARROW }) }]}>
+        <View style={[styles.tip, { backgroundColor: colors.card, borderColor: colors.border, width: tipW, left: phys(tipX, tipW), ...(below ? { top: bottom + ARROW } : { bottom: room - hole.top + ARROW }) }]}>
           <View style={[styles.arrow, { backgroundColor: colors.card, borderColor: colors.border, left: phys(cx - ARROW / 2 - tipX, ARROW, tipW), ...(below ? { top: -ARROW / 2 } : { bottom: -ARROW / 2 }) }]} />
           <Text variant="body" style={{ color: colors.text }}>{text}</Text>
           <Button testID="coach-got-it" size="sm" label={t(lang, 'coachGotIt')} onPress={() => useCoachMarks.getState().dismiss()} />

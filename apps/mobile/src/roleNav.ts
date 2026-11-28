@@ -7,8 +7,10 @@ export type TabKey = 'Search' | 'Leads' | 'Map' | 'Units' | 'More' | 'Team' | 'D
 /** The tabs each role gets, left to right in English (the layout flips in Arabic), and the tab the app opens on. */
 export function navPlan(r: Rights): { tabs: TabKey[]; initial: TabKey } {
   if (r.dataEntry) {
-    if (!r.addUnits && !r.owners) return { tabs: ['Units', 'Search', 'More'], initial: 'Search' };
-    return { tabs: ['Units', r.addUnits ? 'AddUnit' : 'Owners', 'Search', r.addUnits && r.owners ? 'Owners' : 'Settings', 'More'], initial: 'Search' };
+    // Data entry opens on Units; Search is a normal side tab, and the centre button adds a unit when they may.
+    if (!r.addUnits && !r.owners) return { tabs: ['Units', 'Search', 'More'], initial: 'Units' };
+    if (!r.addUnits) return { tabs: ['Units', 'Owners', 'Search', 'Settings', 'More'], initial: 'Units' };
+    return { tabs: ['Units', 'Search', 'AddUnit', r.owners ? 'Owners' : 'Settings', 'More'], initial: 'Units' };
   }
   if (r.agencyOwner) return { tabs: [r.team ? 'Team' : 'Units', 'Dashboard', 'Search', 'Leads', 'More'], initial: 'Search' };
   if (r.manager) return { tabs: [r.team ? 'Team' : 'Units', 'Leads', 'Search', 'Dashboard', 'More'], initial: 'Search' };

@@ -4,6 +4,7 @@ import { AppText as Text } from '../components/AppText';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { AR_LOCALE } from '@wehdathub/shared';
 import type { ApiViewing } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -19,7 +20,7 @@ import { sx } from '../sharedStyles';
 
 /** Viewings grouped by day, soonest first. */
 export function groupByDay(items: ApiViewing[], lang: 'ar' | 'en'): { title: string; data: ApiViewing[] }[] {
-  const fmt = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const fmt = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const out: { title: string; data: ApiViewing[] }[] = [];
   for (const v of items) {
     const title = fmt.format(new Date(v.startsAt));
@@ -40,7 +41,7 @@ export function CalendarScreen() {
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const sections = groupByDay(q.data.items, lang);
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: 'numeric', minute: '2-digit' });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? AR_LOCALE : 'en-GB', { hour: 'numeric', minute: '2-digit' });
   return (
     <SectionList
       style={{ backgroundColor: colors.bg }}

@@ -1,5 +1,8 @@
 import type { Lang } from './api';
 
+/** Arabic locale that still prints Western digits (0-9), like formatEgp. Use for every number and date shown to users. */
+export const AR_LOCALE = 'ar-EG-u-nu-latn';
+
 /** Formats an amount in Egyptian pounds with thousands separators, e.g. 3180590 -> "3,180,590". */
 export function formatEgp(amount: number): string {
   return Math.round(amount).toLocaleString('en-US');

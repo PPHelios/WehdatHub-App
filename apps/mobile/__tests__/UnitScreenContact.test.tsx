@@ -5,11 +5,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UnitScreen } from '../src/screens/UnitScreen';
 import { api } from '../src/api';
-import { loadContacts } from '../src/contacts';
+import { pickContact } from '../src/contacts';
 
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: jest.fn() }), useRoute: () => ({ params: undefined }) }));
 jest.mock('../src/api', () => ({ api: { unit: jest.fn(), unitContact: jest.fn(), unitShareLink: jest.fn() } }));
-jest.mock('../src/contacts', () => ({ ...jest.requireActual('../src/contacts'), loadContacts: jest.fn() }));
+jest.mock('../src/contacts', () => ({ pickContact: jest.fn() }));
 const mocked = api as unknown as { unit: jest.Mock; unitContact: jest.Mock; unitShareLink: jest.Mock };
 
 const unit = { id: 'u1', code: 'A-1', status: 'active', compound: 'Mivida', price: 9000000, bedrooms: 3, bathrooms: 2, area: 150, district: null, city: null, finishing: null, furnishing: null, features: [], images: [] };
@@ -40,12 +40,12 @@ test.each(['number', 'contact'])('Send client link accepts a %s from the recipie
   mocked.unit.mockResolvedValue(unit);
   mocked.unitContact.mockRejectedValue(new Error('hidden'));
   mocked.unitShareLink.mockResolvedValue({ url: 'https://example.com/unit' });
-  jest.mocked(loadContacts).mockResolvedValue([{ id: 'client-1', name: 'Test Client', phone: '01012345678' }]);
+  jest.mocked(pickContact).mockResolvedValue({ name: 'Test Client', phone: '01012345678' });
   await wrap();
   await fireEvent.press(await screen.findByTestId('share-link'));
   if (mode === 'contact') {
     await fireEvent.press(screen.getByTestId('client-pick-contact'));
-    await fireEvent.press(await screen.findByText(/Test Client/));
+    await waitFor(() => expect(screen.getByTestId('client-to').props.value).toBe('01012345678'));
   } else {
     await fireEvent.changeText(screen.getByTestId('client-to'), '01012345678');
   }

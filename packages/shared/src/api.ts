@@ -87,8 +87,9 @@ export interface TodayCards {
 export interface LeaseRow { code: string; tenant_name: string | null; tenant_ref: string | null; broker_name: string | null; rent: number | null; end: string; daysLeft: number; done: boolean; doneKind: string | null }
 export type SearchHomePriorityUrgency = 'high' | 'medium' | 'low';
 export type SearchHomePriorityAction =
-  | { kind: 'queue'; queue: LeadQueue }
-  | { kind: 'leads_tab'; tab: LeadTab }
+  /** mine: true on the viewer's own items; the list then shows only their leads. */
+  | { kind: 'queue'; queue: LeadQueue; mine?: boolean }
+  | { kind: 'leads_tab'; tab: LeadTab; mine?: boolean }
   | { kind: 'screen'; screen: 'Sources' | 'Requests' | 'Owners' | 'Commissions' | 'Leases' }
   | { kind: 'lead'; ref: string }
   | { kind: 'units_missing_photos' }
@@ -101,8 +102,10 @@ export interface SearchHomePriority {
   urgency: SearchHomePriorityUrgency;
   count: number;
   action: SearchHomePriorityAction;
+  /** Lead-queue items for owner/manager: the count per broker, biggest first. Missing for brokers and older servers. */
+  byBroker?: { id: string; name: string; count: number }[];
   /** Lead cards: the top lead, and what this person may do to it. */
-  lead?: { ref: string; version?: number; assigneeId?: string | null; lastAutoReminderAt?: string | null; recommendedBroker?: { id: string; name: string } | null };
+  lead?: { ref: string; version?: number; assigneeId?: string | null; lastAutoReminderAt?: string | null; recommendedBroker?: { id: string; name: string } | null; /** Overdue follow-ups: when the sample lead's follow-up was due (ISO). */ dueAt?: string | null };
   canNudge?: boolean;
   canAssign?: boolean;
   extra?: Record<string, string | number | boolean | null>;
@@ -123,7 +126,10 @@ export interface SearchHomeData {
   approvals?: { access: number; names: number } | null;
   commissions?: { overdue: number; registrations: number } | null;
   leasesSoon?: number;
+  /** Owner/manager: the agency items. Brokers get the one list here. */
   priorities?: SearchHomePriority[];
+  /** Owner/manager: the viewer's own items (overdue, calls, next viewing, new leads); zero-count items are left out. */
+  mine?: SearchHomePriority[];
   /** How many items need a decision (high and medium), for the greeting. */
   summary?: { decisions: number };
 }
@@ -132,7 +138,7 @@ export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negoti
 export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'won', 'lost'];
 export type LeadMatchField = 'price_min' | 'price_max' | 'area_min' | 'area_max' | 'bedrooms_min';
 export type LeadMatchAdjustments = { requestId: string } & Partial<Record<LeadMatchField, string>>;
-export type LeadQueue = 'unassigned' | 'uncontacted' | 'delayed-first-contact' | 'waiting-over-1h' | 'late-response' | 'overdue' | 'viewings-tomorrow' | 'viewings' | 'approaching-sla' | 'opened-no-followup';
+export type LeadQueue = 'unassigned' | 'uncontacted' | 'new-under-1h' | 'delayed-first-contact' | 'waiting-over-1h' | 'late-response' | 'overdue' | 'viewings-tomorrow' | 'viewings' | 'approaching-sla' | 'opened-no-followup';
 export type LeadTab = 'all' | LeadStage | 'due_today' | 'overdue' | 'no_next_step';
 export interface ApiLead {
   ref: string;
@@ -252,7 +258,8 @@ export type DeveloperPick = { id: string; name: string; name_en?: string | null 
 export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean }
 export interface ClientRequest { id: string; summary: string; summary_en?: string; broker_name?: string; lead: { ref: string; name: string | null } | null; matches: number; alerts: boolean; fulfilled_at: string | null; created_at: string }
 export interface ClientRequestsPage { items: ClientRequest[]; page: number; more?: boolean; pages?: number }
-export interface InboxItem { id: string; kind: string; title: string; body: string; url: string | null; created_at: string; read: boolean }
+/** scope: owner/manager items are 'mine' (about the viewer) or 'agency'; missing means mine. */
+export interface InboxItem { id: string; kind: string; title: string; body: string; url: string | null; created_at: string; read: boolean; scope?: 'mine' | 'agency' }
 export interface InboxPage { items: InboxItem[]; page: number; more: boolean; unread: number }
 export interface OwnerRow { id: string; name: string | null; code: string | null; phones: string[]; /** The list carries only the last four digits ("••••1234"); the full number is on the owner page. */ phones_masked?: boolean; unit_count: number; flag: string | null; is_private: boolean }
 export interface OwnerUnit { code: string; compound: string | null; status: string; is_private: boolean }
@@ -275,6 +282,8 @@ export interface DashboardBoardRow {
   forward: number;
   viewings?: number;
   deals: number;
+  /** EGP: the price of the deals counted in `deals`, each deal once. */
+  value?: number;
   commission: number;
   units?: number;
   open?: number;
@@ -350,7 +359,7 @@ export type AssistantCard =
   | { kind: 'broker_scorecard'; broker: DashboardBoardRow }
   | { kind: 'broker_discipline'; summary: DashboardDisciplineSummary; rows: DashboardBoardRow[] }
   | { kind: 'metric_row'; items: { label: string; value: number | string; tone?: 'neutral' | 'ok' | 'warn' | 'critical'; unit?: string; /** Change (now minus the previous equal-length period), when the server has it. */ delta?: number | null; /** Whether that change is good news (a lower response time is). */ deltaGood?: boolean }[]; summary?: string; link?: AssistantCardLink }
-  | { kind: 'bar_breakdown'; title: string; rows: { key: string; label: string; count: number; valueLabel?: string; commission?: number; spend?: number | null; won?: number; avatarUrl?: string | null }[]; summary?: string; link?: AssistantCardLink }
+  | { kind: 'bar_breakdown'; title: string; rows: { key: string; label: string; count: number; valueLabel?: string; value?: number; commission?: number; spend?: number | null; won?: number; avatarUrl?: string | null }[]; summary?: string; link?: AssistantCardLink }
   | { kind: 'trend'; title: string; points: { label: string; value: number }[]; direction: 'rising' | 'falling' | 'flat'; directionLabel: string; changePct: number | null; summary: string; link?: AssistantCardLink }
   | { kind: 'share'; title: string; total: number; parts: { key: string; label: string; value: number; pct: number }[]; summary: string; link?: AssistantCardLink }
   | { kind: 'price_range'; title: string; place: string | null; unit: 'EGP'; units: number; min: number; max: number; median: number; bins: { from: number; to: number; count: number }[]; budget?: { value: number; label: string }; summary: string; link?: AssistantCardLink }
@@ -468,10 +477,9 @@ export interface AppSettingsSwitches {
   brokersSeeAllLeads?: boolean;
   brokersWorkSharedLeads?: boolean;
   brokersEditColleagueUnits?: boolean;
-  dataEntryMissingPhotos?: boolean;
-  dataEntryOverdueUnits?: boolean;
 }
-export interface NewLead { phone1: string; phone2?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client' }
+/** assignTo: the broker id to give the lead to; null leaves it unassigned. Managers only; the server ignores it otherwise. */
+export interface NewLead { phone1: string; phone2?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null }
 /** The fields of the add-unit form use the website form's names (strings, features as an array). */
 /** One entry of the place suggestion list: a compound (or its other name), an area, or a sub-zone. area_id and subzone_id are what a unit stores when it is picked. */
 export interface PlaceSuggestion { kind: 'compound' | 'area' | 'subzone'; id: string; name_en: string | null; name_ar: string | null; path: string; via: 'name' | 'alias' | 'alike'; area_id: string | null; subzone_id: string | null }

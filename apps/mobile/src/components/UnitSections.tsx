@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Chevron } from './Icon';
 import { BusySwitch } from './BusySwitch';
+import { currencyLabel } from '@wehdathub/shared';
 import type { Lang, UnitFields } from '@wehdathub/shared';
 import { ux } from '../unitExtraText';
 import { uf } from '../unitFormText';
@@ -71,7 +72,7 @@ export function SizeSection({ fields, set, field, lang }: SectionProps) {
     <View style={styles.stack}>
       {field('price_value', rent ? L.rentLabel : L.priceLabel, { keyboardType: 'numbers-and-punctuation', hint: readPrice(str(fields.price_value), lang), value: withCommas(str(fields.price_value)), onChangeText: (v: string) => set('price_value', plain(v)) })}
       <Label>{x.currency}</Label>
-      <Chips options={[{ value: 'EGP', label: 'EGP' }, { value: 'USD', label: 'USD' }, { value: 'EUR', label: 'EUR' }]} value={str(fields.currency) || 'EGP'} onChange={(v) => set('currency', v === 'EGP' ? '' : v)} />
+      <Chips options={['EGP', 'USD', 'EUR'].map((c) => ({ value: c, label: currencyLabel(c, lang) }))} value={str(fields.currency) || 'EGP'} onChange={(v) => set('currency', v === 'EGP' ? '' : v)} />
       {rent ? (
         <>
           <Label>{x.rentPeriod}</Label>
@@ -113,7 +114,7 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
           <View style={styles.flex}>{field('delivery_year', lang === 'en' ? 'Delivery year' : 'سنة التسليم', { keyboardType: 'number-pad' })}</View>
           <View style={styles.flex}>
             <Label>{x.quarter}</Label>
-            <Chips required options={['1', '2', '3', '4'].map((q) => ({ value: q, label: `Q${q}` }))} value={str(fields.delivery_quarter)} onChange={(v) => set('delivery_quarter', v)} />
+            <Chips options={['1', '2', '3', '4'].map((q) => ({ value: q, label: `Q${q}` }))} value={str(fields.delivery_quarter)} onChange={(v) => set('delivery_quarter', v)} />
           </View>
         </View>
       )}
