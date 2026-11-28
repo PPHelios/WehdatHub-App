@@ -6,7 +6,7 @@ import { t } from './i18n';
 import { usage } from './usage';
 
 /** What was copied, for the owner's usage board (never the text itself). */
-export type CopyKind = 'share_text' | 'client_link' | 'phone' | 'unit_code' | 'lead_ref' | 'compare_link' | 'invite' | 'payment' | 'assistant' | 'support_email';
+export type CopyKind = 'share_text' | 'client_link' | 'phone' | 'unit_code' | 'lead_ref' | 'compare_link' | 'invite' | 'payment' | 'assistant' | 'support_email' | 'ad_text' | 'ad_title' | 'ad_description';
 
 type NativeClipboard = { setString: (text: string) => void };
 

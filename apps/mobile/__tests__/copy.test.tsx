@@ -77,5 +77,5 @@ test('the client message copies its edited text, and Send still sends it', async
   expect(setString).toHaveBeenCalledWith('Edited message');
   expect(share).not.toHaveBeenCalled();
   await act(async () => { fireEvent.press(screen.getByTestId('msg-send')); });
-  expect(onSend).toHaveBeenCalledWith('Edited message');
+  expect(onSend).toHaveBeenCalledWith('Edited message', false);
 });

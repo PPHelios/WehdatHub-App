@@ -111,3 +111,54 @@ describe('plan guard errors', () => {
     expect(UNIT_WARN_PCT).toBe(85);
   });
 });
+
+describe('ad studio calls', () => {
+  const client = () => {
+    const f = vi.fn().mockImplementation(() => Promise.resolve(reply(200, {})));
+    return { f, api: createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch }) };
+  };
+  const call = (f: ReturnType<typeof vi.fn>, i = 0) => {
+    const [url, init] = f.mock.calls[i] as [string, RequestInit];
+    return { url, method: init.method, body: init.body === undefined ? undefined : JSON.parse(String(init.body)) };
+  };
+
+  it('asks for a unit ad with the picked choices, logo off as 0 and hooks comma-joined', async () => {
+    const { f, api } = client();
+    await api.unitAd('A-1', { platform: 'dubizzle', lang: 'both', price: 'down', contact: 'none', logo: false, hooks: ['ready', 'cash'] });
+    await api.unitAd('A 2');
+    expect(call(f).url).toBe('https://x.test/api/v1/units/A-1/ad?platform=dubizzle&lang=both&price=down&contact=none&logo=0&hooks=ready%2Ccash');
+    expect(call(f, 1).url).toBe('https://x.test/api/v1/units/A%202/ad');
+  });
+
+  it('checks a text, and reads and writes the managers’ ad settings', async () => {
+    const { f, api } = client();
+    await api.unitAdCheck('A-1', 'hello');
+    await api.adCompounds({ q: 'mivida', filter: 'missing', page: 2 });
+    await api.adCompound('p/1');
+    await api.saveAdCompound('p1', { short_ar: 'x', hashtags: ['a', 'b'] });
+    await api.resetAdCompound('p1');
+    await api.adSettings();
+    await api.saveAdStyle({ blocks: [{ key: 'intro', on: true }], intro_ar: 'hi', hashtags: '#a' });
+    await api.saveAdLogo({ position: 'br', size: 'm', opacity: 70 });
+    expect(f.mock.calls.map((_, i) => `${call(f, i).method} ${call(f, i).url.replace('https://x.test/api/v1', '')}`)).toEqual([
+      'POST /units/A-1/ad/check',
+      'GET /ads/compounds?q=mivida&filter=missing&page=2',
+      'GET /ads/compounds/p%2F1',
+      'PUT /ads/compounds/p1',
+      'DELETE /ads/compounds/p1',
+      'GET /ads/settings',
+      'PUT /ads/settings/style',
+      'PUT /ads/settings/logo',
+    ]);
+    expect(call(f, 0).body).toEqual({ text: 'hello' });
+    expect(call(f, 3).body).toEqual({ short_ar: 'x', hashtags: ['a', 'b'] });
+    expect(call(f, 6).body).toEqual({ blocks: [{ key: 'intro', on: true }], intro_ar: 'hi', hashtags: '#a' });
+    expect(call(f, 7).body).toEqual({ position: 'br', size: 'm', opacity: 70 });
+  });
+
+  it('keeps the field of a too-long save on the error', async () => {
+    const f = vi.fn().mockResolvedValue(reply(422, { error: 'too_long', field: 'long_ar' }));
+    const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch });
+    await expect(api.saveAdCompound('p1', { long_ar: 'x' })).rejects.toMatchObject({ status: 422, code: 'too_long', extra: { field: 'long_ar' } });
+  });
+});
