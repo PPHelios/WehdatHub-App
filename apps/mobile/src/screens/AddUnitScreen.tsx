@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import type { ScrollViewInstance } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -63,6 +63,14 @@ export const photoChanges = (original: string[], list: UploadFile[]) => {
 };
 
 type Blocker = { field: string; label: string };
+/** Server blockers named after a rule, not an input (domain/fieldRules.js): the inputs that fix them. */
+const BLOCKER_OF: Record<string, string[]> = {
+  area_value: ['bua'],
+  price_value: ['monthly_rent', 'resale_two_of_three'],
+  down_payment_value: ['resale_two_of_three', 'installments_question'],
+  remaining_amount: ['resale_two_of_three'],
+  cash_price: ['primary_plan'],
+};
 
 export function AddUnitScreen() {
   const { colors } = useTheme();
@@ -91,7 +99,8 @@ export function AddUnitScreen() {
   const [ready, setReady] = useState(false);
   const [review, setReview] = useState<ReviewResult | null>(null);
   const [reviewing, setReviewing] = useState(true);
-  const [failedCheck, setFailedCheck] = useState(false);
+  // Opened from an import, the missing fields are marked at once: the post was already read, so the gaps are the work left.
+  const [failedCheck, setFailedCheck] = useState(Boolean(route.params?.importId));
   const [ack, setAck] = useState(false);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -134,8 +143,10 @@ export function AddUnitScreen() {
   const placeMissing = !placeLabel(fields) && !str(fields.compound) && !str(fields.area_id) && !str(fields.subzone_id);
   const fromServer = blockers.length ? blockers : review?.blockers ?? [];
   const allBlockers: Blocker[] = [...(placeMissing && !fromServer.some((b) => b.field === 'location') ? [{ field: 'location', label: L.boxNoPlace }] : []), ...fromServer];
-  const saveDisabled = !ready || reviewing || saving || allBlockers.length > 0 || Boolean(review?.warnings.length && !ack);
-  const missing = (k: string) => allBlockers.some((b) => b.field === k);
+  // Missing data or unconfirmed warnings do not grey Save out: pressing it says what is left, next to the button.
+  const saveDisabled = !ready || reviewing || saving;
+  const saveBlocked = allBlockers.length > 0 || Boolean(review?.warnings.length && !ack);
+  const missing = (k: string) => allBlockers.some((b) => b.field === k || BLOCKER_OF[k]?.includes(b.field));
   const field = (k: string, label: string, extra: object = {}) => <Field key={k} testID={`f-${k}`} label={label} value={str(fields[k])} onChangeText={(v) => set(k, v)} required={REQUIRED.includes(k)} invalid={failedCheck && missing(k)} {...extra} />;
 
   const draftLabels = (f: UnitFields) => ({
@@ -295,8 +306,16 @@ export function AddUnitScreen() {
     jump(flow.includes(first) ? first : flow[flow.length - 1]);
   };
 
+  // Save pressed with something left: mark the fields and go to the first one (warnings sit at the bottom).
+  const goToFirst = () => {
+    setFailedCheck(true);
+    if (allBlockers.length) toBlocked(allBlockers);
+    else scroll.current?.scrollToEnd({ animated: true });
+  };
+
   const save = async (force = false) => {
     if (saveDisabled) return;
+    if (saveBlocked) return goToFirst();
     // A look-alike unit asks before anything is uploaded; accepting it once (the switch or Save anyway) is never asked again.
     const accepted = force || dupAck;
     if (!editCode && !accepted && review?.duplicate) return setDuplicate(review.duplicate);
@@ -540,6 +559,11 @@ export function AddUnitScreen() {
       </ScrollView>
 
       <View style={[styles.bar, { backgroundColor: colors.card, borderColor: colors.border }]} testID="unit-bar">
+        {failedCheck && saveBlocked && !saving ? (
+          <Pressable testID="save-summary" accessibilityRole="button" onPress={goToFirst} hitSlop={8}>
+            <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{allBlockers.length ? t(lang, 'missingGoFirst').replace('{n}', String(allBlockers.length)) : t(lang, 'warningsGo')}</Text>
+          </Pressable>
+        ) : null}
         <Button testID="save-unit" label={saving ? `${t(lang, 'saving')} ${Math.round(progress * 100)}%` : t(lang, 'saveUnit')} progress={saving ? progress : undefined} onPress={() => save(false)} loading={saving} disabled={saveDisabled} />
       </View>
       <Sheet visible={Boolean(leaveAsk)} onClose={() => setLeaveAsk(null)} title={t(lang, 'leaveTitle')} testID="leave-sheet">
@@ -561,5 +585,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   locked: { opacity: 0.6 },
   box: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
-  bar: { padding: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  bar: { padding: spacing.md, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
 });

@@ -43,17 +43,35 @@ test('with AI credits used up, the quick reader still fills the fields and says 
   expect(screen.getByText(/quick reader filled/)).toBeTruthy();
 });
 
-test('review blockers list what is missing and disable saving until corrected', async () => {
+test('review blockers list what is missing; Save then says so next to the button and marks the field', async () => {
+  usePrefs.setState({ appearance: 'light' });
   m.reviewUnit.mockResolvedValue({ ok: false, blockers: [{ field: 'area_value', label: 'Area' }], warnings: [], duplicate: null });
   await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('blockers')).toBeTruthy());
   expect(screen.getByText('• Area')).toBeTruthy();
-  expect(screen.getByTestId('save-unit')).toBeDisabled();
+  expect(screen.queryByTestId('save-summary')).toBeNull();
+  expect(StyleSheet.flatten(screen.getByTestId('f-area_value').props.style).borderColor).not.toBe(COLORS.light.bad);
+  await fireEvent.press(screen.getByTestId('save-unit'));
+  expect(screen.getByTestId('save-summary')).toBeTruthy();
+  expect(screen.getByText(/1 missing|ناقص 1/)).toBeTruthy();
+  expect(StyleSheet.flatten(screen.getByTestId('f-area_value').props.style).borderColor).toBe(COLORS.light.bad);
+  await fireEvent.press(screen.getByTestId('save-summary'));
   expect(m.createUnit).not.toHaveBeenCalled();
   m.reviewUnit.mockResolvedValue({ ok: true, blockers: [], warnings: [], duplicate: null });
   await fireEvent.changeText(screen.getByTestId('f-area_value'), '150');
-  await waitFor(() => expect(screen.getByTestId('save-unit')).toBeEnabled());
+  await waitFor(() => expect(screen.queryByTestId('blockers')).toBeNull());
+  expect(screen.queryByTestId('save-summary')).toBeNull();
+});
+
+test('a rule blocker (villa built-up area) marks the input that fixes it', async () => {
+  usePrefs.setState({ appearance: 'light' });
+  m.reviewUnit.mockResolvedValue({ ok: false, blockers: [{ field: 'bua', label: 'Built-up area' }], warnings: [], duplicate: null });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+  await wrap();
+  await waitFor(() => expect(screen.getByTestId('blockers')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('save-unit'));
+  expect(StyleSheet.flatten(screen.getByTestId('f-area_value').props.style).borderColor).toBe(COLORS.light.bad);
 });
 
 test('warnings require acknowledgement, and changing the form clears it', async () => {
@@ -61,12 +79,14 @@ test('warnings require acknowledgement, and changing the form clears it', async 
   await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('warnings')).toBeTruthy());
-  expect(screen.getByTestId('save-unit')).toBeDisabled();
+  await fireEvent.press(screen.getByTestId('save-unit'));
+  expect(screen.getByText(/Check the notes and confirm|راجع الملاحظات وأكدها/)).toBeTruthy();
+  expect(m.createUnit).not.toHaveBeenCalled();
   await fireEvent(screen.getByTestId('ack'), 'valueChange', true);
-  expect(screen.getByTestId('save-unit')).toBeEnabled();
+  expect(screen.queryByTestId('save-summary')).toBeNull();
   await fireEvent.changeText(screen.getByTestId('f-price_value'), '9500000');
   await waitFor(() => expect(screen.getByTestId('warnings')).toBeTruthy());
-  expect(screen.getByTestId('save-unit')).toBeDisabled();
+  await waitFor(() => expect(screen.getByTestId('save-summary')).toBeTruthy());
 });
 
 test('a duplicate asks before saving again', async () => {
@@ -137,11 +157,13 @@ test('the client description is written from the unit fields while nobody has ty
   await waitFor(() => expect(screen.getByTestId('clean-summary').props.value).toMatch(/3 (bedrooms|غرف)/));
 });
 
-test('without a place, the form explains the requirement and disables save', async () => {
+test('without a place, the form explains the requirement and Save refuses', async () => {
   m.reviewUnit.mockResolvedValue({ ok: true, blockers: [], warnings: [], duplicate: null });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('blockers')).toBeTruthy());
-  expect(screen.getByTestId('save-unit')).toBeDisabled();
+  await waitFor(() => expect(screen.getByTestId('save-unit')).toBeEnabled());
+  await fireEvent.press(screen.getByTestId('save-unit'));
+  expect(screen.getByTestId('save-summary')).toBeTruthy();
   expect(screen.getByText(/Pick a place from the list|اختار مكان من القايمة/)).toBeTruthy();
   expect(m.createUnit).not.toHaveBeenCalled();
 });
