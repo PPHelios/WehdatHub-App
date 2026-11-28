@@ -126,6 +126,7 @@ export function AppSettings() {
             ['brokersEditColleagueUnits', 'Can edit colleagues’ units', 'البروكرز يقدروا يعدّلوا وحدات زمايلهم', !sw.brokersMayWrite],
             ['brokersSeeAllLeads', 'Brokers see all shared leads', 'البروكرز يشوفوا كل الليدز المشتركة', false],
             ['brokersWorkSharedLeads', 'Brokers can work shared leads', 'البروكرز يقدروا يتابعوا الليدز المشتركة', !sw.brokersSeeAllLeads],
+            ['dataEntryColdCallManage', 'Data entry can upload & manage cold call sheets', 'إدخال البيانات يرفع ويدير شيتات المكالمات', false],
           ] as const).map(([key, en, ar, locked]) => typeof sw[key] === 'boolean' && (
             <View key={key} style={styles.row}>
               <Text style={[styles.flex, { color: colors.text }]}>{lang === 'ar' ? ar : en}</Text>

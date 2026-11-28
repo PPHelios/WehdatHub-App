@@ -17,6 +17,9 @@ import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { Chips } from '../components/Chips';
 import { FINISHING, FURNISHING, PROPERTY_TYPES, options } from '../unitOptions';
 import { TodayCards } from '../components/TodayCards';
+import { HomeRow } from '../components/HomeRow';
+import { TodayCall } from '../components/TodayDetails';
+import { rowDate } from '../dates';
 import { UnitCard } from '../components/UnitCard';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -122,6 +125,22 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
         <Text style={{ color: colors.text }}>{lang === 'ar' ? 'من غير صور · إلغاء' : 'Missing photos · Clear'}</Text>
       </Pressable> : null}
       {rights.dataEntry && status === 'active' && old.data?.cards?.oldUnits ? <View style={styles.oldStrip}><TodayCards cards={old.data.cards} only="oldUnits" onShowAll={() => { setStatus('active'); setOldOnly(true); }} /></View> : null}
+      {rights.dataEntry && status === 'active' && (old.data?.coldCallCallbacks?.length ?? 0) > 0 ? (
+        <View testID="units-cc-callbacks" style={styles.oldStrip}>
+          {old.data!.coldCallCallbacks!.slice(0, 3).map((cb) => (
+            <HomeRow
+              key={cb.id}
+              testID={`units-cc-callback-${cb.id}`}
+              icon="phone"
+              title={cb.name || cb.phone || cb.sheetTitle}
+              detail={[t(lang, 'cc_call_back'), cb.sheetTitle, cb.callbackAt ? rowDate(lang, cb.callbackAt) : null].filter(Boolean).join(' · ')}
+              onPress={() => nav.navigate('ColdCallSheet', { id: cb.sheetId, title: cb.sheetTitle })}
+            >
+              {cb.phone ? <TodayCall phone={cb.phone} label={t(lang, 'call')} /> : undefined}
+            </HomeRow>
+          ))}
+        </View>
+      ) : null}
       {showFilters ? (
         <ScrollView style={styles.panelBox} contentContainerStyle={styles.panel} keyboardShouldPersistTaps="handled">
           <Chips animateFilter testID="f-deal" options={DEALS.map((d) => ({ value: d.value, label: lang === 'ar' ? d.ar : d.en }))} value={deal} onChange={toggle(setDeal, deal)} />

@@ -13,6 +13,7 @@ import { Button } from './Button';
 import { TodayCards } from './TodayCards';
 import { HomeRow } from './HomeRow';
 import type { IconName } from './Icon';
+import { rowDate } from '../dates';
 import { EmptyView, ErrorView, Loading } from './StateViews';
 import { errorText } from '../errors';
 import { t, type StringKey } from '../i18n';
@@ -36,7 +37,8 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
 
   if (q.isPending) return suppressLoading ? null : <Loading label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} altLabel={t(lang, 'openUnits')} onAlt={() => stack.navigate('UnitsList')} />;
-  const { counts, tasks, moreTasks } = q.data;
+  const { counts, tasks, moreTasks, coldCallCallbacks } = q.data;
+  const callbacks = coldCallCallbacks ?? [];
   const viewing = brief?.viewing;
   const remaining = viewing ? tasks.filter((task) => !(
     task.kind === 'viewing' && task.ref === viewing.ref && task.at === viewing.at
@@ -116,7 +118,7 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
           </View>
         ))}
       </View> : null}
-      {!brief && !remaining.length ? (
+      {!brief && !remaining.length && !callbacks.length ? (
         <View style={styles.empty}><EmptyView icon="check" title={t(lang, 'allClear')} hint={t(lang, 'allClearHint')} actionLabel={t(lang, 'openUnits')} actionVariant="primary" onAction={() => stack.navigate('UnitsList')} /></View>
       ) : (
         remaining.length ? <View style={styles.list}>
@@ -130,6 +132,23 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
           ))}
         </View> : null
       )}
+      {callbacks.length ? (
+        <View testID="today-coldcall-callbacks" style={styles.list}>
+          <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{t(lang, 'cc_callbacksDue')}</Text>
+          {callbacks.map((cb) => (
+            <HomeRow
+              key={cb.id}
+              testID={`today-cc-callback-${cb.id}`}
+              icon="phone"
+              title={cb.name || cb.phone || cb.sheetTitle}
+              detail={[t(lang, 'cc_call_back'), cb.sheetTitle, cb.callbackAt ? rowDate(lang, cb.callbackAt) : null].filter(Boolean).join(' · ')}
+              onPress={() => stack.navigate('ColdCallSheet', { id: cb.sheetId, title: cb.sheetTitle })}
+            >
+              {cb.phone ? <TodayCall phone={cb.phone} label={t(lang, 'call')} /> : undefined}
+            </HomeRow>
+          ))}
+        </View>
+      ) : null}
       {leases.length ? (
         <View testID="today-leases" style={styles.list}>
           <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{t(lang, 'leasesSoon')}</Text>

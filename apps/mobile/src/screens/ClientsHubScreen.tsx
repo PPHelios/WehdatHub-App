@@ -9,11 +9,12 @@ import { hasNavApp, useRightsState } from '../rights';
 import { CalendarScreen } from './CalendarScreen';
 import { PipelineScreen } from './PipelineScreen';
 import { ClientRequestsScreen } from './ClientRequestsScreen';
+import { ColdCallsScreen } from './ColdCallsScreen';
 import { CompareScreen } from './MoreScreens';
 import type { RootStackParams } from '../navigation';
 import { useTheme } from '../theme';
 
-export type ClientsHubTab = 'calendar' | 'pipeline' | 'requests' | 'compare';
+export type ClientsHubTab = 'calendar' | 'pipeline' | 'requests' | 'coldCalls' | 'compare';
 
 export function ClientsHubScreen() {
   const { colors } = useTheme();
@@ -27,6 +28,7 @@ export function ClientsHubScreen() {
     { id: 'calendar', label: t(lang, 'hb_calendar'), testID: 'hub-tab-calendar' },
     ...((nav ? hasNavApp(nav, 'Pipeline') : !isSolo) ? [{ id: 'pipeline' as const, label: t(lang, 'hb_pipeline'), testID: 'hub-tab-pipeline' }] : []),
     { id: 'requests', label: t(lang, 'hb_clientReq'), testID: 'hub-tab-requests' },
+    ...((!nav || hasNavApp(nav, 'ColdCalls')) ? [{ id: 'coldCalls' as const, label: t(lang, 'coldCalls'), testID: 'hub-tab-coldcalls' }] : []),
     { id: 'compare', label: t(lang, 'hb_compare'), testID: 'hub-tab-compare' },
   ];
   const activeTab: ClientsHubTab = tabs.some((x) => x.id === tab) ? tab : (tabs[0]?.id ?? 'calendar');
@@ -38,6 +40,7 @@ export function ClientsHubScreen() {
         {activeTab === 'calendar' ? <CalendarScreen /> : null}
         {activeTab === 'pipeline' ? <PipelineScreen /> : null}
         {activeTab === 'requests' ? <ClientRequestsScreen /> : null}
+        {activeTab === 'coldCalls' ? <ColdCallsScreen /> : null}
         {activeTab === 'compare' ? <CompareScreen /> : null}
       </View>
     </View>

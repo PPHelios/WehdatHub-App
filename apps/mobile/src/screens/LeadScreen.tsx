@@ -130,7 +130,12 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               <Pill tone="primary" label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />
               {lead.name && lead.name !== lead.ref ? <Pill label={lead.ref} /> : null}
             </View>
-            {lead.source || lead.assignee ? <Text variant="caption" style={[styles.caption, { color: colors.muted }]}>{[lead.source, lead.assignee].filter(Boolean).join(' · ')}</Text> : null}
+            {lead.createdByName || lead.source ? (
+              <Text testID="lead-added-by" variant="caption" style={[styles.caption, { color: colors.muted }]}>
+                {[lead.createdByName ? `${t(lang, 'addedBy')} ${lead.createdByName}` : null, lead.source].filter(Boolean).join(' · ')}
+              </Text>
+            ) : null}
+            {lead.assignee ? <Text variant="caption" style={[styles.caption, { color: colors.muted }]}>{lead.assignee}</Text> : null}
           </View>
         </View>
         {lead.phones.map((phone) => <ContactRow key={phone} phone={phone} kind="lead" lang={lang} />)}

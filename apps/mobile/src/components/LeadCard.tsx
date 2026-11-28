@@ -44,6 +44,11 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
             <Text style={[styles.caption, { color: colors.muted }]}>{lead.assignee ?? t(lang, 'unassigned')}</Text>
           </View>
         ) : null}
+        {lead.createdByName || lead.source ? (
+          <Text testID={`lead-attr-${lead.ref}`} style={[styles.caption, { color: colors.muted }]} numberOfLines={1}>
+            {[lead.createdByName ? `${t(lang, 'addedBy')} ${lead.createdByName}` : null, lead.source].filter(Boolean).join(' · ')}
+          </Text>
+        ) : null}
         {due ? <View style={styles.due}>
           <Icon name="calendar" color={overdue ? colors.danger : colors.primaryInk} size={14} />
           <Text style={[styles.caption, styles.dueText, { color: overdue ? colors.danger : colors.primaryInk }]}>{overdue ? `${t(lang, 'tabOverdue')} · ` : ''}{rowDate(lang, due)}</Text>

@@ -1,0 +1,137 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { ColdCallSheet } from '@wehdathub/shared';
+import { api } from '../api';
+import { currentLang } from '../auth';
+import { AppText as Text } from '../components/AppText';
+import { Chips } from '../components/Chips';
+import { Chevron, Icon } from '../components/Icon';
+import { Pill } from '../components/Pill';
+import { EmptyView, ErrorView, Loading } from '../components/StateViews';
+import { errorText } from '../errors';
+import { t } from '../i18n';
+import type { RootStackParams } from '../navigation';
+import { radius, spacing, useTheme } from '../theme';
+
+type SheetStatusFilter = 'all' | 'active' | 'archived';
+
+/** Cold Calling sheets index — browse sheets, open one to work numbers, or inspect status progress. */
+export function ColdCallsScreen() {
+  const { colors, elev } = useTheme();
+  const lang = currentLang();
+  const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
+  const [status, setStatus] = useState<SheetStatusFilter>('active');
+
+  const q = useQuery({
+    queryKey: ['coldCalls', 'sheets', status],
+    queryFn: () => api.coldCallSheets(status === 'all' ? undefined : status),
+  });
+
+  const sheets = useMemo(() => q.data?.sheets ?? [], [q.data]);
+  const openSheet = useCallback(
+    (s: ColdCallSheet) => nav.navigate('ColdCallSheet', { id: s.id, title: s.title }),
+    [nav],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: ColdCallSheet }) => {
+      const total = item.visible_rows ?? item.total_rows;
+      const unworked = item.unworked_count ?? 0;
+      const converted = item.converted_count ?? 0;
+      return (
+        <Pressable
+          testID={`cc-sheet-${item.id}`}
+          accessibilityRole="button"
+          onPress={() => openSheet(item)}
+          style={({ pressed }) => [
+            styles.card,
+            elev('sm'),
+            { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.85 : 1 },
+          ]}
+        >
+          <View style={[styles.iconBox, { backgroundColor: colors.primarySoft }]}>
+            <Icon name="phone" color={colors.primaryInk} size={20} />
+          </View>
+          <View style={styles.body}>
+            <Text variant="body" weight="bold" style={{ color: colors.text }} numberOfLines={1}>{item.title}</Text>
+            <View style={styles.metaRow}>
+              <Pill label={item.source_label} tone="primary" />
+              {item.status !== 'active' ? <Pill label={t(lang, 'archived')} /> : null}
+            </View>
+            <Text variant="caption" style={{ color: colors.muted }}>
+              {unworked} {t(lang, 'cc_remaining')} · {converted} {t(lang, 'cc_converted')} · {total} {t(lang, 'cc_total')}
+            </Text>
+          </View>
+          <Chevron rtl={lang === 'ar'} color={colors.muted} />
+        </Pressable>
+      );
+    },
+    [colors, elev, lang, openSheet],
+  );
+
+  return (
+    <View style={[styles.flex, { backgroundColor: colors.bg }]}>
+      <View style={styles.header}>
+        <Chips<SheetStatusFilter>
+          testID="cc-sheets-status"
+          options={[
+            { value: 'active', label: t(lang, 'active') },
+            { value: 'archived', label: t(lang, 'archived') },
+            { value: 'all', label: t(lang, 'tabAll') },
+          ]}
+          value={status}
+          onChange={setStatus}
+        />
+        <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cc_uploadWebHint')}</Text>
+      </View>
+
+      <View style={styles.flex}>
+        {q.isPending ? (
+          <Loading label={t(lang, 'loading')} />
+        ) : q.isError ? (
+          <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />
+        ) : (
+          <FlashList
+            data={sheets}
+            keyExtractor={(s) => s.id}
+            renderItem={renderItem}
+            contentContainerStyle={styles.list}
+            refreshing={q.isRefetching}
+            onRefresh={() => q.refetch()}
+            ListEmptyComponent={
+              <EmptyView
+                icon="phone"
+                title={t(lang, 'cc_emptySheets')}
+                hint={t(lang, 'cc_emptySheetsHint')}
+                actionLabel={t(lang, 'retry')}
+                onAction={() => { q.refetch(); }}
+              />
+            }
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs, gap: spacing.xs },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.card,
+    marginBottom: spacing.sm,
+  },
+  iconBox: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, minWidth: 0, gap: spacing.xs },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+});

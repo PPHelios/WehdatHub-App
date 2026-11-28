@@ -13,6 +13,7 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
+import { FilterPicker } from '../components/FilterPicker';
 import { LeadCard } from '../components/LeadCard';
 import { BulkAssign } from '../components/BulkAssign';
 import { useRights } from '../rights';
@@ -58,6 +59,8 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const [text, setText] = useState('');
   const manager = useRights().manager;
   const [unassigned, setUnassigned] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState('');
+  const [creatorFilter, setCreatorFilter] = useState('');
   const [quickAsk, setQuickAsk] = useState<ChoiceAsk | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Record<string, ApiLead>>({});
@@ -65,16 +68,38 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const wideColumns = useColumns();
   const columns = single ? 1 : wideColumns;
   const q = useDebounced(text.trim());
+  const filterMeta = useQuery({
+    queryKey: ['leads', 'filters'],
+    queryFn: () => (api.leadFilters ? api.leadFilters() : Promise.resolve({ sources: [], creators: [] })),
+  });
   const list = useInfiniteQuery({
-    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter],
+    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.leads({ tab, q, offset: pageParam, broker: unassigned ? 'none' : brokerFilter, team: teamFilter, queue: queueFilter }),
+    queryFn: ({ pageParam }) =>
+      api.leads({
+        tab,
+        q,
+        offset: pageParam,
+        broker: unassigned ? 'none' : brokerFilter,
+        team: teamFilter,
+        queue: queueFilter,
+        source: sourceFilter || undefined,
+        createdBy: creatorFilter || undefined,
+      }),
     getNextPageParam: (last: LeadsPage) => (last.more ? last.offset + last.limit : undefined),
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const tabCounts = useQuery({
-    queryKey: ['leads', 'counts', { q }],
-    queryFn: () => api.leadCounts(q || undefined),
+    queryKey: ['leads', 'counts', { q, unassigned, brokerFilter, queueFilter, sourceFilter, creatorFilter }],
+    queryFn: () =>
+      api.leadCounts(
+        q || undefined,
+        unassigned ? 'none' : brokerFilter,
+        undefined,
+        queueFilter,
+        sourceFilter || undefined,
+        creatorFilter || undefined,
+      ),
     select: (d) => d.counts,
     placeholderData: (previous) => previous,
   }).data;
@@ -142,6 +167,24 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
           ))}
         </ScrollView>
       </View>
+      <View style={styles.pickersBox}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          <FilterPicker
+            testID="lead-filter-source"
+            label={t(lang, 'filterSource')}
+            value={sourceFilter}
+            options={[{ value: '', label: t(lang, 'allSources') }, ...(filterMeta.data?.sources ?? []).map((s) => ({ value: s, label: s }))]}
+            onChange={setSourceFilter}
+          />
+          <FilterPicker
+            testID="lead-filter-creator"
+            label={t(lang, 'filterCreator')}
+            value={creatorFilter}
+            options={[{ value: '', label: t(lang, 'allCreators') }, ...(filterMeta.data?.creators ?? []).map((c) => ({ value: c.id, label: c.name }))]}
+            onChange={setCreatorFilter}
+          />
+        </ScrollView>
+      </View>
       <View style={styles.flex}>
         {list.isPending ? (
           <Loading label={t(lang, 'loading')} />
@@ -201,6 +244,7 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.sm, minHeight: 46, borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md },
   searchInput: { flex: 1, minHeight: 44, paddingVertical: spacing.xs, fontSize: typeScale.bodySm.fontSize },
   chipsBox: { height: 48 },
+  pickersBox: { height: 44, marginBottom: spacing.xs },
   chips: { gap: spacing.xs, paddingHorizontal: spacing.lg },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md, height: 40, justifyContent: 'center' },
   countedChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

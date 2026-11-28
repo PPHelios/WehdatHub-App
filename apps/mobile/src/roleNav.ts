@@ -21,7 +21,7 @@ export function navPlan(r: Rights): { tabs: TabKey[]; initial: TabKey } {
 export const TAB_ICON: Record<TabKey, IconName> = { Search: 'search', Leads: 'leads', Map: 'map', Units: 'units', More: 'more', Team: 'team', Dashboard: 'dashboard', Owners: 'owners', AddUnit: 'add', Plan: 'plan', Settings: 'settings' };
 export const TAB_TITLE: Record<TabKey, StringKey> = { Search: 'searchTab', Leads: 'leadsTab', Map: 'mapTab', Units: 'units', More: 'more', Team: 'team', Dashboard: 'dashboard', Owners: 'owners', AddUnit: 'addUnit', Plan: 'plan', Settings: 'more' };
 
-export type MoreScreenName = 'Calendar' | 'SentLinks' | 'Team' | 'Ask' | 'Notifications' | 'Inbox' | 'ClientRequests' | 'Owners' | 'Requests' | 'ActivityLog' | 'Dashboard' | 'Deals' | 'Projects' | 'Library' | 'Compare' | 'Plan' | 'Usage' | 'Platform' | 'Commissions' | 'Sources' | 'Portal' | 'Prices' | 'WinLoss' | 'Report' | 'UnitsList' | 'LeadsList' | 'MapList' | 'AddUnit' | 'WhatsAppImport' | 'LeadRules' | 'Pipeline' | 'Leases' | 'SavedSearches' | 'Settings' | 'ClientsHub' | 'ProjectsHub' | 'TrackingHub' | 'DealsHub' | 'AdminHub' | 'ReportsHub' | 'SettingsHub';
+export type MoreScreenName = 'Calendar' | 'SentLinks' | 'Team' | 'Ask' | 'Notifications' | 'Inbox' | 'ClientRequests' | 'Owners' | 'Requests' | 'ActivityLog' | 'Dashboard' | 'Deals' | 'Projects' | 'Library' | 'Compare' | 'Plan' | 'Usage' | 'Platform' | 'Commissions' | 'Sources' | 'Portal' | 'Prices' | 'WinLoss' | 'Report' | 'UnitsList' | 'LeadsList' | 'MapList' | 'AddUnit' | 'WhatsAppImport' | 'LeadRules' | 'Pipeline' | 'ColdCalls' | 'Leases' | 'SavedSearches' | 'Settings' | 'ClientsHub' | 'ProjectsHub' | 'TrackingHub' | 'DealsHub' | 'AdminHub' | 'ReportsHub' | 'SettingsHub';
 export interface MoreItem { id: string; icon: IconName; label: StringKey; screen: MoreScreenName }
 
 /**
@@ -33,6 +33,7 @@ export function moreItems(r: Rights, tabs: TabKey[], platformOwner: boolean): Mo
   const work = !r.dataEntry; // leads, deals, viewings, Ask
   const rows: [boolean, MoreItem, TabKey?][] = [
     [work, { id: 'links', icon: 'link', label: 'sentLinks', screen: 'SentLinks' }],
+    [true, { id: 'cold-calls', icon: 'phone', label: 'coldCalls', screen: 'ColdCalls' }],
     [!tabs.includes('AddUnit') && r.addUnits, { id: 'add-unit', icon: 'add', label: 'addUnit', screen: 'AddUnit' }],
     [(manager || r.dataEntry) && r.addUnits, { id: 'whatsapp-import', icon: 'import', label: 'whatsappImport', screen: 'WhatsAppImport' }],
     [!tabs.includes('Units'), { id: 'units', icon: 'units', label: 'units', screen: 'UnitsList' }],
