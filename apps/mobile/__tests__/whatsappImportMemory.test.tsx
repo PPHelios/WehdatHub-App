@@ -63,11 +63,13 @@ beforeEach(() => {
   m.createUnit.mockResolvedValue({ code: 'HP-1', photos: 1, photosFailed: 0 });
 });
 
+const openTools = async () => { const t = screen.queryByTestId('wa-tools-toggle'); if (t && !t.props.accessibilityState?.expanded) await act(async () => { fireEvent.press(t); }); };
 const open = async () => {
   await act(async () => { render(<WhatsAppImportScreen />); });
   await waitFor(() => expect(screen.getByTestId('wa-range-read')).toBeTruthy());
   await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
   await waitFor(() => expect(screen.getByTestId('wa-summary')).toBeTruthy());
+  await openTools();
 };
 // Waits for the debounced write of the screen (and the facade's request) to show up in the mock.
 const settle = async (check: () => void) => { await act(async () => { for (let i = 0; i < 40; i += 1) { try { check(); return; } catch (e) { if (i === 39) throw e; await new Promise<void>((r) => setTimeout(r, 50)); } } }); };

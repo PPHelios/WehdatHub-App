@@ -77,6 +77,7 @@ beforeEach(async () => {
 });
 
 // Unchanged units are hidden by default; most tests look at their cards, so show them.
+const openTools = async () => { const t = screen.queryByTestId('wa-tools-toggle'); if (t && !t.props.accessibilityState?.expanded) await act(async () => { fireEvent.press(t); }); };
 const showUnchanged = async () => { const t = screen.queryByTestId('wa-hide-unchanged'); if (t?.props.accessibilityState.checked) await act(async () => { fireEvent.press(t); }); };
 const toRange = async () => {
   await act(async () => { render(<WhatsAppImportScreen />); });
@@ -86,6 +87,7 @@ const open = async () => {
   await toRange();
   await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
   await waitFor(() => expect(screen.getByTestId('wa-summary')).toBeTruthy());
+  await openTools();
   await showUnchanged();
 };
 const ticked = (id: string) => screen.getByTestId(`wa-pick-${id}`).props.accessibilityState.checked as boolean;
@@ -199,6 +201,7 @@ describe('saving an update', () => {
     await open();
     await saveAll();
     expect(m.saveUnitEdit).toHaveBeenCalledTimes(1);
+    await act(async () => { fireEvent.press(screen.getByTestId('wa-unchanged-hidden')); }); // it is unchanged now, so hidden by default
     expect(screen.getByTestId('wa-post-1')).toBeTruthy();
     expect(ticked('1')).toBe(false);
   });
@@ -327,7 +330,7 @@ describe('the list', () => {
     const box = screen.getByTestId('wa-pick-1');
     expect(box.props.accessibilityRole).toBe('checkbox');
     expect(box.props.accessibilityLabel).toMatch(/HP-1/);
-    expect(screen.getByText(/Leave out post HP-1|استبعد البوست HP-1/)).toBeTruthy();
+    expect(screen.getByTestId('wa-discard-1').props.accessibilityLabel).toMatch(/Leave out post HP-1|استبعد البوست HP-1/);
     const ph = screen.getByTestId('wa-photo-1-0');
     expect(ph.props.accessibilityRole).toBe('checkbox');
     expect(ph.props.accessibilityState.checked).toBe(true);
@@ -378,7 +381,7 @@ describe('the view filter', () => {
   test('chips narrow the list; ticks, discarded and save counts are unaffected', async () => {
     await openRaw(); // HP-1 updated, HP-3 new
     await waitFor(() => expect(screen.getByTestId('wa-filter-new')).toBeTruthy());
-    const ready = () => screen.getByTestId('wa-ready').props.children as string;
+    const ready = () => screen.getByTestId('wa-summary').props.children as string;
     const before = ready();
     await press('wa-filter-new');
     expect(screen.queryByTestId('wa-post-1')).toBeNull();
@@ -403,7 +406,9 @@ describe('the view filter', () => {
     unchangedPlan();
     await openRaw();
     await waitFor(() => expect(screen.queryByTestId('wa-post-1')).toBeNull());
-    expect(screen.getByTestId('wa-ready').props.children).toMatch(/unchanged 1, discarded 0|من غير تغيير 1، متجاهلة 0/);
+    await press('wa-add');
+    expect(screen.getByTestId('wa-ask-body').props.children).toMatch(/unchanged 1, discarded 0|من غير تغيير 1، متجاهلة 0/);
+    await press('wa-ask-cancel');
     expect(screen.queryByTestId('wa-discarded-bar')).toBeNull();
   });
 });

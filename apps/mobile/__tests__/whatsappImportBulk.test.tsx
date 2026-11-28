@@ -58,11 +58,13 @@ beforeEach(async () => {
   m.reviewUnit.mockImplementation(async (fields: Record<string, string>) => ({ ok: true, blockers: [...(fields.listing_type ? [] : [{ field: 'listing_type', label: 'Sale or rent' }]), ...(fields.owner_phone ? [] : [{ field: 'owner_phone', label: 'Owner phone' }])], warnings: [], duplicate: null }));
 });
 
+const openTools = async () => { const t = screen.queryByTestId('wa-tools-toggle'); if (t && !t.props.accessibilityState?.expanded) await act(async () => { fireEvent.press(t); }); };
 const open = async () => {
   await act(async () => { render(<WhatsAppImportScreen />); });
   await waitFor(() => expect(screen.getByTestId('wa-range-read')).toBeTruthy());
   await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
   await waitFor(() => expect(screen.getByTestId('wa-summary')).toBeTruthy());
+  await openTools();
 };
 const post0 = (over: Partial<ImportPost> = {}): ImportPost => ({ id: '1', post: post(1, 'X') as never, photos: [], picked: true, state: 'idle', fields: { ...base }, missing: [], ...over });
 
