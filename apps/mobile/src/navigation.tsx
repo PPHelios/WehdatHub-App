@@ -71,7 +71,8 @@ const lazyScreens = {
   Contacts: lazy(() => require('./screens/ContactsScreen').ContactsScreen),
   NewLead: lazy(() => require('./screens/NewLeadScreen').NewLeadScreen, true),
   Calendar: lazy(() => require('./screens/CalendarScreen').CalendarScreen, true),
-  SentLinks: lazy(() => require('./screens/SentLinksScreen').SentLinksScreen, true),
+  // The old "sent links" route (More menu, server links) opens the one links screen with filters and per-open details.
+  SentLinks: lazy(() => require('./screens/DealsScreens').LinksScreen, true),
   ClientRequests: lazy(() => require('./screens/ClientRequestsScreen').ClientRequestsScreen, true),
   Inbox: lazy(() => require('./screens/InboxScreen').InboxScreen, true),
   Notifications: lazy(() => require('./screens/NotificationsScreen').NotificationsScreen, true),

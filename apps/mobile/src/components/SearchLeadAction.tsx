@@ -16,7 +16,7 @@ import { ErrorView, Loading } from './StateViews';
 
 const stageNames: Record<string, LeadStage> = {
   new: 'new', contacted: 'contacted', interested: 'interested', viewing: 'viewing', negotiation: 'negotiation', won: 'won', lost: 'lost',
-  جديد: 'new', اتكلمنا: 'contacted', مهتم: 'interested', معاينه: 'viewing', تفاوض: 'negotiation', اتقفلت: 'won', ضاعت: 'lost',
+  جديد: 'new', اتكلمنا: 'contacted', مهتم: 'interested', معاينه: 'viewing', تفاوض: 'negotiation', اتقفلت: 'won', ضاعت: 'lost', 'ما تمتش': 'lost',
 };
 
 type Command = { ref?: string; target?: string; stage?: LeadStage; note?: string; lostReason?: string };

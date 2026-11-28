@@ -141,15 +141,15 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember }: {
     }
   };
 
-  const start = (q: string, source: TurnSource, req: Omit<Req, 'q' | 'context' | 'gen'>) => {
+  const start = (q: string, source: TurnSource, req: Omit<Req, 'q' | 'context' | 'gen'>, context = contextOf(turnsRef.current)) => {
     const id = `${Date.now().toString(36)}-${(seq.current += 1)}`;
-    reqs.current.set(id, { ...req, q, gen: generation.current, context: contextOf(turnsRef.current) });
+    reqs.current.set(id, { ...req, q, gen: generation.current, context });
     dispatch({ type: 'ask', id, question: q, source });
     execute(id);
   };
 
   /** A new question: a chat turn, or a report view through `onIntent`. */
-  const send = (q: string, o: { source: TurnSource; mode: AssistantMode; report?: 'leads' | 'deals'; forceSearch?: boolean }) => {
+  const send = (q: string, o: { source: TurnSource; mode: AssistantMode; report?: 'leads' | 'deals'; forceSearch?: boolean; context?: AssistantContext | null }) => {
     const clean = q.trim();
     if (!clean) return;
     generation.current += 1;
@@ -158,7 +158,8 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember }: {
     setVoiceError(null);
     setFull(null);
     const search: SearchParams = { drop: false, status: 'active' };
-    if (!o.forceSearch && shouldUseAssistantEndpoint(clean, o.mode, Boolean(contextOf(turnsRef.current)))) { start(clean, o.source, { kind: 'assistant', mode: o.mode, search }); return; }
+    const context = o.context === undefined ? contextOf(turnsRef.current) : o.context;
+    if (!o.forceSearch && shouldUseAssistantEndpoint(clean, o.mode, Boolean(context))) { start(clean, o.source, { kind: 'assistant', mode: o.mode, search }, context); return; }
     const intent: SearchIntent = o.forceSearch ? { kind: 'search' } : parseSearchIntent(clean, o.report);
     if (intent.kind === 'search' || intent.kind === 'source') {
       const primary = intent.kind === 'source' && intent.source === 'primary';

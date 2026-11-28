@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AR_LOCALE } from '@wehdathub/shared';
@@ -37,7 +37,7 @@ export function CalendarScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const rights = useRights();
   const tomorrow = useRoute<RouteProp<RootStackParams, 'Calendar'>>().params?.tomorrow;
-  const q = useQuery({ queryKey: ['viewings', Boolean(tomorrow)], queryFn: () => tomorrow ? api.viewings({ tomorrow: true }) : api.viewings() });
+  const q = useQuery({ queryKey: ['viewings', Boolean(tomorrow)], placeholderData: keepPreviousData, queryFn: () => tomorrow ? api.viewings({ tomorrow: true }) : api.viewings() });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const sections = groupByDay(q.data.items, lang);

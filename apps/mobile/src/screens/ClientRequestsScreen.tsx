@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { BusySwitch } from '../components/BusySwitch';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiClientError } from '@wehdathub/shared';
@@ -78,7 +78,7 @@ export function ClientRequestsScreen() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<'pending' | 'fulfilled'>('pending');
   const list = useInfiniteQuery({
-    queryKey: ['clientRequests', tab],
+    queryKey: ['clientRequests', tab], placeholderData: keepPreviousData,
     initialPageParam: 1,
     queryFn: ({ pageParam }) => api.clientRequests(tab, pageParam),
     getNextPageParam: (last) => (last.more || (last.pages !== undefined && last.page < last.pages) ? last.page + 1 : undefined),

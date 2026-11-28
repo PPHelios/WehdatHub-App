@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { api } from '../api';
@@ -29,7 +29,7 @@ export function RequestsScreen() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<Status>('pending');
   const list = useInfiniteQuery({
-    queryKey: ['accessRequests', status],
+    queryKey: ['accessRequests', status], placeholderData: keepPreviousData,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.accessRequests(status, pageParam),
     getNextPageParam: (last, all) => (all.flatMap((p) => p.items).length < last.total ? all.length : undefined),

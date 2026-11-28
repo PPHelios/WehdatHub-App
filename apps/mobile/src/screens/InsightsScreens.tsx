@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import NetInfo from '@react-native-community/netinfo';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { formatEgp, type Lang } from '@wehdathub/shared';
@@ -50,7 +50,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
     : undefined;
   const scopeNav = kind === 'broker' ? { broker: id } : kind === 'team' ? { team: id } : {};
   const q = useQuery({
-    queryKey: ['dashboard', period.days, period.from ?? '', period.to ?? '', scope],
+    queryKey: ['dashboard', period.days, period.from ?? '', period.to ?? '', scope], placeholderData: keepPreviousData,
     queryFn: () => filter ? api.dashboard(daysNum, filter) : api.dashboard(daysNum),
   });
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
@@ -246,7 +246,7 @@ export function WinLossScreen() {
   const rangeParams = period.days === 'custom' && period.from && period.to ? { from: period.from, to: period.to } : undefined;
   const daysNum = period.days === 'custom' ? 30 : Number(period.days);
   const q = useQuery({
-    queryKey: ['winloss', period.days, period.from ?? '', period.to ?? ''],
+    queryKey: ['winloss', period.days, period.from ?? '', period.to ?? ''], placeholderData: keepPreviousData,
     queryFn: () => api.winLoss(daysNum, rangeParams),
   });
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;

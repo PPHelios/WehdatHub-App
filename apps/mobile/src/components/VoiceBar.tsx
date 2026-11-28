@@ -555,6 +555,11 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
             <Text style={{ color: colors.onInverse }}>{t(lang, 'voiceQuickHint')}</Text>
           </View>
         ) : null}
+        {phase === 'recording' ? (
+          <Animated.View pointerEvents="none" style={[styles.lockHint, { backgroundColor: colors.card, borderColor: colors.border }, lockPill]}>
+            <Text variant="micro" style={{ color: colors.muted, textAlign: 'center' }}>{t(lang, 'voiceLockHint')}</Text>
+          </Animated.View>
+        ) : null}
         <Animated.View pointerEvents="none" style={[styles.lockPill, { backgroundColor: colors.card, borderColor: colors.border }, lockPill]}>
           <Icon name="lock" color={colors.muted} size={16} />
           <View style={styles.up}><Icon name="back" color={colors.muted} size={14} /></View>
@@ -613,6 +618,8 @@ const styles = StyleSheet.create({
   up: { transform: [{ rotate: '-90deg' }] },
   arrow: { transform: [{ rotate: '180deg' }] },
   binBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  tip: { position: 'absolute', bottom: BTN + spacing.sm, right: 0, maxWidth: 240, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md },
+  // A fixed width: inside the 48px button column a shrink-to-fit box wraps to a word per line.
+  tip: { position: 'absolute', bottom: BTN + spacing.sm, right: 0, width: 220, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md },
+  lockHint: { position: 'absolute', bottom: BTN + spacing.sm + 16, right: 52, width: 150, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.md, borderWidth: 1 },
   lockPill: { position: 'absolute', bottom: BTN + spacing.sm, right: 4, width: 40, height: 64, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'space-evenly' },
 });

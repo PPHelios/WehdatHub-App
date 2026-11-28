@@ -28,7 +28,7 @@ type CardProps = Omit<React.ComponentProps<typeof AssistantCards>, 'response' | 
 
 export interface TurnHandlers {
   cards: CardProps;
-  onSend: (q: string, source: TurnSource) => void;
+  onSend: (q: string, source: TurnSource, fromAnswer?: Turn) => void;
   onRetry: (id: string) => void;
   /** Search the same words again, e.g. without the ones the server did not know. */
   onSearchAnyway: (id: string) => void;
@@ -198,7 +198,7 @@ function Answer({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandlers }) 
       )}
       {r.clarifyKind === 'units_or_clients' && r.suggestions?.length === 2
         ? <ClarifyChoice items={r.suggestions} onSend={h.onSend} />
-        : r.suggestions?.length ? <Suggestions items={r.suggestions} onSend={h.onSend} intent={r.intent} /> : null}
+        : r.suggestions?.length ? <Suggestions items={r.suggestions} onSend={(q, source) => h.onSend(q, source, turn)} intent={r.intent} /> : null}
       <FeedbackButton turn={turn} lang={lang} onRate={h.onRate} />
     </View>
   );

@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -21,11 +21,12 @@ import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
 import { Sheet } from '../components/Sheet';
 import { SkeletonRow } from '../components/Skeleton';
 import { StatRow } from '../components/StatRow';
+import { VoiceBar } from '../components/VoiceBar';
 import { useRights } from '../rights';
 import { ErrorView, Loading } from '../components/StateViews';
 import { rowDate } from '../dates';
 import { errorText } from '../errors';
-import { t } from '../i18n';
+import { dealStatusLabel, t } from '../i18n';
 import { enter, layout } from '../motion';
 import type { RootStackParams } from '../navigation';
 import { spacing, useTheme } from '../theme';
@@ -56,7 +57,7 @@ function DiscardSheet({ ask, onClose, lang }: { ask: { body: string; run: () => 
 }
 
 /** A deal's status in the screen's language (the server sends the English key). */
-export const dealStatusLabel = (s: string, ar: boolean) => (ar ? ({ pending: 'مستني', signed: 'اتوقّع', paid: 'اتدفع', cancelled: 'اتلغى' } as Record<string, string>)[s] : undefined) ?? s;
+export { dealStatusLabel };
 
 const cairoFilterDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
 function dealFilterDate(value?: string, end = false): string {
@@ -223,7 +224,7 @@ export function CommissionsScreen() {
   const overdueArg = kind === 'developers' && filter === 'overdue';
   const devArg = kind === 'developers' ? developerId : undefined;
   const q = useInfiniteQuery({
-    queryKey: ['commissions', kind, filter, devArg],
+    queryKey: ['commissions', kind, filter, devArg], placeholderData: keepPreviousData,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => kind === 'developers'
       ? api.commissions(kind, statusArg, pageParam, { developer: devArg, overdue: overdueArg, period: 'all' })
@@ -325,7 +326,7 @@ export function SourcesScreen({ onDirtyChange }: { onDirtyChange?: (dirty: boole
   const maxMonth = currentCairoMonth();
   const [month, setMonth] = useState<string | undefined>(undefined);
   const q = useQuery({
-    queryKey: ['sources', month ?? 'current', signedOnly],
+    queryKey: ['sources', month ?? 'current', signedOnly], placeholderData: keepPreviousData,
     queryFn: () => month || signedOnly ? api.sources(month, signedOnly) : api.sources(),
   });
   const [draftsByMonth, setDraftsByMonth] = useState<Record<string, Record<string, string>>>({});
@@ -499,20 +500,51 @@ export function PortalScreen() {
 type LinkRowData = Record<string, unknown>;
 const whenText = (v: unknown, lang: Lang) => (v ? rowDate(lang, String(v)) : '');
 
+/** Every counted open of one link: date and time, device class, and which phone when more than one opened it. */
+function LinkOpensSheet({ hash, title, lang, onClose }: { hash: string; title: string; lang: Lang; onClose: () => void }) {
+  const { colors } = useTheme();
+  const q = useQuery({ queryKey: ['linkOpens', hash], queryFn: () => api.linkOpens(hash) });
+  const opens = q.data?.opens ?? [];
+  const many = new Set(opens.map((o) => o.visitor)).size > 1;
+  return (
+    <Sheet visible title={title} onClose={onClose} testID="link-opens">
+      <Text weight="bold" style={{ color: colors.text }}>{t(lang, 'dlEveryOpen')}</Text>
+      {q.isPending ? <SkeletonRow /> : null}
+      {q.isError ? <Button variant="quiet" label={t(lang, 'retry')} onPress={() => q.refetch()} /> : null}
+      {q.data && !opens.length ? <Text style={{ color: colors.muted }}>{t(lang, 'dlOpensNone')}</Text> : null}
+      <ScrollView style={styles.opens}>
+        {opens.map((o, i) => (
+          <View key={`${o.at}-${i}`} testID="link-open" style={[styles.devRow, { borderColor: colors.border }]}>
+            <Text style={{ color: colors.text }}>{rowDate(lang, o.at)}</Text>
+            <Text style={{ color: colors.muted }}>{t(lang, `dev_${o.device}` as Parameters<typeof t>[1])}{many ? ` · ${t(lang, 'dlDeviceN').replace('{n}', String(o.visitor))}` : ''}</Text>
+          </View>
+        ))}
+      </ScrollView>
+      <Button variant="quiet" label={t(lang, 'closePanel')} onPress={onClose} />
+    </Sheet>
+  );
+}
+
 const LinkItem = memo(function LinkItemView({ x, lang, index }: { x: LinkRowData; lang: Lang; index: number }) {
   const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
   const lead = x.lead as { name?: string | null; ref?: string | null; phone?: string | null } | null;
+  const canOpen = Number(x.open_count) > 0 && Boolean(x.token_hash);
   return (
     <Animated.View style={styles.item} entering={enter(Math.min(index, 8))} layout={layout}>
+      {open ? <LinkOpensSheet hash={str(x.token_hash)} title={str(x.unit_code)} lang={lang} onClose={() => setOpen(false)} /> : null}
+      <Pressable disabled={!canOpen} accessibilityRole={canOpen ? 'button' : undefined} accessibilityHint={canOpen ? t(lang, 'dlEveryOpen') : undefined} onPress={() => setOpen(true)}>
       <Card variant="elevated" style={styles.cardGap} testID="link-row">
         <View style={styles.rowBetween}>
           <Text weight="bold" style={[styles.flex1, { color: colors.primaryInk }]}>{str(x.unit_code)}{x.compound ? ` · ${str(x.compound)}` : ''}</Text>
-          <Text weight="bold" style={{ color: Number(x.open_count) ? colors.accentInk : colors.muted }}>{Number(x.open_count) ? `${num(x.open_count)} ${t(lang, 'dlOpens')} · ${num(x.devices)} ${t(lang, 'dlDevices')}` : t(lang, 'dlNotOpened')}</Text>
+          <Text weight="bold" style={{ color: Number(x.open_count) ? colors.accentInk : colors.muted }}>{Number(x.open_count) ? `${t(lang, 'dlOpens').replace('{n}', num(x.open_count))} · ${num(x.devices)} ${t(lang, 'dlDevices')}` : t(lang, 'dlNotOpened')}</Text>
         </View>
         <Text style={{ color: colors.text }}>{[lead?.name || lead?.ref, (str(x.recipient_phone) || lead?.phone) ? ltr(str(x.recipient_phone) || lead?.phone || '') : ''].filter(Boolean).join(' · ') || t(lang, 'dlNoClient')}</Text>
         <Text style={{ color: colors.muted }}>{t(lang, 'dlSent')} {whenText(x.created_at, lang)}{x.sent_by ? ` · ${str(x.sent_by)}` : ''}</Text>
         {x.last_opened_at ? <Text style={{ color: colors.muted }}>{t(lang, 'dlLastOpened')} {whenText(x.last_opened_at, lang)}</Text> : null}
+        {canOpen ? <Text style={{ color: colors.primaryInk }}>{t(lang, 'dlEveryOpen')} ›</Text> : null}
       </Card>
+      </Pressable>
     </Animated.View>
   );
 });
@@ -531,6 +563,7 @@ export function LinksScreen() {
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.openedLinks(status === 'all' ? undefined : status, pageParam, search || undefined, days === 'all' ? undefined : Number(days), picked?.leadRef),
     getNextPageParam: (last) => (last.page + 1 < last.pages ? last.page + 1 : undefined),
+    placeholderData: (prev) => prev,
   });
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.rows) ?? [], [list.data]);
   const total = list.data?.pages[0]?.total ?? 0;
@@ -550,8 +583,7 @@ export function LinksScreen() {
           {picked?.leadRef ? <Text style={{ color: colors.text }}>{[picked.leadLabel, picked.leadRef].filter(Boolean).join(' · ')}</Text> : null}
           <Chips animateFilter testID="links-days" value={days} options={[{ value: '7', label: t(lang, 'dlLast7') }, { value: '30', label: t(lang, 'dlLast30') }, { value: 'all', label: t(lang, 'dlAll') }]} onChange={setDays} />
           <Chips animateFilter testID="links-status" value={status} options={[{ value: 'all', label: t(lang, 'dlAnyStatus') }, { value: 'opened', label: t(lang, 'dlOpened') }, { value: 'never', label: t(lang, 'dlNever') }, { value: 'repeat', label: t(lang, 'dlRepeat') }]} onChange={setStatus} />
-          <Field testID="links-search" label={t(lang, 'dlSearchLabel')} value={text} onChangeText={setText} returnKeyType="search" onSubmitEditing={() => setSearch(text.trim())} />
-          <Button testID="links-search-go" variant="secondary" label={t(lang, 'dlSearch')} onPress={() => setSearch(text.trim())} />
+          <VoiceBar id="links-search" label={t(lang, 'dlSearchLabel')} placeholder={t(lang, 'dlSearchLabel')} value={text} onChangeText={(v) => { setText(v); if (!v.trim()) setSearch(''); }} onSubmit={() => setSearch(text.trim())} onError={toastError} busy={list.isFetching && !list.isFetchingNextPage && Boolean(search)} compact />
           {!list.isPending && !list.isError ? <Text style={{ color: colors.muted }}>{total} {t(lang, total === 1 ? 'dlLinkOne' : 'dlLinks')}</Text> : null}
         </View>
       )}
@@ -574,4 +606,5 @@ const styles = StyleSheet.create({
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   devRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   devCopy: { flex: 1, gap: spacing.xs },
+  opens: { maxHeight: 360 },
 });

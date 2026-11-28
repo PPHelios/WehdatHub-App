@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
-import type { AssistantMode, Lang, LeadQueue, UnitStatus } from '@wehdathub/shared';
+import type { AssistantContext, AssistantMode, Lang, LeadQueue, UnitStatus } from '@wehdathub/shared';
 import { assignLead, nudgeBroker, nudgeLead } from '../leadActions';
 import { track } from '../analytics';
 import { AppText as Text } from '../components/AppText';
@@ -23,7 +23,7 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSearchAnyway,
   turns: Turn[];
   lang: Lang;
   mode: AssistantMode;
-  onSend: (q: string, source: TurnSource, mode?: AssistantMode) => void;
+  onSend: (q: string, source: TurnSource, mode?: AssistantMode, context?: AssistantContext | null) => void;
   onRetry: (id: string) => void;
   onSearchAnyway: (id: string) => void;
   onSeeAll: (turn: Turn, status?: UnitStatus) => void;
@@ -41,7 +41,9 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSearchAnyway,
   const scroller = useRef<Animated.ScrollView>(null);
   const openUnit = (code: string) => { track('search_unit_opened'); nav.navigate('Unit', { code }); };
   const handlers: TurnHandlers = {
-    onSend: (q, source) => onSend(q, source),
+    onSend: (q, source, fromAnswer) => fromAnswer
+      ? onSend(q, source, fromAnswer.response?.modeUsed, fromAnswer.response?.nextContext ?? null)
+      : onSend(q, source),
     onRetry,
     onRate,
     onOpenReport,

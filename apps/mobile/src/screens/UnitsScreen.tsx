@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PlanLockedError, parseMoney } from '@wehdathub/shared';
@@ -34,7 +34,7 @@ const STATUSES = ['active', 'sold', 'archived'] as const;
 /** The website's deal-type filter (domain/dealType.js). */
 const DEALS = [
   { value: 'rent', ar: 'إيجار', en: 'Rent' }, { value: 'resale_cash', ar: 'ريسيل كاش', en: 'Resale, cash' },
-  { value: 'resale_installments', ar: 'ريسيل بالتقسيط', en: 'Resale with installments' }, { value: 'primary', ar: 'برايمري', en: 'Primary' },
+  { value: 'resale_installments', ar: 'ريسيل بالتقسيط', en: 'Resale with installments' }, { value: 'primary', ar: 'من المطوّر', en: 'Primary' },
 ];
 const BEDS = ['1', '2', '3', '4', '5'];
 /** Money typed as "3m", "3,500,000" or "3500000" → a whole number (0 when empty or unclear). */
@@ -84,7 +84,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   const suggest = useQuery({ queryKey: ['compounds', typed], queryFn: () => api.unitCompounds(typed), enabled: showFilters && !compound });
 
   const list = useInfiniteQuery({
-    queryKey: ['units', status, q, compound, staleDays, oldOnly, missingPhotos, deal, type, beds, finishing, furnishing, mine, pmin, pmax],
+    queryKey: ['units', status, q, compound, staleDays, oldOnly, missingPhotos, deal, type, beds, finishing, furnishing, mine, pmin, pmax], placeholderData: keepPreviousData,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.units({ status, q, compound: compound || undefined, staleDays: staleDays || undefined, deal: deal || undefined, type: type || undefined, bedrooms: beds ? Number(beds) : undefined, finishing: finishing || undefined, furnishing: furnishing || undefined, mine: mine || undefined, missingPhotos: missingPhotos || undefined, pmin: pmin || undefined, pmax: pmax || undefined, old: oldOnly && status === 'active' ? true : undefined, limit: PAGE, offset: pageParam }),
     getNextPageParam: (last: UnitsPage) => (last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined),
