@@ -1,9 +1,14 @@
+import { API_BASE_URL } from './config';
+
+// The server serves its own Leaflet copies (the web map uses the same files), so the map does not depend on a public CDN.
+const STATIC = `${API_BASE_URL}/app/static`;
+
 /** The page the Map tab shows inside a WebView: Leaflet draws the self-hosted .pmtiles map, the app sends the pins. */
 export type MapPinColors = { pin: string; onPin: string; selected: string; onSelected: string; canvas?: string; dark?: boolean };
 export function mapHtml(tilesUrl: string, lang: 'ar' | 'en', c: MapPinColors = { pin: '#0F3F34', onPin: '#fff', selected: '#082921', onSelected: '#fff' }): string {
   const tiles = JSON.stringify(tilesUrl).replace(/</g, '\\u003c');
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="${STATIC}/leaflet.css">
 <style>
 html,body,#m{height:100%;margin:0;background:${c.canvas ?? '#E7EEF6'}}
 .leaflet-top .leaflet-control{margin-top:70px}
@@ -14,8 +19,8 @@ html,body,#m{height:100%;margin:0;background:${c.canvas ?? '#E7EEF6'}}
 .leaflet-marker-icon:focus-visible .pin{outline:2px solid #34D399;outline-offset:2px}
 </style>
 </head><body><div id="m"></div>
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js"></script>
+<script src="${STATIC}/leaflet.js"></script>
+<script src="${STATIC}/protomaps-leaflet.js"></script>
 <script>
 (function(){
   var post=function(o){window.ReactNativeWebView.postMessage(JSON.stringify(o));};

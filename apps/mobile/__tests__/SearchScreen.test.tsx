@@ -298,6 +298,8 @@ test('clear chat resets the composer and removes local recent searches', async (
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa');
   await fireEvent.press(screen.getByTestId('search-go'));
   await waitFor(() => expect(mocked.search).toHaveBeenCalled());
+  // Typed text hides the clear-chat button (the input gets the full width); the x empties the box first.
+  await fireEvent.press(screen.getByTestId('search-clear'));
   await fireEvent.press(screen.getByTestId('search-clear-chat'));
   expect(screen.getByTestId('search-input').props.value).toBe('');
   expect(AsyncStorage.removeItem).toHaveBeenCalledWith('wehdathub.recentSearches:search-test');
@@ -1017,6 +1019,8 @@ test('SearchScreen forwards assistant nextContext as previousContext on follow-u
   await fireEvent.press(screen.getByTestId('search-go'));
   await waitFor(() => expect(mocked.assistantQuery).toHaveBeenNthCalledWith(2, expect.objectContaining({ q: 'بس بتوع سارة', previousContext: ctx })));
 
+  // Typed text hides the clear-chat button (the input gets the full width); the x empties the box first.
+  await fireEvent.press(screen.getByTestId('search-clear'));
   await fireEvent.press(screen.getByTestId('search-clear-chat'));
   await fireEvent.press(screen.getByTestId('search-mode-trigger'));
   await fireEvent.press(await screen.findByTestId('popover-mode-resale'));
@@ -1115,6 +1119,8 @@ test('auto mode routes contextual follow-ups and Wave 2/3 queries to assistant, 
   expect(screen.getAllByTestId('assistant-row-error-L-0042')).toHaveLength(1);
 
   // View all markets resets mode to auto and strips explicit resale keyword
+  // Typed text hides the clear-chat button (the input gets the full width); the x empties the box first.
+  await fireEvent.press(screen.getByTestId('search-clear'));
   await fireEvent.press(screen.getByTestId('search-clear-chat'));
   await fireEvent.press(screen.getByTestId('search-mode-trigger'));
   await fireEvent.press(await screen.findByTestId('popover-mode-resale'));
@@ -1143,6 +1149,8 @@ test('searching unassigned leads in Arabic or English routes to assistantQuery i
   await waitFor(() => expect(apiMock.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'عملاء من غير وسيط' })));
   expect(screen.queryByTestId('search-lead-lookup')).toBeNull();
 
+  // Typed text hides the clear-chat button (the input gets the full width); the x empties the box first.
+  await fireEvent.press(screen.getByTestId('search-clear'));
   await fireEvent.press(screen.getByTestId('search-clear-chat'));
   await fireEvent.changeText(screen.getByTestId('search-input'), 'without broker');
   await fireEvent.press(screen.getByTestId('search-go'));

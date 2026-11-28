@@ -711,7 +711,7 @@ export function WhatsAppImportScreen() {
         ) : null}
         {err ? <Text accessibilityRole="alert" testID="wa-range-error" style={{ color: colors.danger }}>{err}</Text> : null}
         {inRange !== null ? <Text testID="wa-range-count" style={{ color: colors.muted }}>{fill(W.rangeCount, { n: inRange })}</Text> : null}
-        <Button testID="wa-range-read" label={W.read} onPress={() => read()} />
+        <Button testID="wa-range-read" label={inRange !== null ? fill(W.readN, { n: inRange }) : W.read} onPress={() => read()} />
       </ScrollView>
     );
   }
@@ -775,7 +775,7 @@ export function WhatsAppImportScreen() {
             {bulkNote ? <Text testID="wa-bulk-done" style={{ color: colors.muted }}>{bulkNote}</Text> : null}
           </Card>
         ) : bulkNote ? <Text testID="wa-bulk-done" style={{ color: colors.muted }}>{bulkNote}</Text> : null}
-        {counts.errors + counts.unchanged > 0 ? <Button testID="wa-discard-errors" label={fill(W.discardErrors, { n: counts.errors + counts.unchanged })} variant="secondary" size="sm" disabled={adding} onPress={discardErrors} /> : null}
+        {counts.errors + counts.unchanged > 0 ? <Button testID="wa-discard-errors" label={fill(W.discardErrors, { x: counts.errors, y: counts.unchanged })} variant="secondary" size="sm" disabled={adding} onPress={discardErrors} /> : null}
         {counts.remaining > 0 ? <Button testID="wa-select-valid" label={W.selectValid} variant="secondary" size="sm" disabled={adding} onPress={selectValid} /> : null}
         {viewCounts.unchanged > 0 ? (
           <Pressable testID="wa-hide-unchanged" accessibilityRole="checkbox" accessibilityState={{ checked: hideUnchanged }} onPress={() => setHideUnchanged((v) => !v)} style={styles.row}>
@@ -915,7 +915,7 @@ function SummaryGrid({ W, lang, J, post, colors, changed }: { W: ReturnType<type
             <View key={c.k} testID={bad ? `wa-missing-${post.id}-${c.k}` : undefined} style={[styles.cell, { backgroundColor: bad ? colors.badSoft : diff ? colors.primarySoft : colors.card, borderColor: bad ? colors.danger : diff ? colors.primary : colors.border }]}>
               <View style={styles.iconRow}>
                 {diff ? <Icon name="edit" size={12} color={colors.text} /> : null}
-                <Text variant="micro" style={{ color: bad ? colors.badInk : diff ? colors.text : colors.muted }}>{c.label}</Text>
+                <Text variant="bodySm" style={{ color: bad ? colors.badInk : diff ? colors.text : colors.muted }}>{c.label}</Text>
               </View>
               {bad && !c.value
                 ? <Marked icon="alert" color={colors.badInk}><Text weight="bold" style={[styles.shrink, { color: colors.badInk }]}>{W.missingCell}</Text></Marked>

@@ -207,3 +207,22 @@ test('a place picked in the box lets the save through', async () => {
   await fireEvent.press(screen.getByTestId('save-unit'));
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('Unit', { code: 'NH-V14' }));
 });
+
+test('the agency\'s first unit opens with the client link ready, only once', async () => {
+  const save = async (code: string) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(['me'], { broker: { id: 'b-first' }, onboarding: { hasUnit: false } });
+    m.createUnit.mockResolvedValueOnce({ code, photos: 0, photosFailed: 0 });
+    await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+    const r = await render(<QueryClientProvider client={qc}><AddUnitScreen /></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByTestId('save-unit')).toBeEnabled());
+    await fireEvent.press(screen.getByTestId('save-unit'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    await r.unmount();
+  };
+  await save('NH-F1');
+  expect(mockReplace).toHaveBeenLastCalledWith('Unit', { code: 'NH-F1', firstLink: true });
+  mockReplace.mockClear();
+  await save('NH-F2');
+  expect(mockReplace).toHaveBeenLastCalledWith('Unit', { code: 'NH-F2' });
+});

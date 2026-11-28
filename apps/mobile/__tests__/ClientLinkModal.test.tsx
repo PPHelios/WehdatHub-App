@@ -41,3 +41,10 @@ test('a picker error shows a message and keeps the field', async () => {
   expect(await findByTestId('client-contact-error')).toBeTruthy();
   expect(getByTestId('client-to').props.value).toBe('');
 });
+
+test('a headline shows only when given (first unit prompt)', async () => {
+  const { queryByTestId, getByText, rerender } = await render(<ClientLinkModal visible busy={false} error={null} onSubmit={jest.fn()} onCancel={jest.fn()} />);
+  expect(queryByTestId('client-headline')).toBeNull();
+  await rerender(<ClientLinkModal headline="Preview and send the client link" visible busy={false} error={null} onSubmit={jest.fn()} onCancel={jest.fn()} />);
+  expect(getByText('Preview and send the client link')).toBeTruthy();
+});

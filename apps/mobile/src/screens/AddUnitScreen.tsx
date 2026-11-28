@@ -43,6 +43,7 @@ import { sendable, stepOf, stepsFor, withFurnishingSync, withImpliedFeatures } f
 import type { Step } from '../unitRules';
 import { toastError } from '../components/Toast';
 import { sx } from '../sharedStyles';
+import { claimOnce } from '../coachMarks';
 
 const str = (v: UnitFields[string]): string => (typeof v === 'string' ? v : '');
 const phoneDigits = (v: string) => { const d = v.replace(/\D/g, '').replace(/^00/, ''); return d.startsWith('20') ? d.slice(2).replace(/^0+/, '') : d.replace(/^0+/, ''); };
@@ -389,6 +390,9 @@ export function AddUnitScreen() {
       const keyed = files.length > 0 && files.every((p) => p.key);
       const prepared = keyed ? [] : await compressPhotos(files, (d, n) => setProgress(0.6 * (d / Math.max(1, n))));
       setProgress(0.6);
+      // The agency's first unit opens with the client link ready, once (onboarding comes from the cached /me; no cache, no prompt).
+      const me = qc.getQueryData<{ broker?: { id?: string }; onboarding?: { hasUnit?: boolean } }>(['me']);
+      const firstUnit = me?.onboarding?.hasUnit === false && me.broker?.id ? me.broker.id : null;
       const r = await withSaveCheck(api.createUnit(sent, prepared, saveKey.current, keyed ? files.map((p) => p.key as string) : undefined), () => api.unitSaveStatus(saveKey.current));
       setProgress(1);
       saveKey.current = newSaveKey();
@@ -400,7 +404,7 @@ export function AddUnitScreen() {
       if (!fresh) await clearDraft();
       await qc.invalidateQueries({ queryKey: ['units'] });
       if (importId) return nav.popTo('WhatsAppImport', { saved: { id: importId, code: r.code } });
-      nav.replace('Unit', { code: r.code });
+      nav.replace('Unit', firstUnit && await claimOnce('firstClientLink', firstUnit) ? { code: r.code, firstLink: true } : { code: r.code });
     } catch (e) {
       track('unit_save_refused', { status: e instanceof ApiClientError ? e.status : 0 });
       if (e instanceof SaveNotConfirmed) return setError(t(lang, 'saveNotConfirmed'));

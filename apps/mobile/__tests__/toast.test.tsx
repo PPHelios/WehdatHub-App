@@ -42,3 +42,9 @@ test('toastError shows the error in the toast and hands it back for the form', (
   expect(useToastStore.getState()).toMatchObject({ text: 'Phone is not valid.', bad: true });
   expect(toastError(null)).toBeNull();
 });
+
+test('a screen reader hears the toast without the ✓ glyph', async () => {
+  await render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}><ToastHost /></SafeAreaProvider>);
+  await act(async () => toast('Saved 3 ✓'));
+  expect(screen.getByTestId('toast').props.accessibilityLabel).toBe('Saved 3');
+});
