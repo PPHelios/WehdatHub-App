@@ -547,7 +547,7 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
   return (
     <View style={[styles.row, rowDir]}>
       {showLeading ? leadingAccessory : null}
-      {phase === 'idle' && !hasText ? accessory : null}
+      {phase === 'idle' ? accessory : null}
       {phase === 'idle' || phase === 'sending' ? field : rail}
       <View style={control}>
         {tip ? (
