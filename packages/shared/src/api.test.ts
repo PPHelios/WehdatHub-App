@@ -111,3 +111,31 @@ describe('plan guard errors', () => {
     expect(UNIT_WARN_PCT).toBe(85);
   });
 });
+
+describe('cold calling & lead filter parity', () => {
+  it('encodes source and createdBy filters on api.leads and api.leadCounts', async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(reply(200, { items: [], more: false, total: 0, offset: 0, limit: 20 }))
+      .mockResolvedValueOnce(reply(200, { counts: { all: 0 } }));
+    const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch });
+    await api.leads({ tab: 'all', source: 'Cold Call', createdBy: 'broker-1' });
+    expect(f.mock.calls[0][0]).toBe('https://x.test/api/v1/leads?source=Cold%20Call&createdBy=broker-1');
+    await api.leadCounts('sara', undefined, undefined, undefined, 'Cold Call', 'broker-1');
+    expect(f.mock.calls[1][0]).toBe('https://x.test/api/v1/leads/counts?q=sara&source=Cold%20Call&createdBy=broker-1');
+  });
+
+  it('calls cold call sheet/row endpoints and preserves 409 conflict row in ApiClientError.extra', async () => {
+    const latestRow = { id: 'r1', sheet_id: 's1', row_num: 1, phone_e164: '+201012345678', status: 'no_answer', version: 2 };
+    const f = vi.fn()
+      .mockResolvedValueOnce(reply(200, { sheets: [], manageEnabled: false }))
+      .mockResolvedValueOnce(reply(409, { error: 'conflict', message: 'Updated elsewhere', row: latestRow }));
+    const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch });
+    const list = await api.coldCallSheets();
+    expect(list.sheets).toEqual([]);
+    const err = await api.updateColdCallStatus('r1', { status: 'not_interested', version: 1 }).catch((e) => e);
+    expect(err).toBeInstanceOf(ApiClientError);
+    expect(err.status).toBe(409);
+    expect(err.extra.message).toBe('Updated elsewhere');
+    expect(err.extra.row).toEqual(latestRow);
+  });
+});

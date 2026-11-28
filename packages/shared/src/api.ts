@@ -133,7 +133,17 @@ export interface SearchHomeData {
   /** How many items need a decision (high and medium), for the greeting. */
   summary?: { decisions: number };
 }
-export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number }; tasks: TodayTask[]; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
+export interface ColdCallCallbackTask {
+  id: string;
+  sheetId: string;
+  sheetTitle: string;
+  name: string | null;
+  phone: string | null;
+  callbackAt: string | null;
+  overdue: boolean;
+  version: number;
+}
+export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
 export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negotiation' | 'won' | 'lost';
 export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'won', 'lost'];
 export type LeadMatchField = 'price_min' | 'price_max' | 'area_min' | 'area_max' | 'bedrooms_min';
@@ -156,6 +166,8 @@ export interface ApiLead {
   assignee: string | null;
   assigneeId?: string | null;
   assigneeAvatarUrl?: string | null;
+  createdById?: string | null;
+  createdByName?: string | null;
   version: number;
   /** The language chosen for this client's messages (empty: the broker's own setting). */
   lang?: 'ar' | 'en' | null;
@@ -492,6 +504,56 @@ export interface AppSettingsSwitches {
   brokersSeeAllLeads?: boolean;
   brokersWorkSharedLeads?: boolean;
   brokersEditColleagueUnits?: boolean;
+  dataEntryColdCallManage?: boolean;
+}
+export type ColdCallStatus = 'unworked' | 'no_answer' | 'call_back' | 'not_interested' | 'wrong_number' | 'existing_lead' | 'converted';
+export interface ColdCallSheet {
+  id: string;
+  title: string;
+  source_label: string;
+  status: 'active' | 'archived';
+  total_rows: number;
+  version: number;
+  visible_rows?: number;
+  unworked_count?: number;
+  converted_count?: number;
+  canManage?: boolean;
+}
+export interface ColdCallRow {
+  id: string;
+  sheet_id: string;
+  row_num: number;
+  name: string | null;
+  phone_e164: string;
+  phone2_e164: string | null;
+  area_or_compound: string | null;
+  notes: string | null;
+  assigned_broker_id: string | null;
+  assignee_name: string | null;
+  status: ColdCallStatus;
+  callback_at: string | null;
+  last_called_at: string | null;
+  converted_at: string | null;
+  converted_lead_id?: string | null;
+  converted_lead_ref?: string | null;
+  version: number;
+  crossSheet: { count: number; lastStatus: ColdCallStatus; sheets?: string[] } | null;
+  canWork: boolean;
+  canAssign: boolean;
+}
+export interface ColdCallSheetPage {
+  sheet: ColdCallSheet;
+  rows: ColdCallRow[];
+  counts: Record<string, number>;
+  total: number;
+  more: boolean;
+  brokers: { id: string; name: string; role: string }[];
+  canRoundRobin: boolean;
+  isDataEntry: boolean;
+}
+export interface LeadFiltersOptions {
+  sources: string[];
+  creators: { id: string; name: string; role: string }[];
 }
 /** assignTo: the broker id to give the lead to; null leaves it unassigned. Managers only; the server ignores it otherwise. */
 export interface NewLead { phone1: string; phone2?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null }
@@ -828,7 +890,8 @@ export function createApiClient(opts: ApiClientOptions) {
     map: (f: MapFilters = {}) => request<MapData>('GET', '/map', undefined, { ...f }),
     mapUnits: (placeId: string, f: MapFilters = {}) => request<MapUnits>('GET', `/map/places/${encodeURIComponent(placeId)}/units`, undefined, { ...f }),
     search: (q: string, o: { ai?: boolean; drop?: boolean; status?: UnitStatus; offset?: number; f?: string; market?: 'resale' | 'primary'; sort?: string } = {}) => request<SearchResult>('GET', '/search', undefined, { q, ai: o.ai, drop: o.drop, status: o.status, offset: o.offset, f: o.f, market: o.market, sort: o.sort }),
-    leadCounts: (q?: string, broker?: string, assigned?: 'last', queue?: LeadQueue) => request<{ counts: Record<string, number> }>('GET', '/leads/counts', undefined, { q, broker, assigned, queue }),
+    leadCounts: (q?: string, broker?: string, assigned?: 'last', queue?: LeadQueue, source?: string, createdBy?: string) => request<{ counts: Record<string, number> }>('GET', '/leads/counts', undefined, { q, broker, assigned, queue, source, createdBy }),
+    leadFilters: () => request<LeadFiltersOptions>('GET', '/leads/filters'),
     /** Sends a recorded note; the server writes it down and answers the text to search. */
     voiceToText: (file: VoiceFile) => {
       const form = new FormData();
@@ -838,7 +901,13 @@ export function createApiClient(opts: ApiClientOptions) {
     config: (signal?: AbortSignal) => request<AppConfig>('GET', '/config', undefined, undefined, signal),
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
     removeDevice: (token: string) => request<{ ok: true }>('POST', '/devices/remove', { token }),
-    leads: (o: { tab?: LeadTab; q?: string; offset?: number; broker?: string; team?: string; assigned?: 'last'; queue?: LeadQueue } = {}) => request<LeadsPage>('GET', '/leads', undefined, { tab: o.tab && o.tab !== 'all' ? o.tab : undefined, q: o.q, offset: o.offset || undefined, broker: o.broker, team: o.team, assigned: o.assigned, queue: o.queue }),
+    leads: (o: { tab?: LeadTab; q?: string; offset?: number; broker?: string; team?: string; assigned?: 'last'; queue?: LeadQueue; source?: string; createdBy?: string } = {}) => request<LeadsPage>('GET', '/leads', undefined, { tab: o.tab && o.tab !== 'all' ? o.tab : undefined, q: o.q, offset: o.offset || undefined, broker: o.broker, team: o.team, assigned: o.assigned, queue: o.queue, source: o.source, createdBy: o.createdBy }),
+    coldCallSheets: (status: 'active' | 'archived' = 'active', offset = 0) => request<{ sheets: ColdCallSheet[]; manageEnabled: boolean }>('GET', '/cold-calls/sheets', undefined, { status, offset: offset || undefined }),
+    coldCallRows: (sheetId: string, o: { status?: ColdCallStatus; offset?: number } = {}) => request<ColdCallSheetPage>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/rows`, undefined, { status: o.status, offset: o.offset || undefined }),
+    assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),
+    assignColdCallRow: (rowId: string, assigneeId: string | null, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/assign`, { assigneeId, version }),
+    updateColdCallStatus: (rowId: string, body: { status: ColdCallStatus; notes?: string; callbackAt?: string; version: number }) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/status`, body),
+    convertColdCallRow: (rowId: string, body: { name?: string; notes?: string; route?: 'self' | 'round_robin'; version: number }) => request<{ outcome: 'converted' | 'existing_lead'; row: ColdCallRow; lead?: { id: string; ref: string } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert`, body),
     lead: (ref: string) => request<LeadDetail>('GET', `/leads/${encodeURIComponent(ref)}`),
     /** Sets a viewing. Nothing is sent: the answer carries the client's message and link for the broker to send or not. */
     setViewing: (ref: string, o: { version: number; at: string; unitCode?: string; place?: string; lang: Lang }) => request<ViewingSet>('POST', `/leads/${encodeURIComponent(ref)}/viewing`, o),
