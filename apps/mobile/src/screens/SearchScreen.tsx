@@ -157,11 +157,11 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     setReport(null);
     thread.send(clean, { source, mode, forceSearch: fromClarification, ...(report === 'leads' || report === 'deals' ? { report } : {}) });
   };
-  const sendFrom = (q: string, source: TurnSource, m?: AssistantMode) => {
+  const sendFrom = (q: string, source: TurnSource, m?: AssistantMode, context?: Parameters<typeof thread.send>[1]['context']) => {
     setText('');
     setSubmitted(q);
     setReport(null);
-    thread.send(q, { source, mode: m ?? mode });
+    thread.send(q, { source, mode: m ?? mode, context });
   };
   const onVoice = async (file: Parameters<typeof thread.transcribe>[0]) => {
     const heard = await thread.transcribe(file, mode);

@@ -93,7 +93,7 @@ export function MapScreen() {
       if (m.type === 'ready') setReady(true);
       if (m.type === 'pin' && m.id) {
         setPicked({ id: m.id, name: m.name ?? '' });
-        setExpanded(false);
+        setExpanded(true);
         setSearching(false);
         setPanel(false);
         Keyboard.dismiss();

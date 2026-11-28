@@ -7,6 +7,12 @@ test.each([
   expect(readLeadCommand(command)).toMatchObject({ ref: 'L-0002', stage: 'viewing', note });
 });
 
+test.each(['ضاعت', 'ما تمّتش'])('accepts %s as the lost stage', (stage) => {
+  expect(readLeadCommand(`انقل L-0002 إلى ${stage}؛ السبب: السعر`)).toMatchObject({
+    ref: 'L-0002', stage: 'lost', lostReason: 'السعر',
+  });
+});
+
 test('requires an exact target and a reason when closing a lead as lost', () => {
   expect(readLeadCommand('Move L-0002 to lost')).toBe('incomplete');
   expect(readLeadCommand('Change the lead to viewing')).toBe('incomplete');

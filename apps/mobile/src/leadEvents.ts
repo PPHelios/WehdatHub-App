@@ -23,6 +23,7 @@ const WORDS: Record<string, [string, string]> = {
 
 /** A history line in plain words (never a raw code); notes show what was written. */
 export function eventText(e: LeadEvent, lang: Lang): string {
+  if (e.explanation) return e.explanation;
   if (e.kind === 'stage' && e.stage) return `${lang === 'ar' ? 'غيّر المرحلة إلى' : 'Moved the stage to'} ${stageLabel(lang, e.stage)}`;
   if (e.kind === 'note' && e.text) return e.text;
   const w = WORDS[e.kind];

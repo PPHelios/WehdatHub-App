@@ -161,7 +161,7 @@ export interface ApiLead {
   lang?: 'ar' | 'en' | null;
 }
 export interface LeadsPage { items: ApiLead[]; more: boolean; total: number; offset: number; limit: number }
-export interface LeadEvent { id: string; kind: string; at: string; by: string | null; text: string | null; stage: string | null }
+export interface LeadEvent { id: string; kind: string; at: string; by: string | null; text: string | null; stage: string | null; explanation?: string | null }
 export interface TeamRules { rules: { enabled: boolean; wait_minutes: number; start: number; end: number; days: number[]; max_jumps: number }; roundRobin: boolean; order: string[]; brokers: { id: string; name: string; role: string; away: boolean; open: number }[] }
 export interface FormerMember { id: string; name: string; role: string; deactivatedAt: string | null }
 /** What a portal enquiry message (Bayut, Dubizzle, Nawy) states. */
@@ -481,6 +481,8 @@ export interface SourcesData { month: string; rows: { source: string; leads: num
 export interface AskAnswer { answer: string; found: boolean; lang: Lang; dataDates: string | null; /** "local": the AI was off, out of credit or failed, and the answer is the line written from the data. */ source?: 'ai' | 'local'; log_id?: string | null }
 export interface UnitImage { id: string; url: string; position: number }
 export interface ApiViewing { id: string; startsAt: string; place: string | null; status: string; proposedAt: string | null; clientNote: string | null; leadRef: string; leadName: string | null; unitCode: string | null }
+/** One counted open of a client link: when, the device class, and which phone (1 = the first one seen). */
+export interface LinkOpen { at: string; device: 'iphone' | 'android' | 'mac' | 'windows' | 'linux' | 'other'; visitor: number }
 export interface SentLink { createdAt: string; unitCode: string; compound: string | null; opens: number; lastOpenedAt: string | null; recipientPhone: string | null; leadRef: string | null; leadName: string | null; note: string | null }
 export interface ViewingSet { lead: ApiLead; viewing: { id: string; startsAt: string; place: string | null; status: string }; url: string; message: string; wa: string | null }
 export interface LeadDetail { lead: ApiLead; timeline: LeadEvent[]; canClaim?: boolean; canCollaborate?: boolean; canWork?: boolean; canAssign?: boolean }
@@ -977,6 +979,7 @@ export function createApiClient(opts: ApiClientOptions) {
     assignEnquiry: (id: string, b: { phone: string; brokerId?: string }) => request<{ ok: true; outcome: string }>('POST', `/portal-enquiries/${id}/assign`, b),
     linkEnquiry: (id: string, unitCode: string) => request<{ ok: true }>('POST', `/portal-enquiries/${id}/link`, { unitCode }),
     openedLinks: (status?: string, page?: number, q?: string, days?: number, leadRef?: string) => request<{ rows: Row[]; total: number; pages: number; page: number }>('GET', '/opened-links', undefined, { status, page, q, days, leadRef }),
+    linkOpens: (hash: string) => request<{ opens: LinkOpen[] }>('GET', `/opened-links/${encodeURIComponent(hash)}/opens`),
     catalogue: (c: CatalogueQuery = {}) => request<CatalogueList>('GET', '/catalogue', undefined, { q: c.q, page: c.page, pl: c.place, f: c.features?.length ? c.features : undefined, dev: c.developer, bed: c.bed, max: c.max, archived: c.archived }),
     /** The catalogue box's developers and projects (the answer also carries places and features, as the website's). */
     catalogueSearch: (q: string) => request<{ items: CatalogueBoxItem[] }>('GET', '/catalogue/search-box', undefined, { q }),

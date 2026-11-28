@@ -4,6 +4,7 @@ import { AR_LOCALE, ApiClientError, ltr, type Lang, type AssistantCard, type Ass
 import { api } from '../api';
 import { looksLikePhone } from './PhoneText';
 import { errorText } from '../errors';
+import { waitDuration } from '../dates';
 import { t } from '../i18n';
 import { sent, failed } from '../haptics';
 import { reminderLine } from '../reminderLine';
@@ -189,9 +190,6 @@ function CardBody({
           const reminded = reminderLine(item.lastAutoReminderAt, lang);
           const vState = item.viewingState;
           const minutes = item.attentionSince ? Math.max(0, Math.floor((Date.now() - Date.parse(item.attentionSince)) / 60000)) : NaN;
-          const age = minutes >= 1440 ? `${num(Math.floor(minutes / 1440))} ${t(lang, 'ac_ageDay')}`
-            : minutes >= 60 ? `${num(Math.floor(minutes / 60))} ${t(lang, 'ac_ageHour')}`
-              : `${num(minutes)} ${t(lang, 'ac_min')}`;
           return (
             <View key={item.ref} style={[styles.rowItem, idx < card.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
               <Pressable accessibilityRole="button" onPress={() => onOpenLead(item.ref)} style={styles.rowTop}>
@@ -204,7 +202,7 @@ function CardBody({
               <View style={styles.badgeRow}>
                 <Text variant="bodySm" style={{ color: colors.muted }}>{item.stage}</Text>
                 {Number.isFinite(minutes) ? <Text testID={`assistant-wait-${item.ref}`} variant="bodySm" style={{ color: colors.muted }}>
-                  {fill(t(lang, card.queue === 'overdue' ? 'ac_queueLate' : 'ac_queueWaiting'), { age })}
+                  {fill(t(lang, card.queue === 'overdue' ? 'ac_queueLate' : 'ac_queueWaiting'), { age: waitDuration(minutes, lang) })}
                 </Text> : null}
                 {vState ? <UrgencyBadge testID={`viewing-state-${item.ref}`} tone={vState === 'planned' ? 'neutral' : 'ok'} label={t(lang, vState === 'booked' ? 'vs_booked' : vState === 'confirmed' ? 'vs_confirmed' : 'vs_planned')} /> : null}
               </View>

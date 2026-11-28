@@ -4,6 +4,7 @@ import type { AssistantCard } from '@wehdathub/shared';
 import { AssistantCards } from '../src/components/AssistantCards';
 import { MetricRow } from '../src/components/charts/MetricRow';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { api } from '../src/api';
 
 const noop = async () => undefined;
@@ -47,7 +48,7 @@ test('renders every chart kind, delta arrows, budget pill, best value, and unkno
 test('opens and pages the records for the selected metric', async () => {
   const filter = { kind: 'followed_up' as const, ids: null };
   const detail = jest.spyOn(api, 'assistantEvidence')
-    .mockResolvedValueOnce({ items: [{ id: 'event-a', ref: 'L-0001', name: 'Sara', at: '2026-11-28T09:00:00Z' }], nextOffset: 20 })
+    .mockResolvedValueOnce({ items: [{ id: 'event-a', ref: 'L-0001', name: 'Sara', at: '2026-11-28T09:00:00Z', minutes: 1500 }], nextOffset: 20 })
     .mockResolvedValueOnce({ items: [{ id: 'event-b', ref: 'L-0001', name: 'Sara', at: '2026-11-28T10:00:00Z' }], nextOffset: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onOpenLead = jest.fn();
@@ -59,6 +60,7 @@ test('opens and pages the records for the selected metric', async () => {
     expect(detail).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByText('Completed follow-ups'));
     await fireEvent.press(await screen.findByText('L-0001 · Sara'));
+    expect(screen.getByText(/1 day 1 hour/)).toBeTruthy();
     expect(onOpenLead).toHaveBeenCalledWith('L-0001');
     await fireEvent.press(screen.getByTestId('assistant-evidence-more'));
     await screen.findByText(/12:00/);
@@ -67,5 +69,33 @@ test('opens and pages the records for the selected metric', async () => {
   } finally {
     client.clear();
     detail.mockRestore();
+  }
+});
+
+test('opens the exact deal from a proof row', async () => {
+  const evidence = jest.spyOn(api, 'assistantEvidence').mockResolvedValue({
+    items: [{ id: 'deal-a', ref: 'D-0025', name: 'A1', at: '2026-11-28T09:00:00Z' }], nextOffset: null,
+  });
+  const deal = jest.spyOn(api, 'dealDetail').mockResolvedValue({
+    deal: { client_name: 'Sara', unit_code: 'A1', price: 5000000, commission_total: 50000, status: 'signed', closed_at: '2026-11-28T09:00:00Z' },
+  });
+  const client = new QueryClient();
+  const onOpenLead = jest.fn();
+  try {
+    await render(<QueryClientProvider client={client}>
+      <SafeAreaInsetsContext.Provider value={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+        <MetricRow card={{ kind: 'metric_row', items: [{ label: 'Deals', value: 1, evidence: { kind: 'deals', ids: null } }] }}
+          lang="en" num={String} onOpenLead={onOpenLead} />
+      </SafeAreaInsetsContext.Provider>
+    </QueryClientProvider>);
+    await fireEvent.press(screen.getByText('Deals'));
+    await fireEvent.press(await screen.findByText('D-0025 · A1'));
+    expect(await screen.findByText('Sara · A1')).toBeTruthy();
+    expect(deal).toHaveBeenCalledWith('D-0025');
+    expect(onOpenLead).not.toHaveBeenCalled();
+  } finally {
+    client.clear();
+    evidence.mockRestore();
+    deal.mockRestore();
   }
 });

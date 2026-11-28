@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -56,7 +56,7 @@ export function ProjectsScreen() {
   const setSearch = (s: CatalogueSearch) => { setSearchState(s); setPage(1); };
   const max = useDebounced(numberOf(search.max ?? ''), 500);
   const query = useQuery({
-    queryKey: ['catalogue', search.q, search.place?.id, search.features.map((f) => f.key).join(), search.developer?.id, search.bed, max, page],
+    queryKey: ['catalogue', search.q, search.place?.id, search.features.map((f) => f.key).join(), search.developer?.id, search.bed, max, page], placeholderData: keepPreviousData,
     queryFn: () => api.catalogue({ q: search.q || undefined, page, place: search.place?.id, features: search.features.map((f) => f.key), developer: search.developer?.id, bed: search.bed, max }),
   });
   const filtered = isFiltered(search);

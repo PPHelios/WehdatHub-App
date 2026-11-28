@@ -25,8 +25,7 @@ test('tapping a pin lists its units and a unit opens', async () => {
   await wrap();
   await waitFor(() => expect(screen.getByTestId('map-web')).toBeTruthy());
   fireEvent(screen.getByTestId('map-web'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'pin', id: 'p1', name: 'Mivida' }) } });
-  expect(screen.queryByText('MV-1')).toBeNull();
-  await fireEvent.press(await screen.findByTestId('map-view-units'));
+  // One tap on the compound opens its unit list straight away.
   await waitFor(() => expect(screen.getByText('MV-1')).toBeTruthy());
   expect(screen.getByText(/250,000 USD|250,000 دولار/)).toBeTruthy();
   expect(screen.getByTestId('pin-type-MV-1')).toBeTruthy();

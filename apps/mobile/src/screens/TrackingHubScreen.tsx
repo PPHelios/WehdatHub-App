@@ -5,7 +5,7 @@ import type { RouteProp } from '@react-navigation/native';
 import { currentLang } from '../auth';
 import { HubTabs, type HubTabItem } from '../components/HubTabs';
 import { t } from '../i18n';
-import { SentLinksScreen } from './SentLinksScreen';
+import { LinksScreen } from './DealsScreens';
 import { LeasesScreen } from './LeasesScreen';
 import { SavedSearchesScreen } from './SavedSearchesScreen';
 import type { RootStackParams } from '../navigation';
@@ -29,7 +29,7 @@ export function TrackingHubScreen() {
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <HubTabs tabs={tabs} active={tab} onSelect={setTab} testID="tracking-hub-tabs" />
       <View style={styles.flex}>
-        {tab === 'links' ? <SentLinksScreen /> : null}
+        {tab === 'links' ? <LinksScreen /> : null}
         {tab === 'leases' ? <LeasesScreen /> : null}
         {tab === 'searches' ? <SavedSearchesScreen /> : null}
       </View>

@@ -131,7 +131,7 @@ test('shows waitingOver1h KPI, disciplineSummary, updates sort chip, and handles
   expect(screen.getByTestId('dash-discipline-summary')).toBeTruthy();
   expect(screen.getByTestId('discipline-badge-b2')).toBeTruthy();
   expect(screen.getByTestId('board-b3')).toBeTruthy();
-  expect(screen.getByText(/Telegram off|تليجرام مش مربوط/)).toBeTruthy();
+  expect(screen.getByText(/Telegram off|تيليجرام مش مربوط/)).toBeTruthy();
 
   m.dashboard.mockResolvedValueOnce(dashPayload);
   await wrap(<DashboardScreen ranking />);

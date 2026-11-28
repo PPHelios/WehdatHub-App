@@ -3,7 +3,7 @@ import { looksLikePhone, ltr, type Lang } from '@wehdathub/shared';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -40,7 +40,7 @@ export function OwnersScreen() {
   const [q, setQ] = useState('');
   const term = useDebounced(q, 300);
   const list = useInfiniteQuery({
-    queryKey: ['owners', term],
+    queryKey: ['owners', term], placeholderData: keepPreviousData,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.owners({ q: term, page: pageParam }),
     getNextPageParam: (last, all) => (last.more ? all.length : undefined),

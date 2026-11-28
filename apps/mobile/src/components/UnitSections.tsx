@@ -120,7 +120,7 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
       )}
       <Label>{x.payment}</Label>
       {/* New primary units are not added: the resale/primary choice shows only for a unit that already is primary. */}
-      {primary ? <Chips options={[{ value: 'resale', label: lang === 'en' ? 'Resale with installments' : 'ريسيل بالتقسيط' }, { value: 'primary', label: lang === 'en' ? 'Primary' : 'برايمري' }]} value="primary" onChange={(v) => set('market', v)} testID="f-market" /> : null}
+      {primary ? <Chips options={[{ value: 'resale', label: lang === 'en' ? 'Resale with installments' : 'ريسيل بالتقسيط' }, { value: 'primary', label: lang === 'en' ? 'Primary' : 'من المطوّر' }]} value="primary" onChange={(v) => set('market', v)} testID="f-market" /> : null}
       {primary ? (
         <View style={styles.stack}>
           {field('cash_price', lang === 'en' ? 'Cash price' : 'سعر الكاش', { keyboardType: 'decimal-pad', hint: readPrice(str(fields.cash_price), lang), value: withCommas(str(fields.cash_price)), onChangeText: (v: string) => set('cash_price', plain(v)) })}
