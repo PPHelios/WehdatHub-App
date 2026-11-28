@@ -29,3 +29,14 @@ export const useCoachMarks = create<CoachState>((set, get) => ({
   },
   dismiss: () => set({ active: null }),
 }));
+
+/** True the first time it is asked for this broker, false after (and when storage fails, so it never nags). */
+export async function claimOnce(id: string, brokerId: string): Promise<boolean> {
+  try {
+    if (await AsyncStorage.getItem(coachKey(id, brokerId))) return false;
+    await AsyncStorage.setItem(coachKey(id, brokerId), '1');
+    return true;
+  } catch {
+    return false;
+  }
+}

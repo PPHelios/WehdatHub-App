@@ -385,6 +385,8 @@ test('the Tools group is closed by default and opens on tap', async () => {
   expect(screen.queryByTestId('wa-discard-errors')).toBeNull();
   expect(screen.queryByTestId('wa-select-valid')).toBeNull();
   await openTools();
+  // The label says both counts it drops: posts with errors and unchanged posts.
+  expect(screen.getByText(/Leave out \d+ with errors and \d+ unchanged|سيب \d+ فيها أخطاء و\d+ من غير تغيير/)).toBeTruthy();
   expect(screen.getByTestId('wa-discard-errors')).toBeTruthy();
   expect(screen.getByTestId('wa-select-valid')).toBeTruthy();
   expect(screen.getByTestId('wa-hide-unchanged')).toBeTruthy();

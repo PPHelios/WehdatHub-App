@@ -43,3 +43,12 @@ test('animated: cancel calls cancelRecording, shows the bin, then resets to idle
   expect(queryByTestId('discard-bin')).toBeNull();
   expect(queryByTestId('vb-rail')).toBeNull();
 });
+
+test('accessory hides once text is typed so the input gets full width', async () => {
+  const { Text } = require('react-native');
+  const props = { id: 'vb', label: 'Talk', onFile: jest.fn(), onError: jest.fn(), onChangeText: jest.fn(), onSubmit: jest.fn(), accessory: <Text testID="acc">+</Text> };
+  const { queryByTestId, rerender } = await render(<VoiceBar {...props} value="  " />);
+  expect(queryByTestId('acc')).toBeTruthy();
+  await rerender(<VoiceBar {...props} value="hello" />);
+  expect(queryByTestId('acc')).toBeNull();
+});

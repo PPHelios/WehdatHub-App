@@ -156,7 +156,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
       setLeadSharing(false);
     }
   };
-  const [pickClient, setPickClient] = useState(false);
+  const [pickClient, setPickClient] = useState(routeParams?.firstLink === true);
   const qc = useQueryClient();
   // 403 "hidden" says whether the person can ask for access, or has already asked.
   const hidden = contact.error instanceof ApiClientError && contact.error.code === 'hidden' ? String(contact.error.extra.access ?? 'ask') : null;
@@ -347,7 +347,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             <Button variant="secondary" label={t(lang, 'cancel')} disabled={leadSharing} onPress={() => setPickLead(false)} />
           </ScrollView>
         </Modal>
-        <ClientLinkModal visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} />
+        <ClientLinkModal headline={routeParams?.firstLink ? t(lang, 'firstLinkHeadline') : undefined} visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} />
         <ShareMessageModal visible={msgOpen} code={u.code} startLang={clientLang()} lang={lang} onSend={sendMessage} onCancel={() => setMsgOpen(false)} />
         <Section testID="unit-flyers" title={t(lang, 'unitFlyersTitle')}>
           <Button testID="flyer" label={t(lang, 'unitFlyerBranded')} loading={flyerBusy === 'dark'} disabled={flyerBusy !== null} onPress={() => makeFlyer('dark')} />

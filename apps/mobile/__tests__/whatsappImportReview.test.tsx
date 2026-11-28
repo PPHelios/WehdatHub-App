@@ -105,6 +105,7 @@ describe('the range step', () => {
     await act(async () => { fireEvent.press(screen.getByTestId('wa-range-all')); });
     expect(screen.getByTestId('wa-range-all').props.accessibilityState.selected).toBe(true);
     expect(screen.getByTestId('wa-range-count').props.children).toMatch(/18/);
+    expect(screen.getByText(/Read 18 messages|اقرأ 18 رسالة/)).toBeTruthy();
     await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
     await waitFor(() => expect(screen.getByTestId('wa-summary')).toBeTruthy());
     expect(readChat).toHaveBeenCalledTimes(1);

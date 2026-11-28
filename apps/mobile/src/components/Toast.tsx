@@ -50,7 +50,7 @@ export function ToastHost() {
       exiting={FadeOutDown.duration(DURATION.fast).reduceMotion(ReduceMotion.System)}
       style={[styles.box, elev('lg'), { bottom: insets.bottom + 88, backgroundColor: bad ? colors.danger : colors.text }]}
     >
-      <Pressable testID="toast" accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => useToastStore.setState({ text: null })} style={styles.press}>
+      <Pressable testID="toast" accessibilityRole="alert" accessibilityLabel={text.replace(/\s*✓\s*/g, ' ').trim()} accessibilityLiveRegion="polite" onPress={() => useToastStore.setState({ text: null })} style={styles.press}>
         <Text style={{ color: bad ? colors.onDanger : colors.bg, fontWeight: '600', textAlign: 'center' }}>{text}</Text>
       </Pressable>
     </Animated.View>

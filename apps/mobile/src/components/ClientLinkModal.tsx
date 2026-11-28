@@ -10,7 +10,7 @@ import { KeyboardLift } from './KeyboardLift';
 import { Field } from './Field';
 
 /** Asks who a client link is for: a lead code, a mobile number, a phone contact, or nobody. */
-export function ClientLinkModal({ visible, busy, error, onSubmit, onCancel }: { visible: boolean; busy: boolean; error: string | null; onSubmit: (to: string) => void; onCancel: () => void }) {
+export function ClientLinkModal({ visible, busy, error, onSubmit, onCancel, headline }: { headline?: string; visible: boolean; busy: boolean; error: string | null; onSubmit: (to: string) => void; onCancel: () => void }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const [text, setText] = useState('');
@@ -24,6 +24,7 @@ export function ClientLinkModal({ visible, busy, error, onSubmit, onCancel }: { 
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <KeyboardLift style={styles.back}>
         <View style={[styles.card, { backgroundColor: colors.card }]}>
+          {headline ? <Text testID="client-headline" style={[styles.h, { color: colors.primary }]}>{headline}</Text> : null}
           <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'linkToClient')}</Text>
           <Field testID="client-to" label={t(lang, 'clientHint')} value={text} onChangeText={setText} autoCapitalize="characters" autoCorrect={false} />
           <Button testID="client-pick-contact" label={`📇 ${t(lang, 'pickContact')}`} variant="secondary" onPress={pick} />
