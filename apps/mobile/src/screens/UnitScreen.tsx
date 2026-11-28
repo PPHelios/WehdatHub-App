@@ -271,7 +271,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             </View>
             <View style={styles.flex}>
               <Text variant="bodySm" weight="bold" style={[ownerTextDirection, { color: colors.text }]}>{ownerName || t(lang, 'unitOwnerGeneric')}</Text>
-              {ownerNumber ? <PhoneText testID="owner-phone" value={ownerNumber} style={[styles.caption, ownerTextDirection, { color: colors.muted }]} /> : null}
+              {ownerNumber ? <PhoneText testID="owner-phone" copyable value={ownerNumber} style={[styles.caption, ownerTextDirection, { color: colors.muted }]} /> : null}
             </View>
             {phone ? (
               <>
@@ -291,7 +291,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           <View style={styles.chips}>
             {u.dealType === 'sale' || u.dealType === 'rent' ? <Pill tone="primary" label={t(lang, u.dealType)} /> : null}
             {propertyType ? <Pill testID="unit-type" tone="primary" label={propertyType} /> : null}
-            {title !== u.code ? <Pill testID="unit-code" tone="primary" label={u.code} /> : null}
+            {title !== u.code ? <Pill testID="unit-code" tone="primary" label={u.code} copy="unit_code" /> : null}
             {finishing ? <Pill testID="unit-finishing" tone="primary" label={finishing} /> : null}
           </View>
           <Text variant="title" accessibilityRole="header" testID="unit-place" style={{ color: colors.text }}>{title}</Text>

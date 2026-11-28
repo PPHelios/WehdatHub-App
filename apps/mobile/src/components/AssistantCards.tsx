@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { AR_LOCALE, ApiClientError, ltr, type Lang, type AssistantCard, type AssistantQueryResponse, type BrokerDiscipline, type LeadQueue } from '@wehdathub/shared';
 import { api } from '../api';
 import { looksLikePhone } from './PhoneText';
+import { CopyButton } from './CopyButton';
 import { errorText } from '../errors';
 import { waitDuration } from '../dates';
 import { t } from '../i18n';
@@ -518,6 +519,7 @@ export function AssistantCards({
             Share.share({ message: buildShareSummary(response, lang) }).catch(() => undefined);
           }}
         />
+        <CopyButton testID="assistant-copy-summary" text={buildShareSummary(response, lang)} kind="assistant" />
       </View>
 
       {confirmation ? <Text testID="assistant-queue-confirmation" accessibilityLiveRegion="polite" variant="bodySm">{confirmation}</Text> : null}

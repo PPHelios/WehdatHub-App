@@ -25,7 +25,7 @@ export function ContactRow({ phone, lang, kind, index = 0 }: { phone: string; la
   const chatLabel = t(lang, kind === 'lead' ? 'whatsappClient' : 'whatsappOwner');
   return (
     <View style={[styles.row, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
-      <PhoneText testID={phoneID} value={display} style={[styles.phone, { color: colors.text, textAlign: lang === 'ar' ? 'right' : 'left' }]} />
+      <PhoneText testID={phoneID} copyable value={display} style={[styles.phone, { color: colors.text, textAlign: lang === 'ar' ? 'right' : 'left' }]} />
       <Pressable testID={callID} accessibilityRole="button" accessibilityLabel={`${callLabel} ${display}`}
         style={[styles.action, { backgroundColor: colors.primarySoft }]}
         onPress={() => {

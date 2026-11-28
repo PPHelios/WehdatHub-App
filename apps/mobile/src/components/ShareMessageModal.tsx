@@ -7,6 +7,7 @@ import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Button } from './Button';
 import { KeyboardLift } from './KeyboardLift';
 import { Chips } from './Chips';
+import { CopyButton } from './CopyButton';
 
 /** The client message for a unit, shown before it is sent: the broker edits it or switches its language (the server writes both). */
 export function ShareMessageModal({ visible, code, startLang, lang, onSend, onCancel }: { visible: boolean; code: string; startLang: Lang; lang: Lang; onSend: (text: string) => void | Promise<void>; onCancel: () => void }) {
@@ -32,7 +33,12 @@ export function ShareMessageModal({ visible, code, startLang, lang, onSend, onCa
           <Chips testID="msg-lang" options={[{ value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }]} value={msgLang} onChange={(v) => setMsgLang(v === 'en' ? 'en' : 'ar')} />
           <TextInput testID="msg-text" multiline value={text} onChangeText={setText} editable={!failed} style={[styles.box, align, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
           {failed ? <Text style={{ color: colors.danger }}>{lang === 'en' ? 'Could not load the message.' : 'مقدرتش أحمّل الرسالة.'}</Text> : null}
-          <Button testID="msg-send" label={lang === 'en' ? 'Send' : 'ابعت'} loading={busy} disabled={busy || failed || !text.trim()} onPress={async () => { setBusy(true); try { await onSend(text.trim()); } finally { setBusy(false); } }} />
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <Button testID="msg-send" label={lang === 'en' ? 'Send' : 'ابعت'} loading={busy} disabled={busy || failed || !text.trim()} onPress={async () => { setBusy(true); try { await onSend(text.trim()); } finally { setBusy(false); } }} />
+            </View>
+            {text.trim() && !failed ? <CopyButton testID="msg-copy" text={text.trim()} kind="share_text" /> : null}
+          </View>
           <Button label={lang === 'en' ? 'Cancel' : 'إلغاء'} variant="secondary" onPress={onCancel} />
         </View>
       </KeyboardLift>
@@ -43,6 +49,8 @@ export function ShareMessageModal({ visible, code, startLang, lang, onSend, onCa
 const styles = StyleSheet.create({
   back: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: spacing.lg },
   card: { borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  flex: { flex: 1 },
   h: { fontSize: typeScale.heading.fontSize, fontWeight: '700' },
   box: { minHeight: 160, maxHeight: 320, borderWidth: 1, borderRadius: radius.md, padding: spacing.md, fontSize: typeScale.body.fontSize, textAlignVertical: 'top' },
 });

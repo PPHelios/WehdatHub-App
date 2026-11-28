@@ -17,6 +17,7 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Field } from '../components/Field';
 import { Icon } from '../components/Icon';
+import { CopyButton } from '../components/CopyButton';
 import { StatRow } from '../components/StatRow';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
@@ -88,7 +89,7 @@ export function CompareScreen() {
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
       {codes.map((c, i) => <Field key={i} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} autoCapitalize="characters" testID={`compare-code-${i}`} />)}
       {msg ? <Text testID="compare-msg" style={{ color: colors.danger }}>{msg}</Text> : null}
-      {url ? <Text testID="compare-url" selectable style={{ color: colors.text }}>{url}</Text> : null}
+      {url ? <View style={styles.row}><Text testID="compare-url" selectable style={[styles.flex, { color: colors.text }]}>{url}</Text><CopyButton testID="compare-copy" text={url} kind="compare_link" /></View> : null}
       <Button testID="compare-make" label={t(lang, 'mrMakeLink')} onPress={make} />
     </ScrollView>
   );
@@ -287,12 +288,12 @@ export function UsageScreen() {
             {Platform.OS !== 'ios' && plan?.payTo && (rights.agencyOwner || plan.canPay || plan.canBuyCredits) ? (
               <Panel testID="pay-to-card">
                 <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrPayMethods')}</Text>
-                {plan.payTo.instapay ? <StatRow label={t(lang, 'mrInstapay')} value={plan.payTo.instapay} /> : null}
-                {plan.payTo.bank ? <StatRow label={t(lang, 'mrBank')} value={plan.payTo.bank} /> : null}
+                {plan.payTo.instapay ? <StatRow label={t(lang, 'mrInstapay')} value={plan.payTo.instapay} copy="payment" testID="pay-instapay" /> : null}
+                {plan.payTo.bank ? <StatRow label={t(lang, 'mrBank')} value={plan.payTo.bank} copy="payment" testID="pay-bank" /> : null}
               </Panel>
             ) : null}
             {announced ? <Panel>
-              <StatRow label={t(lang, 'mrPayRef')} value={announced.reference} />
+              <StatRow label={t(lang, 'mrPayRef')} value={announced.reference} copy="payment" testID="pay-ref" />
               <StatRow label={t(lang, 'mrAmount')} value={`${num(announced.amount)} ${t(lang, 'egp')}`} />
             </Panel> : null}
             {Platform.OS !== 'ios' && plan?.paymentChoices?.length ? <Panel testID="payment-choices-card">
@@ -327,15 +328,17 @@ export function PlatformScreen() {
   const [ownerName, setOwnerName] = useState('');
   const [ownerPhone, setOwnerPhone] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
   const run = async (fn: () => Promise<string | void>) => {
     setMsg(null);
+    setLink(null);
     try { const m = await fn(); await qc.invalidateQueries({ queryKey: ['platform'] }); setMsg(m || t(lang, 'mrDone')); } catch (e) { setMsg(toastError(errorText(e, lang))); }
   };
   return (
     <Gate q={query}>
       {(d) => (
         <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-          {msg ? <Text testID="platform-msg" selectable style={{ color: colors.text }}>{msg}</Text> : null}
+          {msg ? <View style={styles.row}><Text testID="platform-msg" selectable style={[styles.flex, { color: colors.text }]}>{msg}</Text>{link ? <CopyButton testID="platform-copy" text={link} kind="invite" /> : null}</View> : null}
           <Panel>
             <View style={styles.row}>
               <Text style={{ color: colors.text }}>{t(lang, 'mrSignupOpen')}</Text>
@@ -388,7 +391,7 @@ export function PlatformScreen() {
             <Field label={t(lang, 'mrAgencyName')} value={agency} onChangeText={setAgency} />
             <Field label={t(lang, 'mrOwnerName')} value={ownerName} onChangeText={setOwnerName} />
             <Field label={t(lang, 'mrOwnerMobile')} value={ownerPhone} onChangeText={setOwnerPhone} keyboardType="phone-pad" />
-            <Button testID="platform-new-agency" label={t(lang, 'mrCreateAgency')} onPress={() => run(async () => { const r = await api.platformNewAgency({ agency, ownerName, ownerPhone }); return r.url ? `${t(lang, 'mrOwnerLink')} ${r.url}` : undefined; })} />
+            <Button testID="platform-new-agency" label={t(lang, 'mrCreateAgency')} onPress={() => run(async () => { const r = await api.platformNewAgency({ agency, ownerName, ownerPhone }); setLink(r.url || null); return r.url ? `${t(lang, 'mrOwnerLink')} ${r.url}` : undefined; })} />
           </Panel>
         </ScrollView>
       )}

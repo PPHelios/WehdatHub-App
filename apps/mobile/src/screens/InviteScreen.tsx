@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
+import { CopyButton } from '../components/CopyButton';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -25,6 +26,7 @@ export function InviteScreen() {
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<Role>('broker');
   const [msg, setMsg] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
   const allRoles: { value: Role; label: string }[] = [
     { value: 'broker', label: ot(lang, 'broker') },
     ...(rights.agencyOwner ? [{ value: 'manager' as Role, label: ot(lang, 'manager') }] : []),
@@ -41,10 +43,12 @@ export function InviteScreen() {
         : allRoles;
   const send = async () => {
     setMsg(null);
+    setUrl(null);
     try {
       const r = await api.invite({ name: name.trim(), phone: phone.trim(), role });
       await qc.invalidateQueries({ queryKey: ['team'] });
       setMsg(r.url ? `${ot(lang, 'linkReady')} ${r.url}` : ot(lang, 'done'));
+      setUrl(r.url || null);
     } catch (e) {
       setMsg(toastError(errorText(e, lang)));
     }
@@ -54,10 +58,10 @@ export function InviteScreen() {
       <Field label={ot(lang, 'inviteName')} value={name} onChangeText={setName} testID="invite-name" />
       <Field label={ot(lang, 'invitePhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="invite-phone" />
       <Chips<Role> testID="invite-role" options={roles} value={role} onChange={setRole} />
-      {msg ? <Text testID="invite-msg" selectable style={{ color: colors.text }}>{msg}</Text> : null}
+      {msg ? <View style={styles.row}><Text testID="invite-msg" selectable style={[styles.flex, { color: colors.text }]}>{msg}</Text>{url ? <CopyButton testID="invite-copy" text={url} kind="invite" /> : null}</View> : null}
       <Button testID="invite-send" label={ot(lang, 'send')} onPress={send} />
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({ content: { padding: spacing.lg, gap: spacing.md } });
+const styles = StyleSheet.create({ content: { padding: spacing.lg, gap: spacing.md }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, flex: { flex: 1 } });
