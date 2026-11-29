@@ -29,7 +29,7 @@ import { useRights } from '../rights';
 import { greenGradient, radius, spacing, useTheme } from '../theme';
 
 type StatusTab = 'all' | ColdCallStatus;
-const STATUS_TABS: StatusTab[] = ['all', 'unworked', 'no_answer', 'call_back', 'not_interested', 'wrong_number', 'existing_lead', 'converted'];
+const STATUS_TABS: StatusTab[] = ['all', 'unworked', 'no_answer', 'call_back', 'not_interested', 'wrong_number', 'converted', 'existing_lead', 'need_unit', 'unit_collected'];
 const STATUS_KEY: Record<ColdCallStatus, StringKey> = {
   unworked: 'cc_unworked',
   no_answer: 'cc_no_answer',
@@ -38,6 +38,8 @@ const STATUS_KEY: Record<ColdCallStatus, StringKey> = {
   wrong_number: 'cc_wrong_number',
   existing_lead: 'cc_existing_lead',
   converted: 'cc_converted',
+  need_unit: 'cc_need_unit',
+  unit_collected: 'cc_unit_collected',
 };
 const CB_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
 
@@ -79,6 +81,9 @@ export function ColdCallSheetScreen() {
   const [convName, setConvName] = useState('');
   const [convNotes, setConvNotes] = useState('');
   const [convRoute, setConvRoute] = useState<'self' | 'round_robin'>('self');
+  const [includeNotes, setIncludeNotes] = useState(true);
+  const [noteRow, setNoteRow] = useState<ColdCallRow | null>(null);
+  const [inlineNote, setInlineNote] = useState('');
 
   const queryKey = useMemo(() => ['coldCalls', 'sheet', sheetId, status] as const, [sheetId, status]);
 
@@ -188,6 +193,51 @@ export function ColdCallSheetScreen() {
     onError: handleMutationError,
   });
 
+  const convertOwnerMut = useMutation({
+    mutationFn: (row: ColdCallRow) => api.convertColdCallRowToOwner(row.id, { version: row.version }),
+    onSuccess: async (res) => {
+      tick();
+      setErrorMsg(null);
+      applyRowUpdate(res.row);
+      toast(res.outcome === 'vip_protected' ? t(lang, 'cc_vipOwner') : t(lang, 'cc_ownerCreated'));
+      await Promise.all([invalidateAllColdCalls(), qc.invalidateQueries({ queryKey: ['owners'] })]);
+    },
+    onError: handleMutationError,
+  });
+
+  const notesMut = useMutation({
+    mutationFn: ({ row, notes }: { row: ColdCallRow; notes: string }) =>
+      api.updateColdCallNotes(row.id, { notes: notes.trim() || null, version: row.version }),
+    onSuccess: async (res) => {
+      tick();
+      setErrorMsg(null);
+      setNoteRow(null);
+      applyRowUpdate(res.row);
+      await qc.invalidateQueries({ queryKey: ['coldCalls'] });
+    },
+    onError: handleMutationError,
+  });
+
+  const openCreateUnit = useCallback(
+    async (row: ColdCallRow) => {
+      try {
+        const prefill = await api.coldCallUnitPrefill(row.id, includeNotes);
+        nav.navigate('AddUnit', {
+          fresh: true,
+          ...(prefill.notes ? { text: prefill.notes } : {}),
+          fields: {
+            ...(prefill.ownerPhone ? { owner_phone: prefill.ownerPhone } : {}),
+            ...(prefill.ownerName ? { owner_name: prefill.ownerName } : {}),
+            ...(prefill.compound ? { compound: prefill.compound } : {}),
+          },
+        });
+      } catch (err) {
+        handleMutationError(err);
+      }
+    },
+    [handleMutationError, includeNotes, nav],
+  );
+
   const openConvert = useCallback(
     (row: ColdCallRow) => {
       setConvName(row.name ?? '');
@@ -220,9 +270,13 @@ export function ColdCallSheetScreen() {
 
   const renderRow = useCallback(
     ({ item }: { item: ColdCallRow }) => {
-      const terminal = item.status === 'converted' || item.status === 'existing_lead';
-      const canAct = item.canWork && !terminal;
-      const showLeadLink = item.status === 'converted' && !isDataEntry && Boolean(item.converted_lead_ref);
+      const statusLocked = ['converted', 'existing_lead', 'need_unit', 'unit_collected'].includes(item.status);
+      const canAct = item.canWork && !statusLocked;
+      const canConvertLead = item.canWork && !item.converted_lead_id && item.status !== 'existing_lead';
+      const canConvertOwner = item.canWork && !item.converted_owner_id;
+      const canCreateUnit = item.canWork && item.status !== 'unit_collected';
+      const showLeadLink = Boolean(item.converted_lead_id) && !isDataEntry && Boolean(item.converted_lead_ref);
+      const sheetKind = sheet?.sheet_kind ?? 'leads';
 
       return (
         <View
@@ -253,6 +307,16 @@ export function ColdCallSheetScreen() {
             <Pill label={item.assignee_name ?? t(lang, 'unassigned')} />
             {item.callback_at ? <Pill label={`${t(lang, 'cc_call_back')}: ${rowDate(lang, item.callback_at)}`} /> : null}
           </View>
+
+          {item.ownerMatch?.exists ? (
+            <View testID={`cc-owner-match-${item.id}`} style={[styles.crossBox, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
+              <Text variant="caption" weight="bold" style={{ color: colors.text }}>
+                {item.ownerMatch.isVip
+                  ? `⭐ ${t(lang, 'cc_vipOwner')}`
+                  : `🏠 ${t(lang, 'cc_alreadyOwner')}${item.ownerMatch.name ? `: ${item.ownerMatch.name}` : item.ownerMatch.code ? ` (${item.ownerMatch.code})` : ''}`}
+              </Text>
+            </View>
+          ) : null}
 
           {item.crossSheet ? (
             <View testID={`cc-cross-${item.id}`} style={[styles.crossBox, { backgroundColor: colors.primarySoft, borderColor: colors.primaryLine }]}>
@@ -293,15 +357,47 @@ export function ColdCallSheetScreen() {
           ) : null}
 
           <View style={styles.footerBtns}>
-            {canAct ? (
+            {canConvertOwner ? (
+              <Button
+                testID={`cc-convert-owner-${item.id}`}
+                size="sm"
+                variant={sheetKind === 'owners' ? 'primary' : 'secondary'}
+                label={t(lang, 'cc_addOwner')}
+                loading={convertOwnerMut.isPending}
+                onPress={() => convertOwnerMut.mutate(item)}
+              />
+            ) : null}
+            {canConvertLead ? (
               <Button
                 testID={`cc-convert-btn-${item.id}`}
                 size="sm"
+                variant={sheetKind === 'leads' ? 'primary' : 'secondary'}
                 label={t(lang, 'cc_addAsLead')}
                 onPress={() => openConvert(item)}
               />
             ) : null}
-            {item.canAssign && !terminal && brokers.length > 0 ? (
+            {canCreateUnit ? (
+              <Button
+                testID={`cc-create-unit-${item.id}`}
+                size="sm"
+                variant="secondary"
+                label={t(lang, 'cc_createUnit')}
+                onPress={() => openCreateUnit(item)}
+              />
+            ) : null}
+            {item.canWork ? (
+              <Button
+                testID={`cc-note-btn-${item.id}`}
+                size="sm"
+                variant="secondary"
+                label={t(lang, 'cc_quickNote')}
+                onPress={() => {
+                  setInlineNote(item.notes ?? '');
+                  setNoteRow(item);
+                }}
+              />
+            ) : null}
+            {item.canAssign && !statusLocked && brokers.length > 0 ? (
               <Button
                 testID={`cc-assign-btn-${item.id}`}
                 size="sm"
@@ -323,7 +419,7 @@ export function ColdCallSheetScreen() {
         </View>
       );
     },
-    [brokers.length, colors, elev, isDataEntry, lang, nav, openCallback, openConvert, statusMut],
+    [brokers.length, colors, convertOwnerMut, elev, isDataEntry, lang, nav, openCallback, openConvert, openCreateUnit, sheet?.sheet_kind, statusMut],
   );
 
   return (
@@ -379,6 +475,17 @@ export function ColdCallSheetScreen() {
             );
           })}
         </ScrollView>
+        <Pressable
+          testID="cc-include-notes-toggle"
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: includeNotes }}
+          onPress={() => setIncludeNotes((v) => !v)}
+          style={styles.notesToggleRow}
+        >
+          <Text variant="caption" weight="bold" style={{ color: includeNotes ? colors.primaryInk : colors.muted }}>
+            {includeNotes ? '☑' : '☐'} {t(lang, 'cc_includeNotes')}
+          </Text>
+        </Pressable>
       </View>
 
       <View style={styles.flex}>
@@ -504,6 +611,22 @@ export function ColdCallSheetScreen() {
           <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setConvertRow(null)} />
         </View>
       </Sheet>
+
+      <Sheet visible={Boolean(noteRow)} onClose={() => setNoteRow(null)} title={t(lang, 'cc_quickNote')}>
+        <View style={styles.modalBody}>
+          <Field label={t(lang, 'cc_notesPh')} value={inlineNote} onChangeText={setInlineNote} multiline />
+          <Button
+            testID="cc-save-note"
+            label={t(lang, 'cc_saveNote')}
+            loading={notesMut.isPending}
+            onPress={() => {
+              if (!noteRow) return;
+              notesMut.mutate({ row: noteRow, notes: inlineNote });
+            }}
+          />
+          <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setNoteRow(null)} />
+        </View>
+      </Sheet>
     </View>
   );
 }
@@ -511,6 +634,7 @@ export function ColdCallSheetScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   topBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, gap: spacing.sm },
+  notesToggleRow: { paddingTop: spacing.xs },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   errorBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1 },
   tabsRow: { gap: spacing.xs, paddingVertical: spacing.xs },

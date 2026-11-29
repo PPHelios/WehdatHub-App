@@ -60,10 +60,11 @@ export function ColdCallsScreen() {
             <Text variant="body" weight="bold" style={{ color: colors.text }} numberOfLines={1}>{item.title}</Text>
             <View style={styles.metaRow}>
               <Pill label={item.source_label} tone="primary" />
+              {item.sheet_kind && item.sheet_kind !== 'leads' ? <Pill label={t(lang, item.sheet_kind === 'owners' ? 'cc_kind_owners' : 'cc_kind_mixed')} /> : null}
               {item.status !== 'active' ? <Pill label={t(lang, 'archived')} /> : null}
             </View>
             <Text variant="caption" style={{ color: colors.muted }}>
-              {unworked} {t(lang, 'cc_remaining')} · {converted} {t(lang, 'cc_converted')} · {total} {t(lang, 'cc_total')}
+              {unworked} {t(lang, 'cc_remaining')} · {converted} {t(lang, 'cc_converted')}{item.need_unit_count ? ` · ${item.need_unit_count} ${t(lang, 'cc_need_unit')}` : ''}{item.unit_collected_count ? ` · ${item.unit_collected_count} ${t(lang, 'cc_unit_collected')}` : ''} · {total} {t(lang, 'cc_total')}
             </Text>
           </View>
           <Chevron rtl={lang === 'ar'} color={colors.muted} />

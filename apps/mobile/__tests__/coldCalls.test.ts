@@ -13,8 +13,9 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 let mockRouteParams: Record<string, unknown> = { id: 's1', title: 'Nasr City Oct' };
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), setOptions: jest.fn() }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn(), setOptions: jest.fn() }),
   useRoute: () => ({ params: mockRouteParams }),
 }));
 
@@ -32,7 +33,12 @@ jest.mock('../src/api', () => ({
     assignColdCallSheet: jest.fn(),
     assignColdCallRow: jest.fn(),
     updateColdCallStatus: jest.fn(),
+    updateColdCallNotes: jest.fn(),
     convertColdCallRow: jest.fn(),
+    convertColdCallRowToOwner: jest.fn(),
+    coldCallUnitPrefill: jest.fn(),
+    owners: jest.fn(),
+    ownerRenames: jest.fn(),
     leads: jest.fn(),
     leadCounts: jest.fn(),
     leadFilters: jest.fn(),
@@ -310,4 +316,108 @@ test('LeadsScreen filter state sends source & createdBy to api.leads and api.lea
 
   wrap(React.createElement(LeadScreen));
   await waitFor(() => expect(screen.getByTestId('lead-added-by')).toHaveTextContent('Added by Mona · Cold Call'));
+});
+
+test('owners sheet: Add as owner, Include call notes toggle -> AddUnit navigation, and need_unit/unit_collected pills', async () => {
+  useAuth.setState({ status: 'signedIn', broker: { id: 'u1', name: 'Tarek', role: 'broker', lang: 'en' } });
+  m.coldCallRows.mockResolvedValue({
+    sheet: { id: 's1', title: 'Owners Oct', source_label: 'Oct', sheet_kind: 'owners', status: 'active', total_rows: 1, version: 1, canManage: false },
+    rows: [
+      {
+        id: 'r1',
+        sheet_id: 's1',
+        row_num: 1,
+        name: 'Ahmed',
+        phone_e164: '+201012345678',
+        phone2_e164: null,
+        area_or_compound: 'Mivida',
+        notes: '01012345678 Ahmed 3BR Mivida 8M',
+        assigned_broker_id: 'u1',
+        assignee_name: 'Tarek',
+        status: 'unworked',
+        callback_at: null,
+        last_called_at: null,
+        converted_at: null,
+        version: 1,
+        crossSheet: null,
+        ownerMatch: null,
+        canWork: true,
+        canAssign: false,
+      },
+    ],
+    counts: { all: 1, unworked: 1, need_unit: 0, unit_collected: 0 },
+    total: 1,
+    more: false,
+    brokers: [],
+    canRoundRobin: false,
+    isDataEntry: false,
+  });
+  m.convertColdCallRowToOwner.mockResolvedValue({
+    outcome: 'created',
+    owner: { id: 'o1', code: 'O-0001', name: 'Ahmed' },
+    row: {
+      id: 'r1',
+      sheet_id: 's1',
+      row_num: 1,
+      name: 'Ahmed',
+      phone_e164: '+201012345678',
+      phone2_e164: null,
+      area_or_compound: 'Mivida',
+      notes: '01012345678 Ahmed 3BR Mivida 8M',
+      assigned_broker_id: 'u1',
+      assignee_name: 'Tarek',
+      status: 'need_unit',
+      callback_at: null,
+      last_called_at: null,
+      converted_at: null,
+      converted_owner_id: 'o1',
+      version: 2,
+      crossSheet: null,
+      ownerMatch: { exists: true, isVip: false, ownerId: 'o1', code: 'O-0001', name: 'Ahmed' },
+      canWork: true,
+      canAssign: false,
+    },
+  });
+  m.coldCallUnitPrefill.mockResolvedValue({
+    rowId: 'r1',
+    sheetId: 's1',
+    ownerId: 'o1',
+    ownerName: 'Ahmed',
+    ownerPhone: '+201012345678',
+    compound: 'Mivida',
+    notes: null,
+    isVipMasked: false,
+  });
+
+  wrap(React.createElement(ColdCallSheetScreen));
+  await waitFor(() => expect(screen.getByTestId('cc-tab-need_unit')).toBeTruthy());
+  expect(screen.getByTestId('cc-tab-unit_collected')).toBeTruthy();
+
+  await fireEvent.press(screen.getByTestId('cc-convert-owner-r1'));
+  await waitFor(() => expect(m.convertColdCallRowToOwner).toHaveBeenCalledWith('r1', { version: 1 }));
+
+  // Toggle Include call notes OFF, then press Create Unit
+  await fireEvent.press(screen.getByTestId('cc-include-notes-toggle'));
+  await fireEvent.press(screen.getByTestId('cc-create-unit-r1'));
+  await waitFor(() => expect(m.coldCallUnitPrefill).toHaveBeenCalledWith('r1', false));
+  await waitFor(() =>
+    expect(mockNavigate).toHaveBeenCalledWith('AddUnit', expect.objectContaining({
+      fresh: true,
+      fields: expect.objectContaining({ owner_phone: '+201012345678', owner_name: 'Ahmed', compound: 'Mivida' }),
+    })),
+  );
+});
+
+test('OwnersScreen Cold Call · No unit yet filter passes coldCallUnitless: true', async () => {
+  const { OwnersScreen } = require('../src/screens/OwnersScreen');
+  useAuth.setState({ status: 'signedIn', broker: { id: 'u1', name: 'Tarek', role: 'broker', lang: 'en' } });
+  m.owners.mockResolvedValue({ items: [], more: false });
+  m.ownerRenames.mockResolvedValue({ items: [] });
+
+  wrap(React.createElement(OwnersScreen));
+  await waitFor(() => expect(screen.getByTestId('owners-cc-unitless-filter')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('owners-cc-unitless-filter'));
+  await waitFor(() =>
+    expect(m.owners).toHaveBeenCalledWith(expect.objectContaining({ coldCallUnitless: true })),
+  );
 });

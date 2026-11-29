@@ -506,18 +506,39 @@ export interface AppSettingsSwitches {
   brokersEditColleagueUnits?: boolean;
   dataEntryColdCallManage?: boolean;
 }
-export type ColdCallStatus = 'unworked' | 'no_answer' | 'call_back' | 'not_interested' | 'wrong_number' | 'existing_lead' | 'converted';
+export type ColdCallSheetKind = 'leads' | 'owners' | 'mixed';
+export type ColdCallStatus = 'unworked' | 'no_answer' | 'call_back' | 'not_interested' | 'wrong_number' | 'existing_lead' | 'converted' | 'need_unit' | 'unit_collected';
 export interface ColdCallSheet {
   id: string;
   title: string;
   source_label: string;
+  sheet_kind?: ColdCallSheetKind;
   status: 'active' | 'archived';
   total_rows: number;
   version: number;
   visible_rows?: number;
   unworked_count?: number;
   converted_count?: number;
+  need_unit_count?: number;
+  unit_collected_count?: number;
   canManage?: boolean;
+}
+export interface ColdCallOwnerMatch {
+  exists: true;
+  isVip: boolean;
+  ownerId?: string;
+  code?: string;
+  name?: string | null;
+}
+export interface ColdCallUnitPrefill {
+  rowId: string;
+  sheetId: string;
+  ownerId: string | null;
+  ownerName: string | null;
+  ownerPhone: string;
+  compound: string | null;
+  notes: string | null;
+  isVipMasked: boolean;
 }
 export interface ColdCallRow {
   id: string;
@@ -536,8 +557,11 @@ export interface ColdCallRow {
   converted_at: string | null;
   converted_lead_id?: string | null;
   converted_lead_ref?: string | null;
+  converted_owner_id?: string | null;
+  collected_listing_id?: string | null;
   version: number;
   crossSheet: { count: number; lastStatus: ColdCallStatus; sheets?: string[] } | null;
+  ownerMatch?: ColdCallOwnerMatch | null;
   canWork: boolean;
   canAssign: boolean;
 }
@@ -907,7 +931,10 @@ export function createApiClient(opts: ApiClientOptions) {
     assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),
     assignColdCallRow: (rowId: string, assigneeId: string | null, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/assign`, { assigneeId, version }),
     updateColdCallStatus: (rowId: string, body: { status: ColdCallStatus; notes?: string; callbackAt?: string; version: number }) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/status`, body),
+    updateColdCallNotes: (rowId: string, body: { notes: string | null; version: number }) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/notes`, body),
     convertColdCallRow: (rowId: string, body: { name?: string; notes?: string; route?: 'self' | 'round_robin'; version: number }) => request<{ outcome: 'converted' | 'existing_lead'; row: ColdCallRow; lead?: { id: string; ref: string } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert`, body),
+    convertColdCallRowToOwner: (rowId: string, body: { name?: string; notes?: string; version: number }) => request<{ outcome: 'created' | 'existing_owner' | 'vip_protected'; row: ColdCallRow; owner?: { id: string; code: string; name: string | null } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert-owner`, body),
+    coldCallUnitPrefill: (rowId: string, includeNotes = true) => request<ColdCallUnitPrefill>('GET', `/cold-calls/rows/${encodeURIComponent(rowId)}/unit-prefill`, undefined, { includeNotes: includeNotes ? '1' : '0' }),
     lead: (ref: string) => request<LeadDetail>('GET', `/leads/${encodeURIComponent(ref)}`),
     /** Sets a viewing. Nothing is sent: the answer carries the client's message and link for the broker to send or not. */
     setViewing: (ref: string, o: { version: number; at: string; unitCode?: string; place?: string; lang: Lang }) => request<ViewingSet>('POST', `/leads/${encodeURIComponent(ref)}/viewing`, o),
@@ -995,7 +1022,7 @@ export function createApiClient(opts: ApiClientOptions) {
     reactivate: (id: string) => request<{ ok: true }>('POST', `/team/${id}/reactivate`, {}),
     /** Permanent delete of a deactivated member (refused with code has_records when they own deals or listings). */
     deleteMember: (id: string) => request<{ ok: true }>('POST', `/team/${id}/delete`, {}),
-    owners: (q: { q?: string; page?: number; private?: boolean } = {}) => request<{ items: OwnerRow[]; more: boolean }>('GET', '/owners', undefined, { q: q.q, page: q.page, private: q.private ? '1' : undefined }),
+    owners: (q: { q?: string; page?: number; private?: boolean; coldCallUnitless?: boolean } = {}) => request<{ items: OwnerRow[]; more: boolean }>('GET', '/owners', undefined, { q: q.q, page: q.page, private: q.private ? '1' : undefined, coldCallUnitless: q.coldCallUnitless ? '1' : undefined }),
     owner: (id: string) => request<{ owner: OwnerProfile; events: OwnerEvent[]; lead: { ref: number } | null }>('GET', `/owners/${id}`),
     editOwner: (id: string, b: { name?: string; phone?: string; notes?: string; flag?: string }) => request<{ ok: true; nameRequested: boolean }>('POST', `/owners/${id}`, b),
     deleteOwner: (id: string) => request<{ ok: true }>('POST', `/owners/${id}/delete`, {}),

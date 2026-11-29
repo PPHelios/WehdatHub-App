@@ -38,11 +38,12 @@ export function OwnersScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const rights = useRights();
   const [q, setQ] = useState('');
+  const [coldCallUnitless, setColdCallUnitless] = useState(false);
   const term = useDebounced(q, 300);
   const list = useInfiniteQuery({
-    queryKey: ['owners', term], placeholderData: keepPreviousData,
+    queryKey: ['owners', term, coldCallUnitless], placeholderData: keepPreviousData,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.owners({ q: term, page: pageParam }),
+    queryFn: ({ pageParam }) => api.owners({ q: term, page: pageParam, coldCallUnitless }),
     getNextPageParam: (last, all) => (last.more ? all.length : undefined),
   });
   const renames = useQuery({ queryKey: ['ownerRenames'], queryFn: () => api.ownerRenames(), enabled: rights.manager || rights.agencyOwner });
@@ -50,7 +51,20 @@ export function OwnersScreen() {
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
-      <View style={styles.pad}><Field label={ot(lang, 'search')} value={q} onChangeText={setQ} testID="owner-search" /></View>
+      <View style={styles.pad}>
+        <Field label={ot(lang, 'search')} value={q} onChangeText={setQ} testID="owner-search" />
+        <Pressable
+          testID="owners-cc-unitless-filter"
+          accessibilityRole="button"
+          accessibilityState={{ selected: coldCallUnitless }}
+          onPress={() => setColdCallUnitless((v) => !v)}
+          style={[styles.filterChip, { borderColor: coldCallUnitless ? colors.primary : colors.border, backgroundColor: coldCallUnitless ? colors.primarySoft : colors.card }]}
+        >
+          <Text variant="caption" weight="bold" style={{ color: coldCallUnitless ? colors.primaryInk : colors.text }}>
+            📞 {t(lang, 'owners_cc_unitless')}
+          </Text>
+        </Pressable>
+      </View>
       {list.isPending ? <Loading label={t(lang, 'loading')} /> : (
         <FlashList
           data={items}
@@ -72,6 +86,21 @@ export function OwnersScreen() {
                   <Text style={[styles.caption, { color: colors.muted }]}>{item.unit_count} ${ot(lang, 'unit')}</Text>
                   {item.phones?.length ? <Text style={[styles.caption, { color: colors.muted }]}>{item.phones.map((phone) => item.phones_masked ? phone : ltr(phone.startsWith('+') ? phone : `+${phone}`)).join(' · ')}</Text> : null}
                   {item.flag ? <Text style={[styles.caption, { color: colors.danger }]}>{item.flag}</Text> : null}
+                  {item.unit_count === 0 && rights.addUnits ? (
+                    <Button
+                      testID={`owner-create-unit-${item.id}`}
+                      size="sm"
+                      variant="secondary"
+                      label={t(lang, 'cc_createUnit')}
+                      onPress={() => nav.navigate('AddUnit', {
+                        fresh: true,
+                        fields: {
+                          ...(item.name ? { owner_name: item.name } : {}),
+                          ...(item.phones?.[0] && !item.phones_masked ? { owner_phone: item.phones[0].startsWith('+') ? item.phones[0] : `+${item.phones[0]}` } : {}),
+                        },
+                      })}
+                    />
+                  ) : null}
                 </View>
                 <Chevron rtl={lang === 'ar'} color={colors.muted} />
               </View>
@@ -235,6 +264,7 @@ export function OwnerScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pad: { padding: spacing.lg, gap: spacing.md },
+  filterChip: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   gap: { gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.md },
   card: { marginHorizontal: spacing.lg, marginTop: spacing.sm, borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.xs },
