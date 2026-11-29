@@ -505,6 +505,8 @@ export interface AppSettingsSwitches {
   brokersWorkSharedLeads?: boolean;
   brokersEditColleagueUnits?: boolean;
   dataEntryColdCallManage?: boolean;
+  dataEntryColdCallUpload?: boolean;
+  dataEntryColdCallAssign?: boolean;
 }
 export type ColdCallSheetKind = 'leads' | 'owners' | 'mixed';
 export type ColdCallStatus = 'unworked' | 'no_answer' | 'call_back' | 'not_interested' | 'wrong_number' | 'existing_lead' | 'converted' | 'need_unit' | 'unit_collected';
@@ -565,6 +567,15 @@ export interface ColdCallRow {
   canWork: boolean;
   canAssign: boolean;
 }
+export interface ColdCallRun {
+  id: string;
+  campaign_id: string;
+  campaign_name: string;
+  outcomes?: { kind: string; caller_id: string | null; caller_name: string | null; count: number }[];
+  started_at: string;
+  closed_at: string | null;
+}
+
 export interface ColdCallSheetPage {
   sheet: ColdCallSheet;
   rows: ColdCallRow[];
@@ -926,7 +937,19 @@ export function createApiClient(opts: ApiClientOptions) {
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
     removeDevice: (token: string) => request<{ ok: true }>('POST', '/devices/remove', { token }),
     leads: (o: { tab?: LeadTab; q?: string; offset?: number; broker?: string; team?: string; assigned?: 'last'; queue?: LeadQueue; source?: string; createdBy?: string } = {}) => request<LeadsPage>('GET', '/leads', undefined, { tab: o.tab && o.tab !== 'all' ? o.tab : undefined, q: o.q, offset: o.offset || undefined, broker: o.broker, team: o.team, assigned: o.assigned, queue: o.queue, source: o.source, createdBy: o.createdBy }),
-    coldCallSheets: (status: 'active' | 'archived' | 'all' = 'active', offset = 0) => request<{ sheets: ColdCallSheet[]; manageEnabled: boolean }>('GET', '/cold-calls/sheets', undefined, { status, offset: offset || undefined }),
+    coldCallSheets: (status: 'active' | 'archived' | 'all' = 'active', offset = 0) => request<{ sheets: ColdCallSheet[]; manageEnabled: boolean; canUpload?: boolean }>('GET', '/cold-calls/sheets', undefined, { status, offset: offset || undefined }),
+    previewColdCallImport: (file: UploadFile, title: string, sourceLabel: string) => {
+      const form = new FormData();
+      form.append('file', file as unknown as Blob);
+      form.append('title', title);
+      form.append('sourceLabel', sourceLabel);
+      return request<{ id: string; counts: Record<string, number>; assigned: number }>('POST', '/cold-calls/import', form);
+    },
+    applyColdCallImport: (id: string, unassigned: boolean) => request<{ sheet: ColdCallSheet }>('POST', `/cold-calls/import/${encodeURIComponent(id)}/apply`, { unassigned }),
+    coldCallRuns: (sheetId: string) => request<{ runs: ColdCallRun[] }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs`),
+    startColdCallRun: (sheetId: string, campaignName: string) => request<{ run: ColdCallRun }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs`, { campaignName }),
+    closeColdCallRun: (sheetId: string, runId: string) => request<{ run: Omit<ColdCallRun, 'campaign_name'> }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs/${encodeURIComponent(runId)}/close`),
+    nextColdCallRow: (sheetId: string) => request<{ row: ColdCallRow | null; assigned: number; worked: number; due: number }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/next`),
     coldCallRows: (sheetId: string, o: { status?: ColdCallStatus; offset?: number } = {}) => request<ColdCallSheetPage>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/rows`, undefined, { status: o.status, offset: o.offset || undefined }),
     assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),
     assignColdCallRow: (rowId: string, assigneeId: string | null, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/assign`, { assigneeId, version }),
@@ -990,8 +1013,9 @@ export function createApiClient(opts: ApiClientOptions) {
     /** An error caught inside the app (a screen crash); the server keeps it with the failures and alerts the owner. */
     reportClientError: (body: { message: string; screen?: string; stack?: string; platform: string; appVersion: string }) => request<unknown>('POST', '/client-error', body),
     /** Saves the unit; photos are sent in the broker's order. */
-    createUnit: (fields: UnitFields, photos: UploadFile[], saveKey?: string, photoKeys?: string[]) => {
+    createUnit: (fields: UnitFields, photos: UploadFile[], saveKey?: string, photoKeys?: string[], coldCallRowId?: string) => {
       const form = new FormData();
+      if (coldCallRowId) form.append('cc_row', coldCallRowId);
       form.append('fields', JSON.stringify(fields));
       if (saveKey) form.append('save_key', saveKey);
       if (photoKeys?.length) form.append('photo_keys', JSON.stringify(photoKeys));

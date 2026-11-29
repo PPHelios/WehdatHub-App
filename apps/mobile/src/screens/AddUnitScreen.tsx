@@ -393,7 +393,7 @@ export function AddUnitScreen() {
       // The agency's first unit opens with the client link ready, once (onboarding comes from the cached /me; no cache, no prompt).
       const me = qc.getQueryData<{ broker?: { id?: string }; onboarding?: { hasUnit?: boolean } }>(['me']);
       const firstUnit = me?.onboarding?.hasUnit === false && me.broker?.id ? me.broker.id : null;
-      const r = await withSaveCheck(api.createUnit(sent, prepared, saveKey.current, keyed ? files.map((p) => p.key as string) : undefined), () => api.unitSaveStatus(saveKey.current));
+      const r = await withSaveCheck(api.createUnit(sent, prepared, saveKey.current, keyed ? files.map((p) => p.key as string) : undefined, shared.current?.coldCallRowId), () => api.unitSaveStatus(saveKey.current));
       setProgress(1);
       saveKey.current = newSaveKey();
       saved.current = true;

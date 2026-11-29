@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,6 +12,7 @@ import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
+import { ColdCallRunsSheet } from '../components/ColdCallRunsSheet';
 import { Field } from '../components/Field';
 import { Icon } from '../components/Icon';
 import { PhoneText } from '../components/PhoneText';
@@ -69,6 +70,8 @@ export function ColdCallSheetScreen() {
   const qc = useQueryClient();
 
   const [status, setStatus] = useState<StatusTab>('all');
+  const [showRuns, setShowRuns] = useState(false);
+  const [calling, setCalling] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [callbackRow, setCallbackRow] = useState<ColdCallRow | null>(null);
   const [cbDay, setCbDay] = useState(1);
@@ -97,9 +100,10 @@ export function ColdCallSheetScreen() {
     },
   });
 
+  const queue = useQuery({ queryKey: ['coldCalls', 'next', sheetId], queryFn: () => api.nextColdCallRow(sheetId), enabled: calling });
   const firstPage = list.data?.pages[0];
   const sheet = firstPage?.sheet;
-  const rows = useMemo(() => list.data?.pages.flatMap((p) => p.rows) ?? [], [list.data]);
+  const rows = useMemo(() => calling ? (queue.data?.row ? [queue.data.row] : []) : (list.data?.pages.flatMap((p) => p.rows) ?? []), [calling, queue.data, list.data]);
   const counts = firstPage?.counts;
   const brokers = useMemo(() => firstPage?.brokers ?? [], [firstPage]);
   const isDataEntry = Boolean(firstPage?.isDataEntry || rights.dataEntry);
@@ -118,6 +122,7 @@ export function ColdCallSheetScreen() {
       setErrorMsg(msg);
       toast(msg, true);
       if (err instanceof ApiClientError && err.status === 409) {
+        void qc.invalidateQueries({ queryKey: ['coldCalls', 'next', sheetId] });
         const latest = err.extra?.row as ColdCallRow | undefined;
         if (latest && typeof latest.id === 'string') {
           applyRowUpdate(latest);
@@ -224,6 +229,7 @@ export function ColdCallSheetScreen() {
         const prefill = await api.coldCallUnitPrefill(row.id, includeNotes);
         nav.navigate('AddUnit', {
           fresh: true,
+          coldCallRowId: prefill.rowId,
           ...(prefill.notes ? { text: prefill.notes } : {}),
           fields: {
             ...(prefill.ownerPhone ? { owner_phone: prefill.ownerPhone } : {}),
@@ -447,6 +453,9 @@ export function ColdCallSheetScreen() {
           ) : null}
         </View>
 
+        {sheet && rights.manager ? <Button size="sm" variant="secondary" label={t(lang, 'cc_campaigns')} onPress={() => setShowRuns(true)} /> : null}
+        {sheet?.status === 'active' ? <Button size="sm" variant={calling ? 'secondary' : 'primary'} label={calling ? (lang === 'ar' ? 'كل الأرقام' : 'All rows') : (lang === 'ar' ? 'ابدأ الاتصال' : 'Start calling')} onPress={() => setCalling(!calling)} /> : null}
+        {calling && queue.data ? <Text variant="caption">{queue.data.worked} / {queue.data.assigned} {lang === 'ar' ? 'أرقام اتشتغلت' : 'assigned rows worked'} · {queue.data.due} {lang === 'ar' ? 'مستحقة دلوقتي' : 'due now'}</Text> : null}
         {errorMsg ? (
           <View testID="cc-error-banner" style={[styles.errorBanner, { backgroundColor: colors.cardSubtle, borderColor: colors.danger }]}>
             <Icon name="bell" color={colors.danger} size={16} />
@@ -489,20 +498,20 @@ export function ColdCallSheetScreen() {
       </View>
 
       <View style={styles.flex}>
-        {list.isPending ? (
+        {(calling ? queue.isPending : list.isPending) ? (
           <Loading label={t(lang, 'loading')} />
-        ) : list.isError && !rows.length ? (
-          <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />
+        ) : (calling ? queue.isError : list.isError) && !rows.length ? (
+          <ErrorView message={errorText(calling ? queue.error : list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await (calling ? queue.refetch() : list.refetch()); }} />
         ) : (
           <FlashList
             data={rows}
             keyExtractor={(r) => r.id}
             renderItem={renderRow}
             contentContainerStyle={styles.list}
-            onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
+            onEndReached={() => !calling && list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
             onEndReachedThreshold={0.6}
-            refreshing={list.isRefetching && !list.isFetchingNextPage}
-            onRefresh={() => list.refetch()}
+            refreshing={calling ? queue.isRefetching : list.isRefetching && !list.isFetchingNextPage}
+            onRefresh={() => calling ? queue.refetch() : list.refetch()}
             ListEmptyComponent={
               <EmptyView
                 icon="phone"
@@ -516,6 +525,7 @@ export function ColdCallSheetScreen() {
         )}
       </View>
 
+      {showRuns && sheet && rights.manager ? <ColdCallRunsSheet sheetId={sheetId} archived={sheet.status === 'archived'} lang={lang} onClose={() => setShowRuns(false)} /> : null}
       <Sheet visible={Boolean(callbackRow)} onClose={() => setCallbackRow(null)} title={t(lang, 'cc_callbackWhen')} testID="cc-callback-modal">
         <View style={styles.modalBody}>
           <Chips testID="cc-cb-day" options={days} value={String(cbDay)} onChange={(v) => setCbDay(Number(v))} />

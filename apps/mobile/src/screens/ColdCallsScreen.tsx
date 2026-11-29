@@ -9,6 +9,8 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Chips } from '../components/Chips';
+import { Button } from '../components/Button';
+import { ColdCallImportSheet } from '../components/ColdCallImportSheet';
 import { Chevron, Icon } from '../components/Icon';
 import { Pill } from '../components/Pill';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
@@ -25,6 +27,7 @@ export function ColdCallsScreen() {
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const [status, setStatus] = useState<SheetStatusFilter>('active');
+  const [showImport, setShowImport] = useState(false);
 
   const q = useQuery({
     queryKey: ['coldCalls', 'sheets', status],
@@ -87,9 +90,10 @@ export function ColdCallsScreen() {
           value={status}
           onChange={setStatus}
         />
-        <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cc_uploadWebHint')}</Text>
+        {q.data?.canUpload ? <Button label={lang === 'ar' ? 'أضف شيت' : 'Add sheet'} onPress={() => setShowImport(true)} /> : null}
       </View>
 
+      {showImport ? <ColdCallImportSheet lang={lang} onClose={() => setShowImport(false)} onImported={(sheet) => { setShowImport(false); void q.refetch(); openSheet(sheet); }} /> : null}
       <View style={styles.flex}>
         {q.isPending ? (
           <Loading label={t(lang, 'loading')} />

@@ -121,7 +121,7 @@ import { sx } from './sharedStyles';
 export type AddUnitParams = {
   text?: string; photos?: UploadFile[]; voice?: UploadFile;
   /** Code of the unit to edit; the screen then edits instead of adding. */ edit?: string;
-  /** Opened from the WhatsApp import: start empty (the person's own saved draft is left alone), and when saved go back to the import list. */ fresh?: boolean; importId?: string;
+  /** Opened from the WhatsApp import: start empty (the person's own saved draft is left alone), and when saved go back to the import list. */ fresh?: boolean; importId?: string; coldCallRowId?: string;
   /** The import reads by rules only: the message is never sent to AI. */ noAi?: boolean;
   /** The post as the import read it (the server's rules reader): the form opens with these fields filled. */ fields?: UnitFields;
   /** The code the post writes: filled even when the reader could not be reached. */ code?: string;

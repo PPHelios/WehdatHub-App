@@ -126,8 +126,10 @@ export function AppSettings() {
             ['brokersEditColleagueUnits', 'Can edit colleagues’ units', 'البروكرز يقدروا يعدّلوا وحدات زمايلهم', !sw.brokersMayWrite],
             ['brokersSeeAllLeads', 'Brokers see all shared leads', 'البروكرز يشوفوا كل الليدز المشتركة', false],
             ['brokersWorkSharedLeads', 'Brokers can work shared leads', 'البروكرز يقدروا يتابعوا الليدز المشتركة', !sw.brokersSeeAllLeads],
+            ['dataEntryColdCallUpload', 'Allow data entry to upload sheets', 'السماح لإدخال البيانات برفع الشيتات', false],
+            ['dataEntryColdCallAssign', 'Allow data entry to assign rows to others', 'السماح لإدخال البيانات بتوزيع الأرقام', false],
             ['dataEntryColdCallManage', 'Data entry can upload & manage cold call sheets', 'إدخال البيانات يرفع ويدير شيتات المكالمات', false],
-          ] as const).map(([key, en, ar, locked]) => typeof sw[key] === 'boolean' && (
+          ] as const).map(([key, en, ar, locked]) => typeof sw[key] === 'boolean' && (key !== 'dataEntryColdCallManage' || sw.dataEntryColdCallUpload === undefined) && (
             <View key={key} style={styles.row}>
               <Text style={[styles.flex, { color: colors.text }]}>{lang === 'ar' ? ar : en}</Text>
               <BusySwitch testID={key} accessibilityLabel={lang === 'ar' ? ar : en} disabled={busy || locked} value={sw[key]} onValueChange={(value) => setSwitch(key, value)} />
