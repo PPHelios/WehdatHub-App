@@ -30,7 +30,7 @@ import type { RootStackParams } from '../navigation';
 import { toggleKeep } from '../photos';
 import { uploadPhoto } from '../photoUpload';
 import { withRetries } from '../retry';
-import { compressAhead, compressPhotos } from '../compress';
+import { compressAhead, compressPhotos, inLanes, UPLOAD_LANES } from '../compress';
 import { reportError } from '../errorReport';
 import { useRights } from '../rights';
 import { newSaveKey, withSaveCheck } from '../saveKey';
@@ -474,16 +474,10 @@ export function WhatsAppImportScreen() {
   /** Uploads the photos through signed links, one key each (each tried 3 times). */
   const uploadAll = async (files: UploadFile[]) => {
     const links = (await api.photoUploadLinks(Math.max(1, Math.min(15, files.length)))).uploads;
-    const keys: string[] = [];
-    // shortcut: uploads serial because Render + Supabase are on free plans, parallelize when upgraded to paid
-    const shrunk = compressAhead(files); // only the shrinking runs ahead (2 at a time); the sending below stays one photo at a time, in order
-    for (const [n, file] of files.entries()) {
-      const link = links.shift();
-      if (!link) throw new Error('links');
-      await withRetries(() => uploadPhoto(file, link, () => undefined, shrunk[n]));
-      keys.push(link.key);
-    }
-    return keys;
+    if (links.length < files.length) throw new Error('links');
+    const shrunk = compressAhead(files); // shrinking runs ahead 2 at a time (phone memory); sending runs UPLOAD_LANES at a time
+    await inLanes(files.length, UPLOAD_LANES, (n) => withRetries(() => uploadPhoto(files[n], links[n], () => undefined, shrunk[n])));
+    return links.slice(0, files.length).map((l) => l.key);
   };
 
   // One post, added without opening it: read, review, upload its 15 photos, save. Anything that needs a person is left for the edit screen.
