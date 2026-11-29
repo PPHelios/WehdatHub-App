@@ -89,7 +89,10 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
               <Chips options={payer} value={form.payer} onChange={(value) => setForm({ ...form, payer: value })} />
               {field('currency', l('Currency code', 'رمز العملة'))}
             </> : null}
-            {form.action === 'link_developer' ? <Text>{l('Use the agreed developer commission and its recorded receipts for payouts.', 'الصرف هيتحسب على عمولة المطور المتفق عليها والتحصيل المسجل.')}</Text>
+            {form.action === 'override_rate' ? <>
+              {field('rate', l('Earnings rate (%)', 'نسبة نصيب البروكر (%)'), true)}
+              {field('reason', l('Reason', 'السبب'))}
+            </> : form.action === 'link_developer' ? <Text>{l('Use the agreed developer commission and its recorded receipts for payouts.', 'الصرف هيتحسب على عمولة المطور المتفق عليها والتحصيل المسجل.')}</Text>
               : form.action === 'postpone' ? field('remindOn', l('Follow-up date (YYYY-MM-DD)', 'تاريخ المتابعة (YYYY-MM-DD)'))
               : form.action === 'set_due_date' ? field('dueOn', l('Agreed due date (YYYY-MM-DD)', 'ميعاد التحصيل المتفق عليه (YYYY-MM-DD)'))
               : form.action === 'schedule_payout' ? field('scheduledOn', l('Payout date (YYYY-MM-DD)', 'ميعاد الصرف (YYYY-MM-DD)'))
@@ -124,6 +127,10 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
                       amount: allocation.eligible_minor ? decimal(allocation.eligible_minor, row.currency) : '' })} />
                   <Button variant="quiet" label={`${l('Schedule payout', 'حدد ميعاد الصرف')} · ${allocation.name}`}
                     onPress={() => start('schedule_payout', { balanceId: row.id, brokerId: allocation.broker_id, scheduledOn: allocation.scheduled_on ?? '' })} />
+                  {allocation.paid_minor === '0' ? <Button variant="quiet"
+                    label={`${allocation.name} · ${allocation.exception_reason ? l('Rate exception', 'استثناء للنسبة') : l('Override earnings rate', 'عدّل نسبة النصيب')}`}
+                    onPress={() => start('override_rate', { balanceId: row.id, brokerId: allocation.broker_id,
+                      rate: allocation.rate_pct ?? '', reason: allocation.exception_reason ?? '' })} /> : null}
                 </View>
               ))}
               {row.external_minor !== '0' ? <Button variant="secondary" label={l('Pay external broker', 'ادفع للوسيط الخارجي')}

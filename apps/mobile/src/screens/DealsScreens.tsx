@@ -78,6 +78,7 @@ export function DealsScreen() {
   const route = useSafeRoute() as RouteProp<RootStackParams, 'Deals'>;
   const rights = useRights();
   const [fix, setFix] = useState<Record<string, string>>({});
+  const [draftSold, setDraftSold] = useState<Record<string, string>>({});
   const [moneyRef, setMoneyRef] = useState<string | null>(null);
   useEffect(() => {
     if (route.params?.moneyRef) setMoneyRef(route.params.moneyRef);
@@ -186,13 +187,30 @@ export function DealsScreen() {
                 onPress={() => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`)} />
             ) : null}
             {str(x.deal_type) === 'rent' && x.unit_code ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: str(x.closed_at).slice(0, 10), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
-            {rights.manager || rights.agencyOwner ? (
+            {x.finance_draft && str(x.status) === 'pending' ? (
+              <Section title={t(lang, 'dealSaveDraft')}>
+                {x.commission_pending ? (
+                  <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(value) => setFix({ ...fix, [str(x.ref)]: value })} />
+                ) : null}
+                {x.unit_code && str(x.deal_type) === 'sale' ? <Chips options={[
+                  { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, 'dealMarkSold') },
+                ]} value={draftSold[str(x.ref)] ?? '0'} onChange={(value) => setDraftSold({ ...draftSold, [str(x.ref)]: value })} /> : null}
+                <Button label={t(lang, 'dealConfirmSigned')} onPress={async () => {
+                  try {
+                    await api.dealStatus(str(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1' });
+                    await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+                  } catch (e) { toast(errorText(e, lang), true); }
+                }} />
+                <Button variant="quiet" label={t(lang, 'cancel')} onPress={() => setDeal(str(x.ref), 'cancelled', x.version)} />
+              </Section>
+            ) : null}
+            {!x.finance_draft && (rights.manager || rights.agencyOwner) ? (
               <Section testID={`sec-fix-${str(x.ref)}`} title={t(lang, 'correctDeal')}>
                 <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(v) => setFix({ ...fix, [str(x.ref)]: v })} />
                 <Button testID={`fix-${str(x.ref)}`} label={t(lang, 'save')} disabled={!(fix[str(x.ref)] ?? '').trim()} onPress={async () => { try { await api.correctDeal(`D-${String(x.ref).padStart(4, '0')}`, { commission: fix[str(x.ref)], version: Number(x.version) }); await qc.invalidateQueries({ queryKey: ['deals'] }); } catch (e) { toast(errorText(e, lang), true); } }} />
               </Section>
             ) : null}
-            {firstPage.statuses.length ? <Chips value={str(x.status)} onChange={(s) => { setDeal(str(x.ref), s, x.version); }} options={(Array.isArray(x.allowed) ? (x.allowed as string[]) : firstPage.statuses).map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} /> : null}
+            {!x.finance_draft && firstPage.statuses.length ? <Chips value={str(x.status)} onChange={(s) => { setDeal(str(x.ref), s, x.version); }} options={(Array.isArray(x.allowed) ? (x.allowed as string[]) : firstPage.statuses).map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} /> : null}
           </Card>
         </Animated.View>
       )}

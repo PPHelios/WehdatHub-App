@@ -501,7 +501,7 @@ export interface DealMoneyData {
   developerCommissionId?: string | null;
   balances: { id: string; currency: string; payer: string; commission_id?: string | null; agreed_minor: string; collected_minor: string; with_brokers_minor: string; outstanding_minor: string; external_minor: string; due_on?: string | null; remind_on: string | null }[];
   pending?: { id: string; balance_id: string; collector_name: string; remaining_minor: string }[];
-  allocations?: { balance_id: string; broker_id: string; name: string; eligible_minor?: string; scheduled_on?: string | null }[];
+  allocations?: { balance_id: string; broker_id: string; name: string; eligible_minor?: string; paid_minor?: string; rate_pct?: string; exception_reason?: string | null; scheduled_on?: string | null }[];
   personal?: { id: string; currency: string; payer: string; earn_minor: string; eligible_minor: string; paid_minor: string; with_broker_minor: string; scheduled_on?: string | null; can_collect: boolean }[];
 }
 export interface SourcesData { month: string; rows: { source: string; leads: number; deals: number; commission: number; spend: number | null; perLead: number | null; perDeal: number | null; adBurn?: boolean }[]; totals: Row }
@@ -1006,6 +1006,9 @@ export function createApiClient(opts: ApiClientOptions) {
     /** A manager makes a broker a team lead (on) or takes it back (off: their team is cleared). */
     teamRole: (id: string, on: boolean) => request<{ ok: true; from: string; to: string }>('POST', `/team/${id}/team-role`, { on }),
     /** A manager puts a broker under a team lead, or out of any team (null). */
+    brokerFinanceSettings: (id: string) => request<{ rate: string | null; deals: number | null; commission: string | null }>('GET', `/team/${encodeURIComponent(id)}/commission-rate`),
+    setBrokerCommissionRate: (id: string, rate: string) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/commission-rate`, { rate }),
+    setBrokerTarget: (id: string, details: { deals: string; commission: string }) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/target`, details),
     setTeam: (id: string, teamLeadId: string | null) => request<{ ok: true }>('POST', `/team/${id}/team`, { teamLeadId }),
     deactivate: (id: string) => request<{ ok: true }>('POST', `/team/${id}/deactivate`, {}),
     formerTeam: () => request<{ items: FormerMember[] }>('GET', '/team/former'),
@@ -1050,7 +1053,7 @@ export function createApiClient(opts: ApiClientOptions) {
       }),
     dealReport: (report: 'recent' | 'last', week?: number, page = 0) => request<DealsData>('GET', '/deals', undefined, { report, week, page }),
     dealDetail: (ref: string) => request<{ deal: Row }>('GET', `/deals/${encodeURIComponent(ref)}`),
-    dealStatus: (ref: string, status: string, version?: number) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version }),
+    dealStatus: (ref: string, status: string, version?: number, signing?: { commission?: string; markSold?: boolean }) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version, ...signing }),
     commissions: (kind: 'resale' | 'developers', status?: string, page = 0, o: { developer?: string; overdue?: boolean; period?: 'month' | 'week' | 'all' } = {}) =>
       request<CommissionsData>('GET', '/commissions', undefined, { kind, status, page, developer: o.developer, overdue: o.overdue ? '1' : undefined, period: o.period }),
     commission: (id: string) => request<{ commission: Row }>('GET', `/commissions/${id}`),
