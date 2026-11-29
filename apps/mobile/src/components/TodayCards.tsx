@@ -76,7 +76,7 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
         ? (lang === 'ar' ? 'تقدير الجنيه ناقص' : 'EGP estimate incomplete')
         : `≈ ${figure.egp.display}`;
       const details = figure.original.length ? `${figure.original.join(' + ')} · ${estimate}` : (lang === 'ar' ? 'لسه مفيش تحصيل' : 'No collections yet');
-      info.push(tile('money', 'money', title, details, () => nav.navigate('Deals')));
+      info.push(tile('money', 'money', title, details, () => nav.navigate('Deals', { showMoneyOverview: true })));
     }
     for (const ref of cards.moneyFollowUps ?? []) {
       info.push(tile(`money-follow-up-${ref}`, 'money', lang === 'ar' ? 'متابعة التحصيل' : 'Collection follow-up',

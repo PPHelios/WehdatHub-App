@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { AppText as Text } from './AppText';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { errorText } from '../errors';
@@ -18,6 +18,8 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const qc = useQueryClient();
+  const defaults = useQuery({ queryKey: ['deal-finance-defaults'], queryFn: () => api.dealFinanceDefaults() });
+  const presets = defaults.data?.presets ?? {};
   const idem = useRef(hex());
   const empty = { lead: lead ?? '', unit: unit ?? '', price: '', commission: '', deal_type: 'sale', mark_sold: '0' };
   const [f, setF] = useState(empty);
@@ -48,6 +50,11 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
       <Field testID="deal-unit" label={t(lang, 'dealUnit')} value={f.unit} onChangeText={(v) => setF({ ...f, unit: v })} autoCapitalize="characters" />
       <Field testID="deal-price" label={t(lang, 'fPrice')} value={f.price} onChangeText={(v) => setF({ ...f, price: v })} />
       <Field testID="deal-commission" label={t(lang, 'dealCommission')} value={f.commission} onChangeText={(v) => setF({ ...f, commission: v })} />
+      {Object.values(presets).some(Boolean) ? <Chips value=""
+        options={([
+          ['resale', t(lang, 'dlResale')], ['rental', t(lang, 'rent')], ['developer', t(lang, 'dlDeveloper')],
+        ] as const).flatMap(([key, label]) => presets[key] ? [{ value: key, label: `${label} · ${presets[key]}` }] : [])}
+        onChange={(key) => setF({ ...f, commission: presets[key] ?? '' })} /> : null}
       <Chips options={[{ value: 'sale', label: t(lang, 'sale') }, { value: 'rent', label: t(lang, 'rent') }]} value={f.deal_type} onChange={(v) => setF({ ...f, deal_type: v })} />
       {f.unit.trim() && f.deal_type === 'sale' ? <Chips options={[
         { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, 'dealMarkSold') },

@@ -92,6 +92,17 @@ interface DealMoneyFigure {
   original: string[];
   egp: { display: string; missing: string[] };
 }
+export interface DealMoneySummary {
+  scope: 'personal' | 'agency';
+  paid: DealMoneyFigure & { weekly: { currency: string; week: number; amount: string }[] };
+  received?: DealMoneySummary['paid'];
+  target: { deals: number; commission: number; target_deals: number | null; target_commission: number | null; scope: 'personal' | 'agency' | 'team' };
+  ownTarget?: DealMoneySummary['target'] | null;
+}
+export interface DealFinanceDefaults {
+  presets: Partial<Record<'resale' | 'rental' | 'developer', string>>;
+  defaultRate?: string | null;
+}
 export interface LeaseRow { code: string; tenant_name: string | null; tenant_ref: string | null; broker_name: string | null; rent: number | null; end: string; daysLeft: number; done: boolean; doneKind: string | null }
 export type SearchHomePriorityUrgency = 'high' | 'medium' | 'low';
 export type SearchHomePriorityAction =
@@ -505,9 +516,11 @@ export interface DealMoneyData {
   personal?: { id: string; currency: string; payer: string; earn_minor: string; eligible_minor: string; paid_minor: string; with_broker_minor: string; scheduled_on?: string | null; can_collect: boolean }[];
 }
 export interface SourcesData { month: string; rows: { source: string; leads: number; deals: number; commission: number; spend: number | null; perLead: number | null; perDeal: number | null; adBurn?: boolean }[]; totals: Row }
+  canConfigure?: boolean;
 export interface AskAnswer { answer: string; found: boolean; lang: Lang; dataDates: string | null; /** "local": the AI was off, out of credit or failed, and the answer is the line written from the data. */ source?: 'ai' | 'local'; log_id?: string | null }
 export interface UnitImage { id: string; url: string; position: number }
 export interface ApiViewing { id: string; startsAt: string; place: string | null; status: string; proposedAt: string | null; clientNote: string | null; leadRef: string; leadName: string | null; unitCode: string | null }
+  entries?: { id: string; balance_id: string; kind: 'collection' | 'broker_payout' | 'external_payout'; amount_minor: string; on_date: string }[];
 /** One counted open of a client link: when, the device class, and which phone (1 = the first one seen). */
 export interface LinkOpen { at: string; device: 'iphone' | 'android' | 'mac' | 'windows' | 'linux' | 'other'; visitor: number }
 export interface SentLink { createdAt: string; unitCode: string; compound: string | null; opens: number; lastOpenedAt: string | null; recipientPhone: string | null; leadRef: string | null; leadName: string | null; note: string | null }
@@ -1006,7 +1019,8 @@ export function createApiClient(opts: ApiClientOptions) {
     /** A manager makes a broker a team lead (on) or takes it back (off: their team is cleared). */
     teamRole: (id: string, on: boolean) => request<{ ok: true; from: string; to: string }>('POST', `/team/${id}/team-role`, { on }),
     /** A manager puts a broker under a team lead, or out of any team (null). */
-    brokerFinanceSettings: (id: string) => request<{ rate: string | null; deals: number | null; commission: string | null }>('GET', `/team/${encodeURIComponent(id)}/commission-rate`),
+    brokerFinanceSettings: (id: string) => request<{ rate: string | null; deals: number | null; commission: string | null; canRecordMoney?: boolean; canDelegate?: boolean }>('GET', `/team/${encodeURIComponent(id)}/commission-rate`),
+    setBrokerMoneyPermission: (id: string, enabled: boolean) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/money-permission`, { enabled }),
     setBrokerCommissionRate: (id: string, rate: string) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/commission-rate`, { rate }),
     setBrokerTarget: (id: string, details: { deals: string; commission: string }) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/target`, details),
     setTeam: (id: string, teamLeadId: string | null) => request<{ ok: true }>('POST', `/team/${id}/team`, { teamLeadId }),
@@ -1132,6 +1146,10 @@ export function createApiClient(opts: ApiClientOptions) {
     saveDeveloper: (b: Record<string, string>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/developers/${id}` : '/catalogue/developers', b),
     saveProject: (b: Record<string, string | string[]>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/projects/${id}` : '/catalogue/projects', b),
     uploadLogo: (file: UploadFile) => {
+    dealMoneySummary: () => request<DealMoneySummary>('GET', '/deals/money-summary', undefined, { scope: 'group' }),
+    setOwnMoneyTarget: (details: { deals: string; commission: string }) => request<{ ok: true }>('POST', '/deals/money-summary/target', details),
+    dealFinanceDefaults: () => request<DealFinanceDefaults>('GET', '/deals/finance-defaults'),
+    saveDealFinanceDefaults: (body: Record<string, string>) => request<{ ok: true }>('POST', '/deals/finance-defaults', body),
       const form = new FormData();
       form.append('logo', file as unknown as Blob);
       return request<{ ok: true; url: string }>('POST', '/settings/logo', form);

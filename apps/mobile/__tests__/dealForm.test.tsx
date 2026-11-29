@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { api } from '../src/api';
 import { DealForm } from '../src/components/DealForm';
 
-jest.mock('../src/api', () => ({ api: { createDeal: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { dealFinanceDefaults: jest.fn().mockResolvedValue({ presets: {} }), createDeal: jest.fn() } }));
 
 test('a second successful entry uses a new idempotency key', async () => {
   const createDeal = jest.mocked(api.createDeal);

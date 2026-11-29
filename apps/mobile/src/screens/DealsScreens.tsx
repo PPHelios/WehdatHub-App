@@ -16,6 +16,7 @@ import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { DealForm } from '../components/DealForm';
 import { DealMoneySheet } from '../components/DealMoneySheet';
+import { BarBreakdown } from '../components/charts/BarBreakdown';
 import { Field } from '../components/Field';
 import { Section } from '../components/Section';
 import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
@@ -76,6 +77,10 @@ export function DealsScreen() {
   const qc = useQueryClient();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const route = useSafeRoute() as RouteProp<RootStackParams, 'Deals'>;
+  const [showMoneyOverview, setShowMoneyOverview] = useState(Boolean(route.params?.showMoneyOverview));
+  useEffect(() => {
+    if (route.params?.showMoneyOverview) setShowMoneyOverview(true);
+  }, [route.params?.showMoneyOverview]);
   const rights = useRights();
   const [fix, setFix] = useState<Record<string, string>>({});
   const [draftSold, setDraftSold] = useState<Record<string, string>>({});
@@ -136,6 +141,7 @@ export function DealsScreen() {
       ListHeaderComponent={(
         <View style={styles.head}>
           <Section testID="sec-new-deal" title={t(lang, 'newDeal')}><DealForm /></Section>
+          {showMoneyOverview ? <MoneyOverview /> : <Button variant="secondary" label={t(lang, 'moneyThisMonth')} onPress={() => setShowMoneyOverview(true)} />}
           {hasFilters ? (
             <View style={styles.wrapRow}>
               {(filters.from || filters.to) ? (
@@ -221,6 +227,77 @@ export function DealsScreen() {
       nav.navigate('Commissions', { kind: 'developers' });
     }} /> : null}
     </>
+  );
+}
+
+function MoneyOverview() {
+  const lang = currentLang();
+  const qc = useQueryClient();
+  const [own, setOwn] = useState<{ deals: string; commission: string } | null>(null);
+  const [defaults, setDefaults] = useState<Record<string, string> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const q = useQuery({ queryKey: ['deal-money-summary'], queryFn: () => api.dealMoneySummary() });
+  const defaultsQuery = useQuery({ queryKey: ['deal-finance-defaults'], queryFn: () => api.dealFinanceDefaults() });
+  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
+  const { target, received, paid, scope, ownTarget } = q.data;
+  const goal = (current: number, targetValue: number | null) => targetValue ? `${num(current)} / ${num(targetValue)}` : num(current);
+  const label = scope === 'agency' ? t(lang, 'moneyAgencyPayouts') : t(lang, 'moneyPaidToYou');
+  return (
+    <SectionCard title={t(lang, 'moneyThisMonth')}>
+      <Text>{t(lang, 'brokerMonthlyDeals')} · {goal(target.deals, target.target_deals)}</Text>
+      <Text>{t(lang, 'brokerMonthlyCredit')} · {goal(target.commission, target.target_commission)}</Text>
+      {own ? <>
+        <Field label={t(lang, 'brokerMonthlyDeals')} value={own.deals} onChangeText={(deals) => setOwn({ ...own, deals })} keyboardType="number-pad" />
+        <Field label={t(lang, 'brokerMonthlyCredit')} value={own.commission} onChangeText={(commission) => setOwn({ ...own, commission })} keyboardType="number-pad" />
+        <Button label={t(lang, 'saveBrokerTarget')} loading={saving} onPress={async () => {
+          setSaving(true);
+          try {
+            await api.setOwnMoneyTarget(own);
+            setOwn(null);
+            await Promise.all([q.refetch(), qc.invalidateQueries({ queryKey: ['today'] })]);
+          } catch (error) { toast(errorText(error, lang), true); } finally { setSaving(false); }
+        }} />
+        <Button variant="quiet" label={t(lang, 'cancel')} disabled={saving} onPress={() => setOwn(null)} />
+      </> : ownTarget ? <Button variant="secondary" label={t(lang, 'moneyPersonalTarget')} onPress={() => setOwn({
+        deals: String(ownTarget.target_deals ?? ''), commission: String(ownTarget.target_commission ?? ''),
+      })} /> : null}
+      {defaults ? <>
+        {([['resale', 'dlResale'], ['rental', 'rent'], ['developer', 'dlDeveloper'], ['defaultRate', 'brokerEarningsRate']] as const)
+          .map(([field, label]) => <Field key={field} label={t(lang, label)} value={defaults[field] ?? ''}
+            onChangeText={(value) => setDefaults({ ...defaults, [field]: value })} />)}
+        <Button label={t(lang, 'save')} loading={saving} onPress={async () => {
+          setSaving(true);
+          try {
+            await api.saveDealFinanceDefaults(defaults);
+            setDefaults(null);
+            await defaultsQuery.refetch();
+          } catch (error) { toast(errorText(error, lang), true); } finally { setSaving(false); }
+        }} />
+        <Button variant="quiet" label={t(lang, 'cancel')} disabled={saving} onPress={() => setDefaults(null)} />
+      </> : ownTarget && defaultsQuery.data ? <Button variant="secondary" label={t(lang, 'moneyCommissionDefaults')}
+        onPress={() => setDefaults({ ...defaultsQuery.data.presets, defaultRate: defaultsQuery.data.defaultRate ?? '' })} /> : null}
+      {[[received, t(lang, 'moneyAgencyCollections')], [paid, label]].map(([figure, title]) => {
+        if (!figure || typeof figure === 'string' || typeof title !== 'string') return null;
+        const original = figure.original.join(' + ') || '0 EGP';
+        return (
+          <View key={title}>
+            <Text>{title} · {original}</Text>
+            {figure.egp.missing.length ? <Text>{t(lang, 'moneyEstimateIncomplete')}</Text>
+              : original !== figure.egp.display ? <Text>≈ {figure.egp.display}</Text> : null}
+            {[...new Set(figure.weekly.map((row) => row.currency))].map((currency) => (
+              <BarBreakdown key={currency} num={num} card={{
+                kind: 'bar_breakdown', title: `${title} · ${currency}`,
+                rows: figure.weekly.filter((row) => row.currency === currency).map((row) => ({
+                  key: String(row.week), label: `${t(lang, 'ixWeek')} ${row.week + 1}`,
+                  count: Number(row.amount), valueLabel: `${row.amount} ${currency}`,
+                })),
+              }} />
+            ))}
+          </View>
+        );
+      })}
+    </SectionCard>
   );
 }
 

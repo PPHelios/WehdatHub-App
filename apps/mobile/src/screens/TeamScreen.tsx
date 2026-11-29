@@ -252,12 +252,13 @@ function BrokerFinanceSettings({ id, onClose }: { id: string; onClose: () => voi
   const [deals, setDeals] = React.useState<string | null>(null);
   const [commission, setCommission] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const save = async (kind: 'rate' | 'target') => {
+  const save = async (kind: 'rate' | 'target' | 'permission') => {
     if (!q.data || busy) return;
     setBusy(true);
     try {
       if (kind === 'rate') await api.setBrokerCommissionRate(id, rate ?? q.data.rate ?? '');
-      else await api.setBrokerTarget(id, { deals: deals ?? String(q.data.deals ?? ''), commission: commission ?? q.data.commission ?? '' });
+      else if (kind === 'target') await api.setBrokerTarget(id, { deals: deals ?? String(q.data.deals ?? ''), commission: commission ?? q.data.commission ?? '' });
+      else await api.setBrokerMoneyPermission(id, !q.data.canRecordMoney);
       await Promise.all([q.refetch(), qc.invalidateQueries({ queryKey: ['today'] })]);
       toast(t(lang, 'brokerFinanceSaved'));
     } catch (e) {
@@ -277,6 +278,8 @@ function BrokerFinanceSettings({ id, onClose }: { id: string; onClose: () => voi
           <Field label={t(lang, 'brokerMonthlyDeals')} value={deals ?? String(q.data.deals ?? '')} onChangeText={setDeals} keyboardType="number-pad" />
           <Field label={t(lang, 'brokerMonthlyCredit')} value={commission ?? q.data.commission ?? ''} onChangeText={setCommission} keyboardType="number-pad" />
           <Button label={t(lang, 'saveBrokerTarget')} loading={busy} onPress={() => save('target')} />
+          {q.data.canDelegate ? <Button variant="secondary" loading={busy} onPress={() => save('permission')}
+            label={t(lang, q.data.canRecordMoney ? 'disableMoneyPermission' : 'enableMoneyPermission')} /> : null}
         </> : null}
       </View>
     </Sheet>

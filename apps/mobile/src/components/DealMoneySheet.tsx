@@ -31,6 +31,7 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
   const start = (action: string, fields: Record<string, string> = {}) => {
     setError('');
     setForm({ action, idem: makeKey(), ...fields });
@@ -65,8 +66,8 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
       <View style={{ gap: spacing.sm }}>
         {q.isPending ? <Loading label={l('Loading', 'جاري التحميل')} /> : null}
         {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={l('Retry', 'حاول تاني')} onRetry={() => q.refetch()} /> : null}
-        {q.data && !q.data.personal && !form ? <Button label={l('Add agreed commission', 'أضف عمولة متفق عليها')} onPress={() => start('add_balance', { currency: 'EGP', payer: 'client' })} /> : null}
-        {!form && q.data?.developerCommissionId && !q.data.balances.some((row) => row.commission_id) ? (
+        {q.data?.canConfigure && !form ? <Button label={l('Add agreed commission', 'أضف عمولة متفق عليها')} onPress={() => start('add_balance', { currency: 'EGP', payer: 'client' })} /> : null}
+        {!form && q.data?.canConfigure && q.data.developerCommissionId && !q.data.balances.some((row) => row.commission_id) ? (
           <Button label={l('Enable developer commission payouts', 'اربط عمولة المطور بالصرف')} onPress={() => start('link_developer')} />
         ) : null}
         {!form && q.data?.personal?.map((row) => {
@@ -89,7 +90,8 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
               <Chips options={payer} value={form.payer} onChange={(value) => setForm({ ...form, payer: value })} />
               {field('currency', l('Currency code', 'رمز العملة'))}
             </> : null}
-            {form.action === 'override_rate' ? <>
+            {form.action === 'void_entry' ? field('reason', l('Reason for voiding', 'سبب الإلغاء'))
+              : form.action === 'override_rate' ? <>
               {field('rate', l('Earnings rate (%)', 'نسبة نصيب البروكر (%)'), true)}
               {field('reason', l('Reason', 'السبب'))}
             </> : form.action === 'link_developer' ? <Text>{l('Use the agreed developer commission and its recorded receipts for payouts.', 'الصرف هيتحسب على عمولة المطور المتفق عليها والتحصيل المسجل.')}</Text>
@@ -127,7 +129,7 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
                       amount: allocation.eligible_minor ? decimal(allocation.eligible_minor, row.currency) : '' })} />
                   <Button variant="quiet" label={`${l('Schedule payout', 'حدد ميعاد الصرف')} · ${allocation.name}`}
                     onPress={() => start('schedule_payout', { balanceId: row.id, brokerId: allocation.broker_id, scheduledOn: allocation.scheduled_on ?? '' })} />
-                  {allocation.paid_minor === '0' ? <Button variant="quiet"
+                  {q.data?.canConfigure && allocation.paid_minor === '0' ? <Button variant="quiet"
                     label={`${allocation.name} · ${allocation.exception_reason ? l('Rate exception', 'استثناء للنسبة') : l('Override earnings rate', 'عدّل نسبة النصيب')}`}
                     onPress={() => start('override_rate', { balanceId: row.id, brokerId: allocation.broker_id,
                       rate: allocation.rate_pct ?? '', reason: allocation.exception_reason ?? '' })} /> : null}
@@ -138,6 +140,16 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
             </SectionCard>
           );
         })}
+        {!form && Boolean(q.data?.entries?.length) ? <Button variant="quiet"
+          label={showHistory ? l('Hide recent entries', 'اقفل آخر الحركات') : l('Correct a receipt or payout', 'صحّح تحصيل أو صرف')}
+          onPress={() => setShowHistory(!showHistory)} /> : null}
+        {!form && showHistory ? q.data?.entries?.map((entry) => {
+          const currency = q.data?.balances.find((row) => row.id === entry.balance_id)?.currency;
+          if (!currency) return null;
+          const type = entry.kind === 'collection' ? l('Receipt', 'تحصيل') : l('Payout', 'صرف');
+          return <Button key={entry.id} variant="secondary" label={`${type} · ${decimal(entry.amount_minor, currency)} ${currency} · ${entry.on_date}`}
+            onPress={() => start('void_entry', { entryId: entry.id })} />;
+        }) : null}
       </View>
     </Sheet>
   );
