@@ -3,10 +3,11 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { tick } from '../haptics';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AR_LOCALE, ApiClientError, LEAD_STAGES } from '@wehdathub/shared';
-import type { ApiLead, LeadDetail, LeadStage } from '@wehdathub/shared';
+import type { ApiLead, LeadDetail, LeadRequestCriteria, LeadStage } from '@wehdathub/shared';
 import { api } from '../api';
 import { teamOptions } from '../queries';
 import { currentLang } from '../auth';
@@ -20,6 +21,7 @@ import { Pill } from '../components/Pill';
 import { Field } from '../components/Field';
 import { Section } from '../components/Section';
 import { LeadActions } from '../components/LeadActions';
+import { LeadRequestFields } from '../components/LeadRequestFields';
 import { ViewingForm, viewingInstant } from '../components/ViewingForm';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
@@ -60,6 +62,45 @@ export function FollowUpPicker({ onSave, children }: { onSave: (f: FollowUp) => 
       <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setOpen(false)} />
     </View>
   );
+}
+
+function LeadRequests({ lead, canWork }: { lead: ApiLead; canWork: boolean }) {
+  const lang = currentLang();
+  const { colors } = useTheme();
+  const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
+  const qc = useQueryClient();
+  const key = ['lead', lead.ref, 'matches'];
+  const q = useQuery({ queryKey: key, queryFn: () => api.leadMatches(lead.ref) });
+  const [criteria, setCriteria] = useState<LeadRequestCriteria>({});
+  const [adding, setAdding] = useState(false);
+  const save = useMutation({
+    mutationFn: () => api.addLeadRequest(lead.ref, criteria),
+    onSuccess: async () => {
+      setAdding(false);
+      setCriteria({});
+      await Promise.all([qc.invalidateQueries({ queryKey: ['lead', lead.ref] }), qc.invalidateQueries({ queryKey: ['clientRequests'] })]);
+    },
+  });
+
+  return <>
+    {q.isPending ? <Loading label={t(lang, 'loading')} /> : null}
+    {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} /> : null}
+    {q.data?.requests.length === 0 ? <Text style={{ color: colors.muted }}>{t(lang, 'noRequests')}</Text> : null}
+    {q.data?.requests.map((request) => (
+      <View key={request.id} style={styles.box}>
+        <Text weight="bold" style={{ color: colors.text }}>{request.summary}</Text>
+        <Text style={{ color: colors.muted }}>{request.total} · {t(lang, 'matchesN')}</Text>
+        {request.items.map((unit) => <Button key={unit.code} variant="secondary" size="sm"
+          label={unit.title ? `${unit.code} · ${unit.title}` : unit.code} onPress={() => nav.navigate('Unit', { code: unit.code })} />)}
+      </View>
+    ))}
+    {canWork && (adding ? <>
+      <LeadRequestFields lang={lang} tenant={lead.kind === 'tenant'} value={criteria} onChange={setCriteria} expanded />
+      {save.isError ? <Text style={{ color: colors.danger }}>{errorText(save.error, lang)}</Text> : null}
+      <Button label={t(lang, 'save')} loading={save.isPending} disabled={!criteria.place?.trim() && !criteria.type && !criteria.budget?.trim()} onPress={() => save.mutate()} />
+      <Button label={t(lang, 'cancel')} variant="secondary" disabled={save.isPending} onPress={() => { setAdding(false); setCriteria({}); save.reset(); }} />
+    </> : <Button label={t(lang, 'addRequest')} variant="secondary" onPress={() => setAdding(true)} />)}
+  </>;
 }
 
 export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
@@ -174,6 +215,11 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       ) : null}
       {canWork && (rights.team || rights.agencyOwner) ? <LeadActions lead={lead} /> : null}
 
+      {lead.kind === 'buyer' || lead.kind === 'tenant' ? (
+        <Section testID="sec-client-requests" title={t(lang, 'clientRequests')}>
+          <LeadRequests lead={lead} canWork={canWork} />
+        </Section>
+      ) : null}
       <Section testID="sec-history" title={t(lang, 'history')}>
         {timeline.length ? timeline.map((event, index) => (
           <TimelineEntry key={event.id} at={event.at} title={eventText(event, lang)} actor={event.by}

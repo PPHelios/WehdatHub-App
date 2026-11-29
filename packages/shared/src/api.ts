@@ -556,7 +556,8 @@ export interface LeadFiltersOptions {
   creators: { id: string; name: string; role: string }[];
 }
 /** assignTo: the broker id to give the lead to; null leaves it unassigned. Managers only; the server ignores it otherwise. */
-export interface NewLead { phone1: string; phone2?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null }
+export type LeadRequestCriteria = { place?: string; type?: string; budget?: string; currency?: string };
+export interface NewLead { requestCriteria?: LeadRequestCriteria; phone1: string; phone2?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null }
 /** The fields of the add-unit form use the website form's names (strings, features as an array). */
 /** One entry of the place suggestion list: a compound (or its other name), an area, or a sub-zone. area_id and subzone_id are what a unit stores when it is picked. */
 export interface PlaceSuggestion { kind: 'compound' | 'area' | 'subzone'; id: string; name_en: string | null; name_ar: string | null; path: string; via: 'name' | 'alias' | 'alike'; area_id: string | null; subzone_id: string | null }
@@ -907,14 +908,14 @@ export function createApiClient(opts: ApiClientOptions) {
     assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),
     assignColdCallRow: (rowId: string, assigneeId: string | null, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/assign`, { assigneeId, version }),
     updateColdCallStatus: (rowId: string, body: { status: ColdCallStatus; notes?: string; callbackAt?: string; version: number }) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/status`, body),
-    convertColdCallRow: (rowId: string, body: { name?: string; notes?: string; route?: 'self' | 'round_robin'; version: number }) => request<{ outcome: 'converted' | 'existing_lead'; row: ColdCallRow; lead?: { id: string; ref: string } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert`, body),
+    convertColdCallRow: (rowId: string, body: { name?: string; notes?: string; kind?: "buyer" | "tenant"; requestCriteria?: LeadRequestCriteria; route?: 'self' | 'round_robin'; version: number }) => request<{ outcome: 'converted' | 'existing_lead'; row: ColdCallRow; requestError?: string; lead?: { id: string; ref: string } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert`, body),
     lead: (ref: string) => request<LeadDetail>('GET', `/leads/${encodeURIComponent(ref)}`),
     /** Sets a viewing. Nothing is sent: the answer carries the client's message and link for the broker to send or not. */
     setViewing: (ref: string, o: { version: number; at: string; unitCode?: string; place?: string; lang: Lang }) => request<ViewingSet>('POST', `/leads/${encodeURIComponent(ref)}/viewing`, o),
     viewings: (o: { from?: string; to?: string; tomorrow?: boolean } = {}) => request<{ items: ApiViewing[] }>('GET', '/viewings', undefined, { from: o.from, to: o.to, tomorrow: o.tomorrow ? '1' : undefined }),
     sentLinks: (offset = 0) => request<{ offset: number; hasMore: boolean; items: SentLink[] }>('GET', '/links', undefined, { offset: offset || undefined }),
-    extractLead: (message: string) => request<{ name: string; phones: string[]; kind: ApiLead['kind']; source: string; note: string; portal?: undefined } | { portal: true; enquiry: PortalEnquiryRead }>('POST', '/leads/extract', { message }),
-    createLead: (l: NewLead) => request<{ outcome: 'created' | 'merged'; lead: ApiLead }>('POST', '/leads', { lawfulBasis: 'client_request', ...l }),
+    extractLead: (message: string) => request<{ name: string; phones: string[]; kind: ApiLead['kind']; source: string; note: string; requestCriteria?: LeadRequestCriteria; portal?: undefined } | { portal: true; enquiry: PortalEnquiryRead }>('POST', '/leads/extract', { message }),
+    createLead: (l: NewLead) => request<{ outcome: 'created' | 'merged'; lead: ApiLead; requestError?: string }>('POST', '/leads', { lawfulBasis: 'client_request', ...l }),
     askResults: (a: AskQuery) => request<AskResults>('GET', '/ask/results', undefined, { q: a.q, page: a.page ?? 1, per: a.per, sort: a.sort ?? 'best', drop: a.drop?.length ? a.drop.join(',') : undefined, pmin: a.pmin, pmax: a.pmax, amin: a.amin, amax: a.amax, dmax: a.dmax, imax: a.imax, bed: a.bed, units: a.units, f: a.token, sl: a.token ? a.logId : undefined }),
     /** What the broker did next, for the search log. Never blocks the screen. */
     askAction: (logId: string, action: AskAction, detail?: string) => request<void>('POST', '/ask/action', { log_id: logId, action, detail }),
@@ -937,6 +938,7 @@ export function createApiClient(opts: ApiClientOptions) {
       request<AssistantEvidencePage>('POST', '/assistant/evidence', { filter, offset }),
     assistantFeedback: (body: AssistantFeedback) => request<void>('POST', '/assistant/feedback', body),
     unitMatchingLeads: (code: string) => request<{ partial: boolean; items: { ref: string; name: string | null; reason?: string }[] }>('GET', `/units/${encodeURIComponent(code)}/matching-leads`),
+    addLeadRequest: (ref: string, requestCriteria: LeadRequestCriteria) => request<{ id: string }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests`, { requestCriteria }),
     leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; items: { code: string; title: string | null }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
     leadUpdate: (ref: string, change: { version: number; stage?: LeadStage; note?: string; lostReason?: string }) =>
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, change),

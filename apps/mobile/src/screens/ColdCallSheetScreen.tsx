@@ -13,6 +13,8 @@ import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
+import { LeadRequestFields } from '../components/LeadRequestFields';
+import type { LeadRequestCriteria } from '@wehdathub/shared';
 import { Icon } from '../components/Icon';
 import { PhoneText } from '../components/PhoneText';
 import { Pill } from '../components/Pill';
@@ -75,6 +77,8 @@ export function ColdCallSheetScreen() {
 
   const [assignTarget, setAssignTarget] = useState<{ kind: 'sheet' } | { kind: 'row'; row: ColdCallRow } | null>(null);
 
+  const [convKind, setConvKind] = useState<"buyer" | "tenant">("buyer");
+  const [convRequest, setConvRequest] = useState<LeadRequestCriteria>({});
   const [convertRow, setConvertRow] = useState<ColdCallRow | null>(null);
   const [convName, setConvName] = useState('');
   const [convNotes, setConvNotes] = useState('');
@@ -176,13 +180,15 @@ export function ColdCallSheetScreen() {
 
   const convertMut = useMutation({
     mutationFn: ({ row, name, notes, routeChoice }: { row: ColdCallRow; name?: string; notes?: string; routeChoice: 'self' | 'round_robin' }) =>
-      api.convertColdCallRow(row.id, { name: name?.trim() || undefined, notes: notes?.trim() || undefined, route: routeChoice, version: row.version }),
+      api.convertColdCallRow(row.id, { name: name?.trim() || undefined, notes: notes?.trim() || undefined, kind: convKind, requestCriteria: convRequest, route: routeChoice, version: row.version }),
     onSuccess: async (res) => {
       tick();
       setErrorMsg(null);
       setConvertRow(null);
       applyRowUpdate(res.row);
-      toast(res.outcome === 'existing_lead' ? t(lang, 'cc_leadExists') : t(lang, 'cc_leadCreated'));
+      if (res.requestError) toast(t(lang, 'requestSaveWarning'), true);
+      else toast(res.outcome === 'existing_lead' ? t(lang, 'cc_leadExists') : t(lang, 'cc_leadCreated'));
+      await qc.invalidateQueries({ queryKey: ['clientRequests'] });
       await invalidateAllColdCalls();
     },
     onError: handleMutationError,
@@ -190,6 +196,8 @@ export function ColdCallSheetScreen() {
 
   const openConvert = useCallback(
     (row: ColdCallRow) => {
+      setConvKind('buyer');
+      setConvRequest({});
       setConvName(row.name ?? '');
       setConvNotes(row.notes ?? '');
       setConvRoute(isDataEntry ? 'round_robin' : 'self');
@@ -460,6 +468,11 @@ export function ColdCallSheetScreen() {
       <Sheet visible={Boolean(convertRow)} onClose={() => setConvertRow(null)} title={t(lang, 'cc_addAsLead')} testID="cc-convert-modal">
         <View style={styles.modalBody}>
           <Field testID="cc-conv-name" label={t(lang, 'leadName')} value={convName} onChangeText={setConvName} />
+          <Chips value={convKind} onChange={setConvKind} options={[
+            { value: 'buyer', label: t(lang, 'requestBuyer') },
+            { value: 'tenant', label: t(lang, 'requestTenant') },
+          ]} />
+          <LeadRequestFields key={convertRow?.id} lang={lang} tenant={convKind === 'tenant'} value={convRequest} onChange={setConvRequest} />
           <Field testID="cc-conv-notes" label={t(lang, 'leadNotes')} value={convNotes} onChangeText={setConvNotes} multiline />
           {isDataEntry ? (
             <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cc_rrHint')}</Text>
