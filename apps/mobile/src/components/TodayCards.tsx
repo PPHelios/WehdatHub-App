@@ -82,6 +82,10 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
       info.push(tile(`money-follow-up-${ref}`, 'money', lang === 'ar' ? 'متابعة التحصيل' : 'Collection follow-up',
         ref, () => nav.navigate('Deals', { moneyRef: ref }), undefined, 'warn'));
     }
+    for (const ref of cards.moneyHandovers ?? []) {
+      info.push(tile(`money-handover-${ref}`, 'money', lang === 'ar' ? 'أكد الاستلام' : 'Confirm handover',
+        ref, () => nav.navigate('Deals', { moneyRef: ref }), undefined, 'warn'));
+    }
     for (const ref of cards.moneyPayouts ?? []) {
       info.push(tile(`money-payout-${ref}`, 'money', lang === 'ar' ? 'عمولة جاهزة للصرف' : 'Payout ready',
         ref, () => nav.navigate('Deals', { moneyRef: ref }), undefined, 'warn'));

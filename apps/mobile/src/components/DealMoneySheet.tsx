@@ -15,8 +15,9 @@ import { ErrorView, Loading } from './StateViews';
 
 function decimal(minor: string, currency: string) {
   const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  const raw = minor.padStart(digits + 1, '0');
-  return digits ? `${raw.slice(0, -digits)}.${raw.slice(-digits)}` : raw;
+  const sign = minor.startsWith('-') ? '-' : '';
+  const raw = (sign ? minor.slice(1) : minor).padStart(digits + 1, '0');
+  return sign + (digits ? `${raw.slice(0, -digits)}.${raw.slice(-digits)}` : raw);
 }
 
 const makeKey = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -117,8 +118,10 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
               ))}
               {q.data?.allocations?.filter((allocation) => allocation.balance_id === row.id).map((allocation) => (
                 <View key={allocation.broker_id} style={{ gap: spacing.sm }}>
-                  <Button variant="secondary" label={`${l('Mark paid', 'سجل الدفع')} · ${allocation.name}`}
-                    onPress={() => start('pay', { balanceId: row.id, brokerId: allocation.broker_id })} />
+                  <Button variant="secondary" label={`${l('Mark paid', 'سجل الدفع')} · ${allocation.name}${allocation.eligible_minor ? ` · ${money(allocation.eligible_minor)}` : ''}`}
+                    disabled={allocation.eligible_minor === '0' || allocation.eligible_minor?.startsWith('-')}
+                    onPress={() => start('pay', { balanceId: row.id, brokerId: allocation.broker_id,
+                      amount: allocation.eligible_minor ? decimal(allocation.eligible_minor, row.currency) : '' })} />
                   <Button variant="quiet" label={`${l('Schedule payout', 'حدد ميعاد الصرف')} · ${allocation.name}`}
                     onPress={() => start('schedule_payout', { balanceId: row.id, brokerId: allocation.broker_id, scheduledOn: allocation.scheduled_on ?? '' })} />
                 </View>
