@@ -182,7 +182,7 @@ export function DealsScreen() {
             <Text variant="body" weight="bold" style={{ color: colors.text }}>#{str(x.ref)} · {dealStatusLabel(str(x.status), ar)}</Text>
             <Text style={{ color: colors.text }}>{[str(x.client_name), str(x.unit_code), str(x.price) ? num(x.price) : ''].filter(Boolean).join(' · ')}</Text>
             {!rights.dataEntry && ['signed', 'paid'].includes(str(x.status)) ? (
-              <Button variant="secondary" label={ar ? 'التحصيل والصرف' : 'Collections and payouts'}
+              <Button variant="secondary" label={t(lang, 'dealMoneyTitle')}
                 onPress={() => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`)} />
             ) : null}
             {str(x.deal_type) === 'rent' && x.unit_code ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: str(x.closed_at).slice(0, 10), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
