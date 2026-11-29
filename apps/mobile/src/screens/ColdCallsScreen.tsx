@@ -28,7 +28,7 @@ export function ColdCallsScreen() {
 
   const q = useQuery({
     queryKey: ['coldCalls', 'sheets', status],
-    queryFn: () => api.coldCallSheets(status === 'all' ? undefined : status),
+    queryFn: () => api.coldCallSheets(status),
   });
 
   const sheets = useMemo(() => q.data?.sheets ?? [], [q.data]);
