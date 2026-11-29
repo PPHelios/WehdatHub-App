@@ -293,7 +293,8 @@ export interface ClientRequestsPage { items: ClientRequest[]; page: number; more
 /** scope: owner/manager items are 'mine' (about the viewer) or 'agency'; missing means mine. */
 export interface InboxItem { id: string; kind: string; title: string; body: string; url: string | null; created_at: string; read: boolean; scope?: 'mine' | 'agency' }
 export interface InboxPage { items: InboxItem[]; page: number; more: boolean; unread: number }
-export interface OwnerRow { id: string; name: string | null; code: string | null; phones: string[]; /** The list carries only the last four digits ("••••1234"); the full number is on the owner page. */ phones_masked?: boolean; unit_count: number; flag: string | null; is_private: boolean }
+export interface OwnerRow { id: string; name: string | null; code: string | null; phones: string[]; /** The list carries only the last four digits ("••••1234"); the full number is on the owner page. */ phones_masked?: boolean; unit_count: number; flag: string | null; is_private: boolean; /** With the cold-call filter: each call row still waiting for its unit (one Create unit per row). */ pending_rows?: ColdCallPendingRow[] | null }
+export interface ColdCallPendingRow { rowId: string; sheetId: string; sheetTitle: string; compound: string | null; unitFields: ColdCallUnitFields | null }
 export interface OwnerUnit { code: string; compound: string | null; status: string; is_private: boolean }
 export interface OwnerProfile extends OwnerRow { notes: string | null; canEdit: boolean; units: OwnerUnit[] }
 export interface OwnerEvent { kind: string; data: Record<string, unknown> | null; created_at: string; broker_name: string | null }
@@ -538,7 +539,7 @@ export interface AppSettingsSwitches {
   dataEntryColdCallAssign?: boolean;
 }
 export type ColdCallSheetKind = 'leads' | 'owners' | 'mixed';
-export type ColdCallStatus = 'unworked' | 'no_answer' | 'call_back' | 'not_interested' | 'wrong_number' | 'existing_lead' | 'converted' | 'need_unit' | 'unit_collected';
+export type ColdCallStatus = 'unworked' | 'no_answer' | 'call_back' | 'not_interested' | 'wrong_number' | 'existing_lead' | 'converted' | 'need_unit' | 'unit_collected' | 'do_not_contact' | 'removed';
 export interface ColdCallSheet {
   id: string;
   title: string;
@@ -561,24 +562,53 @@ export interface ColdCallOwnerMatch {
   code?: string;
   name?: string | null;
 }
+/** Property details read from the import sheet (never names, phones or notes). */
+export interface ColdCallUnitFields { property_type?: string; area_value?: number; bedrooms?: number; price_value?: number; currency?: 'USD' | 'EUR' }
 export interface ColdCallUnitPrefill {
   rowId: string;
   sheetId: string;
   ownerId: string | null;
   ownerName: string | null;
-  ownerPhone: string;
+  ownerPhone: string | null;
   compound: string | null;
+  /** The safe property summary when asked for (older servers sent scrubbed call notes). */
   notes: string | null;
+  unitFields?: ColdCallUnitFields | null;
+  summary?: string | null;
+  /** The row's unit was already saved: open it instead of creating another. */
+  listingCode?: string | null;
   isVipMasked: boolean;
 }
+export interface ColdCallRemovalRequest {
+  id: string;
+  row_id: string;
+  run_id: string | null;
+  slot: 1 | 2;
+  reason: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+  decided_at: string | null;
+  requested_by_name: string | null;
+  decided_by_name: string | null;
+  row_num: number;
+  name: string | null;
+  /** Only while pending: the number the approval removes. */
+  phone: string | null;
+  has_alternate: boolean;
+  cancelsCallback: boolean;
+  pendingUnit: boolean;
+}
+export interface ColdCallBlockedNumber { phone_e164: string; created_at: string; created_by_name: string | null }
 export interface ColdCallRow {
   id: string;
   sheet_id: string;
   row_num: number;
   name: string | null;
-  phone_e164: string;
+  /** Null only on a row whose number was removed (status 'removed'). */
+  phone_e164: string | null;
   phone2_e164: string | null;
   area_or_compound: string | null;
+  unit_fields?: ColdCallUnitFields | null;
   notes: string | null;
   assigned_broker_id: string | null;
   assignee_name: string | null;
@@ -590,6 +620,12 @@ export interface ColdCallRow {
   converted_lead_ref?: string | null;
   converted_owner_id?: string | null;
   collected_listing_id?: string | null;
+  /** Which number to dial now (1 = phone_e164, 2 = phone2_e164); null when no number is callable. Absent on older servers. */
+  call_slot?: 1 | 2 | null;
+  call_phone?: string | null;
+  phone1_wrong?: boolean;
+  phone2_wrong?: boolean;
+  no_answer_count?: number;
   version: number;
   crossSheet: { count: number; lastStatus: ColdCallStatus; sheets?: string[] } | null;
   ownerMatch?: ColdCallOwnerMatch | null;
@@ -975,15 +1011,27 @@ export function createApiClient(opts: ApiClientOptions) {
       form.append('sourceLabel', sourceLabel);
       return request<{ id: string; counts: Record<string, number>; assigned: number }>('POST', '/cold-calls/import', form);
     },
-    applyColdCallImport: (id: string, unassigned: boolean) => request<{ sheet: ColdCallSheet }>('POST', `/cold-calls/import/${encodeURIComponent(id)}/apply`, { unassigned }),
+    applyColdCallImport: (id: string, unassigned: boolean, acceptChanges = false) => request<{ sheet: ColdCallSheet }>('POST', `/cold-calls/import/${encodeURIComponent(id)}/apply`, { unassigned, ...(acceptChanges ? { acceptChanges } : {}) }),
     coldCallRuns: (sheetId: string) => request<{ runs: ColdCallRun[] }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs`),
     startColdCallRun: (sheetId: string, campaignName: string) => request<{ run: ColdCallRun }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs`, { campaignName }),
     closeColdCallRun: (sheetId: string, runId: string) => request<{ run: Omit<ColdCallRun, 'campaign_name'> }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs/${encodeURIComponent(runId)}/close`),
-    nextColdCallRow: (sheetId: string) => request<{ row: ColdCallRow | null; assigned: number; worked: number; due: number }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/next`),
+    nextColdCallRow: (sheetId: string) => request<{ row: ColdCallRow | null; assigned: number; worked: number; due: number; scheduled?: number; dropped?: number }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/next`),
     coldCallRows: (sheetId: string, o: { status?: ColdCallStatus; offset?: number } = {}) => request<ColdCallSheetPage>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/rows`, undefined, { status: o.status, offset: o.offset || undefined }),
     assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),
     assignColdCallRow: (rowId: string, assigneeId: string | null, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/assign`, { assigneeId, version }),
-    updateColdCallStatus: (rowId: string, body: { status: ColdCallStatus; notes?: string; callbackAt?: string; version: number }) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/status`, body),
+    updateColdCallStatus: (rowId: string, body: { status: ColdCallStatus; notes?: string; callbackAt?: string; phoneSlot?: 1 | 2; version: number }) => request<{ ok: true; row: ColdCallRow; undoable?: boolean; undoKind?: 'dnc'; callbackCancelled?: boolean; otherSheets?: number }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/status`, body),
+    /** Undoes the last wrong-number or do-not-contact mark on a row. */
+    undoColdCallMark: (rowId: string, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/undo`, { version }),
+    /** Manager only: lifts do-not-contact from the row's numbers. */
+    unblockColdCallRow: (rowId: string) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/unblock`, {}),
+    /** A caller flags one number of a row for owner/manager review; it pauses in the queue meanwhile. */
+    requestColdCallRemoval: (rowId: string, body: { phoneSlot: 1 | 2; reason?: string }) => request<{ ok: true; duplicate: boolean; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/removal`, body),
+    /** Owner/manager Review: pending first, then history; optionally one campaign run. */
+    coldCallRemovals: (sheetId: string, runId?: string) => request<{ requests: ColdCallRemovalRequest[] }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/removals`, undefined, { runId }),
+    decideColdCallRemoval: (requestId: string, decision: 'approve' | 'reject') => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/removals/${encodeURIComponent(requestId)}/${decision}`, {}),
+    /** Owner/manager do-not-contact list. */
+    coldCallDoNotContact: (q: { q?: string; offset?: number } = {}) => request<{ numbers: ColdCallBlockedNumber[]; more: boolean }>('GET', '/cold-calls/do-not-contact', undefined, { q: q.q, offset: q.offset }),
+    liftColdCallBlock: (phone: string) => request<{ ok: true }>('POST', '/cold-calls/do-not-contact/remove', { phone }),
     updateColdCallNotes: (rowId: string, body: { notes: string | null; version: number }) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/notes`, body),
     convertColdCallRow: (rowId: string, body: { name?: string; notes?: string; kind?: "buyer" | "tenant"; requestCriteria?: LeadRequestCriteria; route?: 'self' | 'round_robin'; version: number }) => request<{ outcome: 'converted' | 'existing_lead'; row: ColdCallRow; requestError?: string; lead?: { id: string; ref: string } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert`, body),
     convertColdCallRowToOwner: (rowId: string, body: { name?: string; notes?: string; version: number }) => request<{ outcome: 'created' | 'existing_owner' | 'vip_protected'; row: ColdCallRow; owner?: { id: string; code: string; name: string | null } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert-owner`, body),

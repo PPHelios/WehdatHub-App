@@ -33,6 +33,11 @@ jest.mock('../src/api', () => ({
     assignColdCallSheet: jest.fn(),
     assignColdCallRow: jest.fn(),
     updateColdCallStatus: jest.fn(),
+    undoColdCallMark: jest.fn(),
+    unblockColdCallRow: jest.fn(),
+    nextColdCallRow: jest.fn(),
+    requestColdCallRemoval: jest.fn(),
+    coldCallRuns: jest.fn(),
     updateColdCallNotes: jest.fn(),
     convertColdCallRow: jest.fn(),
     convertColdCallRowToOwner: jest.fn(),
@@ -420,4 +425,76 @@ test('OwnersScreen Cold Call · No unit yet filter passes coldCallUnitless: true
   await waitFor(() =>
     expect(m.owners).toHaveBeenCalledWith(expect.objectContaining({ coldCallUnitless: true })),
   );
+});
+
+test('do not contact asks first, offers undo, and a manager can lift the block', async () => {
+  useAuth.setState({ status: 'signedIn', broker: { id: 'b1', name: 'Tarek', role: 'manager', lang: 'en' } });
+  m.me.mockResolvedValue({ rights: { addUnits: true, editUnits: true, leads: true, search: true, team: true, owners: true, manager: true, agencyOwner: false, dataEntry: false, teamLead: false }, workspace: null });
+  const row = {
+    id: 'r1', sheet_id: 's1', row_num: 1, name: 'Karim', phone_e164: '+201011122233', phone2_e164: null, area_or_compound: null, notes: null,
+    assigned_broker_id: 'b1', assignee_name: 'Tarek', status: 'unworked', callback_at: null, last_called_at: null, converted_at: null, version: 1,
+    crossSheet: null, canWork: true, canAssign: false, call_slot: 1, call_phone: '+201011122233',
+  };
+  const blocked = { ...row, status: 'do_not_contact', call_slot: null, call_phone: null, version: 2 };
+  const page = (r: { status: string }) => ({
+    sheet: { id: 's1', title: 'Nasr City Oct', source_label: 'Cold', status: 'active', total_rows: 1, version: 1, canManage: true },
+    rows: [r], counts: { [r.status]: 1 }, total: 1, more: false, brokers: [], canRoundRobin: false, isDataEntry: false,
+  });
+  m.coldCallRows.mockResolvedValueOnce(page(row)).mockResolvedValue(page(blocked));
+  m.unblockColdCallRow.mockResolvedValue({ ok: true, row: { ...row, version: 3 } });
+  m.updateColdCallStatus.mockResolvedValue({ ok: true, row: blocked, undoable: true, undoKind: 'dnc' });
+
+  wrap(React.createElement(ColdCallSheetScreen));
+  await waitFor(() => expect(screen.getByTestId('cc-status-do_not_contact-r1')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('cc-status-do_not_contact-r1'));
+  expect(m.updateColdCallStatus).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('cc-dnc-confirm'));
+  await waitFor(() => expect(m.updateColdCallStatus).toHaveBeenCalledWith('r1', expect.objectContaining({ status: 'do_not_contact' })));
+  await waitFor(() => expect(screen.getByTestId('cc-undo')).toBeTruthy());
+  expect(screen.getByText('Marked Do not contact on every sheet.')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByTestId('cc-convert-btn-r1')).toBeNull());
+  await fireEvent.press(screen.getByTestId('cc-unblock-r1'));
+  await fireEvent.press(screen.getByTestId('cc-unblock-confirm'));
+  await waitFor(() => expect(m.unblockColdCallRow).toHaveBeenCalledWith('r1'));
+});
+
+test('calling: Call opens Log outcome, owner Save and next asks about the unit, and removal is requested after a confirm', async () => {
+  useAuth.setState({ status: 'signedIn', broker: { id: 'b1', name: 'Tarek', role: 'broker', lang: 'en' } });
+  const row = {
+    id: 'r1', sheet_id: 's1', row_num: 1, name: 'Karim', phone_e164: '+201011122233', phone2_e164: null, area_or_compound: null, notes: null,
+    assigned_broker_id: 'b1', assignee_name: 'Tarek', status: 'unworked', callback_at: null, last_called_at: null, converted_at: null, version: 1,
+    crossSheet: null, canWork: true, canAssign: false, call_slot: 1, call_phone: '+201011122233',
+    unit_fields: { property_type: 'villa', area_value: 300, price_value: 15000000 },
+  };
+  mockRouteParams = { id: 's1', title: 'Nasr City Oct' };
+  m.coldCallRows.mockResolvedValue({
+    sheet: { id: 's1', title: 'Nasr City Oct', source_label: 'Cold', status: 'active', total_rows: 1, version: 1, canManage: false, sheet_kind: 'owners' },
+    rows: [row], counts: { unworked: 1 }, total: 1, more: false, brokers: [], canRoundRobin: false, isDataEntry: false,
+  });
+  m.nextColdCallRow.mockResolvedValue({ row, assigned: 1, worked: 0, due: 1, scheduled: 0, dropped: 0 });
+  m.updateColdCallStatus.mockResolvedValue({ ok: true, row: { ...row, status: 'no_answer', version: 2 } });
+  m.convertColdCallRowToOwner.mockResolvedValue({ ok: true, outcome: 'created', row: { ...row, status: 'need_unit', version: 2 } });
+  m.requestColdCallRemoval.mockResolvedValue({ ok: true, duplicate: false, row: { ...row, call_slot: null, call_phone: null, version: 2 } });
+
+  wrap(React.createElement(ColdCallSheetScreen));
+  await waitFor(() => expect(screen.getByTestId('cc-unit-r1')).toBeTruthy());
+  expect(screen.getByTestId('cc-unit-r1')).toHaveTextContent(/300 m²/);
+  await fireEvent.press(screen.getByText('Start calling'));
+  await waitFor(() => expect(m.nextColdCallRow).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByTestId('cc-call-r1')).toBeTruthy());
+
+  jest.spyOn(require('react-native').Linking, 'openURL').mockResolvedValue(true);
+  await fireEvent.press(screen.getByTestId('cc-call-r1'));
+  await waitFor(() => expect(screen.getByTestId('cc-log-no_answer')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('cc-log-no_answer'));
+  await waitFor(() => expect(m.updateColdCallStatus).toHaveBeenCalledWith('r1', expect.objectContaining({ status: 'no_answer' })));
+
+  await fireEvent.press(screen.getByTestId('cc-convert-owner-r1'));
+  await waitFor(() => expect(screen.getByTestId('cc-unit-later')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('cc-unit-later'));
+
+  await fireEvent.press(screen.getByTestId('cc-removal-r1'));
+  expect(m.requestColdCallRemoval).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('cc-removal-confirm'));
+  await waitFor(() => expect(m.requestColdCallRemoval).toHaveBeenCalledWith('r1', { phoneSlot: 1 }));
 });

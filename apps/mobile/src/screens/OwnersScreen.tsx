@@ -39,6 +39,28 @@ export function OwnersScreen() {
   const rights = useRights();
   const [q, setQ] = useState('');
   const [coldCallUnitless, setColdCallUnitless] = useState(false);
+  const openPendingRow = async (rowId: string) => {
+    try {
+      const prefill = await api.coldCallUnitPrefill(rowId, true);
+      if (prefill.listingCode) { nav.navigate('Unit', { code: prefill.listingCode }); return; }
+      const f = prefill.unitFields ?? {};
+      nav.navigate('AddUnit', {
+        fresh: true,
+        coldCallRowId: prefill.rowId,
+        ...(prefill.notes ? { text: prefill.notes } : {}),
+        fields: {
+          ...(prefill.ownerPhone ? { owner_phone: prefill.ownerPhone } : {}),
+          ...(prefill.ownerName ? { owner_name: prefill.ownerName } : {}),
+          ...(prefill.compound ? { compound: prefill.compound } : {}),
+          ...(f.property_type ? { property_type: f.property_type } : {}),
+          ...(f.area_value != null ? { area_value: String(f.area_value) } : {}),
+          ...(f.bedrooms != null ? { bedrooms: String(f.bedrooms) } : {}),
+          ...(f.price_value != null ? { price_value: String(f.price_value) } : {}),
+          ...(f.currency ? { currency: f.currency } : {}),
+        },
+      });
+    } catch (err) { toast(errorText(err, lang), true); }
+  };
   const term = useDebounced(q, 300);
   const list = useInfiniteQuery({
     queryKey: ['owners', term, coldCallUnitless], placeholderData: keepPreviousData,
@@ -86,7 +108,16 @@ export function OwnersScreen() {
                   <Text style={[styles.caption, { color: colors.muted }]}>{item.unit_count} ${ot(lang, 'unit')}</Text>
                   {item.phones?.length ? <Text style={[styles.caption, { color: colors.muted }]}>{item.phones.map((phone) => item.phones_masked ? phone : ltr(phone.startsWith('+') ? phone : `+${phone}`)).join(' · ')}</Text> : null}
                   {item.flag ? <Text style={[styles.caption, { color: colors.danger }]}>{item.flag}</Text> : null}
-                  {item.unit_count === 0 && rights.addUnits ? (
+                  {rights.addUnits && item.pending_rows?.length ? item.pending_rows.map((p) => (
+                    <Button
+                      key={p.rowId}
+                      testID={`owner-create-unit-row-${p.rowId}`}
+                      size="sm"
+                      variant="secondary"
+                      label={`${t(lang, 'cc_createUnit')} · ${p.sheetTitle}`}
+                      onPress={() => openPendingRow(p.rowId)}
+                    />
+                  )) : item.unit_count === 0 && rights.addUnits ? (
                     <Button
                       testID={`owner-create-unit-${item.id}`}
                       size="sm"
