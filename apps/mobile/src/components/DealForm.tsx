@@ -27,8 +27,14 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
     setMsg(null);
     try {
       const r = await api.createDeal({ ...f, idem: idem.current });
+      idem.current = hex();
+      setF({ lead: lead ?? '', unit: unit ?? '', price: '', commission: '', deal_type: 'sale', status: 'pending', mark_sold: '1' });
       setMsg(`${t(lang, 'dealSaved')} ${r.ref}`);
-      await qc.invalidateQueries({ queryKey: ['deals'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['deals'] }),
+        qc.invalidateQueries({ queryKey: ['commissions'] }),
+        qc.invalidateQueries({ queryKey: ['today'] }),
+      ]);
     } catch (e) {
       setMsg(toastError(errorText(e, lang)));
     } finally {

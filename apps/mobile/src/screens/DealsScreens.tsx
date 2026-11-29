@@ -15,6 +15,7 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { DealForm } from '../components/DealForm';
+import { DealMoneySheet } from '../components/DealMoneySheet';
 import { Field } from '../components/Field';
 import { Section } from '../components/Section';
 import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
@@ -77,6 +78,10 @@ export function DealsScreen() {
   const route = useSafeRoute() as RouteProp<RootStackParams, 'Deals'>;
   const rights = useRights();
   const [fix, setFix] = useState<Record<string, string>>({});
+  const [moneyRef, setMoneyRef] = useState<string | null>(null);
+  useEffect(() => {
+    if (route.params?.moneyRef) setMoneyRef(route.params.moneyRef);
+  }, [route.params?.moneyRef]);
   const [status, setStatus] = useState('');
   const { from, to, brokerId, brokerRole, market, area, closedOnly } = route.params ?? {};
   const [filters, setFilters] = useState<DealsFilterOpts>(() => ({
@@ -117,6 +122,7 @@ export function DealsScreen() {
   const items = q.data.pages.flatMap((p) => p.items);
   const dealSummary = firstPage.dealSummary;
   return (
+    <>
     <FlashList
       testID="deals-list"
       style={{ backgroundColor: colors.bg }}
@@ -175,6 +181,10 @@ export function DealsScreen() {
           <Card variant="elevated" style={styles.cardGap} testID={`deal-${str(x.ref)}`}>
             <Text variant="body" weight="bold" style={{ color: colors.text }}>#{str(x.ref)} · {dealStatusLabel(str(x.status), ar)}</Text>
             <Text style={{ color: colors.text }}>{[str(x.client_name), str(x.unit_code), str(x.price) ? num(x.price) : ''].filter(Boolean).join(' · ')}</Text>
+            {!rights.dataEntry && ['signed', 'paid'].includes(str(x.status)) ? (
+              <Button variant="secondary" label={ar ? 'التحصيل والصرف' : 'Collections and payouts'}
+                onPress={() => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`)} />
+            ) : null}
             {str(x.deal_type) === 'rent' && x.unit_code ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: str(x.closed_at).slice(0, 10), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
             {rights.manager || rights.agencyOwner ? (
               <Section testID={`sec-fix-${str(x.ref)}`} title={t(lang, 'correctDeal')}>
@@ -188,6 +198,11 @@ export function DealsScreen() {
       )}
       ListFooterComponent={q.isFetchingNextPage ? <View style={styles.footer}><SkeletonRow /></View> : null}
     />
+    {moneyRef ? <DealMoneySheet dealRef={moneyRef} onClose={() => setMoneyRef(null)} onDeveloperCollections={() => {
+      setMoneyRef(null);
+      nav.navigate('Commissions', { kind: 'developers' });
+    }} /> : null}
+    </>
   );
 }
 
@@ -203,9 +218,52 @@ function currentCairoMonth(): string {
 }
 
 /** Commissions: resale (from deals) or developer commissions with Claimable vs Overdue split and developer drill-through. */
+function DeveloperCommissionActions({ id, version, expected, paid }: { id: string; version: number; expected: number; paid: number }) {
+  const lang = currentLang();
+  const l = (en: string, ar: string) => lang === 'ar' ? ar : en;
+  const qc = useQueryClient();
+  const [action, setAction] = useState<'payment' | 'postpone' | null>(null);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!action || busy) return;
+    setBusy(true);
+    try {
+      await api.commissionMove(id, { action, version, ...(action === 'payment' ? { amount: value } : { remind_on: value }) });
+      setAction(null);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['commissions'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+    } catch (error) {
+      toast(errorText(error, lang), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (action) return (
+    <View style={styles.cardGap}>
+      <Field label={action === 'payment' ? l('Amount received (EGP)', 'المبلغ المستلم بالجنيه') : l('Follow-up date (YYYY-MM-DD)', 'تاريخ المتابعة (YYYY-MM-DD)')}
+        value={value} onChangeText={setValue} keyboardType={action === 'payment' ? 'number-pad' : 'default'} />
+      <Button label={l('Save', 'حفظ')} loading={busy} disabled={!value.trim()} onPress={save} />
+      <Button label={l('Cancel', 'إلغاء')} variant="quiet" disabled={busy} onPress={() => setAction(null)} />
+    </View>
+  );
+  return (
+    <View style={styles.wrapRow}>
+      <Button size="sm" variant="secondary" label={l('Record collection', 'سجّل التحصيل')} onPress={() => {
+        setValue(Math.max(0, expected - paid) ? String(Math.max(0, expected - paid)) : '');
+        setAction('payment');
+      }} />
+      <Button size="sm" variant="quiet" label={l('Postpone follow-up', 'أجّل المتابعة')} onPress={() => {
+        setValue('');
+        setAction('postpone');
+      }} />
+    </View>
+  );
+}
+
 export function CommissionsScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
+  const rights = useRights();
   const params = useRoute<RouteProp<RootStackParams, 'Commissions'>>().params;
   const [kind, setKind] = useState<'resale' | 'developers'>(params?.kind ?? 'resale');
   const [filter, setFilter] = useState<'all' | 'claimable' | 'overdue'>(params?.overdue ? 'overdue' : 'all');
@@ -307,6 +365,10 @@ export function CommissionsScreen() {
           <Card variant="elevated" style={styles.cardGap} testID={`comm-${str(x.id ?? i)}`}>
             <Text variant="body" weight="bold" style={{ color: colors.text }}>{str(x.unit_code)} {x.developer_name ? `· ${str(x.developer_name)}` : ''}{x.status ? ` · ${str(x.status)}` : ''}</Text>
             <Text style={{ color: colors.text }}>{num(x.amount ?? x.commission_total ?? x.expected_amount ?? x.my_share ?? x.mine)}</Text>
+            {kind === 'developers' && (rights.manager || rights.agencyOwner) && str(x.id) && x.version != null &&
+              ['expected', 'claimable', 'claimed', 'partly_paid'].includes(str(x.status)) ? (
+                <DeveloperCommissionActions id={str(x.id)} version={Number(x.version)} expected={Number(x.expected_amount)} paid={Number(x.paid_amount ?? 0)} />
+              ) : null}
           </Card>
         </Animated.View>
       )}

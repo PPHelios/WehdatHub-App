@@ -67,6 +67,25 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
       const bits = [m.overdue ? `${m.overdue} ${t(lang, 'tcOverdue')}` : '', m.registrations ? `${m.registrations} ${t(lang, 'tcRegistrations')}` : ''].filter(Boolean);
       info.push(tile('commissions', 'money', t(lang, 'tcCommissions'), bits.join(' · '), () => nav.navigate('Commissions', { kind: 'developers', overdue: m.overdue > 0 }), undefined, m.overdue > 0 ? 'critical' : 'warn'));
     }
+    if (cards.money) {
+      const figure = cards.money.received ?? cards.money.paid;
+      const title = cards.money.scope === 'agency'
+        ? (lang === 'ar' ? 'تحصيل الشركة الشهر ده' : 'Agency collections this month')
+        : (lang === 'ar' ? 'اتدفع لك الشهر ده' : 'Paid to you this month');
+      const estimate = figure.egp.missing.length
+        ? (lang === 'ar' ? 'تقدير الجنيه ناقص' : 'EGP estimate incomplete')
+        : `≈ ${figure.egp.display}`;
+      const details = figure.original.length ? `${figure.original.join(' + ')} · ${estimate}` : (lang === 'ar' ? 'لسه مفيش تحصيل' : 'No collections yet');
+      info.push(tile('money', 'money', title, details, () => nav.navigate('Deals')));
+    }
+    for (const ref of cards.moneyFollowUps ?? []) {
+      info.push(tile(`money-follow-up-${ref}`, 'money', lang === 'ar' ? 'متابعة التحصيل' : 'Collection follow-up',
+        ref, () => nav.navigate('Deals', { moneyRef: ref }), undefined, 'warn'));
+    }
+    for (const ref of cards.moneyPayouts ?? []) {
+      info.push(tile(`money-payout-${ref}`, 'money', lang === 'ar' ? 'عمولة جاهزة للصرف' : 'Payout ready',
+        ref, () => nav.navigate('Deals', { moneyRef: ref }), undefined, 'warn'));
+    }
     if (cards.approvals?.access) info.push(tile('access', 'lock', `${cards.approvals.access} ${t(lang, 'tcAccess')}`, '', () => nav.navigate('Requests'), undefined, 'warn'));
     if (cards.approvals?.names) info.push(tile('names', 'edit', `${cards.approvals.names} ${t(lang, 'tcNames')}`, '', () => nav.navigate('Owners'), undefined, 'warn'));
     if (cards.target) {

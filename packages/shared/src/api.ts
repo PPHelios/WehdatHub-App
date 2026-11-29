@@ -78,11 +78,18 @@ export interface TodayTask { ref: string; name: string | null; kind: TodayTaskKi
 export interface TodayOldUnit { code: string; line: string; days: number; hidden: boolean }
 /** The cards under the task list, by role. A card with nothing in it is null. */
 export interface TodayCards {
+  money?: { scope: 'agency' | 'personal'; paid: DealMoneyFigure; received?: DealMoneyFigure } | null;
+  moneyFollowUps?: string[];
+  moneyPayouts?: string[];
   oldUnits: { total: number; items: TodayOldUnit[] } | null;
   target: { deals: number; commission: number; targetDeals: number | null; targetCommission: number | null; daysLeft: number } | null;
   ops: { unassigned: number; uncontactedOld: number; overdue: number; team: boolean } | null;
   commissions: { overdue: number; registrations: number } | null;
   approvals: { access: number; names: number } | null;
+}
+interface DealMoneyFigure {
+  original: string[];
+  egp: { display: string; missing: string[] };
 }
 export interface LeaseRow { code: string; tenant_name: string | null; tenant_ref: string | null; broker_name: string | null; rent: number | null; end: string; daysLeft: number; done: boolean; doneKind: string | null }
 export type SearchHomePriorityUrgency = 'high' | 'medium' | 'low';
@@ -488,6 +495,13 @@ export interface CommissionsData {
   totals: (Row & { claimable?: number; claimableCount?: number; overdue?: number; overdueAmount?: number; paid?: number; outstanding?: number }) | null;
   byDeveloper?: CommissionDeveloperSummary[];
   statuses: string[];
+}
+export interface DealMoneyData {
+  developerCommissionId?: string | null;
+  balances: { id: string; currency: string; payer: string; commission_id?: string | null; agreed_minor: string; collected_minor: string; with_brokers_minor: string; outstanding_minor: string; external_minor: string; due_on?: string | null; remind_on: string | null }[];
+  pending?: { id: string; balance_id: string; collector_name: string; remaining_minor: string }[];
+  allocations?: { balance_id: string; broker_id: string; name: string; scheduled_on?: string | null }[];
+  personal?: { id: string; currency: string; payer: string; earn_minor: string; eligible_minor: string; paid_minor: string; with_broker_minor: string; scheduled_on?: string | null; can_collect: boolean }[];
 }
 export interface SourcesData { month: string; rows: { source: string; leads: number; deals: number; commission: number; spend: number | null; perLead: number | null; perDeal: number | null; adBurn?: boolean }[]; totals: Row }
 export interface AskAnswer { answer: string; found: boolean; lang: Lang; dataDates: string | null; /** "local": the AI was off, out of credit or failed, and the answer is the line written from the data. */ source?: 'ai' | 'local'; log_id?: string | null }
@@ -1104,6 +1118,8 @@ export function createApiClient(opts: ApiClientOptions) {
     unitRestore: (code: string) => request<{ ok: true; code: string }>('POST', `/units/${encodeURIComponent(code)}/restore`, {}),
     unitLease: (code: string) => request<{ rent: boolean; lease: { startDate: string; months: number; rent: number | null; increasePct: number | null; tenantName: string | null; remind: boolean; done?: boolean } | null }>('GET', `/units/${encodeURIComponent(code)}/lease`),
     createDeal: (b: Record<string, string>) => request<{ ok: true; ref: string; duplicate: boolean }>('POST', '/deals', b),
+    dealMoney: (ref: string) => request<DealMoneyData>('GET', `/deals/${encodeURIComponent(ref)}/money`),
+    dealMoneyCommand: (ref: string, body: Record<string, string>) => request<{ ok: true }>('POST', `/deals/${encodeURIComponent(ref)}/money`, body),
     correctDeal: (ref: string, b: { commission: string; price?: string; external?: string; version?: number }) => request<{ ok: true }>('POST', `/deals/${encodeURIComponent(ref)}/correct`, b),
     savedSearches: () => request<{ items: { id: string; name: string; total: number; fresh: number; alerts?: boolean }[]; max: number; max_alerts?: number }>('GET', '/saved-searches'),
     saveSearch: (f: string, name: string, alerts = false) => request<{ ok: true; id: string }>('POST', '/saved-searches', { f, name, ...(alerts ? { alerts: true } : {}) }),
