@@ -93,3 +93,19 @@ test('orders Today cards by urgency with badges matching Dashboard priority orde
   expect(screen.getByTestId('today-badge-ops')).toBeTruthy();
   expect(screen.getByTestId('today-badge-commissions')).toBeTruthy();
 });
+
+test('shows cold-call due count and campaign cards; due card opens the sheet', async () => {
+  mocked.today.mockResolvedValue({
+    counts: { followUpsToday: 0, viewings: 0, newLeads: 0 },
+    tasks: [],
+    moreTasks: 0,
+    coldCallDue: { due: 3, sheetId: 's1' },
+    coldCallCampaigns: [{ runId: 'run1', sheetId: 's1', campaign: 'Spring', sheet: 'Mivida', attempted: 5, eligible: 10, newLeads: 1, ownersAdded: 2, unitsCreated: 0, overdue: 1, stalled: true }],
+  });
+  await wrap();
+  expect(await screen.findByTestId('today-cold-due')).toBeTruthy();
+  expect(screen.getByTestId('today-campaign-run1')).toBeTruthy();
+  expect(screen.getByText(/5 \/ 10/)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('today-cold-due'));
+  expect(mockNavigate).toHaveBeenCalledWith('ColdCallSheet', { id: 's1' });
+});

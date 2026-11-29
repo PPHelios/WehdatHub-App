@@ -20,6 +20,8 @@ import { t, type StringKey } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
+import { Pill } from './Pill';
+import { UrgencyBadge } from './SectionCard';
 
 const KIND_LABEL: Record<TodayTask['kind'], StringKey> = { late: 'late', viewing: 'viewing', hot: 'hot', call: 'callTask', matches: 'matches' };
 const KIND_ICON: Record<TodayTask['kind'], IconName> = { late: 'bell', viewing: 'calendar', hot: 'pulse', call: 'phone', matches: 'units' };
@@ -37,8 +39,9 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
 
   if (q.isPending) return suppressLoading ? null : <Loading label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} altLabel={t(lang, 'openUnits')} onAlt={() => stack.navigate('UnitsList')} />;
-  const { counts, tasks, moreTasks, coldCallCallbacks } = q.data;
+  const { counts, tasks, moreTasks, coldCallCallbacks, coldCallDue, coldCallCampaigns } = q.data;
   const callbacks = coldCallCallbacks ?? [];
+  const label = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const viewing = brief?.viewing;
   const remaining = viewing ? tasks.filter((task) => !(
     task.kind === 'viewing' && task.ref === viewing.ref && task.at === viewing.at
@@ -118,7 +121,7 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
           </View>
         ))}
       </View> : null}
-      {!brief && !remaining.length && !callbacks.length ? (
+      {!brief && !remaining.length && !callbacks.length && !coldCallDue?.due && !coldCallCampaigns?.length ? (
         <View style={styles.empty}><EmptyView icon="check" title={t(lang, 'allClear')} hint={t(lang, 'allClearHint')} actionLabel={t(lang, 'openUnits')} actionVariant="primary" onAction={() => stack.navigate('UnitsList')} /></View>
       ) : (
         remaining.length ? <View style={styles.list}>
@@ -132,6 +135,27 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
           ))}
         </View> : null
       )}
+      {coldCallDue?.due ? (
+        <View style={styles.list}>
+          <HomeRow testID="today-cold-due" icon="phone" title={label('مكالمات مستحقة دلوقتي', 'Calls due now')}
+            onPress={() => stack.navigate('ColdCallSheet', { id: coldCallDue.sheetId })}>
+            <Pill label={String(coldCallDue.due)} tone="accent" />
+          </HomeRow>
+        </View>
+      ) : null}
+      {coldCallCampaigns?.length ? (
+        <View testID="today-campaigns" style={styles.list}>
+          <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{label('الحملات', 'Campaigns')}</Text>
+          {coldCallCampaigns.map((c) => (
+            <HomeRow key={c.runId} testID={`today-campaign-${c.runId}`} icon="phone" title={c.campaign} detail={c.sheet}
+              onPress={() => stack.navigate('ColdCallSheet', { id: c.sheetId, title: c.sheet })}>
+              <Text style={{ color: colors.text }}>{`${c.attempted}${c.eligible != null ? ' / ' + c.eligible : ''} ${label('اتكلموا', 'called')} · ${c.newLeads} ${label('ليد', 'leads')} · ${c.ownersAdded} ${label('مالك', 'owners')} · ${c.unitsCreated} ${label('وحدة', 'units')}`}</Text>
+              {c.overdue > 0 ? <UrgencyBadge label={`${c.overdue} ${label('متأخرة', 'overdue')}`} tone="critical" /> : null}
+              {c.stalled ? <Pill label={label('واقفة', 'Stalled')} /> : null}
+            </HomeRow>
+          ))}
+        </View>
+      ) : null}
       {callbacks.length ? (
         <View testID="today-coldcall-callbacks" style={styles.list}>
           <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{t(lang, 'cc_callbacksDue')}</Text>

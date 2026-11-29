@@ -13,6 +13,7 @@ import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ColdCallBlockedSheet } from '../components/ColdCallBlockedSheet';
+import { ColdCallResultsSheet } from '../components/ColdCallResultsSheet';
 import { ColdCallReviewSheet } from '../components/ColdCallReviewSheet';
 import { ColdCallRunsSheet } from '../components/ColdCallRunsSheet';
 import { Field } from '../components/Field';
@@ -119,6 +120,7 @@ export function ColdCallSheetScreen() {
   const [logRow, setLogRow] = useState<ColdCallRow | null>(null);
   const [stayRow, setStayRow] = useState<ColdCallRow | null>(null);
   const [showReview, setShowReview] = useState(false);
+  const [showResults, setShowResults] = useState(false);
   const [showBlocked, setShowBlocked] = useState(false);
 
   const queryKey = useMemo(() => ['coldCalls', 'sheet', sheetId, status] as const, [sheetId, status]);
@@ -634,6 +636,7 @@ export function ColdCallSheetScreen() {
         {sheet && rights.manager ? <Button size="sm" variant="secondary" label={t(lang, 'cc_campaigns')} onPress={() => setShowRuns(true)} /> : null}
         {sheet && rights.manager ? (
           <View style={styles.footerBtns}>
+            <Button testID="cc-open-results" size="sm" variant="secondary" label={t(lang, 'cc_results')} onPress={() => setShowResults(true)} />
             <Button testID="cc-open-review" size="sm" variant="secondary" label={t(lang, 'cc_reviewNumbers')} onPress={() => setShowReview(true)} />
             <Button testID="cc-open-blocked" size="sm" variant="secondary" label={t(lang, 'cc_do_not_contact')} onPress={() => setShowBlocked(true)} />
           </View>
@@ -719,6 +722,7 @@ export function ColdCallSheetScreen() {
 
       {showRuns && sheet && rights.manager ? <ColdCallRunsSheet sheetId={sheetId} archived={sheet.status === 'archived'} lang={lang} onClose={() => setShowRuns(false)} /> : null}
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="cc-confirm-sheet" />
+      {showResults && sheet ? <ColdCallResultsSheet sheetId={sheetId} lang={lang} onClose={() => setShowResults(false)} /> : null}
       {showReview && sheet ? <ColdCallReviewSheet sheetId={sheetId} lang={lang} onClose={() => setShowReview(false)} /> : null}
       {showBlocked ? <ColdCallBlockedSheet lang={lang} onClose={() => setShowBlocked(false)} /> : null}
       <Sheet visible={Boolean(logRow)} onClose={() => setLogRow(null)} title={t(lang, 'cc_logOutcome')} testID="cc-log-sheet">

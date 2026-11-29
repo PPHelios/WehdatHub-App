@@ -163,7 +163,28 @@ export interface ColdCallCallbackTask {
   overdue: boolean;
   version: number;
 }
-export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
+/** Home: a caller's due cold calls (count only) and, for owners/managers, each open campaign run. */
+export interface ColdCallDue { due: number; sheetId: string }
+export interface ColdCallCampaignCard { runId: string; sheetId: string; campaign: string; sheet: string; attempted: number; eligible: number | null; newLeads: number; ownersAdded: number; unitsCreated: number; overdue: number; stalled: boolean }
+export type ColdCallOutcomeKind = 'no_answer' | 'call_back' | 'not_interested' | 'wrong_number' | 'do_not_contact' | 'lead_created' | 'lead_linked' | 'owner_created' | 'owner_linked' | 'unit_created';
+export interface ColdCallCaller { id: string | null; name: string | null; attempts: number; reached: number; leads: number; owners: number; units: number }
+/** Figures for a run or a sheet. reachRate/coverage are null with nothing to divide by. */
+export interface ColdCallFigures { attempts: number; attempted: number; reached: number; reachRate: number | null; lastCall: string | null; outcomes: Record<ColdCallOutcomeKind, number>; newLeads: number; existingLeads: number; ownersAdded: number; existingOwners: number; unitsCreated: number; callers: ColdCallCaller[]; trend: { day: string; attempts: number }[] }
+export interface ColdCallResults extends ColdCallFigures {
+  sheet: { id: string; title: string; status: string };
+  run: { id: string; campaign_name: string; started_at: string; closed_at: string | null } | null;
+  runs: { id: string; campaign_name: string; started_at: string; closed_at: string | null }[];
+  eligible: number | null; coverage: number | null;
+  unassigned: number; activeCallbacks: number; overdueCallbacks: number; pendingUnits: number;
+  /** Closed runs: the figures when it closed, and what was logged after. */
+  atClose?: { attempts: number; attempted: number; reached: number; reachRate: number | null } | null;
+  late?: ColdCallFigures;
+  /** Leads from these runs that later got viewings and signed deals; each deal counted once. Absent on older servers. */
+  downstream?: { leads: number; leadsWithViewing: number; viewings: number; deals: number; commission: number };
+}
+export interface ColdCallRunCompare { days: number; runs: { id: string; campaign_name: string; started_at: string; closed_at: string | null; eligible: number | null; attempted: number; reached: number; reachRate: number | null; coverage: number | null; newLeads: number; ownersAdded: number; unitsCreated: number }[] }
+export interface ColdCallOutcomeRows { kind: ColdCallOutcomeKind; rows: { id: string; occurred_at: string; row_id: string; row_num: number; name: string | null; phone_e164: string | null; status: ColdCallStatus; logged_by: string | null; assignee_name: string | null }[]; callers: { name: string; count: number }[] }
+export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; coldCallDue?: ColdCallDue | null; coldCallCampaigns?: ColdCallCampaignCard[] | null; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
 export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negotiation' | 'won' | 'lost';
 export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'won', 'lost'];
 export type LeadMatchField = 'price_min' | 'price_max' | 'area_min' | 'area_max' | 'bedrooms_min';
@@ -1027,6 +1048,10 @@ export function createApiClient(opts: ApiClientOptions) {
     /** A caller flags one number of a row for owner/manager review; it pauses in the queue meanwhile. */
     requestColdCallRemoval: (rowId: string, body: { phoneSlot: 1 | 2; reason?: string }) => request<{ ok: true; duplicate: boolean; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/removal`, body),
     /** Owner/manager Review: pending first, then history; optionally one campaign run. */
+    /** Owner/manager Results for a sheet, or one run with runId; from/to are YYYY-MM-DD (Cairo days, inclusive). */
+    coldCallResults: (sheetId: string, q: { runId?: string; from?: string; to?: string } = {}) => request<ColdCallResults>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/results`, undefined, { runId: q.runId, from: q.from, to: q.to }),
+    coldCallCompareRuns: (sheetId: string) => request<ColdCallRunCompare>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/results/compare`),
+    coldCallOutcomeRows: (sheetId: string, kind: ColdCallOutcomeKind, q: { runId?: string; from?: string; to?: string } = {}) => request<ColdCallOutcomeRows>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/results/rows`, undefined, { kind, runId: q.runId, from: q.from, to: q.to }),
     coldCallRemovals: (sheetId: string, runId?: string) => request<{ requests: ColdCallRemovalRequest[] }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/removals`, undefined, { runId }),
     decideColdCallRemoval: (requestId: string, decision: 'approve' | 'reject') => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/removals/${encodeURIComponent(requestId)}/${decision}`, {}),
     /** Owner/manager do-not-contact list. */
