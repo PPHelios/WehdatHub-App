@@ -240,7 +240,7 @@ function MoneyOverview() {
   const defaultsQuery = useQuery({ queryKey: ['deal-finance-defaults'], queryFn: () => api.dealFinanceDefaults() });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
-  const { target, received, paid, scope, ownTarget } = q.data;
+  const { target, received, paid, scope, ownTarget, with_brokers } = q.data;
   const goal = (current: number, targetValue: number | null) => targetValue ? `${num(current)} / ${num(targetValue)}` : num(current);
   const label = scope === 'agency' ? t(lang, 'moneyAgencyPayouts') : t(lang, 'moneyPaidToYou');
   return (
@@ -277,7 +277,8 @@ function MoneyOverview() {
         <Button variant="quiet" label={t(lang, 'cancel')} disabled={saving} onPress={() => setDefaults(null)} />
       </> : ownTarget && defaultsQuery.data ? <Button variant="secondary" label={t(lang, 'moneyCommissionDefaults')}
         onPress={() => setDefaults({ ...defaultsQuery.data.presets, defaultRate: defaultsQuery.data.defaultRate ?? '' })} /> : null}
-      {[[received, t(lang, 'moneyAgencyCollections')], [paid, label]].map(([figure, title]) => {
+      {[[received, t(lang, 'moneyAgencyCollections')], [paid, label],
+        [with_brokers, t(lang, scope === 'agency' ? 'moneyHeldByBrokers' : 'moneyHeldByYou')]].map(([figure, title]) => {
         if (!figure || typeof figure === 'string' || typeof title !== 'string') return null;
         const original = figure.original.join(' + ') || '0 EGP';
         return (

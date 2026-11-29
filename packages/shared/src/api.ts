@@ -96,6 +96,7 @@ export interface DealMoneySummary {
   scope: 'personal' | 'agency';
   paid: DealMoneyFigure & { weekly: { currency: string; week: number; amount: string }[] };
   received?: DealMoneySummary['paid'];
+  with_brokers?: DealMoneySummary['paid'];
   target: { deals: number; commission: number; target_deals: number | null; target_commission: number | null; scope: 'personal' | 'agency' | 'team' };
   ownTarget?: DealMoneySummary['target'] | null;
 }
