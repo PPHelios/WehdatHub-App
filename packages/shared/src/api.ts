@@ -509,18 +509,18 @@ export interface CommissionsData {
   statuses: string[];
 }
 export interface DealMoneyData {
+  canConfigure?: boolean;
   developerCommissionId?: string | null;
   balances: { id: string; currency: string; payer: string; commission_id?: string | null; agreed_minor: string; collected_minor: string; with_brokers_minor: string; outstanding_minor: string; external_minor: string; due_on?: string | null; remind_on: string | null }[];
   pending?: { id: string; balance_id: string; collector_name: string; remaining_minor: string }[];
+  entries?: { id: string; balance_id: string; kind: 'collection' | 'broker_payout' | 'external_payout'; amount_minor: string; on_date: string }[];
   allocations?: { balance_id: string; broker_id: string; name: string; eligible_minor?: string; paid_minor?: string; rate_pct?: string; exception_reason?: string | null; scheduled_on?: string | null }[];
   personal?: { id: string; currency: string; payer: string; earn_minor: string; eligible_minor: string; paid_minor: string; with_broker_minor: string; scheduled_on?: string | null; can_collect: boolean }[];
 }
 export interface SourcesData { month: string; rows: { source: string; leads: number; deals: number; commission: number; spend: number | null; perLead: number | null; perDeal: number | null; adBurn?: boolean }[]; totals: Row }
-  canConfigure?: boolean;
 export interface AskAnswer { answer: string; found: boolean; lang: Lang; dataDates: string | null; /** "local": the AI was off, out of credit or failed, and the answer is the line written from the data. */ source?: 'ai' | 'local'; log_id?: string | null }
 export interface UnitImage { id: string; url: string; position: number }
 export interface ApiViewing { id: string; startsAt: string; place: string | null; status: string; proposedAt: string | null; clientNote: string | null; leadRef: string; leadName: string | null; unitCode: string | null }
-  entries?: { id: string; balance_id: string; kind: 'collection' | 'broker_payout' | 'external_payout'; amount_minor: string; on_date: string }[];
 /** One counted open of a client link: when, the device class, and which phone (1 = the first one seen). */
 export interface LinkOpen { at: string; device: 'iphone' | 'android' | 'mac' | 'windows' | 'linux' | 'other'; visitor: number }
 export interface SentLink { createdAt: string; unitCode: string; compound: string | null; opens: number; lastOpenedAt: string | null; recipientPhone: string | null; leadRef: string | null; leadName: string | null; note: string | null }
@@ -1010,6 +1010,10 @@ export function createApiClient(opts: ApiClientOptions) {
     unitMessage: (code: string, lang: Lang) => request<{ message: string }>('GET', `/units/${encodeURIComponent(code)}/message`, undefined, { lang }),
     unitShareLink: (code: string, lang: Lang, to?: string) => request<{ url: string; recipientPhone: string | null; leadLinked: boolean }>('POST', `/units/${encodeURIComponent(code)}/share-link`, { lang, ...(to ? { to } : {}) }),
     team: (signal?: AbortSignal) => request<{ items: TeamMember[] }>('GET', '/team', undefined, undefined, signal),
+    brokerFinanceSettings: (id: string) => request<{ rate: string | null; deals: number | null; commission: string | null; canRecordMoney?: boolean; canDelegate?: boolean }>('GET', `/team/${encodeURIComponent(id)}/commission-rate`),
+    setBrokerMoneyPermission: (id: string, enabled: boolean) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/money-permission`, { enabled }),
+    setBrokerCommissionRate: (id: string, rate: string) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/commission-rate`, { rate }),
+    setBrokerTarget: (id: string, details: { deals: string; commission: string }) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/target`, details),
     teamRules: () => request<TeamRules>('GET', '/team/rules'),
     saveTeamRules: (b: { enabled: boolean; wait_minutes: string; start: string; end: string; days: number[]; max_jumps: number }) => request<{ rules: TeamRules['rules'] }>('POST', '/team/rules', b),
     saveTeamRouting: (b: { roundRobin: boolean; order: string[] }) => request<{ roundRobin: boolean; order: string[] }>('POST', '/team/routing', b),
@@ -1019,10 +1023,6 @@ export function createApiClient(opts: ApiClientOptions) {
     /** A manager makes a broker a team lead (on) or takes it back (off: their team is cleared). */
     teamRole: (id: string, on: boolean) => request<{ ok: true; from: string; to: string }>('POST', `/team/${id}/team-role`, { on }),
     /** A manager puts a broker under a team lead, or out of any team (null). */
-    brokerFinanceSettings: (id: string) => request<{ rate: string | null; deals: number | null; commission: string | null; canRecordMoney?: boolean; canDelegate?: boolean }>('GET', `/team/${encodeURIComponent(id)}/commission-rate`),
-    setBrokerMoneyPermission: (id: string, enabled: boolean) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/money-permission`, { enabled }),
-    setBrokerCommissionRate: (id: string, rate: string) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/commission-rate`, { rate }),
-    setBrokerTarget: (id: string, details: { deals: string; commission: string }) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/target`, details),
     setTeam: (id: string, teamLeadId: string | null) => request<{ ok: true }>('POST', `/team/${id}/team`, { teamLeadId }),
     deactivate: (id: string) => request<{ ok: true }>('POST', `/team/${id}/deactivate`, {}),
     formerTeam: () => request<{ items: FormerMember[] }>('GET', '/team/former'),
@@ -1137,6 +1137,10 @@ export function createApiClient(opts: ApiClientOptions) {
     unitLease: (code: string) => request<{ rent: boolean; lease: { startDate: string; months: number; rent: number | null; increasePct: number | null; tenantName: string | null; remind: boolean; done?: boolean } | null }>('GET', `/units/${encodeURIComponent(code)}/lease`),
     createDeal: (b: Record<string, string>) => request<{ ok: true; ref: string; duplicate: boolean }>('POST', '/deals', b),
     dealMoney: (ref: string) => request<DealMoneyData>('GET', `/deals/${encodeURIComponent(ref)}/money`),
+    dealMoneySummary: () => request<DealMoneySummary>('GET', '/deals/money-summary', undefined, { scope: 'group' }),
+    setOwnMoneyTarget: (details: { deals: string; commission: string }) => request<{ ok: true }>('POST', '/deals/money-summary/target', details),
+    dealFinanceDefaults: () => request<DealFinanceDefaults>('GET', '/deals/finance-defaults'),
+    saveDealFinanceDefaults: (body: Record<string, string>) => request<{ ok: true }>('POST', '/deals/finance-defaults', body),
     dealMoneyCommand: (ref: string, body: Record<string, string>) => request<{ ok: true }>('POST', `/deals/${encodeURIComponent(ref)}/money`, body),
     correctDeal: (ref: string, b: { commission: string; price?: string; external?: string; version?: number }) => request<{ ok: true }>('POST', `/deals/${encodeURIComponent(ref)}/correct`, b),
     savedSearches: () => request<{ items: { id: string; name: string; total: number; fresh: number; alerts?: boolean }[]; max: number; max_alerts?: number }>('GET', '/saved-searches'),
@@ -1146,10 +1150,6 @@ export function createApiClient(opts: ApiClientOptions) {
     saveDeveloper: (b: Record<string, string>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/developers/${id}` : '/catalogue/developers', b),
     saveProject: (b: Record<string, string | string[]>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/projects/${id}` : '/catalogue/projects', b),
     uploadLogo: (file: UploadFile) => {
-    dealMoneySummary: () => request<DealMoneySummary>('GET', '/deals/money-summary', undefined, { scope: 'group' }),
-    setOwnMoneyTarget: (details: { deals: string; commission: string }) => request<{ ok: true }>('POST', '/deals/money-summary/target', details),
-    dealFinanceDefaults: () => request<DealFinanceDefaults>('GET', '/deals/finance-defaults'),
-    saveDealFinanceDefaults: (body: Record<string, string>) => request<{ ok: true }>('POST', '/deals/finance-defaults', body),
       const form = new FormData();
       form.append('logo', file as unknown as Blob);
       return request<{ ok: true; url: string }>('POST', '/settings/logo', form);
