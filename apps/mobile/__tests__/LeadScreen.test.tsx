@@ -5,10 +5,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiClientError, ltr } from '@wehdathub/shared';
 import { LeadScreen } from '../src/screens/LeadScreen';
 import { api } from '../src/api';
-import { useAuth } from '../src/auth';
+import { currentLang, useAuth } from '../src/auth';
+import { t } from '../src/i18n';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn(), assignLead: jest.fn(), team: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadMatches: jest.fn(), addLeadRequest: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn(), assignLead: jest.fn(), team: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: { ref: 'L-0001' } }), useNavigation: () => ({ goBack: jest.fn() }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const lead = { ref: 'L-0001', name: 'Sara', phones: ['201012345678'], kind: 'buyer', stage: 'new', lostReason: null, source: 'Web', notes: null, nextFollowUpAt: null, followUpKind: null, followUpNote: null, lastContactAt: null, assignee: null, version: 3 };
@@ -112,4 +113,18 @@ test('Solo owner without team right keeps LeadActions (merge and erase)', async 
   } finally {
     useAuth.setState({ status: prevStatus });
   }
+});
+
+test('the lead shows requests and saves additional criteria against that lead', async () => {
+  const lang = currentLang();
+  m.leadMatches.mockResolvedValue({ requests: [{ id: 'a', summary: 'Mivida · 8M', total: 1, items: [{ code: 'U-1', title: null }] }] });
+  m.addLeadRequest.mockResolvedValue({ id: 'b' });
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('sec-client-requests'));
+  expect(await screen.findByText('Mivida · 8M')).toBeTruthy();
+  await fireEvent.press(screen.getByText(t(lang, 'addRequest')));
+  await fireEvent.changeText(screen.getByLabelText(t(lang, 'requestPlace')), 'Hyde Park');
+  await fireEvent.changeText(screen.getByLabelText(t(lang, 'requestMaxPurchase')), '5000000');
+  await fireEvent.press(screen.getAllByText(t(lang, 'save')).at(-1)!);
+  await waitFor(() => expect(m.addLeadRequest).toHaveBeenCalledWith('L-0001', { place: 'Hyde Park', budget: '5000000' }));
 });

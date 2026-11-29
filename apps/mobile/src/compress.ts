@@ -30,6 +30,22 @@ export const compressPhotos = (files: UploadFile[], onEach?: (done: number, tota
  * Shrinks the photos at most `cap` at a time, in order, and returns one promise per photo (it never rejects). The caller uploads them one
  * after another and hands each promise to uploadPhoto, so photo n + 1 is shrunk while photo n is sent.
  */
+/** How many photos are sent at once (signed links straight to storage; the server only signs them). */
+export const UPLOAD_LANES = 3;
+
+/** Runs fn(i) for every i below n, at most `cap` at a time; the first failure stops new starts and rejects. */
+export async function inLanes(n: number, cap: number, fn: (i: number) => Promise<unknown>): Promise<void> {
+  let next = 0;
+  let stop = false;
+  const lane = async () => {
+    while (!stop && next < n) {
+      const i = next++;
+      try { await fn(i); } catch (e) { stop = true; throw e; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(cap, n) }, lane));
+}
+
 export function compressAhead(files: UploadFile[], cap = 2): Promise<UploadFile>[] {
   let next = 0;
   const slots = files.map(() => { let settle!: (f: UploadFile) => void; const promise = new Promise<UploadFile>((r) => { settle = r; }); return { promise, settle }; });

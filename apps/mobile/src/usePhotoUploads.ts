@@ -2,14 +2,14 @@ import { useCallback, useRef } from 'react';
 import { ApiClientError } from '@wehdathub/shared';
 import type { PhotoUploadLink, UploadFile } from '@wehdathub/shared';
 import { api } from './api';
-import { compressAhead } from './compress';
+import { compressAhead, inLanes, UPLOAD_LANES } from './compress';
 import { uploadPhoto } from './photoUpload';
 
 type SetPhotos = (f: (p: UploadFile[]) => UploadFile[]) => void;
 const pending = (p: UploadFile) => p.type !== 'existing' && !p.key && !p.notKept;
 
 /**
- * Sends the kept photos straight to storage when Save is pressed (never while picking), one at a time, each with its own %.
+ * Sends the kept photos straight to storage when Save is pressed (never while picking), UPLOAD_LANES at a time, each with its own %.
  * An old server (no upload links) switches this off and the photos go with Save as before.
  * onProgress(done, total, fraction 0 to 1) feeds the Save button and the slow-connection note. Resolves when every kept
  * photo is in storage (or the old way applies), false when one failed (it shows a retry arrow and Save can be pressed again).
@@ -34,27 +34,35 @@ export function usePhotoUploads(photos: UploadFile[], setPhotos: SetPhotos) {
       if (e instanceof ApiClientError && (e.status === 404 || e.status === 405)) { legacy.current = true; return keptNow(); }
       return null;
     }
-    // shortcut: uploads serial because Render + Supabase are on free plans, parallelize when upgraded to paid
-    const shrunk = compressAhead(todo); // only the shrinking runs ahead (2 at a time); the sending below stays one photo at a time, in order
+    if (links.length < todo.length) return null;
+    const shrunk = compressAhead(todo); // shrinking runs ahead 2 at a time (phone memory); sending runs UPLOAD_LANES at a time
     let done = 0;
-    for (const [n, file] of todo.entries()) {
-      const link = links.shift();
-      if (!link) return null;
-      let last = -10;
-      try {
-        patch(file.uri, { pct: 0, failed: false });
-        await uploadPhoto(file, link, (pct) => {
-          onProgress(done, todo.length, (done + pct / 100) / todo.length);
-          if (pct - last >= 5 || pct === 100) { last = pct; patch(file.uri, { pct }); }
-        }, shrunk[n]);
+    const pcts = todo.map(() => 0);
+    const report = () => onProgress(done, todo.length, pcts.reduce((a, b) => a + b, 0) / 100 / todo.length);
+    try {
+      await inLanes(todo.length, UPLOAD_LANES, async (n) => {
+        const file = todo[n];
+        const link = links[n];
+        let last = -10;
+        try {
+          patch(file.uri, { pct: 0, failed: false });
+          await uploadPhoto(file, link, (pct) => {
+            pcts[n] = pct;
+            report();
+            if (pct - last >= 5 || pct === 100) { last = pct; patch(file.uri, { pct }); }
+          }, shrunk[n]);
+        } catch (e) {
+          patch(file.uri, { failed: true, pct: undefined });
+          throw e;
+        }
         keys[file.uri] = link.key;
         patch(file.uri, { key: link.key, pct: 100 });
+        pcts[n] = 100;
         done += 1;
-        onProgress(done, todo.length, done / todo.length);
-      } catch {
-        patch(file.uri, { failed: true, pct: undefined });
-        return null;
-      }
+        report();
+      });
+    } catch {
+      return null;
     }
     return keptNow().map((p) => (keys[p.uri] ? { ...p, key: keys[p.uri], pct: 100 } : p));
   }, [patch]);

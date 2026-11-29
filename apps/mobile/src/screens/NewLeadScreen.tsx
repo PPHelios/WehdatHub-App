@@ -19,6 +19,9 @@ import { useRightsState } from '../rights';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
+import { LeadRequestFields } from '../components/LeadRequestFields';
+import { toast } from '../components/Toast';
+import type { LeadRequestCriteria } from '@wehdathub/shared';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
@@ -59,6 +62,8 @@ export function NewLeadScreen() {
   }, [picked]);
   const [kind, setKind] = useState<ApiLead['kind']>('buyer');
   const [notes, setNotes] = useState('');
+  const [requestCriteria, setRequestCriteria] = useState<LeadRequestCriteria>({});
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [paste, setPaste] = useState(picked?.paste ?? '');
   const [filling, setFilling] = useState(false);
@@ -74,6 +79,8 @@ export function NewLeadScreen() {
       if (r.name) setName(r.name);
       if (r.phones[0]) setPhone(r.phones[0]);
       if (r.kind) setKind(r.kind);
+      const criteria = r.requestCriteria;
+      if (criteria) setRequestCriteria((cur) => cur.place || cur.type || cur.budget ? cur : criteria);
       if (r.note) setNotes((cur) => (cur ? `${cur}\n${r.note}` : r.note));
       setNotice(t(lang, 'pasteDone'));
     } catch (e) {
@@ -84,20 +91,25 @@ export function NewLeadScreen() {
   };
 
   const save = async () => {
+    if (saving) return;
     setMessage(null);
     if (!contactPhoneSchema.safeParse(phone.trim()).success) return setMessage(t(lang, 'badNumber'));
     if (pickAssignee && !assignee) return setMessage(t(lang, 'nl_pickAssignee'));
+    setSaving(true);
     try {
       track('lead_save_started');
       const assignTo = assignee === NO_ASSIGNEE ? null : assignee;
-      const r = await api.createLead({ phone1: phone.trim(), name: name.trim() || undefined, kind, notes: notes.trim() || undefined, ...(pickAssignee ? { assignTo } : {}) });
+      const r = await api.createLead({ phone1: phone.trim(), name: name.trim() || undefined, kind, requestCriteria, notes: notes.trim() || undefined, ...(pickAssignee ? { assignTo } : {}) });
       if (r.outcome === 'created') track('lead_created');
-      for (const key of ['leads', 'today', 'inbox']) await qc.invalidateQueries({ queryKey: [key] });
+      for (const key of ['leads', 'today', 'inbox', 'clientRequests']) await qc.invalidateQueries({ queryKey: [key] });
       nav.replace('Lead', { ref: r.lead.ref });
+      if (r.requestError) toast(t(lang, 'requestSaveWarning'), true);
     } catch (e) {
       if (e instanceof ApiClientError && e.code === 'colleague') return setMessage(t(lang, 'leadColleague'));
       if (e instanceof ApiClientError && (e.code === 'phone_invalid' || e.code === 'phone_required')) return setMessage(t(lang, 'badNumber'));
       setMessage(errorText(e, lang));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -114,6 +126,7 @@ export function NewLeadScreen() {
         <Field label={t(lang, 'leadPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="lead-phone" hint={phoneHelp(lang)} />
         <Chips<ApiLead['kind']> options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k][lang === 'ar' ? 0 : 1] }))} value={kind} onChange={setKind} />
         <Field label={t(lang, 'leadNotes')} value={notes} onChangeText={setNotes} multiline />
+        {kind === 'buyer' || kind === 'tenant' ? <LeadRequestFields lang={lang} tenant={kind === 'tenant'} value={requestCriteria} onChange={setRequestCriteria} /> : null}
         {pickAssignee ? <>
           <Text style={{ color: colors.muted }}>{t(lang, 'nl_assignQ')}</Text>
           <Chips<string> testID="lead-assignee" required invalid={Boolean(message) && !assignee} value={assignee}
@@ -126,7 +139,7 @@ export function NewLeadScreen() {
         </> : null}
       </View>
       {message ? <Text testID="lead-form-message" style={{ color: colors.danger }}>{message}</Text> : null}
-      <Button testID="lead-save" label={t(lang, 'save')} onPress={save} />
+      <Button testID="lead-save" label={t(lang, 'save')} onPress={save} loading={saving} />
     </ScrollView>
   );
 }

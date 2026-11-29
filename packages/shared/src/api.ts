@@ -78,11 +78,31 @@ export interface TodayTask { ref: string; name: string | null; kind: TodayTaskKi
 export interface TodayOldUnit { code: string; line: string; days: number; hidden: boolean }
 /** The cards under the task list, by role. A card with nothing in it is null. */
 export interface TodayCards {
+  money?: { scope: 'agency' | 'personal'; paid: DealMoneyFigure; received?: DealMoneyFigure } | null;
+  moneyFollowUps?: string[];
+  moneyPayouts?: string[];
+  moneyHandovers?: string[];
   oldUnits: { total: number; items: TodayOldUnit[] } | null;
   target: { deals: number; commission: number; targetDeals: number | null; targetCommission: number | null; daysLeft: number } | null;
   ops: { unassigned: number; uncontactedOld: number; overdue: number; team: boolean } | null;
   commissions: { overdue: number; registrations: number } | null;
   approvals: { access: number; names: number } | null;
+}
+interface DealMoneyFigure {
+  original: string[];
+  egp: { display: string; missing: string[] };
+}
+export interface DealMoneySummary {
+  scope: 'personal' | 'agency';
+  paid: DealMoneyFigure & { weekly: { currency: string; week: number; amount: string }[] };
+  received?: DealMoneySummary['paid'];
+  with_brokers?: DealMoneySummary['paid'];
+  target: { deals: number; commission: number; target_deals: number | null; target_commission: number | null; scope: 'personal' | 'agency' | 'team' };
+  ownTarget?: DealMoneySummary['target'] | null;
+}
+export interface DealFinanceDefaults {
+  presets: Partial<Record<'resale' | 'rental' | 'developer', string>>;
+  defaultRate?: string | null;
 }
 export interface LeaseRow { code: string; tenant_name: string | null; tenant_ref: string | null; broker_name: string | null; rent: number | null; end: string; daysLeft: number; done: boolean; doneKind: string | null }
 export type SearchHomePriorityUrgency = 'high' | 'medium' | 'low';
@@ -489,6 +509,15 @@ export interface CommissionsData {
   byDeveloper?: CommissionDeveloperSummary[];
   statuses: string[];
 }
+export interface DealMoneyData {
+  canConfigure?: boolean;
+  developerCommissionId?: string | null;
+  balances: { id: string; currency: string; payer: string; commission_id?: string | null; agreed_minor: string; collected_minor: string; with_brokers_minor: string; outstanding_minor: string; external_minor: string; due_on?: string | null; remind_on: string | null }[];
+  pending?: { id: string; balance_id: string; collector_name: string; remaining_minor: string }[];
+  entries?: { id: string; balance_id: string; kind: 'collection' | 'broker_payout' | 'external_payout'; amount_minor: string; on_date: string }[];
+  allocations?: { balance_id: string; broker_id: string; name: string; eligible_minor?: string; paid_minor?: string; rate_pct?: string; exception_reason?: string | null; scheduled_on?: string | null }[];
+  personal?: { id: string; currency: string; payer: string; earn_minor: string; eligible_minor: string; paid_minor: string; with_broker_minor: string; scheduled_on?: string | null; can_collect: boolean }[];
+}
 export interface SourcesData { month: string; rows: { source: string; leads: number; deals: number; commission: number; spend: number | null; perLead: number | null; perDeal: number | null; adBurn?: boolean }[]; totals: Row }
 export interface AskAnswer { answer: string; found: boolean; lang: Lang; dataDates: string | null; /** "local": the AI was off, out of credit or failed, and the answer is the line written from the data. */ source?: 'ai' | 'local'; log_id?: string | null }
 export interface UnitImage { id: string; url: string; position: number }
@@ -591,7 +620,8 @@ export interface LeadFiltersOptions {
   creators: { id: string; name: string; role: string }[];
 }
 /** assignTo: the broker id to give the lead to; null leaves it unassigned. Managers only; the server ignores it otherwise. */
-export interface NewLead { phone1: string; phone2?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null }
+export type LeadRequestCriteria = { place?: string; type?: string; budget?: string; currency?: string };
+export interface NewLead { requestCriteria?: LeadRequestCriteria; phone1: string; phone2?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null }
 /** The fields of the add-unit form use the website form's names (strings, features as an array). */
 /** One entry of the place suggestion list: a compound (or its other name), an area, or a sub-zone. area_id and subzone_id are what a unit stores when it is picked. */
 export interface PlaceSuggestion { kind: 'compound' | 'area' | 'subzone'; id: string; name_en: string | null; name_ar: string | null; path: string; via: 'name' | 'alias' | 'alike'; area_id: string | null; subzone_id: string | null }
@@ -955,7 +985,7 @@ export function createApiClient(opts: ApiClientOptions) {
     assignColdCallRow: (rowId: string, assigneeId: string | null, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/assign`, { assigneeId, version }),
     updateColdCallStatus: (rowId: string, body: { status: ColdCallStatus; notes?: string; callbackAt?: string; version: number }) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/status`, body),
     updateColdCallNotes: (rowId: string, body: { notes: string | null; version: number }) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/notes`, body),
-    convertColdCallRow: (rowId: string, body: { name?: string; notes?: string; route?: 'self' | 'round_robin'; version: number }) => request<{ outcome: 'converted' | 'existing_lead'; row: ColdCallRow; lead?: { id: string; ref: string } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert`, body),
+    convertColdCallRow: (rowId: string, body: { name?: string; notes?: string; kind?: "buyer" | "tenant"; requestCriteria?: LeadRequestCriteria; route?: 'self' | 'round_robin'; version: number }) => request<{ outcome: 'converted' | 'existing_lead'; row: ColdCallRow; requestError?: string; lead?: { id: string; ref: string } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert`, body),
     convertColdCallRowToOwner: (rowId: string, body: { name?: string; notes?: string; version: number }) => request<{ outcome: 'created' | 'existing_owner' | 'vip_protected'; row: ColdCallRow; owner?: { id: string; code: string; name: string | null } }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/convert-owner`, body),
     coldCallUnitPrefill: (rowId: string, includeNotes = true) => request<ColdCallUnitPrefill>('GET', `/cold-calls/rows/${encodeURIComponent(rowId)}/unit-prefill`, undefined, { includeNotes: includeNotes ? '1' : '0' }),
     lead: (ref: string) => request<LeadDetail>('GET', `/leads/${encodeURIComponent(ref)}`),
@@ -963,8 +993,8 @@ export function createApiClient(opts: ApiClientOptions) {
     setViewing: (ref: string, o: { version: number; at: string; unitCode?: string; place?: string; lang: Lang }) => request<ViewingSet>('POST', `/leads/${encodeURIComponent(ref)}/viewing`, o),
     viewings: (o: { from?: string; to?: string; tomorrow?: boolean } = {}) => request<{ items: ApiViewing[] }>('GET', '/viewings', undefined, { from: o.from, to: o.to, tomorrow: o.tomorrow ? '1' : undefined }),
     sentLinks: (offset = 0) => request<{ offset: number; hasMore: boolean; items: SentLink[] }>('GET', '/links', undefined, { offset: offset || undefined }),
-    extractLead: (message: string) => request<{ name: string; phones: string[]; kind: ApiLead['kind']; source: string; note: string; portal?: undefined } | { portal: true; enquiry: PortalEnquiryRead }>('POST', '/leads/extract', { message }),
-    createLead: (l: NewLead) => request<{ outcome: 'created' | 'merged'; lead: ApiLead }>('POST', '/leads', { lawfulBasis: 'client_request', ...l }),
+    extractLead: (message: string) => request<{ name: string; phones: string[]; kind: ApiLead['kind']; source: string; note: string; requestCriteria?: LeadRequestCriteria; portal?: undefined } | { portal: true; enquiry: PortalEnquiryRead }>('POST', '/leads/extract', { message }),
+    createLead: (l: NewLead) => request<{ outcome: 'created' | 'merged'; lead: ApiLead; requestError?: string }>('POST', '/leads', { lawfulBasis: 'client_request', ...l }),
     askResults: (a: AskQuery) => request<AskResults>('GET', '/ask/results', undefined, { q: a.q, page: a.page ?? 1, per: a.per, sort: a.sort ?? 'best', drop: a.drop?.length ? a.drop.join(',') : undefined, pmin: a.pmin, pmax: a.pmax, amin: a.amin, amax: a.amax, dmax: a.dmax, imax: a.imax, bed: a.bed, units: a.units, f: a.token, sl: a.token ? a.logId : undefined }),
     /** What the broker did next, for the search log. Never blocks the screen. */
     askAction: (logId: string, action: AskAction, detail?: string) => request<void>('POST', '/ask/action', { log_id: logId, action, detail }),
@@ -987,6 +1017,7 @@ export function createApiClient(opts: ApiClientOptions) {
       request<AssistantEvidencePage>('POST', '/assistant/evidence', { filter, offset }),
     assistantFeedback: (body: AssistantFeedback) => request<void>('POST', '/assistant/feedback', body),
     unitMatchingLeads: (code: string) => request<{ partial: boolean; items: { ref: string; name: string | null; reason?: string }[] }>('GET', `/units/${encodeURIComponent(code)}/matching-leads`),
+    addLeadRequest: (ref: string, requestCriteria: LeadRequestCriteria) => request<{ id: string }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests`, { requestCriteria }),
     leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; items: { code: string; title: string | null }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
     leadUpdate: (ref: string, change: { version: number; stage?: LeadStage; note?: string; lostReason?: string }) =>
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, change),
@@ -1031,6 +1062,10 @@ export function createApiClient(opts: ApiClientOptions) {
     unitMessage: (code: string, lang: Lang) => request<{ message: string }>('GET', `/units/${encodeURIComponent(code)}/message`, undefined, { lang }),
     unitShareLink: (code: string, lang: Lang, to?: string) => request<{ url: string; recipientPhone: string | null; leadLinked: boolean }>('POST', `/units/${encodeURIComponent(code)}/share-link`, { lang, ...(to ? { to } : {}) }),
     team: (signal?: AbortSignal) => request<{ items: TeamMember[] }>('GET', '/team', undefined, undefined, signal),
+    brokerFinanceSettings: (id: string) => request<{ rate: string | null; deals: number | null; commission: string | null; canRecordMoney?: boolean; canDelegate?: boolean }>('GET', `/team/${encodeURIComponent(id)}/commission-rate`),
+    setBrokerMoneyPermission: (id: string, enabled: boolean) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/money-permission`, { enabled }),
+    setBrokerCommissionRate: (id: string, rate: string) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/commission-rate`, { rate }),
+    setBrokerTarget: (id: string, details: { deals: string; commission: string }) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/target`, details),
     teamRules: () => request<TeamRules>('GET', '/team/rules'),
     saveTeamRules: (b: { enabled: boolean; wait_minutes: string; start: string; end: string; days: number[]; max_jumps: number }) => request<{ rules: TeamRules['rules'] }>('POST', '/team/rules', b),
     saveTeamRouting: (b: { roundRobin: boolean; order: string[] }) => request<{ roundRobin: boolean; order: string[] }>('POST', '/team/routing', b),
@@ -1084,7 +1119,7 @@ export function createApiClient(opts: ApiClientOptions) {
       }),
     dealReport: (report: 'recent' | 'last', week?: number, page = 0) => request<DealsData>('GET', '/deals', undefined, { report, week, page }),
     dealDetail: (ref: string) => request<{ deal: Row }>('GET', `/deals/${encodeURIComponent(ref)}`),
-    dealStatus: (ref: string, status: string, version?: number) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version }),
+    dealStatus: (ref: string, status: string, version?: number, signing?: { commission?: string; markSold?: boolean }) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version, ...signing }),
     commissions: (kind: 'resale' | 'developers', status?: string, page = 0, o: { developer?: string; overdue?: boolean; period?: 'month' | 'week' | 'all' } = {}) =>
       request<CommissionsData>('GET', '/commissions', undefined, { kind, status, page, developer: o.developer, overdue: o.overdue ? '1' : undefined, period: o.period }),
     commission: (id: string) => request<{ commission: Row }>('GET', `/commissions/${id}`),
@@ -1153,6 +1188,12 @@ export function createApiClient(opts: ApiClientOptions) {
     unitRestore: (code: string) => request<{ ok: true; code: string }>('POST', `/units/${encodeURIComponent(code)}/restore`, {}),
     unitLease: (code: string) => request<{ rent: boolean; lease: { startDate: string; months: number; rent: number | null; increasePct: number | null; tenantName: string | null; remind: boolean; done?: boolean } | null }>('GET', `/units/${encodeURIComponent(code)}/lease`),
     createDeal: (b: Record<string, string>) => request<{ ok: true; ref: string; duplicate: boolean }>('POST', '/deals', b),
+    dealMoney: (ref: string) => request<DealMoneyData>('GET', `/deals/${encodeURIComponent(ref)}/money`),
+    dealMoneySummary: () => request<DealMoneySummary>('GET', '/deals/money-summary', undefined, { scope: 'group' }),
+    setOwnMoneyTarget: (details: { deals: string; commission: string }) => request<{ ok: true }>('POST', '/deals/money-summary/target', details),
+    dealFinanceDefaults: () => request<DealFinanceDefaults>('GET', '/deals/finance-defaults'),
+    saveDealFinanceDefaults: (body: Record<string, string>) => request<{ ok: true }>('POST', '/deals/finance-defaults', body),
+    dealMoneyCommand: (ref: string, body: Record<string, string>) => request<{ ok: true }>('POST', `/deals/${encodeURIComponent(ref)}/money`, body),
     correctDeal: (ref: string, b: { commission: string; price?: string; external?: string; version?: number }) => request<{ ok: true }>('POST', `/deals/${encodeURIComponent(ref)}/correct`, b),
     savedSearches: () => request<{ items: { id: string; name: string; total: number; fresh: number; alerts?: boolean }[]; max: number; max_alerts?: number }>('GET', '/saved-searches'),
     saveSearch: (f: string, name: string, alerts = false) => request<{ ok: true; id: string }>('POST', '/saved-searches', { f, name, ...(alerts ? { alerts: true } : {}) }),

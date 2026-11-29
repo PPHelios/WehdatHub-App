@@ -13,6 +13,7 @@ import { meOptions, teamOptions } from '../queries';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
+import { Field } from '../components/Field';
 import { Chevron } from '../components/Icon';
 import { Avatar } from '../components/Avatar';
 import { InitialAvatar } from '../components/InitialAvatar';
@@ -27,7 +28,7 @@ import { t } from '../i18n';
 import { openAssistant } from '../searchLink';
 import { planT } from '../planText';
 import type { RootStackParams } from '../navigation';
-import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
+import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import { radius, spacing, useTheme } from '../theme';
 import { toast } from '../components/Toast';
 import { sx } from '../sharedStyles';
@@ -243,6 +244,48 @@ export function MemberRole({ id, role, teamLeadId, run }: { id: string; role: st
 }
 
 /** One broker's leads, newest activity first. */
+function BrokerFinanceSettings({ id, onClose }: { id: string; onClose: () => void }) {
+  const lang = currentLang();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['broker-finance-settings', id], queryFn: () => api.brokerFinanceSettings(id) });
+  const [rate, setRate] = React.useState<string | null>(null);
+  const [deals, setDeals] = React.useState<string | null>(null);
+  const [commission, setCommission] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const save = async (kind: 'rate' | 'target' | 'permission') => {
+    if (!q.data || busy) return;
+    setBusy(true);
+    try {
+      if (kind === 'rate') await api.setBrokerCommissionRate(id, rate ?? q.data.rate ?? '');
+      else if (kind === 'target') await api.setBrokerTarget(id, { deals: deals ?? String(q.data.deals ?? ''), commission: commission ?? q.data.commission ?? '' });
+      else await api.setBrokerMoneyPermission(id, !q.data.canRecordMoney);
+      await Promise.all([q.refetch(), qc.invalidateQueries({ queryKey: ['today'] })]);
+      toast(t(lang, 'brokerFinanceSaved'));
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet visible onClose={onClose} title={t(lang, 'brokerFinanceSettings')}>
+      <View style={styles.financeFields}>
+        {q.isPending ? <Loading label={t(lang, 'loading')} /> : null}
+        {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /> : null}
+        {q.data ? <>
+          <Field label={t(lang, 'brokerEarningsRate')} value={rate ?? q.data.rate ?? ''} onChangeText={setRate} keyboardType="decimal-pad" />
+          <Button label={t(lang, 'saveBrokerRate')} loading={busy} onPress={() => save('rate')} />
+          <Field label={t(lang, 'brokerMonthlyDeals')} value={deals ?? String(q.data.deals ?? '')} onChangeText={setDeals} keyboardType="number-pad" />
+          <Field label={t(lang, 'brokerMonthlyCredit')} value={commission ?? q.data.commission ?? ''} onChangeText={setCommission} keyboardType="number-pad" />
+          <Button label={t(lang, 'saveBrokerTarget')} loading={busy} onPress={() => save('target')} />
+          {q.data.canDelegate ? <Button variant="secondary" loading={busy} onPress={() => save('permission')}
+            label={t(lang, q.data.canRecordMoney ? 'disableMoneyPermission' : 'enableMoneyPermission')} /> : null}
+        </> : null}
+      </View>
+    </Sheet>
+  );
+}
+
 export function TeamMemberScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -251,6 +294,7 @@ export function TeamMemberScreen() {
   const rights = useRights();
   const qc = useQueryClient();
   const [ask, setAsk] = React.useState<ChoiceAsk | null>(null);
+  const [financeOpen, setFinanceOpen] = React.useState(false);
   const admin = async (fn: () => Promise<unknown>) => {
     try { await fn(); } catch (e) { toast(memberError(e, lang), true); return; }
     // The change is saved; a failed refresh of the list must not read as a failed change.
@@ -285,6 +329,7 @@ export function TeamMemberScreen() {
               {role ? <Pill tone="primary" label={memberRoleLabel(lang, role)} /> : null}
             </View>
           </View>
+          {rights.manager || rights.agencyOwner ? <Button variant="secondary" label={t(lang, 'brokerFinanceSettings')} onPress={() => setFinanceOpen(true)} /> : null}
           {(rights.manager || rights.agencyOwner) && !me ? (
             <>
               <MemberRole id={id} role={role} teamLeadId={teamLeadId} run={admin} />
@@ -299,6 +344,7 @@ export function TeamMemberScreen() {
       )}
     />
     <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="member-deactivate-sheet" />
+    {financeOpen ? <BrokerFinanceSettings id={id} onClose={() => setFinanceOpen(false)} /> : null}
     </>
   );
 }
@@ -312,5 +358,6 @@ const styles = StyleSheet.create({
   metrics: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
   metric: { flexGrow: 1 },
   controls: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  financeFields: { gap: spacing.sm },
   listSlot: { marginHorizontal: spacing.lg, marginTop: spacing.sm },
 });

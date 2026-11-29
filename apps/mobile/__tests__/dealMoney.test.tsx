@@ -1,0 +1,27 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { api } from '../src/api';
+import { DealMoneySheet } from '../src/components/DealMoneySheet';
+
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('../src/auth', () => ({ currentLang: () => 'en' }));
+jest.mock('../src/api', () => ({ api: { dealMoney: jest.fn(), dealMoneyCommand: jest.fn() } }));
+
+test('confirms an office handover with the exact original currency amount', async () => {
+  const query = jest.mocked(api.dealMoney);
+  const command = jest.mocked(api.dealMoneyCommand);
+  query.mockResolvedValue({
+    balances: [{ id: 'balance-1', currency: 'USD', payer: 'seller', agreed_minor: '12000',
+      collected_minor: '0', with_brokers_minor: '7525', outstanding_minor: '12000', external_minor: '0', remind_on: null }],
+    pending: [{ id: 'entry-1', balance_id: 'balance-1', collector_name: 'Sam', remaining_minor: '7525' }],
+  });
+  command.mockResolvedValue({ ok: true });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await render(<QueryClientProvider client={client}><DealMoneySheet dealRef="D-0001" onClose={jest.fn()} /></QueryClientProvider>);
+  await fireEvent.press(await screen.findByText('Confirm handover · Sam · 75.25 USD'));
+  await fireEvent.press(screen.getByText('Save'));
+  await waitFor(() => expect(command).toHaveBeenCalledWith('D-0001', {
+    action: 'confirm', entryId: 'entry-1', amount: '75.25', idem: expect.any(String),
+  }));
+});

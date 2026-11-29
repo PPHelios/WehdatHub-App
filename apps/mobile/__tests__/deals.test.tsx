@@ -21,7 +21,7 @@ jest.mock('@react-navigation/native', () => ({
   }),
   useRoute: () => ({ params: mockRouteParams }),
 }));
-jest.mock('../src/api', () => ({ api: { me: jest.fn().mockResolvedValue({ rights: { manager: true, agencyOwner: true }, workspace: { tier: 'team', mode: 'team', members: 5, solo: false }, nav: null }), deals: jest.fn(), dealStatus: jest.fn(), commissions: jest.fn(), sources: jest.fn(), saveSpend: jest.fn(), dashboard: jest.fn().mockResolvedValue({ days: 30, weekly: [], sources: [], pipeline: {}, unassigned: 0, uncontacted: 0, overdue: 0, units: { active: 0, stale: 0 }, deals: { n: 0, commission: 0, value: 0 }, leads: 0, board: [] }), winLoss: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { dealFinanceDefaults: jest.fn().mockResolvedValue({ presets: {} }), me: jest.fn().mockResolvedValue({ rights: { manager: true, agencyOwner: true }, workspace: { tier: 'team', mode: 'team', members: 5, solo: false }, nav: null }), deals: jest.fn(), dealStatus: jest.fn(), commissions: jest.fn(), sources: jest.fn(), saveSpend: jest.fn(), dashboard: jest.fn().mockResolvedValue({ days: 30, weekly: [], sources: [], pipeline: {}, unassigned: 0, uncontacted: 0, overdue: 0, units: { active: 0, stale: 0 }, deals: { n: 0, commission: 0, value: 0 }, leads: 0, board: [] }), winLoss: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = async (ui: React.ReactElement) => await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
@@ -137,6 +137,7 @@ test('commissions paginates >20 developer items while preserving developer + ove
   await fireEvent.press(screen.getByTestId('comm-dev-dev-1'));
   await fireEvent.press(await screen.findByText(/^(Overdue|متأخر)$/));
   await waitFor(() => expect(m.commissions).toHaveBeenCalledWith('developers', undefined, 0, { developer: 'dev-1', overdue: true, period: 'all' }));
+  await screen.findByTestId('comm-c-20');
 
   await fireEvent(await screen.findByTestId('commissions-list'), 'endReached');
   await waitFor(() => expect(m.commissions).toHaveBeenCalledWith('developers', undefined, 1, { developer: 'dev-1', overdue: true, period: 'all' }));

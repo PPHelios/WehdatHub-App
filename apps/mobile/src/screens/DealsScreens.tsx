@@ -15,6 +15,8 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { DealForm } from '../components/DealForm';
+import { DealMoneySheet } from '../components/DealMoneySheet';
+import { BarBreakdown } from '../components/charts/BarBreakdown';
 import { Field } from '../components/Field';
 import { Section } from '../components/Section';
 import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
@@ -75,8 +77,17 @@ export function DealsScreen() {
   const qc = useQueryClient();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const route = useSafeRoute() as RouteProp<RootStackParams, 'Deals'>;
+  const [showMoneyOverview, setShowMoneyOverview] = useState(Boolean(route.params?.showMoneyOverview));
+  useEffect(() => {
+    if (route.params?.showMoneyOverview) setShowMoneyOverview(true);
+  }, [route.params?.showMoneyOverview]);
   const rights = useRights();
   const [fix, setFix] = useState<Record<string, string>>({});
+  const [draftSold, setDraftSold] = useState<Record<string, string>>({});
+  const [moneyRef, setMoneyRef] = useState<string | null>(null);
+  useEffect(() => {
+    if (route.params?.moneyRef) setMoneyRef(route.params.moneyRef);
+  }, [route.params?.moneyRef]);
   const [status, setStatus] = useState('');
   const { from, to, brokerId, brokerRole, market, area, closedOnly } = route.params ?? {};
   const [filters, setFilters] = useState<DealsFilterOpts>(() => ({
@@ -117,6 +128,7 @@ export function DealsScreen() {
   const items = q.data.pages.flatMap((p) => p.items);
   const dealSummary = firstPage.dealSummary;
   return (
+    <>
     <FlashList
       testID="deals-list"
       style={{ backgroundColor: colors.bg }}
@@ -129,6 +141,7 @@ export function DealsScreen() {
       ListHeaderComponent={(
         <View style={styles.head}>
           <Section testID="sec-new-deal" title={t(lang, 'newDeal')}><DealForm /></Section>
+          {showMoneyOverview ? <MoneyOverview /> : <Button variant="secondary" label={t(lang, 'moneyThisMonth')} onPress={() => setShowMoneyOverview(true)} />}
           {hasFilters ? (
             <View style={styles.wrapRow}>
               {(filters.from || filters.to) ? (
@@ -175,19 +188,117 @@ export function DealsScreen() {
           <Card variant="elevated" style={styles.cardGap} testID={`deal-${str(x.ref)}`}>
             <Text variant="body" weight="bold" style={{ color: colors.text }}>#{str(x.ref)} · {dealStatusLabel(str(x.status), ar)}</Text>
             <Text style={{ color: colors.text }}>{[str(x.client_name), str(x.unit_code), str(x.price) ? num(x.price) : ''].filter(Boolean).join(' · ')}</Text>
+            {!rights.dataEntry && ['signed', 'paid'].includes(str(x.status)) ? (
+              <Button variant="secondary" label={t(lang, 'dealMoneyTitle')}
+                onPress={() => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`)} />
+            ) : null}
             {str(x.deal_type) === 'rent' && x.unit_code ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: str(x.closed_at).slice(0, 10), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
-            {rights.manager || rights.agencyOwner ? (
+            {x.finance_draft && str(x.status) === 'pending' ? (
+              <Section title={t(lang, 'dealSaveDraft')}>
+                {x.commission_pending ? (
+                  <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(value) => setFix({ ...fix, [str(x.ref)]: value })} />
+                ) : null}
+                {x.unit_code && str(x.deal_type) === 'sale' ? <Chips options={[
+                  { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, 'dealMarkSold') },
+                ]} value={draftSold[str(x.ref)] ?? '0'} onChange={(value) => setDraftSold({ ...draftSold, [str(x.ref)]: value })} /> : null}
+                <Button label={t(lang, 'dealConfirmSigned')} onPress={async () => {
+                  try {
+                    await api.dealStatus(str(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1' });
+                    await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+                  } catch (e) { toast(errorText(e, lang), true); }
+                }} />
+                <Button variant="quiet" label={t(lang, 'cancel')} onPress={() => setDeal(str(x.ref), 'cancelled', x.version)} />
+              </Section>
+            ) : null}
+            {!x.finance_draft && (rights.manager || rights.agencyOwner) ? (
               <Section testID={`sec-fix-${str(x.ref)}`} title={t(lang, 'correctDeal')}>
                 <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(v) => setFix({ ...fix, [str(x.ref)]: v })} />
                 <Button testID={`fix-${str(x.ref)}`} label={t(lang, 'save')} disabled={!(fix[str(x.ref)] ?? '').trim()} onPress={async () => { try { await api.correctDeal(`D-${String(x.ref).padStart(4, '0')}`, { commission: fix[str(x.ref)], version: Number(x.version) }); await qc.invalidateQueries({ queryKey: ['deals'] }); } catch (e) { toast(errorText(e, lang), true); } }} />
               </Section>
             ) : null}
-            {firstPage.statuses.length ? <Chips value={str(x.status)} onChange={(s) => { setDeal(str(x.ref), s, x.version); }} options={(Array.isArray(x.allowed) ? (x.allowed as string[]) : firstPage.statuses).map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} /> : null}
+            {!x.finance_draft && firstPage.statuses.length ? <Chips value={str(x.status)} onChange={(s) => { setDeal(str(x.ref), s, x.version); }} options={(Array.isArray(x.allowed) ? (x.allowed as string[]) : firstPage.statuses).map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} /> : null}
           </Card>
         </Animated.View>
       )}
       ListFooterComponent={q.isFetchingNextPage ? <View style={styles.footer}><SkeletonRow /></View> : null}
     />
+    {moneyRef ? <DealMoneySheet dealRef={moneyRef} onClose={() => setMoneyRef(null)} onDeveloperCollections={() => {
+      setMoneyRef(null);
+      nav.navigate('Commissions', { kind: 'developers' });
+    }} /> : null}
+    </>
+  );
+}
+
+function MoneyOverview() {
+  const lang = currentLang();
+  const qc = useQueryClient();
+  const [own, setOwn] = useState<{ deals: string; commission: string } | null>(null);
+  const [defaults, setDefaults] = useState<Record<string, string> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const q = useQuery({ queryKey: ['deal-money-summary'], queryFn: () => api.dealMoneySummary() });
+  const defaultsQuery = useQuery({ queryKey: ['deal-finance-defaults'], queryFn: () => api.dealFinanceDefaults() });
+  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
+  const { target, received, paid, scope, ownTarget, with_brokers } = q.data;
+  const goal = (current: number, targetValue: number | null) => targetValue ? `${num(current)} / ${num(targetValue)}` : num(current);
+  const label = scope === 'agency' ? t(lang, 'moneyAgencyPayouts') : t(lang, 'moneyPaidToYou');
+  return (
+    <SectionCard title={t(lang, 'moneyThisMonth')}>
+      <Text>{t(lang, 'brokerMonthlyDeals')} · {goal(target.deals, target.target_deals)}</Text>
+      <Text>{t(lang, 'brokerMonthlyCredit')} · {goal(target.commission, target.target_commission)}</Text>
+      {own ? <>
+        <Field label={t(lang, 'brokerMonthlyDeals')} value={own.deals} onChangeText={(deals) => setOwn({ ...own, deals })} keyboardType="number-pad" />
+        <Field label={t(lang, 'brokerMonthlyCredit')} value={own.commission} onChangeText={(commission) => setOwn({ ...own, commission })} keyboardType="number-pad" />
+        <Button label={t(lang, 'saveBrokerTarget')} loading={saving} onPress={async () => {
+          setSaving(true);
+          try {
+            await api.setOwnMoneyTarget(own);
+            setOwn(null);
+            await Promise.all([q.refetch(), qc.invalidateQueries({ queryKey: ['today'] })]);
+          } catch (error) { toast(errorText(error, lang), true); } finally { setSaving(false); }
+        }} />
+        <Button variant="quiet" label={t(lang, 'cancel')} disabled={saving} onPress={() => setOwn(null)} />
+      </> : ownTarget ? <Button variant="secondary" label={t(lang, 'moneyPersonalTarget')} onPress={() => setOwn({
+        deals: String(ownTarget.target_deals ?? ''), commission: String(ownTarget.target_commission ?? ''),
+      })} /> : null}
+      {defaults ? <>
+        {([['resale', 'dlResale'], ['rental', 'rent'], ['developer', 'dlDeveloper'], ['defaultRate', 'brokerEarningsRate']] as const)
+          .map(([field, label]) => <Field key={field} label={t(lang, label)} value={defaults[field] ?? ''}
+            onChangeText={(value) => setDefaults({ ...defaults, [field]: value })} />)}
+        <Button label={t(lang, 'save')} loading={saving} onPress={async () => {
+          setSaving(true);
+          try {
+            await api.saveDealFinanceDefaults(defaults);
+            setDefaults(null);
+            await defaultsQuery.refetch();
+          } catch (error) { toast(errorText(error, lang), true); } finally { setSaving(false); }
+        }} />
+        <Button variant="quiet" label={t(lang, 'cancel')} disabled={saving} onPress={() => setDefaults(null)} />
+      </> : ownTarget && defaultsQuery.data ? <Button variant="secondary" label={t(lang, 'moneyCommissionDefaults')}
+        onPress={() => setDefaults({ ...defaultsQuery.data.presets, defaultRate: defaultsQuery.data.defaultRate ?? '' })} /> : null}
+      {[[received, t(lang, 'moneyAgencyCollections')], [paid, label],
+        [with_brokers, t(lang, scope === 'agency' ? 'moneyHeldByBrokers' : 'moneyHeldByYou')]].map(([figure, title]) => {
+        if (!figure || typeof figure === 'string' || typeof title !== 'string') return null;
+        const original = figure.original.join(' + ') || '0 EGP';
+        return (
+          <View key={title}>
+            <Text>{title} · {original}</Text>
+            {figure.egp.missing.length ? <Text>{t(lang, 'moneyEstimateIncomplete')}</Text>
+              : original !== figure.egp.display ? <Text>≈ {figure.egp.display}</Text> : null}
+            {[...new Set(figure.weekly.map((row) => row.currency))].map((currency) => (
+              <BarBreakdown key={currency} num={num} card={{
+                kind: 'bar_breakdown', title: `${title} · ${currency}`,
+                rows: figure.weekly.filter((row) => row.currency === currency).map((row) => ({
+                  key: String(row.week), label: `${t(lang, 'ixWeek')} ${row.week + 1}`,
+                  count: Number(row.amount), valueLabel: `${row.amount} ${currency}`,
+                })),
+              }} />
+            ))}
+          </View>
+        );
+      })}
+    </SectionCard>
   );
 }
 
@@ -203,9 +314,52 @@ function currentCairoMonth(): string {
 }
 
 /** Commissions: resale (from deals) or developer commissions with Claimable vs Overdue split and developer drill-through. */
+function DeveloperCommissionActions({ id, version, expected, paid }: { id: string; version: number; expected: number; paid: number }) {
+  const lang = currentLang();
+  const l = (en: string, ar: string) => lang === 'ar' ? ar : en;
+  const qc = useQueryClient();
+  const [action, setAction] = useState<'payment' | 'postpone' | null>(null);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!action || busy) return;
+    setBusy(true);
+    try {
+      await api.commissionMove(id, { action, version, ...(action === 'payment' ? { amount: value } : { remind_on: value }) });
+      setAction(null);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['commissions'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+    } catch (error) {
+      toast(errorText(error, lang), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (action) return (
+    <View style={styles.cardGap}>
+      <Field label={action === 'payment' ? l('Amount received (EGP)', 'المبلغ المستلم بالجنيه') : l('Follow-up date (YYYY-MM-DD)', 'تاريخ المتابعة (YYYY-MM-DD)')}
+        value={value} onChangeText={setValue} keyboardType={action === 'payment' ? 'number-pad' : 'default'} />
+      <Button label={l('Save', 'حفظ')} loading={busy} disabled={!value.trim()} onPress={save} />
+      <Button label={l('Cancel', 'إلغاء')} variant="quiet" disabled={busy} onPress={() => setAction(null)} />
+    </View>
+  );
+  return (
+    <View style={styles.wrapRow}>
+      <Button size="sm" variant="secondary" label={l('Record collection', 'سجّل التحصيل')} onPress={() => {
+        setValue(Math.max(0, expected - paid) ? String(Math.max(0, expected - paid)) : '');
+        setAction('payment');
+      }} />
+      <Button size="sm" variant="quiet" label={l('Postpone follow-up', 'أجّل المتابعة')} onPress={() => {
+        setValue('');
+        setAction('postpone');
+      }} />
+    </View>
+  );
+}
+
 export function CommissionsScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
+  const rights = useRights();
   const params = useRoute<RouteProp<RootStackParams, 'Commissions'>>().params;
   const [kind, setKind] = useState<'resale' | 'developers'>(params?.kind ?? 'resale');
   const [filter, setFilter] = useState<'all' | 'claimable' | 'overdue'>(params?.overdue ? 'overdue' : 'all');
@@ -307,6 +461,10 @@ export function CommissionsScreen() {
           <Card variant="elevated" style={styles.cardGap} testID={`comm-${str(x.id ?? i)}`}>
             <Text variant="body" weight="bold" style={{ color: colors.text }}>{str(x.unit_code)} {x.developer_name ? `· ${str(x.developer_name)}` : ''}{x.status ? ` · ${str(x.status)}` : ''}</Text>
             <Text style={{ color: colors.text }}>{num(x.amount ?? x.commission_total ?? x.expected_amount ?? x.my_share ?? x.mine)}</Text>
+            {kind === 'developers' && (rights.manager || rights.agencyOwner) && str(x.id) && x.version != null &&
+              ['expected', 'claimable', 'claimed', 'partly_paid'].includes(str(x.status)) ? (
+                <DeveloperCommissionActions id={str(x.id)} version={Number(x.version)} expected={Number(x.expected_amount)} paid={Number(x.paid_amount ?? 0)} />
+              ) : null}
           </Card>
         </Animated.View>
       )}
