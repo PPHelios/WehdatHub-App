@@ -125,14 +125,15 @@ export function PrepareAdScreen() {
     }
   };
   // Android saves into Pictures (the gallery finds them); iOS opens the share sheet, where "Save image" puts them in Photos.
+  // Android 7–10 may refuse writing to Pictures: then the share sheet is the way, as on iOS.
   const save = async () => {
     if (!urls.length) return toast(s.pickOne, true);
     setBusy('save');
+    const viaShare = async () => {
+      if ((await sharePhotos(urls, '', 'ad_save_photos', { ...meta, photos: urls.length }, headers)) === 'failed') toast(s.saveFailed, true);
+    };
     try {
-      if (Platform.OS === 'ios') {
-        if ((await sharePhotos(urls, '', 'ad_save_photos', { ...meta, photos: urls.length }, headers)) === 'failed') toast(s.saveFailed, true);
-        return;
-      }
+      if (Platform.OS === 'ios') return await viaShare();
       const t0 = Date.now();
       try {
         for (let i = 0; i < urls.length; i++) {
@@ -144,8 +145,7 @@ export function PrepareAdScreen() {
         usage('ad_save_photos', true, Date.now() - t0, { ...meta, photos: urls.length });
         toast(s.saved);
       } catch {
-        usage('ad_save_photos', false, Date.now() - t0, { ...meta, photos: urls.length });
-        toast(s.saveFailed, true);
+        await viaShare();
       }
     } finally {
       setBusy(null);
@@ -161,7 +161,9 @@ export function PrepareAdScreen() {
         { key: `text_${p.lang}`, label: s.descShort + name, text: texts[`text_${p.lang}`] ?? '', warnings: warnings[`text_${p.lang}`] ?? [] },
       ];
     });
-  const canEditCompound = ad.canEditAgency && ad.compoundPlaceId && nav.getState?.()?.routeNames?.includes('AdsCompound');
+  const routes = nav.getState?.()?.routeNames ?? [];
+  const canEditCompound = ad.canEditAgency && ad.compoundPlaceId && routes.includes('AdsCompound');
+  const canEditStyle = ad.canEditAgency && !ad.compoundPlaceId && routes.includes('Ads');
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -236,6 +238,7 @@ export function PrepareAdScreen() {
           </View>
         ) : <Text variant="caption" style={{ color: colors.muted }}>{s.noPhotos}</Text>}
         {canEditCompound ? <Button testID="ad-edit-compound" variant="quiet" label={s.editCompound} onPress={() => nav.navigate('AdsCompound', { placeId: ad.compoundPlaceId as string, name: code })} /> : null}
+        {canEditStyle ? <Button testID="ad-edit-style" variant="quiet" label={s.editStyle} onPress={() => nav.navigate('Ads', { initialTab: 'style' })} /> : null}
       </View>
     </ScrollView>
   );

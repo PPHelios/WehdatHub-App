@@ -1,4 +1,4 @@
-import type { AdContact, AdLang, AdPlatform, AdPrice, Lang } from '@wehdathub/shared';
+import type { AdCompoundFilter, AdCompoundTexts, AdContact, AdLang, AdLogoPosition, AdLogoSize, AdPlatform, AdPrice, AdTextKey, Lang } from '@wehdathub/shared';
 
 // Ad Studio words, the same as the web page (server web/routes/ads.js, domain/adWarnings.js) so a broker sees the same words on both.
 type Pair = [ar: string, en: string];
@@ -31,6 +31,36 @@ export const adContactName = (k: AdContact, lang: Lang) => pick(CONTACT[k], lang
 export const adWarnLabel = (kind: string, lang: Lang) => (WARN_LABEL[kind] ? pick(WARN_LABEL[kind], lang) : kind);
 export const adWarnHint = (kind: string, lang: Lang) => (WARN_HINT[kind] ? pick(WARN_HINT[kind], lang) : '');
 
+// The Ads page (server web/routes/adsPage.js).
+const BLOCK: Record<string, Pair> = {
+  hook: ['جملة الجذب', 'Hook'], intro: ['المقدمة', 'Intro'], unit: ['بيانات الوحدة', 'Unit facts'], price: ['السعر والدفع', 'Price and payment'],
+  compound: ['وصف الكمبوند', 'Compound description'], summary: ['ملخص الوحدة', 'Unit summary'], agency: ['سطر الشركة', 'Agency line'],
+  code: ['كود الوحدة', 'Unit code'], contact: ['رقم التواصل', 'Contact number'], outro: ['الخاتمة', 'Closing line'],
+};
+const POSITION: Record<AdLogoPosition, Pair> = { tl: ['فوق شمال', 'Top left'], tr: ['فوق يمين', 'Top right'], bl: ['تحت شمال', 'Bottom left'], br: ['تحت يمين', 'Bottom right'], center: ['في النص', 'Centre'] };
+const SIZE: Record<AdLogoSize, Pair> = { s: ['صغير', 'Small'], m: ['وسط', 'Medium'], l: ['كبير', 'Large'] };
+const FILTER: Record<AdCompoundFilter, Pair> = { ours: ['فيها وحدات لينا', 'Our units'], custom: ['نسختنا', 'Customized'], missing: ['مفيش وصف', 'No description'], all: ['الكل', 'All'] };
+const STYLE_TEXT: Record<AdTextKey, Pair> = {
+  intro_ar: ['مقدمة (عربي)', 'Intro (Arabic)'], intro_en: ['مقدمة (إنجليزي)', 'Intro (English)'], outro_ar: ['خاتمة (عربي)', 'Closing line (Arabic)'], outro_en: ['خاتمة (إنجليزي)', 'Closing line (English)'],
+  bio_ar: ['سطر عن الشركة (عربي)', 'Agency bio (Arabic)'], bio_en: ['سطر عن الشركة (إنجليزي)', 'Agency bio (English)'],
+  about_ar: ['«عن الشركة» لدوبيزل والبوابات (عربي)', 'About us for Dubizzle and portals (Arabic)'], about_en: ['«عن الشركة» لدوبيزل والبوابات (إنجليزي)', 'About us for Dubizzle and portals (English)'],
+};
+const COMPOUND_FIELD: Record<keyof AdCompoundTexts, Pair> = { short_ar: ['وصف قصير (عربي)', 'Short (Arabic)'], short_en: ['وصف قصير (إنجليزي)', 'Short (English)'], long_ar: ['وصف كامل (عربي)', 'Long (Arabic)'], long_en: ['وصف كامل (إنجليزي)', 'Long (English)'] };
+export const AD_POSITIONS: AdLogoPosition[] = ['tl', 'tr', 'bl', 'br', 'center'];
+export const AD_SIZES: AdLogoSize[] = ['s', 'm', 'l'];
+export const AD_OPACITIES = ['30', '50', '70', '85', '100'] as const;
+export const AD_FILTERS: AdCompoundFilter[] = ['ours', 'custom', 'missing', 'all'];
+export const AD_STYLE_TEXTS: AdTextKey[] = ['intro_ar', 'intro_en', 'outro_ar', 'outro_en', 'bio_ar', 'bio_en', 'about_ar', 'about_en'];
+export const AD_COMPOUND_FIELDS: (keyof AdCompoundTexts)[] = ['short_ar', 'short_en', 'long_ar', 'long_en'];
+/** Same limits as the server (services/compoundAds.js MAX). */
+export const AD_COMPOUND_MAX: Record<keyof AdCompoundTexts, number> = { short_ar: 600, short_en: 600, long_ar: 1500, long_en: 1500 };
+export const adBlockName = (k: string, lang: Lang) => (BLOCK[k] ? pick(BLOCK[k], lang) : k);
+export const adPositionName = (k: AdLogoPosition, lang: Lang) => pick(POSITION[k], lang);
+export const adSizeName = (k: AdLogoSize, lang: Lang) => pick(SIZE[k], lang);
+export const adFilterName = (k: AdCompoundFilter, lang: Lang) => pick(FILTER[k], lang);
+export const adStyleTextName = (k: AdTextKey, lang: Lang) => pick(STYLE_TEXT[k], lang);
+export const adCompoundFieldName = (k: keyof AdCompoundTexts, lang: Lang) => pick(COMPOUND_FIELD[k], lang);
+
 const S = {
   ar: {
     prepare: '📣 جهّز إعلان', title: (code: string) => `إعلان ${code}`, where: 'هتنشر فين؟', lang: 'اللغة', price: 'السعر', contact: 'التواصل',
@@ -41,7 +71,21 @@ const S = {
     photos: (n: number) => `اختار الصور (أول صورة هي الغلاف، الحد ${n})`, noPhotos: 'مفيش صور للوحدة دي.', pickOne: 'اختار صورة واحدة على الأقل.', maxPhotos: (n: number) => `الحد ${n} صور.`,
     photo: (n: number) => `صورة ${n}`, cover: 'الغلاف',
     share: '📤 شارك الصور والنص', save: '⬇️ احفظ الصور', saved: 'الصور اتحفظت في المعرض.', saveFailed: 'الصور ماتحفظتش. جرب تاني.',
-    editCompound: '✏️ عدّل وصف الكمبوند لشركتك',
+    editCompound: '✏️ عدّل وصف الكمبوند لشركتك', editStyle: '✏️ شكل الإعلان',
+    ads: 'الإعلانات', adsHint: 'الإعدادات دي بتظهر في «جهّز إعلان» لكل البروكرز في الشركة.', tabCompounds: 'الكمبوندات', tabStyle: 'شكل الإعلان', tabLogo: 'اللوجو على الصور',
+    search: 'اسم الكمبوند (عربي أو إنجليزي)', total: (n: number) => `${n} كمبوند`, units: (n: number) => `${n} وحدة`,
+    noLinked: 'مفيش وحدات مربوطة بكمبوند لسه. دوّر على أي كمبوند من «الكل».', nothing: 'مفيش نتايج.',
+    stUpdated: 'WehdatHub حدّث الوصف', stOurs: 'نسختنا', stMissing: 'مفيش وصف',
+    libUpdated: '🔄 WehdatHub حدّث وصف الكمبوند ده بعد ما حفظتوا نسختكم. قارن تحت، وخد اللي يعجبك.',
+    libTitle: 'وصف WehdatHub', libNone: 'لسه مفيش وصف من WehdatHub للكمبوند ده.', copyToOurs: 'انسخه لنسختنا', hashtags: 'هاشتاجات',
+    ownTitle: 'نسختنا', ownUsed: 'إعلاناتنا بتستخدم النسخة دي.', libUsed: 'إعلاناتنا بتستخدم وصف WehdatHub لحد ما نعمل نسختنا.', noneUsed: 'مفيش وصف: الإعلان هيكتب اسم الكمبوند والمطور والمنطقة بس.',
+    hashtagsField: 'هاشتاجات (مسافة بين كل واحد)', reviewNote: 'نسختكم بتوصل لـ WehdatHub للمراجعة، وممكن تتضاف للمكتبة من غير اسم الشركة.',
+    saveOurs: 'احفظ نسختنا', reset: 'ارجع لوصف WehdatHub', resetAsk: 'نرجع لوصف WehdatHub ونمسح نسختنا؟', tryAd: (code: string) => `👀 شوفه في إعلان ${code}`,
+    tooLong: 'فيه نص أطول من المسموح.', empty: 'اكتب وصف واحد على الأقل.', savedOk: 'اتحفظ.', checkTitle: '⚠️ اتحفظ. راجع الأجزاء المعلّمة (مجرد تنبيه):',
+    parts: 'أجزاء الإعلان وترتيبها', partsHint: 'الجزء اللي مفيهوش بيانات بيختفي لوحده.', up: (n: string) => `طلّع ${n} لفوق`, down: (n: string) => `نزّل ${n} لتحت`,
+    extraTags: 'هاشتاجات إضافية (مسافة بين كل واحد)', saveBtn: 'احفظ',
+    position: 'المكان', size: 'الحجم', opacity: 'الشفافية', preview: 'شكل اللوجو على صورة',
+    noLogoTitle: 'لسه مفيش لوجو للشركة', noLogoHint: 'ضيف لوجو الشركة من الإعدادات وبعدها اختار مكانه هنا.', settings: 'الإعدادات',
   },
   en: {
     prepare: '📣 Prepare ad', title: (code: string) => `Ad for ${code}`, where: 'Where will you post?', lang: 'Language', price: 'Price', contact: 'Contact',
@@ -52,7 +96,21 @@ const S = {
     photos: (n: number) => `Pick the photos (the first is the cover, up to ${n})`, noPhotos: 'This unit has no photos.', pickOne: 'Pick at least one photo.', maxPhotos: (n: number) => `Up to ${n} photos.`,
     photo: (n: number) => `Photo ${n}`, cover: 'Cover',
     share: '📤 Share photos and text', save: '⬇️ Save photos', saved: 'The photos are saved to your gallery.', saveFailed: 'The photos were not saved. Try again.',
-    editCompound: '✏️ Edit the compound text for your agency',
+    editCompound: '✏️ Edit the compound text for your agency', editStyle: '✏️ Ad style',
+    ads: 'Ads', adsHint: 'These settings shape Prepare ad for every broker in the agency.', tabCompounds: 'Compounds', tabStyle: 'Ad style', tabLogo: 'Logo on photos',
+    search: 'Compound name (Arabic or English)', total: (n: number) => `${n} compounds`, units: (n: number) => `${n} units`,
+    noLinked: 'No units linked to a compound yet. Search any compound under All.', nothing: 'Nothing found.',
+    stUpdated: 'WehdatHub updated', stOurs: 'Ours', stMissing: 'Missing',
+    libUpdated: "🔄 WehdatHub updated this compound's text after you saved yours. Compare below and keep what you like.",
+    libTitle: 'WehdatHub version', libNone: 'No WehdatHub text for this compound yet.', copyToOurs: 'Copy to ours', hashtags: 'Hashtags',
+    ownTitle: 'Our version', ownUsed: 'Our ads use this version.', libUsed: 'Our ads use the WehdatHub text until we write our own.', noneUsed: 'No text: the ad shows only the compound, developer and area.',
+    hashtagsField: 'Hashtags (space between each)', reviewNote: "Your version reaches WehdatHub for review and may be added to the library without your agency's name.",
+    saveOurs: 'Save our version', reset: 'Back to the WehdatHub version', resetAsk: 'Go back to the WehdatHub text and delete our version?', tryAd: (code: string) => `👀 See it in the ad for ${code}`,
+    tooLong: 'A text is longer than allowed.', empty: 'Write at least one description.', savedOk: 'Saved.', checkTitle: '⚠️ Saved. Check the marked parts (a warning only):',
+    parts: 'Ad parts and their order', partsHint: 'A part with no data is left out on its own.', up: (n: string) => `Move ${n} up`, down: (n: string) => `Move ${n} down`,
+    extraTags: 'Extra hashtags (space between each)', saveBtn: 'Save',
+    position: 'Position', size: 'Size', opacity: 'Opacity', preview: 'The logo on a sample photo',
+    noLogoTitle: 'No agency logo yet', noLogoHint: 'Add it in Settings, then choose its place here.', settings: 'Settings',
   },
 };
 

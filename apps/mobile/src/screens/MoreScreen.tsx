@@ -210,6 +210,8 @@ export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreSc
             </>
           ) : null}
 
+          {isManagerOrOwner && hasNavApp(nav, 'Ads') ? hub('hub-ads', t(lang, 'ads'), t(lang, 'mrHubAdsSub'), 'send', 'Ads') : null}
+
           {rights.owners ? hub('open-owners', t(lang, 'owners'), t(lang, 'mrHubOwnersSub'), 'owners', 'Owners') : null}
         </View>
       ) : null}
