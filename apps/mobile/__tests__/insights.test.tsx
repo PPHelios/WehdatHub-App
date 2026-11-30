@@ -212,8 +212,8 @@ test('the ranking shows each broker\'s deal count and EGP value', async () => {
   });
   await wrap(<DashboardScreen ranking />);
   await waitFor(() => expect(screen.getByText('Sara')).toBeTruthy());
-  expect(screen.getByText(/^2 · 8,000,000 (EGP|جنيه)$/)).toBeTruthy();
-  expect(screen.getByText(/^1 · 1,000,000 (EGP|جنيه)$/)).toBeTruthy();
+  expect(screen.getByText(/‪?2‬? · ‪?8,000,000/)).toBeTruthy();
+  expect(screen.getByText(/‪?1‬? · ‪?1,000,000/)).toBeTruthy();
 });
 
 test('period taps carry the period, discipline tiles filter the leaderboard in place, and the legend explains the marks', async () => {

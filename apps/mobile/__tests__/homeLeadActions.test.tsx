@@ -52,3 +52,9 @@ test('nudge all asks first, then reports nudged and skipped brokers', async () =
   await waitFor(() => expect(m.nudgeOverdueBrokers).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(toast).toHaveBeenCalledWith('Nudged 2 broker(s). 1 were already nudged in the last 2 hours.'));
 });
+
+test('the distribute confirm never promises more than one press moves', async () => {
+  await wrap(<HomeLeadActions p={unassigned(250)} lang="en" />);
+  fireEvent.press(await screen.findByTestId('unassigned-distribute'));
+  expect(await screen.findByText(/^100 leads will be spread/)).toBeTruthy();
+});

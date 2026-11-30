@@ -5,7 +5,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { formatEgp, type Lang } from '@wehdathub/shared';
+import { formatEgp, ltr, type Lang } from '@wehdathub/shared';
 import type { RootStackParams } from '../navigation';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -122,7 +122,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           return (
             <StatRow key={row.id} animate label={row.name}
               value={metric === 'responseMin' ? formatMinutes(val, lang)
-                : metric === 'deals' ? `${num(val)} · ${formatEgp(row.value ?? 0)} ${t(lang, 'egp')}`
+                : metric === 'deals' ? `${ltr(num(val))} · ${ltr(formatEgp(row.value ?? 0))} ${t(lang, 'egp')}`
                 : num(val) + (metric === 'commission' ? ' ' + t(lang, 'egp') : '')}
               pct={metric === 'responseMin' ? undefined : val / maximum * 100} />
           );
@@ -132,7 +132,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         testID="dash-hero"
         title={t(lang, 'ixRecordedComm')}
         value={`${num(d.deals.commission)} ${t(lang, 'egp')}`}
-        subtitle={`${num(d.deals.n)} ${t(lang, 'ixSDeals')} · ${num(d.leads)} ${t(lang, 'ixSLeads')}`}
+        subtitle={`${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')} · ${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}`}
         values={d.weekly}
         onPress={() => nav.navigate('Deals', dealsWindow)}
       />
@@ -294,7 +294,7 @@ export function PricesScreen() {
         return (
           <SectionCard key={k} title={k === 'sale' ? t(lang, 'ixSale') : t(lang, 'ixRent')} action={<Icon name={k === 'sale' ? 'tag' : 'key'} color={colors.muted} size={20} />}>
             {rows.length ? rows.map((r) => (
-              <Text key={r.place} testID={`price-${k}-${r.place}`} style={{ color: colors.text }}>{r.place} · {r.units} · <Text weight="bold">{num(r.median)}</Text> ({num(r.low)}–{num(r.high)})</Text>
+              <Text key={r.place} testID={`price-${k}-${r.place}`} style={{ color: colors.text }}>{r.place} · {r.units} · <Text weight="bold">{num(r.median)}</Text> ({ltr(`${num(r.low)}–${num(r.high)}`)})</Text>
             )) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNone')}</Text>}
           </SectionCard>
         );
@@ -317,7 +317,7 @@ export function WinLossScreen() {
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
   if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const d = q.data;
-  const rate = (r: number | null) => (r === null ? '—' : `${r}%`);
+  const rate = (r: number | null) => (r === null ? '—' : ltr(`${r}%`));
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
       <View style={styles.filterBar}>
@@ -335,10 +335,10 @@ export function WinLossScreen() {
         {d.reasons.length ? d.reasons.map((r) => <StatRow key={r.key} label={r.key.replace(/_/g, ' ')} value={`${r.n} (${r.pct}%)`} pct={r.pct} />) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoneShort')}</Text>}
       </SectionCard>
       <SectionCard title={t(lang, 'ixPerBroker')}>
-        {d.brokers.map((g) => <StatRow key={g.key} label={g.name || '—'} value={`${g.won}/${g.lost} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
+        {d.brokers.map((g) => <StatRow key={g.key} label={g.name || '—'} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
       </SectionCard>
       <SectionCard title={t(lang, 'ixPerSource')}>
-        {d.sources.map((g) => <StatRow key={g.key} label={g.key} value={`${g.won}/${g.lost} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
+        {d.sources.map((g) => <StatRow key={g.key} label={g.key} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
       </SectionCard>
     </ScrollView>
   );
