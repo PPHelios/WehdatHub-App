@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { FONT_BOLD } from '../fonts';
+import { FONT_BOLD, FONT_SEMIBOLD } from '../fonts';
 import { tick } from '../haptics';
 import { GlassSurface } from './GlassSurface';
 import { useKeyboardVisible } from './KeyboardLift';
@@ -55,7 +55,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
               <View testID={featured ? (route.name === 'Search' ? 'tab-search-fab' : 'tab-add-fab') : undefined} style={styles.iconWrap}>
                 {options.tabBarIcon?.({ focused, color, size: 22 })}
               </View>
-              <Text numberOfLines={1} allowFontScaling={false} style={[styles.label, { color, fontFamily: FONT_BOLD, fontWeight: focused ? '800' : '600' }]}>{label}</Text>
+              <Text numberOfLines={1} allowFontScaling={false} style={[styles.label, { color, fontFamily: focused ? FONT_BOLD : FONT_SEMIBOLD }]}>{label}</Text>
             </Pressable>
           );
         })}

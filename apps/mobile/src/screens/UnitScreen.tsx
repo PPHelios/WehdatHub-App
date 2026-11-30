@@ -263,7 +263,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           </Pressable>
         </View>
       </View>
-      <View style={[styles.info, { backgroundColor: colors.card }]}>
+      <View style={[styles.info, { backgroundColor: colors.bg, borderColor: colors.border }]}>
         {ownerNumber || ownerName ? (
           <View testID="unit-owner" style={[styles.owner, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
             <View style={[styles.circle, greenGradient]}>
@@ -299,13 +299,13 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             <Icon name="pin" color={colors.primaryInk} size={16} />
             <Text variant="caption" style={[styles.flex, { color: colors.muted }]}>{place}</Text>
           </View> : null}
-          {price ? <Text variant="title" testID="unit-price" style={{ color: colors.primaryInk }}>{price}</Text> : null}
+          {price ? <Text variant="title" testID="unit-price" style={{ color: colors.primaryInk, fontVariant: ['tabular-nums'] }}>{price}</Text> : null}
         </View>
         {availableFacts.length ? <View testID="unit-facts" style={[styles.facts, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
           {availableFacts.map(({ icon, label, value }, i) => (
             <View key={icon} style={[styles.fact, i > 0 && { borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: colors.border }]}>
               <Icon name={icon} color={colors.primaryInk} size={18} />
-              <Text variant="bodySm" weight="bold" style={[styles.centered, { color: colors.text }]}>{value}</Text>
+              <Text variant="bodySm" weight="bold" style={[styles.centered, { color: colors.text, fontVariant: ['tabular-nums'] }]}>{value}</Text>
               <Text variant="caption" style={[styles.centered, { color: colors.muted }]}>{label}</Text>
             </View>
           ))}
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   loadingBack: { padding: spacing.md, alignItems: 'flex-start' },
   noPhotos: { height: 132, alignItems: 'center', justifyContent: 'center' },
-  info: { flexGrow: 1, width: '100%', maxWidth: MAX_WIDTH, marginTop: -20, borderTopStartRadius: 24, borderTopEndRadius: 24, padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },
+  info: { flexGrow: 1, width: '100%', maxWidth: MAX_WIDTH, marginTop: -20, borderTopWidth: StyleSheet.hairlineWidth, borderTopStartRadius: 24, borderTopEndRadius: 24, padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },
   owner: { direction: 'ltr', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderWidth: 1, borderRadius: radius.lg },
   ownerTextAr: { textAlign: 'right', writingDirection: 'rtl' },
   ownerTextEn: { textAlign: 'left', writingDirection: 'ltr' },

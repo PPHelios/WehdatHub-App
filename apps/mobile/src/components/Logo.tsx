@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import Svg, { Polygon } from 'react-native-svg';
-import { brand, COLORS } from '@wehdathub/shared';
+import { COLORS } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
@@ -10,14 +10,14 @@ import { spacing, useTheme } from '../theme';
 
 /** The five-bar mark: dark-green wings in both themes, on a soft-mint tile so it stays visible on dark. */
 function Mark({ height }: { height: number }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const tile = height / 0.64; // 18% padding each side
   return (
     <View style={[{ width: tile, height: tile, borderRadius: tile * 0.26, backgroundColor: COLORS.light['brand-soft'] }, styles.tile]}>
       <Svg width={(height * 154) / 160} height={height} viewBox="0 0 154 160" testID="logo-mark">
         <Polygon points="10,20 32,55 32,150 10,150" fill={colors.primary} />
         <Polygon points="38,95 60,70 60,150 38,150" fill={colors.primary} />
-        <Polygon points="66,62 88,35 88,150 66,150" fill={brand[scheme].gold} />
+        <Polygon points="66,62 88,35 88,150 66,150" fill={colors.logoGold} />
         <Polygon points="94,70 116,95 116,150 94,150" fill={colors.primary} />
         <Polygon points="122,55 144,20 144,150 122,150" fill={colors.primary} />
       </Svg>
@@ -37,7 +37,7 @@ function Word({ lang, fontSize }: { lang: Lang; fontSize: number }) {
       <View
         style={[
           styles.pill,
-          { backgroundColor: COLORS.light.brand, borderRadius: 8 * s, paddingHorizontal: 6 * s },
+          { backgroundColor: colors.primary, borderRadius: 8 * s, paddingHorizontal: 6 * s },
           scheme === 'dark' && styles.pillDark,
         ]}
       >

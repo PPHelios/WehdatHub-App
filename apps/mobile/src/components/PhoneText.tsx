@@ -14,5 +14,5 @@ export function looksLikePhone(value: string | null | undefined): boolean {
 
 /** A phone number that keeps its digit groups in order inside RTL text. */
 export function PhoneText({ value, format, style, ...props }: { value: string; format?: boolean; variant?: TypeVariant; weight?: 'regular' | 'bold' } & TextProps) {
-  return <Text {...props} style={[sx.writingDirectionLtr, style]}>{ltr(format ? displayPhone(value) : value)}</Text>;
+  return <Text {...props} style={[sx.writingDirectionLtr, { fontVariant: ['tabular-nums'] }, style]}>{ltr(format ? displayPhone(value) : value)}</Text>;
 }

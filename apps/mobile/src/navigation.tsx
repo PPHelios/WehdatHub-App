@@ -291,7 +291,7 @@ export function RootNavigation() {
           <Stack.Screen name="AddUnit" getComponent={lazyScreens.AddUnit} options={{ title: t(currentLang(), 'addUnit') }} />
           <Stack.Screen name="WhatsAppImport" getComponent={lazyScreens.WhatsAppImport} options={{ title: t(currentLang(), 'whatsappImport') }} />
           <Stack.Screen name="ClientsHub" getComponent={lazyScreens.ClientsHub} options={{ title: currentLang() === 'ar' ? 'الليدز' : 'Clients' }} />
-          <Stack.Screen name="ProjectsHub" getComponent={lazyScreens.ProjectsHub} options={{ title: currentLang() === 'ar' ? 'المشاريع' : 'Projects' }} />
+          <Stack.Screen name="ProjectsHub" getComponent={lazyScreens.ProjectsHub} options={{ title: currentLang() === 'ar' ? 'الوحدات والمشاريع' : 'Units & projects' }} />
           <Stack.Screen name="TrackingHub" getComponent={lazyScreens.TrackingHub} options={{ title: currentLang() === 'ar' ? 'المتابعة' : 'Tracking' }} />
           <Stack.Screen name="DealsHub" getComponent={lazyScreens.DealsHub} options={{ title: currentLang() === 'ar' ? 'الصفقات' : 'Deals' }} />
           <Stack.Screen name="AdminHub" getComponent={lazyScreens.AdminHub} options={{ title: currentLang() === 'ar' ? 'إدارة الشركة' : 'Agency Admin' }} />

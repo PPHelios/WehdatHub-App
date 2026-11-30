@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
   person: { flex: 1, minWidth: 0, gap: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
-  metric: { flexGrow: 1 },
+  metric: { fontVariant: ['tabular-nums'], flexGrow: 1 },
   controls: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   financeFields: { gap: spacing.sm },
   listSlot: { marginHorizontal: spacing.lg, marginTop: spacing.sm },

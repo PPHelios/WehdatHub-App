@@ -18,12 +18,12 @@ import { radius, spacing, useTheme } from '../theme';
 import { clearTray } from '../tray';
 
 const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete }: { n: InboxItem; lang: Lang; onRead: (id: string) => void; onDelete: (id: string) => void }) {
-  const { colors, elev } = useTheme();
+  const { colors } = useTheme();
   return (
-    <View testID={`inbox-${n.id}`} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: n.read ? colors.border : colors.primary }]}>
+    <View testID={`inbox-${n.id}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, !n.read && { borderStartWidth: 4, borderStartColor: colors.warnInk }]}>
       <Text style={{ color: colors.text, fontWeight: n.read ? '400' : '800' }}>{n.title}</Text>
       {n.body ? <Text style={{ color: colors.text }}>{n.body}</Text> : null}
-      <Text style={{ color: colors.muted }}>{rowDate(lang, n.created_at)}</Text>
+      <Text style={{ color: colors.muted, fontVariant: ['tabular-nums'] }}>{rowDate(lang, n.created_at)}</Text>
       <View style={styles.row}>
         {n.read ? null : <View style={styles.flex}><Button testID={`inbox-read-${n.id}`} variant="secondary" label={t(lang, 'markRead')} onPress={async () => onRead(n.id)} /></View>}
         <View style={styles.flex}><Button testID={`inbox-delete-${n.id}`} variant="secondary" label={t(lang, 'delete')} onPress={async () => onDelete(n.id)} /></View>
