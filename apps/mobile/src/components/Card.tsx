@@ -15,11 +15,15 @@ interface Props {
 }
 
 export function Card({ variant = 'plain', accentColor, onPress, style, children, testID }: Props) {
-  const { colors, elev } = useTheme();
+  const { colors, elev, scheme } = useTheme();
   const s = [
     styles.card,
-    variant !== 'plain' && elev('sm'),
-    { backgroundColor: colors.card, borderColor: variant === 'accent' && accentColor ? accentColor : colors.border },
+    variant !== 'plain' && elev('md'),
+    {
+      backgroundColor: colors.card,
+      borderWidth: variant === 'elevated' && scheme === 'light' ? 0 : 1,
+      borderColor: variant === 'accent' && accentColor ? accentColor : colors.border,
+    },
     style,
   ];
   return onPress ? (

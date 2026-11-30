@@ -17,6 +17,7 @@ import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { Card } from './Card';
+import { HeroMetricCard, SegmentedControl } from './Charts';
 import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
 import { SectionCard, UrgencyBadge } from './SectionCard';
@@ -33,6 +34,17 @@ interface DiscoveryTip {
   label: string;
   query: string;
   icon: IconName;
+}
+
+function ageLabel(iso: string | null | undefined, lang: Lang): string | undefined {
+  if (!iso) return undefined;
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (!Number.isFinite(mins)) return undefined;
+  if (mins < 60) return lang === 'ar' ? `منذ ${mins} د` : `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return lang === 'ar' ? `منذ ${hrs} س` : `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return lang === 'ar' ? `منذ ${days} يوم` : `${days}d ago`;
 }
 
 const TIPS_STORAGE_PREFIX = 'wehdathub.learnedTips';
@@ -255,6 +267,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
   }
   const card = ({ p, v }: { p: SearchHomePriority; v: PriorityView }, i: number) => {
     const isViewing = p.id === 'next-viewing';
+    const sideAge = ageLabel(p.oldestAt ?? p.lead?.dueAt, lang);
     return (
       <DecisionCard
         key={v.testID}
@@ -262,7 +275,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
         index={i}
         urgency={p.urgency}
         label={isViewing ? v.value : t(lang, p.urgency === 'high' ? 'pc_urgent' : p.urgency === 'medium' ? 'pc_today' : 'pc_update')}
-        value={isViewing ? undefined : v.value}
+        value={isViewing ? undefined : sideAge}
         title={v.title}
         why={[p.why, v.detail].filter(Boolean).join(' · ') || undefined}
         icon={v.icon}
@@ -283,10 +296,11 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
   const hasPriority = (id: string) => allDecisions.some(({ p }) => p.id === id);
   const decisionCount = data?.summary?.decisions ?? allDecisions.filter(({ p }) => p.urgency !== 'low').length;
   const metrics = entry || !data ? [] : [
-    { key: 'calls', label: t(lang, 'followUps'), value: data.calls ?? 0 },
-    { key: 'new', label: t(lang, 'newLeads'), value: data.newLeads ?? 0 },
-    { key: 'late', label: t(lang, 'late'), value: data.ops?.overdue ?? data.overdue ?? 0 },
-    ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), value: urgentCount }] : []),
+    // Each number opens the list it counts: own follow-ups today, uncontacted new leads, late follow-ups (the agency's when the number is).
+    { key: 'calls', label: t(lang, 'followUps'), value: data.calls ?? 0, open: () => nav.navigate('LeadsList', { tab: 'due_today', ...(broker?.id && manager ? { broker: broker.id } : {}) }) },
+    { key: 'new', label: t(lang, 'newLeads'), value: data.newLeads ?? 0, open: () => nav.navigate('LeadsList', { queue: 'uncontacted' }) },
+    { key: 'late', label: t(lang, 'late'), value: data.ops?.overdue ?? data.overdue ?? 0, open: () => nav.navigate('LeadsList', { tab: 'overdue', ...(data.ops?.overdue === undefined && broker?.id && manager ? { broker: broker.id } : {}) }) },
+    ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), value: urgentCount, open: undefined }] : []),
   ];
   const nextStep = nextStepForRole(broker?.role, lang);
   const runNextStep = () => {
@@ -323,6 +337,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
     ? <View style={styles.grid}>{items.map((r, i) => <View key={i} style={styles.cell}>{r}</View>)}</View>
     : <>{items}</>;
 
+  const [leadWindow, setLeadWindow] = useState<'today' | 'week' | 'month'>('week');
   const [starterDismissed, dismissStarter] = useStarterDismissed(broker?.id);
   const meQ = useQuery({ queryKey: ['me'], queryFn: ({ signal }) => api.me(signal), staleTime: 60_000 });
   const planQ = useQuery({ queryKey: ['plan'], queryFn: () => api.plan(), enabled: rights.manager || rights.agencyOwner, staleTime: 60_000 });
@@ -353,6 +368,31 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
         ) : null}
       </View>
       <Text accessibilityRole="header" variant="display" style={{ color: colors.text }}>{greeting}{name ? t(lang, 'sh_withName').replace('{n}', name) : ''}</Text>
+      {!entry && data?.newLeadsSeries ? (() => {
+        const series = data.newLeadsSeries[leadWindow];
+        return (
+          <HeroMetricCard
+            testID="home-new-leads-chart"
+            title={t(lang, 'newLeadsChart')}
+            value={n(series.total)}
+            values={series.values}
+            onPress={() => nav.navigate('LeadsList', { tab: 'all' })}
+            headerRight={
+              <SegmentedControl
+                testID="home-leads-window"
+                inverted
+                value={leadWindow}
+                onChange={setLeadWindow}
+                options={[
+                  { value: 'today', label: t(lang, 'todayShort') },
+                  { value: 'week', label: t(lang, 'weekShort') },
+                  { value: 'month', label: t(lang, 'monthShort') },
+                ]}
+              />
+            }
+          />
+        );
+      })() : null}
       {!all && !starterDismissed && onboarding ? (
         <StarterCard
           onboarding={onboarding}
@@ -371,7 +411,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
       {!all && !loading && !failed && metrics.length ? (
         <View testID="home-metrics" style={styles.metrics}>
           {metrics.map((m) => (
-            <Card key={m.key} testID={`home-metric-${m.key}`} style={styles.metric}>
+            <Card key={m.key} testID={`home-metric-${m.key}`} style={styles.metric} onPress={m.open}>
               <Animated.View key={m.value} entering={FadeIn.duration(220).reduceMotion(ReduceMotion.System)}>
                 <Text variant="title" style={{ color: colors.text, fontVariant: ['tabular-nums'] }}>{n(m.value)}</Text>
               </Animated.View>

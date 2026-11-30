@@ -211,7 +211,14 @@ test('Home card: nudge and assign call the same actions, with a toast', async ()
   await fireEvent.press(screen.getByTestId('waiting-over-1h-nudge'));
   await waitFor(() => expect(la.nudgeLead).toHaveBeenCalledWith('L-5'));
   await waitFor(() => expect(toastText()).toBe('Nudge sent'));
-  await fireEvent.press(screen.getByTestId('waiting-over-1h-assign'));
+  // Assigned queues never offer reassignment; a single unassigned lead does.
+  expect(screen.queryByTestId('waiting-over-1h-assign')).toBeNull();
+});
+
+test('Home card: a single unassigned lead offers the recommended broker', async () => {
+  la.assignLead.mockResolvedValue(undefined);
+  await home(prio({ id: 'unassigned', count: 1, lead: { ref: 'L-5', version: 2, assigneeId: null, recommendedBroker: { id: 'b2', name: 'Tarek' } } }));
+  await fireEvent.press(screen.getByTestId('unassigned-assign'));
   await waitFor(() => expect(la.assignLead).toHaveBeenCalledWith(expect.anything(), 'L-5', 'b2', 2));
 });
 

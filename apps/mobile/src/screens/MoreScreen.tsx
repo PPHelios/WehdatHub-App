@@ -189,6 +189,7 @@ export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreSc
       {mode === 'menu' ? (
         <View style={styles.hubContainer}>
           {hub('hub-clients', t(lang, 'mrHubClients'), t(lang, 'mrHubClientsSub'), 'leads', 'ClientsHub')}
+          {rights.owners ? hub('open-owners', t(lang, 'owners'), t(lang, 'mrHubOwnersSub'), 'owners', 'Owners') : null}
           {(!nav || hasNavApp(nav, 'ColdCalls')) ? hub('hub-cold-calls', t(lang, 'coldCalls'), t(lang, 'cc_hubSub'), 'phone', 'ColdCalls') : null}
           {hub('hub-projects', t(lang, 'mrHubProjects'), t(lang, 'mrHubProjectsSub'), 'catalogue', 'ProjectsHub')}
           {hub('hub-tracking', t(lang, 'mrHubTracking'), t(lang, 'mrHubTrackingSub'), 'link', 'TrackingHub')}
@@ -210,8 +211,6 @@ export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreSc
                 ? hub('hub-reports', t(lang, 'mrHubReports'), t(lang, 'mrHubReportsSub'), 'chart', 'ReportsHub') : null}
             </>
           ) : null}
-
-          {rights.owners ? hub('open-owners', t(lang, 'owners'), t(lang, 'mrHubOwnersSub'), 'owners', 'Owners') : null}
         </View>
       ) : null}
 

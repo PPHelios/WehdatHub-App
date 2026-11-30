@@ -126,9 +126,15 @@ export interface SearchHomePriority {
   byBroker?: { id: string; name: string; count: number }[];
   /** Lead cards: the top lead, and what this person may do to it. */
   lead?: { ref: string; version?: number; assigneeId?: string | null; lastAutoReminderAt?: string | null; recommendedBroker?: { id: string; name: string } | null; /** Overdue follow-ups: when the sample lead's follow-up was due (ISO). */ dueAt?: string | null };
+  oldestAt?: string | null;
   canNudge?: boolean;
   canAssign?: boolean;
   extra?: Record<string, string | number | boolean | null>;
+}
+export interface LeadSeriesBucket {
+  labels: string[];
+  values: number[];
+  total: number;
 }
 export interface SearchHomeData {
   hour: number;
@@ -146,6 +152,7 @@ export interface SearchHomeData {
   approvals?: { access: number; names: number } | null;
   commissions?: { overdue: number; registrations: number } | null;
   leasesSoon?: number;
+  newLeadsSeries?: { today: LeadSeriesBucket; week: LeadSeriesBucket; month: LeadSeriesBucket } | null;
   /** Owner/manager: the agency items. Brokers get the one list here. */
   priorities?: SearchHomePriority[];
   /** Owner/manager: the viewer's own items (overdue, calls, next viewing, new leads); zero-count items are left out. */
@@ -920,7 +927,7 @@ export function createApiClient(opts: ApiClientOptions) {
     map: (f: MapFilters = {}) => request<MapData>('GET', '/map', undefined, { ...f }),
     mapUnits: (placeId: string, f: MapFilters = {}) => request<MapUnits>('GET', `/map/places/${encodeURIComponent(placeId)}/units`, undefined, { ...f }),
     search: (q: string, o: { ai?: boolean; drop?: boolean; status?: UnitStatus; offset?: number; f?: string; market?: 'resale' | 'primary'; sort?: string } = {}) => request<SearchResult>('GET', '/search', undefined, { q, ai: o.ai, drop: o.drop, status: o.status, offset: o.offset, f: o.f, market: o.market, sort: o.sort }),
-    leadCounts: (q?: string, broker?: string, assigned?: 'last', queue?: LeadQueue, source?: string, createdBy?: string) => request<{ counts: Record<string, number> }>('GET', '/leads/counts', undefined, { q, broker, assigned, queue, source, createdBy }),
+    leadCounts: (q?: string, broker?: string, assigned?: 'last', queue?: LeadQueue, source?: string, createdBy?: string, more: { team?: string; days?: string; from?: string; to?: string } = {}) => request<{ counts: Record<string, number> }>('GET', '/leads/counts', undefined, { q, broker, assigned, queue, source, createdBy, ...more }),
     leadFilters: () => request<LeadFiltersOptions>('GET', '/leads/filters'),
     /** Sends a recorded note; the server writes it down and answers the text to search. */
     voiceToText: (file: VoiceFile) => {
@@ -931,7 +938,8 @@ export function createApiClient(opts: ApiClientOptions) {
     config: (signal?: AbortSignal) => request<AppConfig>('GET', '/config', undefined, undefined, signal),
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
     removeDevice: (token: string) => request<{ ok: true }>('POST', '/devices/remove', { token }),
-    leads: (o: { tab?: LeadTab; q?: string; offset?: number; broker?: string; team?: string; assigned?: 'last'; queue?: LeadQueue; source?: string; createdBy?: string } = {}) => request<LeadsPage>('GET', '/leads', undefined, { tab: o.tab && o.tab !== 'all' ? o.tab : undefined, q: o.q, offset: o.offset || undefined, broker: o.broker, team: o.team, assigned: o.assigned, queue: o.queue, source: o.source, createdBy: o.createdBy }),
+    /** days or from/to (YYYY-MM-DD): only leads created in that period, the dashboard's own window. */
+    leads: (o: { tab?: LeadTab; q?: string; offset?: number; broker?: string; team?: string; assigned?: 'last'; queue?: LeadQueue; source?: string; createdBy?: string; days?: string; from?: string; to?: string } = {}) => request<LeadsPage>('GET', '/leads', undefined, { tab: o.tab && o.tab !== 'all' ? o.tab : undefined, q: o.q, offset: o.offset || undefined, broker: o.broker, team: o.team, assigned: o.assigned, queue: o.queue, source: o.source, createdBy: o.createdBy, days: o.days, from: o.from, to: o.to }),
     coldCallSheets: (status: 'active' | 'archived' | 'all' = 'active', offset = 0) => request<{ sheets: ColdCallSheet[]; manageEnabled: boolean }>('GET', '/cold-calls/sheets', undefined, { status, offset: offset || undefined }),
     coldCallRows: (sheetId: string, o: { status?: ColdCallStatus; offset?: number } = {}) => request<ColdCallSheetPage>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/rows`, undefined, { status: o.status, offset: o.offset || undefined }),
     assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),
@@ -962,6 +970,8 @@ export function createApiClient(opts: ApiClientOptions) {
     leadCalled: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version }),
     nudgeBroker: (id: string) => request<void>('POST', `/brokers/${encodeURIComponent(id)}/nudge`, {}),
     nudgeLead: (ref: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/nudge`, {}),
+    distributeUnassigned: () => request<{ assigned: number }>('POST', '/leads/distribute-unassigned', {}),
+    nudgeOverdueBrokers: () => request<{ nudged: number; totalBrokers: number }>('POST', '/leads/nudge-overdue', {}),
     assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null }) => request<AssistantQueryResponse>('POST', '/assistant/query', body),
     assistantEvidence: (filter: AssistantEvidenceFilter, offset: number) =>
       request<AssistantEvidencePage>('POST', '/assistant/evidence', { filter, offset }),

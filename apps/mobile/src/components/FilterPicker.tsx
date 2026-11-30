@@ -6,6 +6,7 @@ import { Field } from './Field';
 import { Chevron, Icon } from './Icon';
 import { Sheet } from './Sheet';
 import { currentLang } from '../auth';
+import type { Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { radius, spacing, useTheme } from '../theme';
 
@@ -123,6 +124,17 @@ export type PeriodChoice = {
 
 const PRESET_DAYS = ['1', '7', '30', '90', '365'] as const;
 
+/** "Last 30 days", "Today" or "from → to" for a period choice. */
+export function periodLabel(p: PeriodChoice, lang: Lang): string {
+  if (p.days === 'custom' && p.from && p.to) return `${p.from} → ${p.to}`;
+  if (p.days === '1') return t(lang, 'pdToday');
+  if (p.days === '7') return t(lang, 'pd7');
+  if (p.days === '30') return t(lang, 'pd30');
+  if (p.days === '90') return t(lang, 'pd90');
+  if (p.days === '365') return t(lang, 'pd365');
+  return t(lang, 'pdCustom');
+}
+
 /**
  * Period filter pill supporting Today, 7/30/90/365 days, and a Custom YYYY-MM-DD date range.
  */
@@ -142,15 +154,7 @@ export function PeriodPicker({
   const [toDraft, setToDraft] = useState(value.to ?? '');
   const [err, setErr] = useState<string | null>(null);
 
-  const labelFor = (p: PeriodChoice) => {
-    if (p.days === 'custom' && p.from && p.to) return `${p.from} → ${p.to}`;
-    if (p.days === '1') return t(lang, 'pdToday');
-    if (p.days === '7') return t(lang, 'pd7');
-    if (p.days === '30') return t(lang, 'pd30');
-    if (p.days === '90') return t(lang, 'pd90');
-    if (p.days === '365') return t(lang, 'pd365');
-    return t(lang, 'pdCustom');
-  };
+  const labelFor = (p: PeriodChoice) => periodLabel(p, lang);
 
   const applyCustom = () => {
     const f = fromDraft.trim();

@@ -64,7 +64,7 @@ export function OwnersScreen() {
               <View style={styles.identity}>
                 <InitialAvatar name={item.name} />
                 <View style={styles.person}>
-                  <Text variant="body" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{item.name || ot(lang, 'noName')}</Text>
+                  <Text variant="body" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : ot(lang, 'noName')}</Text>
                   <View style={styles.chips}>
                     {item.code ? <Pill tone="primary" label={item.code} /> : null}
                     {item.is_private ? <Pill tone="accent" label={ot(lang, 'vip')} /> : null}
@@ -164,7 +164,7 @@ export function OwnerScreen() {
         <View style={styles.identity}>
           <InitialAvatar name={owner.name} />
           <View style={styles.person}>
-            <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{owner.name || ot(lang, 'noName')}</Text>
+            <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{owner.name ? (looksLikePhone(owner.name) ? ltr(owner.name) : owner.name) : ot(lang, 'noName')}</Text>
             <View style={styles.chips}>
               {owner.code ? <Pill tone="primary" label={owner.code} /> : null}
               {owner.is_private ? <Pill tone="accent" label={ot(lang, 'vip')} /> : null}

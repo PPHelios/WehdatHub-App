@@ -39,6 +39,7 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSearchAnyway,
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const queries = useQueryClient();
   const scroller = useRef<Animated.ScrollView>(null);
+  const prevTurnCount = useRef(turns.length);
   const openUnit = (code: string) => { track('search_unit_opened'); nav.navigate('Unit', { code }); };
   const handlers: TurnHandlers = {
     onSend: (q, source, fromAnswer) => fromAnswer
@@ -88,9 +89,9 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSearchAnyway,
   return (
     <View style={styles.flex}>
       <View style={styles.header}>
-        <Pressable testID="new-conversation" accessibilityRole="button" onPress={onNewConversation} style={[styles.newButton, { borderColor: colors.border }]}>
-          <Icon name="plus" size={16} color={colors.primaryInk} />
-          <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'newConversation')}</Text>
+        <Pressable testID="new-conversation" accessibilityRole="button" onPress={onNewConversation} style={styles.newButton}>
+          <Icon name="plus" size={14} color={colors.primaryInk} />
+          <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'newConversation')}</Text>
         </Pressable>
       </View>
       <Animated.ScrollView
@@ -99,7 +100,12 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSearchAnyway,
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
-        onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
+        onContentSizeChange={() => {
+          if (turns.length > prevTurnCount.current && turns.length > 1) {
+            scroller.current?.scrollToEnd({ animated: true });
+          }
+          prevTurnCount.current = turns.length;
+        }}
         contentContainerStyle={styles.content}
       >
         {turns.map((turn, i) => <TurnView key={turn.id} turn={turn} lang={lang} index={i} handlers={handlers} />)}

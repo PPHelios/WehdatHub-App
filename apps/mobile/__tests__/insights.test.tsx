@@ -33,7 +33,8 @@ test('the dashboard shows the leaderboard with response time and open workload',
   await waitFor(() => expect(screen.getByTestId('board-b1')).toBeTruthy());
   expect(screen.getByTestId('dash-scope')).toBeTruthy();
   expect(screen.getByTestId('dash-weekly')).toBeTruthy();
-  expect(screen.getByText(/4 open|4 مفتوح/)).toBeTruthy();
+  expect(screen.getByText(/^(open|مفتوح)$/)).toBeTruthy();
+  expect(screen.getAllByText('4').length).toBeGreaterThan(0);
   expect(screen.getByText(/18 min|18 د/)).toBeTruthy();
   await fireEvent.press(screen.getByTestId('dash-scope'));
   await fireEvent.press(await screen.findByTestId('dash-scope-opt-broker:b1'));
@@ -173,10 +174,8 @@ test('dashboard KPIs drill into preserved broker/team queues, agency-wide unassi
   await fireEvent.press(await screen.findByTestId('dash-scope-opt-broker:b1'));
   await waitFor(() => expect(m.dashboard).toHaveBeenCalledWith(30, { broker: 'b1' }));
 
-  // Scoped Unassigned labels Agency-wide and opens agency-wide queue without broker filter
-  expect(await screen.findByText(/Agency-wide|على مستوى الشركة/)).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('kpi-unassigned'));
-  expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { queue: 'unassigned' });
+  // Agency-wide unassigned is hidden while scoped to a broker, so the scoped numbers are not mixed with it.
+  await waitFor(() => expect(screen.queryByTestId('kpi-unassigned')).toBeNull());
 
   await fireEvent.press(screen.getByTestId('kpi-waiting-over-1h'));
   expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { queue: 'waiting-over-1h', broker: 'b1' });
@@ -215,4 +214,32 @@ test('the ranking shows each broker\'s deal count and EGP value', async () => {
   await waitFor(() => expect(screen.getByText('Sara')).toBeTruthy());
   expect(screen.getByText(/^2 · 8,000,000 (EGP|جنيه)$/)).toBeTruthy();
   expect(screen.getByText(/^1 · 1,000,000 (EGP|جنيه)$/)).toBeTruthy();
+});
+
+test('period taps carry the period, discipline tiles filter the leaderboard in place, and the legend explains the marks', async () => {
+  m.dashboard.mockResolvedValue({
+    days: 30, weekly: [], sources: [], pipeline: { new: 1 }, unassigned: 0, uncontacted: 0, overdue: 0,
+    units: { active: 1, stale: 0 }, deals: { n: 1, commission: 100, value: 5000 }, leads: 2,
+    disciplineSummary: { consistent: 1, lagging: 0, silent: 1, totalNoNextStep: 0, totalMissed: 0 },
+    board: [
+      { id: 'b1', name: 'Good Broker', active: true, telegramLinked: true, leads: 1, contacted: 1, forward: 1, deals: 1, commission: 100, open: 1, updates: 9, discipline: 'consistent', responseMin: 5 },
+      { id: 'b2', name: 'Quiet Broker', active: true, telegramLinked: false, leads: 1, contacted: 0, forward: 0, deals: 0, commission: 0, open: 4, updates: 0, discipline: 'silent', responseMin: null },
+    ],
+  });
+  await wrap(<DashboardScreen />);
+  await waitFor(() => expect(screen.getByTestId('board-b1')).toBeTruthy());
+
+  await fireEvent.press(screen.getByTestId('kpi-leads'));
+  expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { tab: 'all', period: { days: '30' } });
+  await fireEvent.press(screen.getByTestId('kpi-deals'));
+  expect(mockNavigate).toHaveBeenLastCalledWith('Deals', expect.objectContaining({ from: expect.any(String), to: expect.any(String) }));
+
+  await fireEvent.press(screen.getByTestId('disc-silent'));
+  expect(mockNavigate).not.toHaveBeenLastCalledWith('Team');
+  await waitFor(() => expect(screen.queryByTestId('board-b1')).toBeNull());
+  expect(screen.getByTestId('board-b2')).toBeTruthy();
+
+  expect(screen.queryByText(/no update in the last 48 hours|ما حدّثش ولا واحد/)).toBeNull();
+  await fireEvent.press(screen.getByTestId('board-legend-toggle'));
+  expect(screen.getByText(/no update in the last 48 hours|ما حدّثش ولا واحد/)).toBeTruthy();
 });

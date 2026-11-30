@@ -5,7 +5,7 @@ import { ApiClientError, type Lang, type SearchHomePriority } from '@wehdathub/s
 import { errorText } from '../errors';
 import { failed, sent } from '../haptics';
 import { t } from '../i18n';
-import { assignLead, nudgeLead } from '../leadActions';
+import { distributeUnassigned, assignLead, nudgeLead, nudgeOverdueBrokers } from '../leadActions';
 import { reminderLine } from '../reminderLine';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
@@ -20,11 +20,14 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
   const { colors } = useTheme();
   const queries = useQueryClient();
   const [nudged, setNudged] = useState(false);
+  const [distributed, setDistributed] = useState(false);
   const [assignedTo, setAssignedTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const lead = p.lead;
   if (!lead?.ref || !LEAD_IDS.has(p.id) || (!p.canNudge && !p.canAssign)) return null;
-  const rec = lead.recommendedBroker;
+  const rec = p.id === 'unassigned' ? lead.recommendedBroker : null;
+  const isUnassigned = p.id === 'unassigned';
+  const isOverdue = p.id === 'overdue';
   const reminded = reminderLine(lead.lastAutoReminderAt, lang);
 
   // The lead's own work changed: Home and the inbox show it at once.
@@ -51,11 +54,18 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
 
   return (
     <View style={styles.row}>
-      {p.canAssign && rec && !assignedTo ? (
+      {isUnassigned && p.canAssign && p.count > 1 && !distributed ? (
+        <Chip testID={`${p.id}-distribute`} disabled={busy} label={t(lang, 'distributeAll')}
+          onPress={() => { run(async () => { const r = await distributeUnassigned(queries); toast(t(lang, 'distributedN').replace('{n}', String(r.assigned))); }, () => { setDistributed(true); refreshWork(); }); }} />
+      ) : null}
+      {isUnassigned && p.canAssign && p.count === 1 && rec && !assignedTo ? (
         <Chip testID={`${p.id}-assign`} disabled={busy} label={`→ ${rec.name}`}
           onPress={() => { run(() => assignLead(queries, lead.ref, rec.id, lead.version), () => { setAssignedTo(rec.name); toast(`→ ${rec.name}`); refreshWork(); }); }} />
       ) : null}
-      {p.canNudge && lead.assigneeId ? (
+      {isOverdue && p.canNudge && p.count > 1 ? (
+        <Chip testID={`${p.id}-nudge-all`} disabled={busy || nudged} selected={nudged} label={t(lang, nudged ? 'ac_nudged' : 'nudgeAll')}
+          onPress={() => { run(async () => { const r = await nudgeOverdueBrokers(); toast(t(lang, 'nudgedAll').replace('{n}', String(r.nudged))); }, () => { setNudged(true); refreshWork(); }); }} />
+      ) : p.canNudge && lead.assigneeId ? (
         <Chip testID={`${p.id}-nudge`} disabled={busy || nudged} selected={nudged} label={t(lang, nudged ? 'ac_nudged' : 'ac_askUpdate')}
           onPress={() => { run(() => nudgeLead(lead.ref), () => { setNudged(true); toast(t(lang, 'ac_nudgeSent')); refreshWork(); }); }} />
       ) : null}

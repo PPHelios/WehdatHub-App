@@ -1,9 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { currentLang } from '../auth';
-import { radius, spacing, typeScale, useTheme } from '../theme';
+import { spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
-import { Chevron } from './Icon';
+import { Chevron, Icon, type IconName } from './Icon';
 
 export type BadgeTone = 'critical' | 'warn' | 'ok' | 'neutral';
 
@@ -15,9 +15,9 @@ export function SectionCard({ title, subtitle, action, children, testID }: {
   children: React.ReactNode;
   testID?: string;
 }) {
-  const { colors, elev } = useTheme();
+  const { colors, elev, scheme } = useTheme();
   return (
-    <View testID={testID} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <View testID={testID} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderWidth: scheme === 'dark' ? 1 : 0, borderColor: colors.border }]}>
       {title || subtitle || action ? (
         <View style={styles.head}>
           <View style={styles.headCopy}>
@@ -48,58 +48,148 @@ export function UrgencyBadge({ label, tone = 'neutral', testID }: { label: strin
   );
 }
 
-/** Compact metric tile with tabular numerals and optional tap-through. */
-export function KpiTile({ label, value, hint, tone = 'neutral', onPress, testID }: {
+function useTone(tone: BadgeTone) {
+  const { colors } = useTheme();
+  return {
+    critical: { dot: colors.badInk, ink: colors.badInk, bg: colors.badSoft },
+    warn: { dot: colors.warnInk, ink: colors.warnInk, bg: colors.warnSoft },
+    ok: { dot: colors.okInk, ink: colors.okInk, bg: colors.okSoft },
+    neutral: { dot: colors.muted, ink: colors.muted, bg: colors.cardSubtle },
+  }[tone];
+}
+
+/** Status marker for list rows: icon or coloured dot + the full label. Wraps, never crops. Explain the marks with <Legend>. */
+export function StatusLine({ label, tone = 'neutral', icon, testID }: { label: string; tone?: BadgeTone; icon?: IconName; testID?: string }) {
+  const p = useTone(tone);
+  return (
+    <View testID={testID} style={[styles.status, { backgroundColor: p.bg }]}>
+      {icon ? <Icon name={icon} size={12} color={p.ink} /> : <View style={[styles.dot, { backgroundColor: p.dot }]} />}
+      <Text style={[styles.statusText, { color: p.ink }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** Collapsible "what the marks mean" key for a card that uses <StatusLine>. */
+export function Legend({ title, items, testID }: { title: string; items: { label: string; meaning: string; tone?: BadgeTone; icon?: IconName }[]; testID?: string }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = React.useState(false);
+  return (
+    <View testID={testID} style={[styles.legend, { borderColor: colors.border }]}>
+      <Pressable testID={testID ? `${testID}-toggle` : undefined} accessibilityRole="button" accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)} style={styles.legendHead} hitSlop={8}>
+        <Icon name="help" size={16} color={colors.muted} />
+        <Text style={[styles.legendTitle, { color: colors.muted }]}>{title}</Text>
+        <Chevron rtl={currentLang() === 'ar'} expanded={open} color={colors.muted} />
+      </Pressable>
+      {open ? items.map((it) => (
+        <View key={it.label} style={styles.legendRow}>
+          <StatusLine label={it.label} tone={it.tone} icon={it.icon} />
+          <Text style={[styles.legendMeaning, { color: colors.text }]}>{it.meaning}</Text>
+        </View>
+      )) : null}
+    </View>
+  );
+}
+
+/** Row of labelled numbers with dividers (value on top, plain-word label under). */
+export function MetricStrip({ items }: { items: { label: string; value: string }[] }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.strip, { backgroundColor: colors.cardSubtle }]}>
+      {items.map((it, i) => (
+        <View key={it.label} style={[styles.stripCell, i > 0 && { borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: colors.border }]}>
+          <Text style={[styles.stripValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>
+          <Text style={[styles.stripLabel, { color: colors.muted }]}>{it.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Compact metric tile with icon badge, tabular numerals, status pill, and optional tap-through. */
+export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID }: {
   label: string;
   value: string;
   hint?: string;
   tone?: BadgeTone;
+  icon?: IconName;
   onPress?: () => void;
   testID?: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const rtl = currentLang() === 'ar';
-  const accent = {
-    critical: colors.badInk,
-    warn: colors.warnInk,
-    ok: colors.okInk,
-    neutral: colors.text,
+  const palette = {
+    critical: { ink: colors.badInk, bg: colors.badSoft },
+    warn: { ink: colors.warnInk, bg: colors.warnSoft },
+    ok: { ink: colors.okInk, bg: colors.okSoft },
+    neutral: { ink: colors.text, bg: colors.primarySoft },
   }[tone];
   const body = (
     <>
       <View style={styles.kpiTop}>
+        {icon ? (
+          <View style={[styles.kpiIcon, { backgroundColor: palette.bg }]}>
+            <Icon name={icon} size={14} color={tone === 'neutral' ? colors.primaryInk : palette.ink} />
+          </View>
+        ) : null}
         <Text numberOfLines={2} style={[styles.kpiLabel, { color: colors.muted }]}>{label}</Text>
         {onPress ? <Chevron rtl={rtl} color={colors.muted} /> : null}
       </View>
-      <Text style={[styles.kpiValue, { color: accent }]}>{value}</Text>
-      {hint ? <Text numberOfLines={2} style={[styles.kpiHint, { color: colors.muted }]}>{hint}</Text> : null}
+      <Text style={[styles.kpiValue, { color: palette.ink }]}>{value}</Text>
+      {hint ? (
+        <View style={[styles.kpiPill, { backgroundColor: tone === 'neutral' ? colors.card : palette.bg }]}>
+          <Text numberOfLines={1} style={[styles.kpiHint, { color: tone === 'neutral' ? colors.muted : palette.ink }]}>{hint}</Text>
+        </View>
+      ) : null}
     </>
   );
+  const tileStyle = [
+    styles.kpi,
+    {
+      backgroundColor: colors.cardSubtle,
+      borderWidth: scheme === 'dark' ? 1 : 0,
+      borderColor: colors.border,
+    },
+  ];
   if (onPress) {
     return (
-      <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.kpi, { backgroundColor: colors.cardSubtle, borderColor: colors.border, opacity: pressed ? 0.78 : 1 }]}>
+      <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...tileStyle, { opacity: pressed ? 0.78 : 1 }]}>
         {body}
       </Pressable>
     );
   }
   return (
-    <View testID={testID} style={[styles.kpi, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
+    <View testID={testID} style={tileStyle}>
       {body}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
+  card: { borderRadius: 18, padding: spacing.lg, gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   headCopy: { flex: 1, gap: 2 },
   title: { fontSize: typeScale.heading.fontSize, fontWeight: '700' },
   subtitle: { fontSize: typeScale.caption.fontSize },
-  badge: { borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: 'flex-start' },
-  badgeText: { fontSize: typeScale.caption.fontSize, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  kpi: { flex: 1, minWidth: '45%', borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: 4 },
-  kpiTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.xs },
+  badge: { borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: 'flex-start', flexShrink: 1 },
+  badgeText: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700', fontVariant: ['tabular-nums'], flexShrink: 1 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: 'flex-start', flexShrink: 1 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700', flexShrink: 1 },
+  legend: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, gap: spacing.sm },
+  legendHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  legendTitle: { flex: 1, fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700' },
+  legendRow: { gap: 4 },
+  legendMeaning: { fontSize: typeScale.bodySm.fontSize, lineHeight: typeScale.bodySm.lineHeight },
+  strip: { flexDirection: 'row', borderRadius: 12, paddingVertical: spacing.sm },
+  stripCell: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
+  stripValue: { fontSize: typeScale.body.fontSize, lineHeight: typeScale.body.lineHeight, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  stripLabel: { fontSize: typeScale.micro.fontSize, lineHeight: typeScale.micro.lineHeight + 2, fontWeight: '600', textAlign: 'center' },
+  kpi: { flex: 1, minWidth: '45%', minHeight: 104, justifyContent: 'space-between', borderRadius: 14, padding: spacing.md, gap: 6 },
+  kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
+  kpiIcon: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   kpiLabel: { fontSize: typeScale.caption.fontSize, fontWeight: '600', flex: 1 },
-  kpiValue: { fontSize: typeScale.title.fontSize, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  kpiHint: { fontSize: typeScale.caption.fontSize },
+  kpiValue: { fontSize: typeScale.title.fontSize, lineHeight: typeScale.title.lineHeight, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  kpiPill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  kpiHint: { fontSize: typeScale.micro.fontSize, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

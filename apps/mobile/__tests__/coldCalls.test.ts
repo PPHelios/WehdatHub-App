@@ -263,7 +263,7 @@ test('LeadsScreen filter state sends source & createdBy to api.leads and api.lea
     expect(m.leads).toHaveBeenCalledWith(expect.objectContaining({ source: 'Cold Call' })),
   );
   await waitFor(() =>
-    expect(m.leadCounts).toHaveBeenCalledWith(undefined, undefined, undefined, undefined, 'Cold Call', undefined),
+    expect(m.leadCounts).toHaveBeenCalledWith(undefined, undefined, undefined, undefined, 'Cold Call', undefined, { team: undefined }),
   );
 
   await fireEvent.press(screen.getByTestId('lead-filter-creator'));
@@ -274,7 +274,7 @@ test('LeadsScreen filter state sends source & createdBy to api.leads and api.lea
     expect(m.leads).toHaveBeenCalledWith(expect.objectContaining({ source: 'Cold Call', createdBy: 'u1' })),
   );
   await waitFor(() =>
-    expect(m.leadCounts).toHaveBeenCalledWith(undefined, undefined, undefined, undefined, 'Cold Call', 'u1'),
+    expect(m.leadCounts).toHaveBeenCalledWith(undefined, undefined, undefined, undefined, 'Cold Call', 'u1', { team: undefined }),
   );
 
   await waitFor(() => expect(screen.getByTestId('lead-attr-L-10')).toBeTruthy());

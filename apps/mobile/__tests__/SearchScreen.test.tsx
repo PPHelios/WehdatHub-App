@@ -823,7 +823,7 @@ test('reassigning a lead from assistant cards invalidates leads, lead detail, to
     aiUsed: false,
     cards: [{
       kind: 'stuck_leads',
-      queue: 'waiting-over-1h',
+      queue: 'unassigned',
       total: 1,
       canAssign: true,
       canNudge: false,

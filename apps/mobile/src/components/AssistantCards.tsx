@@ -182,7 +182,7 @@ function CardBody({
         {card.items.length === 0 ? (
           <Text style={{ color: colors.muted }}>{t(lang, 'ac_noneStuck')}</Text>
         ) : card.items.map((item, idx) => {
-          const recs = card.recommendedBrokers.filter((b) => b.id !== item.assigneeId).slice(0, 2);
+          const recs = card.queue === 'unassigned' ? card.recommendedBrokers.filter((b) => b.id !== item.assigneeId).slice(0, 2) : [];
           const doneTo = reassigned[item.ref];
           const wasNudged = nudged[item.ref];
           const busy = Boolean(busyRefs[item.ref]);

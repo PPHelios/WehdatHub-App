@@ -23,7 +23,7 @@ test('renders Option B stuck_leads with Smart Reassign, Ask for update nudge, 42
     cards: [
       {
         kind: 'stuck_leads',
-        queue: 'waiting-over-1h',
+        queue: 'unassigned',
         total: 2,
         canAssign: true,
         canNudge: true,
@@ -165,7 +165,7 @@ test('per-lead action lock blocks same-lead double-tap before render, allows con
     aiUsed: false,
     cards: [{
       kind: 'stuck_leads',
-      queue: 'overdue',
+      queue: 'unassigned',
       total: 2,
       canAssign: true,
       canNudge: true,

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import NetInfo from '@react-native-community/netinfo';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -9,13 +9,15 @@ import { formatEgp, type Lang } from '@wehdathub/shared';
 import type { RootStackParams } from '../navigation';
 import { api } from '../api';
 import { currentLang } from '../auth';
+import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
+import { HeroMetricCard, VerticalBarChart } from '../components/Charts';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
 import { FilterPicker, PeriodPicker, type PeriodChoice } from '../components/FilterPicker';
 import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
+import { KpiTile, Legend, MetricStrip, SectionCard, StatusLine, UrgencyBadge } from '../components/SectionCard';
 import { StatRow } from '../components/StatRow';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
@@ -26,6 +28,7 @@ import { spacing, useTheme } from '../theme';
 import { toastError } from '../components/Toast';
 
 const num = (n: number) => Number(n).toLocaleString('en-US');
+const cairoYmd = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
 function formatMinutes(m: number | null | undefined, lang: Lang): string {
   if (m === null || m === undefined) return '—';
@@ -42,6 +45,11 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   const [period, setPeriod] = useState<PeriodChoice>({ days: '30' });
   const [metric, setMetric] = useState<'deals' | 'commission' | 'responseMin' | 'updates'>('deals');
   const [scope, setScope] = useState('');
+  // Leaderboard filter: a discipline status or 'telegram-off' (set from the update-discipline tiles too).
+  const [show, setShow] = useState('');
+  const scroller = useRef<ScrollViewInstance>(null);
+  const boardY = useRef(0);
+  const showOnBoard = (value: string) => { setShow(value); scroller.current?.scrollTo({ y: boardY.current, animated: true }); };
   const [kind, id] = scope.split(':');
   const rangeParams = period.days === 'custom' && period.from && period.to ? { from: period.from, to: period.to } : undefined;
   const daysNum = period.days === 'custom' ? 30 : Number(period.days);
@@ -49,6 +57,10 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
     ? { ...(kind === 'broker' ? { broker: id } : kind === 'team' ? { team: id } : {}), ...(rangeParams ?? {}) }
     : undefined;
   const scopeNav = kind === 'broker' ? { broker: id } : kind === 'team' ? { team: id } : {};
+  // A tap on a period number opens the list for the same period (the server reads the same window).
+  const dealsWindow = rangeParams ?? (period.days === '1'
+    ? { from: cairoYmd(new Date()) }
+    : { from: new Date(Date.now() - daysNum * 86_400_000).toISOString(), to: new Date().toISOString() });
   const q = useQuery({
     queryKey: ['dashboard', period.days, period.from ?? '', period.to ?? '', scope], placeholderData: keepPreviousData,
     queryFn: () => filter ? api.dashboard(daysNum, filter) : api.dashboard(daysNum),
@@ -67,13 +79,16 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
       : metric === 'updates'
         ? Number(metricVal(a)) - Number(metricVal(b)) || (b.noNextStep ?? 0) - (a.noNextStep ?? 0)
         : Number(metricVal(b)) - Number(metricVal(a)));
-  const boardRows = metric === 'updates'
-    ? [...d.board].sort((a, b) => (a.updates ?? 0) - (b.updates ?? 0) || (b.noNextStep ?? 0) - (a.noNextStep ?? 0))
-    : d.board;
+  // 'deals' keeps the server's order (deals, then commission, then moves); the others sort here, missing values last.
+  const boardRows = (metric === 'deals' ? [...d.board] : [...d.board].sort((a, b) => {
+    const x = metricVal(a), y = metricVal(b);
+    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+    return metric === 'commission' ? y - x : x - y || (b.noNextStep ?? 0) - (a.noNextStep ?? 0);
+  })).filter((b) => !show || (show === 'telegram-off' ? b.telegramLinked === false : b.discipline === show));
   const maximum = Math.max(1, ...ranked.map((row) => Number(metricVal(row) ?? 0)));
   const title = ranking ? t(lang, 'ixRank') : personal ? t(lang, 'ixMine') : d.mode === 'team' ? t(lang, 'ixTeamDash') : t(lang, 'ixAgencyDash');
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.pad, embedded && styles.embeddedPad]}>
+    <ScrollView ref={scroller} style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.pad, embedded && styles.embeddedPad]}>
       <View style={styles.headerBlock}>
         <ScreenHeader title={title} />
       </View>
@@ -92,6 +107,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
             ]}
           />
         ) : null}
+        {q.isFetching ? <ActivityIndicator size="small" color={colors.primaryInk} /> : null}
       </View>
       {ranking ? <SectionCard title={t(lang, 'ixRankBy')}>
         <Chips animateFilter value={metric} onChange={setMetric} options={[
@@ -112,12 +128,21 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           );
         })}
       </SectionCard> : <>
+      <HeroMetricCard
+        testID="dash-hero"
+        title={t(lang, 'ixRecordedComm')}
+        value={`${num(d.deals.commission)} ${t(lang, 'egp')}`}
+        subtitle={`${num(d.deals.n)} ${t(lang, 'ixSDeals')} · ${num(d.leads)} ${t(lang, 'ixSLeads')}`}
+        values={d.weekly}
+        onPress={() => nav.navigate('Deals', dealsWindow)}
+      />
       <SectionCard title={t(lang, 'ixNow')}>
         <View style={styles.kpiGrid}>
-          {!personal ? (
+          {!personal && !scope ? (
             <KpiTile
               testID="kpi-unassigned"
-              label={scope ? t(lang, 'ixUnassignedAgency') : t(lang, 'ixUnassignedLeads')}
+              icon="user-plus"
+              label={t(lang, 'ixUnassignedLeads')}
               value={num(d.unassigned)}
               tone={d.unassigned ? 'warn' : 'neutral'}
               onPress={() => nav.navigate('LeadsList', { queue: 'unassigned' })}
@@ -126,6 +151,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           {!personal && typeof d.waitingOver1h === 'number' ? (
             <KpiTile
               testID="kpi-waiting-over-1h"
+              icon="calendar"
               label={t(lang, 'ixWaiting')}
               value={num(d.waitingOver1h)}
               tone={d.waitingOver1h ? 'critical' : 'ok'}
@@ -134,6 +160,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           ) : null}
           <KpiTile
             testID="kpi-uncontacted"
+            icon="phone"
             label={t(lang, 'ixNotContacted')}
             value={num(d.uncontacted)}
             tone={d.uncontacted ? 'warn' : 'neutral'}
@@ -141,39 +168,71 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           />
           <KpiTile
             testID="kpi-overdue"
+            icon="alert"
             label={t(lang, 'ixOverdueFu')}
             value={num(d.overdue)}
             tone={d.overdue ? 'critical' : 'ok'}
             onPress={() => nav.navigate('LeadsList', { tab: 'overdue', ...scopeNav })}
           />
-          <KpiTile testID="kpi-units" label={t(lang, 'ixActiveUnits')} value={num(d.units.active)} hint={d.units.stale ? `${t(lang, 'ixStale')} ${num(d.units.stale)}` : undefined} tone={d.units.stale ? 'warn' : 'neutral'} />
+          <KpiTile testID="kpi-units" icon="units" label={t(lang, 'ixActiveUnits')} value={num(d.units.active)} hint={d.units.stale ? `${t(lang, 'ixStale')} ${num(d.units.stale)}` : undefined} tone={d.units.stale ? 'warn' : 'neutral'} onPress={() => nav.navigate('UnitsList', {})} />
         </View>
       </SectionCard>
       {d.disciplineSummary ? (
         <SectionCard testID="dash-discipline-summary" title={t(lang, 'ixDiscipline')}>
           <View style={styles.kpiGrid}>
-            <KpiTile testID="disc-consistent" label={t(lang, 'ixConsistent')} value={num(d.disciplineSummary.consistent)} tone="ok" />
-            <KpiTile testID="disc-lagging" label={t(lang, 'ixLagging')} value={num(d.disciplineSummary.lagging)} tone={d.disciplineSummary.lagging ? 'warn' : 'neutral'} />
-            <KpiTile testID="disc-silent" label={t(lang, 'ixSilent48')} value={num(d.disciplineSummary.silent)} tone={d.disciplineSummary.silent ? 'critical' : 'ok'} />
-            <KpiTile testID="disc-no-next" label={t(lang, 'ixNoNext')} value={num(d.disciplineSummary.totalNoNextStep)} tone={d.disciplineSummary.totalNoNextStep ? 'warn' : 'ok'} />
+            <KpiTile testID="disc-consistent" icon="check" label={t(lang, 'ixConsistent')} value={num(d.disciplineSummary.consistent)} tone="ok" onPress={() => showOnBoard('consistent')} />
+            <KpiTile testID="disc-lagging" icon="calendar" label={t(lang, 'ixLagging')} value={num(d.disciplineSummary.lagging)} tone={d.disciplineSummary.lagging ? 'warn' : 'neutral'} onPress={() => showOnBoard('lagging')} />
+            <KpiTile testID="disc-silent" icon="alert" label={t(lang, 'ixSilent48')} value={num(d.disciplineSummary.silent)} tone={d.disciplineSummary.silent ? 'critical' : 'ok'} onPress={() => showOnBoard('silent')} />
+            <KpiTile testID="disc-no-next" icon="leads" label={t(lang, 'ixNoNext')} value={num(d.disciplineSummary.totalNoNextStep)} tone={d.disciplineSummary.totalNoNextStep ? 'warn' : 'ok'} onPress={() => nav.navigate('LeadsList', { tab: 'no_next_step', ...scopeNav })} />
           </View>
         </SectionCard>
       ) : null}
       <SectionCard title={t(lang, 'ixThisPeriod')}>
         <View style={styles.kpiGrid}>
-          <KpiTile testID="kpi-leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} />
-          <KpiTile testID="kpi-deals" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} hint={`${num(d.deals.value)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} />
-          <KpiTile testID="kpi-commission" label={t(lang, 'ixRecordedComm')} value={`${num(d.deals.commission)} ${t(lang, 'egp')}`} />
+          <KpiTile testID="kpi-leads" icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period })} />
+          <KpiTile testID="kpi-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} hint={`${num(d.deals.value)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={() => nav.navigate('Deals', dealsWindow)} />
+          <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} value={`${num(d.deals.commission)} ${t(lang, 'egp')}`} onPress={() => nav.navigate('Deals', dealsWindow)} />
         </View>
         {d.reports?.sources !== false && d.sources.length ? <Text style={{ color: colors.muted }}>{d.sources.map((s) => `${s.source} ${s.n}`).join(' · ')}</Text> : null}
       </SectionCard>
       <SectionCard title={t(lang, 'ixPipeline')}>
-        {Object.entries(d.pipeline).map(([k, v]) => <StatRow key={k} animate label={stageLabel(lang, k)} value={String(v)} pct={(Number(v) / Math.max(1, ...Object.values(d.pipeline).map(Number))) * 100} />)}
+        {Object.entries(d.pipeline).map(([k, v]) => (
+          <Pressable key={k} accessibilityRole="button" onPress={() => nav.navigate('LeadsList', { tab: k as never, ...scopeNav })}>
+            <StatRow animate label={stageLabel(lang, k)} value={String(v)} pct={(Number(v) / Math.max(1, ...Object.values(d.pipeline).map(Number))) * 100} />
+          </Pressable>
+        ))}
       </SectionCard>
-      {d.weekly.length ? <SectionCard testID="dash-weekly" title={t(lang, 'ixWeekly')}>
-        {d.weekly.map((value, i) => <StatRow key={i} animate label={d.weeklyRanges?.[i]?.label ?? (t(lang, 'ixWeek') + ' ' + String(i + 1))} value={String(value)} pct={value / Math.max(1, ...d.weekly) * 100} />)}
-      </SectionCard> : null}
-      {!personal ? <SectionCard title={d.mode === 'team' ? t(lang, 'ixTeamWorkload') : t(lang, 'ixLeaderboard')}>
+      {d.weekly.length ? (
+        <SectionCard testID="dash-weekly" title={t(lang, 'ixWeekly')}>
+          <VerticalBarChart
+            labels={[...d.weekly].reverse().map((_, i) => {
+              const idx = d.weekly.length - 1 - i;
+              return d.weeklyRanges?.[idx]?.label ?? `${t(lang, 'ixWeek')} ${idx + 1}`;
+            })}
+            values={[...d.weekly].reverse()}
+            barColor={colors.chartBar}
+            mutedColor={colors.muted}
+            textColor={colors.text}
+            highlightIndex={0}
+          />
+        </SectionCard>
+      ) : null}
+      {!personal ? <View onLayout={(e) => { boardY.current = e.nativeEvent.layout.y; }}><SectionCard testID="dash-board" title={d.mode === 'team' ? t(lang, 'ixTeamWorkload') : t(lang, 'ixLeaderboard')}>
+        <View style={styles.filterBar}>
+          <FilterPicker testID="board-sort" label={t(lang, 'ixRankBy')} value={metric} onChange={setMetric} options={[
+            { value: 'deals', label: t(lang, 'ixDealsClosed'), hint: t(lang, 'ixSortDealsHint') },
+            { value: 'commission', label: t(lang, 'ixCommission') },
+            { value: 'responseMin', label: t(lang, 'ixMedianResp'), hint: t(lang, 'ixSortFastestHint') },
+            { value: 'updates', label: t(lang, 'ixFewestUpdates'), hint: t(lang, 'ixSortUpdatesHint') },
+          ]} />
+          <FilterPicker testID="board-show" label={t(lang, 'ixShow')} value={show || 'all'} onChange={(v) => setShow(v === 'all' ? '' : v)} options={[
+            { value: 'all', label: t(lang, 'ixShowAll') },
+            { value: 'consistent', label: t(lang, 'ixConsistent') },
+            { value: 'lagging', label: t(lang, 'ixLagging') },
+            { value: 'silent', label: t(lang, 'ixSilentBadge') },
+            { value: 'telegram-off', label: t(lang, 'ixTelegramOff') },
+          ]} />
+        </View>
         {boardRows.length ? boardRows.map((b, i) => {
           const badge = b.discipline === 'consistent'
             ? { tone: 'ok' as const, label: t(lang, 'ixConsistent') }
@@ -182,32 +241,38 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
               : b.discipline === 'silent'
                 ? { tone: 'critical' as const, label: t(lang, 'ixSilentBadge') }
                 : null;
-          const stats = [
-            `${num(b.deals)} ${t(lang, 'ixSDeals')}`,
-            `${num(b.leads)} ${t(lang, 'ixSLeads')}`,
-            `${num(b.contacted)} ${t(lang, 'ixSContacted')}`,
-            b.open != null ? `${num(b.open)} ${t(lang, 'ixSOpen')}` : null,
-            b.responseMin != null ? `${t(lang, 'ixSResp')} ${formatMinutes(b.responseMin, lang)}` : null,
-            b.updates != null ? `${num(b.updates)} ${t(lang, 'ixSUpdates')}` : null,
-            b.noNextStep ? `${num(b.noNextStep)} ${t(lang, 'ixSNoNext')}` : null,
-            b.missed ? `${num(b.missed)} ${t(lang, 'ixSMissed')}` : null,
-          ].filter(Boolean).join(' · ');
           const last = i === boardRows.length - 1;
           return (
             <View key={b.id} testID={`board-${b.id}`} style={[styles.boardRow, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
               <View style={styles.boardHead}>
-                <Text variant="body" weight="bold" style={[styles.flex1, { color: colors.text }]}>{b.name}</Text>
-                <View style={styles.badgeRow}>
-                  {badge ? <UrgencyBadge testID={`discipline-badge-${b.id}`} tone={badge.tone} label={badge.label} /> : null}
-                  {b.telegramLinked === false ? <UrgencyBadge testID={`telegram-off-${b.id}`} tone="warn" label={t(lang, 'ixTelegramOff')} /> : null}
-                  {b.commission > 0 ? <UrgencyBadge tone="ok" label={`${num(b.commission)} ${t(lang, 'egp')}`} /> : null}
+                <View style={styles.boardWho}>
+                  <Avatar name={b.name} size={28} />
+                  <Text variant="body" weight="bold" numberOfLines={1} style={[styles.flex1, { color: colors.text }]}>{b.name}</Text>
                 </View>
+                {b.commission > 0 ? <UrgencyBadge tone="ok" label={`${num(b.commission)} ${t(lang, 'egp')}`} /> : null}
               </View>
-              <Text style={{ color: colors.muted }}>{stats}</Text>
+              {badge || b.telegramLinked === false ? (
+                <View style={styles.badgeRow}>
+                  {badge ? <StatusLine testID={`discipline-badge-${b.id}`} tone={badge.tone} label={badge.label} /> : null}
+                  {b.telegramLinked === false ? <StatusLine testID={`telegram-off-${b.id}`} tone="warn" icon="send" label={t(lang, 'ixTelegramOff')} /> : null}
+                </View>
+              ) : null}
+              <MetricStrip items={[
+                { label: t(lang, 'ixSDeals'), value: num(b.deals) },
+                { label: t(lang, 'ixSLeads'), value: num(b.leads) },
+                { label: t(lang, 'ixSOpen'), value: b.open != null ? num(b.open) : '—' },
+                { label: t(lang, 'ixSResp'), value: b.responseMin != null ? formatMinutes(b.responseMin, lang) : '—' },
+              ]} />
             </View>
           );
         }) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoActivity')}</Text>}
-      </SectionCard> : null}
+        {d.board.length ? <Legend testID="board-legend" title={t(lang, 'ixLegend')} items={[
+          { label: t(lang, 'ixConsistent'), tone: 'ok', meaning: t(lang, 'ixLgConsistent') },
+          { label: t(lang, 'ixLagging'), tone: 'warn', meaning: t(lang, 'ixLgLagging') },
+          { label: t(lang, 'ixSilentBadge'), tone: 'critical', meaning: t(lang, 'ixLgSilent') },
+          { label: t(lang, 'ixTelegramOff'), tone: 'warn', icon: 'send', meaning: t(lang, 'ixLgTelegram') },
+        ]} /> : null}
+      </SectionCard></View> : null}
       </>}
     </ScrollView>
   );
@@ -334,6 +399,7 @@ const styles = StyleSheet.create({
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   flex1: { flex: 1 },
-  boardRow: { paddingVertical: spacing.xs, gap: spacing.xs },
+  boardRow: { paddingVertical: spacing.sm, gap: spacing.xs },
   boardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  boardWho: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
 });

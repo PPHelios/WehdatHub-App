@@ -13,7 +13,7 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
-import { FilterPicker } from '../components/FilterPicker';
+import { FilterPicker, periodLabel, type PeriodChoice } from '../components/FilterPicker';
 import { LeadCard } from '../components/LeadCard';
 import { BulkAssign } from '../components/BulkAssign';
 import { useRights } from '../rights';
@@ -50,7 +50,10 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const params = (useRoute().params ?? {}) as { tab?: LeadTab; broker?: string; team?: string; queue?: LeadQueue };
+  const params = (useRoute().params ?? {}) as { tab?: LeadTab; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice };
+  // The dashboard's period, shown as a removable pill so the list matches the number tapped.
+  const [period, setPeriod] = useState<PeriodChoice | undefined>(params.period);
+  const created = period ? (period.days === 'custom' ? { from: period.from, to: period.to } : { days: period.days }) : {};
   const [tab, setTab] = useState<LeadTab>(params.tab ?? 'all');
   const selection = useSelectionHighlight(tab, greenGradient);
   const brokerFilter = params.broker;
@@ -73,7 +76,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
     queryFn: () => (api.leadFilters ? api.leadFilters() : Promise.resolve({ sources: [], creators: [] })),
   });
   const list = useInfiniteQuery({
-    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter],
+    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       api.leads({
@@ -85,12 +88,13 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         queue: queueFilter,
         source: sourceFilter || undefined,
         createdBy: creatorFilter || undefined,
+        ...created,
       }),
     getNextPageParam: (last: LeadsPage) => (last.more ? last.offset + last.limit : undefined),
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const tabCounts = useQuery({
-    queryKey: ['leads', 'counts', { q, unassigned, brokerFilter, queueFilter, sourceFilter, creatorFilter }],
+    queryKey: ['leads', 'counts', { q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period }],
     queryFn: () =>
       api.leadCounts(
         q || undefined,
@@ -99,6 +103,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         queueFilter,
         sourceFilter || undefined,
         creatorFilter || undefined,
+        { team: teamFilter, ...created },
       ),
     select: (d) => d.counts,
     placeholderData: (previous) => previous,
@@ -169,6 +174,13 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       </View>
       <View style={styles.pickersBox}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {period ? (
+            <Pressable testID="lead-filter-period" accessibilityRole="button" accessibilityLabel={`${periodLabel(period, lang)} · ${t(lang, 'clear')}`}
+              onPress={() => setPeriod(undefined)} style={[styles.periodPill, { backgroundColor: colors.primarySoft }]}>
+              <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{periodLabel(period, lang)}</Text>
+              <Icon name="cross" size={12} color={colors.primaryInk} />
+            </Pressable>
+          ) : null}
           <FilterPicker
             testID="lead-filter-source"
             label={t(lang, 'filterSource')}
@@ -240,6 +252,7 @@ const LeadItem = memo(function LeadItemView({ coach, lead, lang, picked, onPress
 });
 
 const styles = StyleSheet.create({
+  periodPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
   flex: { flex: 1 },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.sm, minHeight: 46, borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md },
   searchInput: { flex: 1, minHeight: 44, paddingVertical: spacing.xs, fontSize: typeScale.bodySm.fontSize },

@@ -7,6 +7,7 @@ import { track } from '../analytics';
 import { useAuth } from '../auth';
 import type { Lang } from '@wehdathub/shared';
 import { Button } from '../components/Button';
+import { SegmentedControl } from '../components/Charts';
 import { Logo } from '../components/Logo';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -25,7 +26,9 @@ type TrialOptions = Awaited<ReturnType<typeof api.trialOptions>>;
 export function LoginScreen() {
   const { colors } = useTheme();
   const signIn = useAuth((s) => s.signIn);
-  const LANG = useAuth((s) => s.broker?.lang) ?? deviceLang();
+  const [langOverride, setLangOverride] = useState<Lang | null>(null);
+  const savedLang = useAuth((s) => s.broker?.lang);
+  const LANG = langOverride ?? savedLang ?? deviceLang();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [name, setName] = useState('');
@@ -128,6 +131,10 @@ export function LoginScreen() {
       const session = await api.verifyCode(p.data, c.data);
       if (mode === 'signup') track('signup_verified');
       await signIn(session);
+      if (langOverride && langOverride !== session.broker.lang) {
+        api.setLang(langOverride).catch(() => undefined);
+        useAuth.getState().setLang(langOverride).catch(() => undefined);
+      }
     } catch (e) {
       track('sign_in_failed', { stage: 'verify', status: e instanceof ApiClientError ? e.status : 0 });
       setMessage({ text: errorText(e, LANG), bad: true });
@@ -139,6 +146,14 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <View style={styles.langRow}>
+          <SegmentedControl
+            testID="login-lang"
+            value={LANG}
+            onChange={setLangOverride}
+            options={[{ value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }]}
+          />
+        </View>
         <Logo lang={LANG} />
         <Text variant="title" style={[styles.title, { color: colors.text }]}>{t(LANG, mode === 'signup' ? 'signupTitle' : 'signIn')}</Text>
         {mode === 'signup' ? (
@@ -222,6 +237,7 @@ export function LoginScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  langRow: { alignItems: 'flex-end', marginBottom: spacing.xs },
   body: { flexGrow: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   title: { textAlign: 'center', marginBottom: spacing.md },
   form: { gap: spacing.md },
