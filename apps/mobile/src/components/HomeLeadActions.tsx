@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiClientError, type Lang, type SearchHomePriority } from '@wehdathub/shared';
+import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { errorText } from '../errors';
 import { failed, sent } from '../haptics';
 import { t } from '../i18n';
@@ -23,6 +24,7 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
   const [distributed, setDistributed] = useState(false);
   const [assignedTo, setAssignedTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const lead = p.lead;
   if (!lead?.ref || !LEAD_IDS.has(p.id) || (!p.canNudge && !p.canAssign)) return null;
   const rec = p.id === 'unassigned' ? lead.recommendedBroker : null;
@@ -56,7 +58,7 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
     <View style={styles.row}>
       {isUnassigned && p.canAssign && p.count > 1 && !distributed ? (
         <Chip testID={`${p.id}-distribute`} disabled={busy} label={t(lang, 'distributeAll')}
-          onPress={() => { run(async () => { const r = await distributeUnassigned(queries); toast(t(lang, 'distributedN').replace('{n}', String(r.assigned))); }, () => { setDistributed(true); refreshWork(); }); }} />
+          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(p.count)), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); toast(r.assigned ? t(lang, 'distributedN').replace('{n}', String(r.assigned)) : t(lang, 'distributedNone')); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
       ) : null}
       {isUnassigned && p.canAssign && p.count === 1 && rec && !assignedTo ? (
         <Chip testID={`${p.id}-assign`} disabled={busy} label={`→ ${rec.name}`}
@@ -64,12 +66,13 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
       ) : null}
       {isOverdue && p.canNudge && p.count > 1 ? (
         <Chip testID={`${p.id}-nudge-all`} disabled={busy || nudged} selected={nudged} label={t(lang, nudged ? 'ac_nudged' : 'nudgeAll')}
-          onPress={() => { run(async () => { const r = await nudgeOverdueBrokers(); toast(t(lang, 'nudgedAll').replace('{n}', String(r.nudged))); }, () => { setNudged(true); refreshWork(); }); }} />
+          onPress={() => setAsk({ title: t(lang, 'nudgeAll'), body: t(lang, 'nudgeConfirmBody'), actions: [{ label: t(lang, 'nudgeAll'), variant: 'primary', testID: `${p.id}-nudge-all-confirm`, onPress: () => { run(async () => { const r = await nudgeOverdueBrokers(); toast(t(lang, 'nudgedAllSkipped').replace('{n}', String(r.nudged)).replace('{s}', String(r.skipped)) + (r.capped ? ` ${t(lang, 'nudgeCapped')}` : '')); }, () => { setNudged(true); refreshWork(); }); } }] })} />
       ) : p.canNudge && lead.assigneeId ? (
         <Chip testID={`${p.id}-nudge`} disabled={busy || nudged} selected={nudged} label={t(lang, nudged ? 'ac_nudged' : 'ac_askUpdate')}
           onPress={() => { run(() => nudgeLead(lead.ref), () => { setNudged(true); toast(t(lang, 'ac_nudgeSent')); refreshWork(); }); }} />
       ) : null}
       {p.canNudge && lead.assigneeId && reminded ? <Text testID={`${p.id}-auto`} variant="caption" style={{ color: colors.muted }}>{reminded}</Text> : null}
+      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID={`${p.id}-bulk-confirm`} />
     </View>
   );
 }

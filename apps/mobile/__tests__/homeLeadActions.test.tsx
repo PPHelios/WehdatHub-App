@@ -1,0 +1,54 @@
+import React from 'react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { HomeLeadActions } from '../src/components/HomeLeadActions';
+import { api } from '../src/api';
+import { toast } from '../src/components/Toast';
+
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('../src/api', () => ({ api: { distributeUnassigned: jest.fn(), nudgeOverdueBrokers: jest.fn() } }));
+jest.mock('../src/usage', () => ({ usage: jest.fn() }));
+jest.mock('../src/components/Toast', () => ({ toast: jest.fn() }));
+jest.mock('../src/haptics', () => ({ sent: jest.fn(), failed: jest.fn(), tick: jest.fn() }));
+
+const m = api as unknown as Record<string, jest.Mock>;
+const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+const unassigned = (count: number) => ({
+  id: 'unassigned', count, canAssign: true, canNudge: false,
+  lead: { ref: 'L-1', version: 1, assigneeId: null, recommendedBroker: null, lastAutoReminderAt: null },
+}) as never;
+const overdue = (count: number) => ({
+  id: 'overdue', count, canAssign: false, canNudge: true,
+  lead: { ref: 'L-2', version: 1, assigneeId: 'b1', recommendedBroker: null, lastAutoReminderAt: null },
+}) as never;
+
+beforeEach(() => jest.clearAllMocks());
+
+test('distribute asks first, then runs once confirmed and says how many moved', async () => {
+  m.distributeUnassigned.mockResolvedValue({ assigned: 3 });
+  await wrap(<HomeLeadActions p={unassigned(3)} lang="en" />);
+  fireEvent.press(await screen.findByTestId('unassigned-distribute'));
+  await screen.findByTestId('unassigned-distribute-confirm');
+  expect(m.distributeUnassigned).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByTestId('unassigned-distribute-confirm'));
+  await waitFor(() => expect(m.distributeUnassigned).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('Distributed 3 leads'));
+});
+
+test('distribute with nothing to move says so, not "0 leads"', async () => {
+  m.distributeUnassigned.mockResolvedValue({ assigned: 0 });
+  await wrap(<HomeLeadActions p={unassigned(2)} lang="en" />);
+  fireEvent.press(await screen.findByTestId('unassigned-distribute'));
+  fireEvent.press(await screen.findByTestId('unassigned-distribute-confirm'));
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('No unassigned leads right now.'));
+});
+
+test('nudge all asks first, then reports nudged and skipped brokers', async () => {
+  m.nudgeOverdueBrokers.mockResolvedValue({ nudged: 2, skipped: 1, totalBrokers: 3, capped: false });
+  await wrap(<HomeLeadActions p={overdue(3)} lang="en" />);
+  fireEvent.press(await screen.findByTestId('overdue-nudge-all'));
+  expect(m.nudgeOverdueBrokers).not.toHaveBeenCalled();
+  fireEvent.press(await screen.findByTestId('overdue-nudge-all-confirm'));
+  await waitFor(() => expect(m.nudgeOverdueBrokers).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('Nudged 2 broker(s). 1 were already nudged in the last 2 hours.'));
+});

@@ -10,6 +10,9 @@ import { ViewingForm, prefillSlot } from '../src/components/ViewingForm';
 import { useToastStore } from '../src/components/Toast';
 import { reminderLine } from '../src/reminderLine';
 import { api } from '../src/api';
+
+// HomeLeadActions mounts a confirm sheet, which reads the safe-area insets.
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 import * as leadActions from '../src/leadActions';
 
 jest.mock('../src/api', () => ({ api: { setViewing: jest.fn() } }));

@@ -29,7 +29,7 @@ export async function distributeUnassigned(queries: QueryClient): Promise<{ assi
   return res;
 }
 
-export async function nudgeOverdueBrokers(): Promise<{ nudged: number; totalBrokers: number }> {
+export async function nudgeOverdueBrokers(): Promise<{ nudged: number; skipped: number; totalBrokers: number; capped: boolean }> {
   const res = await api.nudgeOverdueBrokers();
   usage('assistant_action_tapped', true, undefined, { action: 'nudge_overdue' });
   return res;
