@@ -105,7 +105,7 @@ export function OwnersScreen() {
                     {item.code ? <Pill tone="primary" label={item.code} /> : null}
                     {item.is_private ? <Pill tone="accent" label={ot(lang, 'vip')} /> : null}
                   </View>
-                  <Text style={[styles.caption, { color: colors.muted }]}>{item.unit_count} ${ot(lang, 'unit')}</Text>
+                  <Text style={[styles.caption, { color: colors.muted }]}>{item.unit_count} {ot(lang, 'unit')}</Text>
                   {item.phones?.length ? <Text style={[styles.caption, { color: colors.muted }]}>{item.phones.map((phone) => item.phones_masked ? phone : ltr(phone.startsWith('+') ? phone : `+${phone}`)).join(' · ')}</Text> : null}
                   {item.flag ? <Text style={[styles.caption, { color: colors.danger }]}>{item.flag}</Text> : null}
                   {rights.addUnits && item.pending_rows?.length ? item.pending_rows.map((p) => (
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   person: { flex: 1, minWidth: 0, gap: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
-  caption: { fontSize: typeScale.caption.fontSize },
+  caption: { fontSize: typeScale.caption.fontSize, fontVariant: ['tabular-nums'] },
   link: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: spacing.xs },
   unitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
 });

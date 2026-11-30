@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
 import { DURATION, SPRING } from '../motion';
-import { elevation, radius, spacing, useTheme } from '../theme';
+import { elevation, spacing, useTheme } from '../theme';
 
 const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 800;
@@ -53,7 +53,7 @@ export function Sheet({ visible, onClose, title, children, testID }: { visible: 
         </Animated.View>
         <View style={styles.bottom} pointerEvents="box-none">
           <GestureDetector gesture={pan}>
-            <Animated.View testID={testID} style={[styles.panel, { backgroundColor: colors.card, paddingBottom: insets.bottom + spacing.lg }, panelStyle]}>
+            <Animated.View testID={testID} style={[styles.panel, { backgroundColor: colors.bg, borderColor: colors.border, paddingBottom: insets.bottom + spacing.lg }, panelStyle]}>
               <View style={[styles.handle, { backgroundColor: colors.border }]} />
               {title ? <Text variant="heading" style={{ color: colors.text }}>{title}</Text> : null}
               {children}
@@ -88,6 +88,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   backdrop: { backgroundColor: elevation.lg.shadowColor, opacity: 0 },
   bottom: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
-  panel: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md },
+  panel: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: spacing.xl, borderTopRightRadius: spacing.xl, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: spacing.xs },
 });

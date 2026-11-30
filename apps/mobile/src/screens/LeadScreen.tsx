@@ -168,7 +168,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               ? <PhoneText accessibilityRole="header" value={lead.name!} variant="title" style={{ color: colors.text }} />
               : <Text accessibilityRole="header" variant="title" style={{ color: colors.text }}>{lead.name || lead.ref}</Text>}
             <View style={styles.chips}>
-              <Pill tone="primary" label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />
+              <Pill tone={lead.stage === 'negotiation' ? 'warn' : lead.stage === 'new' ? 'ok' : 'primary'} label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />
               {lead.name && lead.name !== lead.ref ? <Pill testID="lead-ref" label={lead.ref} copy="lead_ref" /> : null}
             </View>
             {lead.createdByName || lead.source ? (

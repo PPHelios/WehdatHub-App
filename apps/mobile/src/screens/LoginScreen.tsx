@@ -8,6 +8,7 @@ import { useAuth } from '../auth';
 import type { Lang } from '@wehdathub/shared';
 import { Button } from '../components/Button';
 import { SegmentedControl } from '../components/Charts';
+import { HeaderWash } from '../components/HeaderWash';
 import { Logo } from '../components/Logo';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -42,7 +43,7 @@ export function LoginScreen() {
   const [returned, setReturned] = useState(false);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const codeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: (lang: Lang) => string; bad: boolean } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -67,7 +68,7 @@ export function LoginScreen() {
     const parsed = signupSchema.safeParse({ name, phone, agency: tier === 'team' ? agency : undefined, tier, channel, lang: LANG });
     if (!parsed.success) {
       const pOk = phoneSchema.safeParse(phone).success;
-      return setMessage({ text: t(LANG, pOk ? 'yourName' : 'badPhone'), bad: true });
+      return setMessage({ text: (lang) => t(lang, pOk ? 'yourName' : 'badPhone'), bad: true });
     }
     if (channel === 'telegram' && (await Linking.canOpenURL('tg://').catch(() => true)) === false) {
       setTgMissing(true);
@@ -88,9 +89,9 @@ export function LoginScreen() {
       track('signup_submitted', { channel });
       await Linking.openURL(res.verifyUrl).catch(() => undefined);
       setStep('code');
-      setMessage({ text: t(LANG, channel === 'whatsapp' ? 'waVerifyHint' : 'tgVerifyHint'), bad: false });
+      setMessage({ text: (lang) => t(lang, channel === 'whatsapp' ? 'waVerifyHint' : 'tgVerifyHint'), bad: false });
     } catch (e) {
-      setMessage({ text: errorText(e, LANG), bad: true });
+      setMessage({ text: (lang) => errorText(e, lang), bad: true });
     } finally {
       setBusy(false);
     }
@@ -106,16 +107,16 @@ export function LoginScreen() {
 
   const requestCode = async () => {
     const p = phoneSchema.safeParse(phone);
-    if (!p.success) return setMessage({ text: t(LANG, 'badPhone'), bad: true });
+    if (!p.success) return setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true });
     setBusy(true);
     setMessage(null);
     try {
       await api.requestCode(p.data);
       setStep('code');
-      setMessage({ text: t(LANG, 'codeSent'), bad: false });
+      setMessage({ text: (lang) => t(lang, 'codeSent'), bad: false });
     } catch (e) {
       track('sign_in_failed', { stage: 'request', status: e instanceof ApiClientError ? e.status : 0 });
-      setMessage({ text: errorText(e, LANG), bad: true });
+      setMessage({ text: (lang) => errorText(e, lang), bad: true });
     } finally {
       setBusy(false);
     }
@@ -124,7 +125,7 @@ export function LoginScreen() {
   const verify = async () => {
     const p = phoneSchema.safeParse(phone);
     const c = codeSchema.safeParse(code);
-    if (!p.success || !c.success) return setMessage({ text: t(LANG, 'badCode'), bad: true });
+    if (!p.success || !c.success) return setMessage({ text: (lang) => t(lang, 'badCode'), bad: true });
     setBusy(true);
     setMessage(null);
     try {
@@ -137,14 +138,16 @@ export function LoginScreen() {
       }
     } catch (e) {
       track('sign_in_failed', { stage: 'verify', status: e instanceof ApiClientError ? e.status : 0 });
-      setMessage({ text: errorText(e, LANG), bad: true });
+      setMessage({ text: (lang) => errorText(e, lang), bad: true });
       setBusy(false);
     }
   };
 
+  const copyDirection = LANG === 'ar' ? styles.rtlCopy : styles.ltrCopy;
   const input = [styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }];
   return (
     <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <HeaderWash rtl={LANG === 'ar'} fullScreen />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={styles.langRow}>
           <SegmentedControl
@@ -171,9 +174,9 @@ export function LoginScreen() {
         ) : null}
         {step === 'phone' && mode === 'signin' ? (
           <View style={styles.form}>
-            <Text style={[styles.label, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
-            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: t(LANG, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
-            <Text style={[styles.hint, { color: colors.muted }]}>{t(LANG, 'phoneHint')}</Text>
+            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
+            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
+            <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneHint')}</Text>
             <Button testID="send-code" label={t(LANG, 'sendCode')} onPress={requestCode} loading={busy} />
             {canSignup ? <Button testID="mode-signup" label={t(LANG, 'startTrial')} onPress={() => { setMode('signup'); setMessage(null); track('signup_started'); }} variant="secondary" disabled={busy} /> : null}
           </View>
@@ -186,32 +189,32 @@ export function LoginScreen() {
                   const active = tier === k;
                   return (
                     <Pressable key={k} testID={`tier-${k}`} onPress={() => setTier(k)} style={[styles.tierCard, { borderColor: active ? colors.primary : colors.border, backgroundColor: colors.card }]}>
-                      <Text style={[{ color: colors.text }, sx.fontWeight700_textAlignRight]}>{t(LANG, k === 'solo' ? 'tierSolo' : 'tierTeam')}</Text>
-                      <Text variant="caption" style={[{ color: colors.muted }, sx.textAlignRight]}>{t(LANG, 'tierLine').replace('{d}', String(opt.days)).replace('{u}', String(opt.units)).replace('{c}', String(opt.credits))}</Text>
+                      <Text style={[{ color: colors.text }, sx.fontWeight700, copyDirection]}>{t(LANG, k === 'solo' ? 'tierSolo' : 'tierTeam')}</Text>
+                      <Text variant="caption" style={[{ color: colors.muted }, copyDirection]}>{t(LANG, 'tierLine').replace('{d}', String(opt.days)).replace('{u}', String(opt.units)).replace('{c}', String(opt.credits))}</Text>
                     </Pressable>
                   );
                 })}
               </View>
             ) : null}
-            <Text style={[styles.label, { color: colors.muted }]}>{t(LANG, 'yourName')}</Text>
+            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'yourName')}</Text>
             <TextInput testID="signup-name" style={input} value={name} onChangeText={setName} placeholder={t(LANG, 'yourName')} placeholderTextColor={colors.muted} editable={!busy} />
             {tier === 'team' ? (
               <>
-                <Text style={[styles.label, { color: colors.muted }]}>{t(LANG, 'agencyName')}</Text>
+                <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'agencyName')}</Text>
                 <TextInput testID="signup-agency" style={input} value={agency} onChangeText={setAgency} placeholder={t(LANG, 'agencyName')} placeholderTextColor={colors.muted} editable={!busy} />
               </>
             ) : null}
-            <Text style={[styles.label, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
+            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
             <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { setPhone(v); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
             <View testID="tg-pitch-card" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
-              <Text style={[{ color: colors.text }, sx.fontWeight700_textAlignRight]}>{t(LANG, 'tgPitchTitle')}</Text>
-              <Text style={[styles.hint, { color: colors.muted }]}>• {t(LANG, 'tgPitch1')}</Text>
-              <Text style={[styles.hint, { color: colors.muted }]}>• {t(LANG, 'tgPitch2')}</Text>
-              <Text style={[styles.hint, { color: colors.muted }]}>• {t(LANG, 'tgPitch3')}</Text>
+              <Text style={[{ color: colors.text }, sx.fontWeight700, copyDirection]}>{t(LANG, 'tgPitchTitle')}</Text>
+              <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>• {t(LANG, 'tgPitch1')}</Text>
+              <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>• {t(LANG, 'tgPitch2')}</Text>
+              <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>• {t(LANG, 'tgPitch3')}</Text>
             </View>
             {tgMissing ? (
               <View testID="tg-install-hint" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
-                <Text style={[styles.hint, { color: colors.text }]}>{t(LANG, 'tgInstallHint')}</Text>
+                <Text style={[styles.hint, copyDirection, { color: colors.text }]}>{t(LANG, 'tgInstallHint')}</Text>
                 <Button testID="tg-install" label={t(LANG, 'tgInstallBtn')} onPress={() => { Linking.openURL(TELEGRAM_STORE).catch(() => undefined); }} variant="secondary" />
               </View>
             ) : null}
@@ -221,14 +224,14 @@ export function LoginScreen() {
           </View>
         ) : (
           <View style={styles.form}>
-            <Text style={[styles.label, { color: colors.muted }]}>{t(LANG, 'codeLabel')}</Text>
+            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'codeLabel')}</Text>
             <TextInput ref={codeRef} autoFocus testID="code-input" style={input} value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} editable={!busy} />
             <Button testID="verify" label={t(LANG, 'verify')} onPress={verify} loading={busy} />
             <Button label={t(LANG, 'resend')} onPress={requestCode} variant="secondary" disabled={busy} />
             <Button label={t(LANG, 'changeNumber')} onPress={() => { setStep('phone'); setCode(''); setMessage(null); }} variant="secondary" disabled={busy} />
           </View>
         )}
-        {message ? <Text testID="login-message" accessibilityLiveRegion="polite" style={[styles.message, { color: message.bad ? colors.danger : colors.muted }]}>{message.text}</Text> : null}
+        {message ? <Text testID="login-message" accessibilityLiveRegion="polite" style={[styles.message, { color: message.bad ? colors.danger : colors.muted }]}>{message.text(LANG)}</Text> : null}
       </ScrollView>
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(LANG, 'cancel')} testID="wa-warn-sheet" />
     </KeyboardAvoidingView>
@@ -241,8 +244,10 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   title: { textAlign: 'center', marginBottom: spacing.md },
   form: { gap: spacing.md },
-  label: { fontSize: typeScale.bodySm.fontSize, textAlign: 'right', writingDirection: 'rtl' },
-  hint: { fontSize: typeScale.bodySm.fontSize, textAlign: 'right', writingDirection: 'rtl' },
+  label: { fontSize: typeScale.bodySm.fontSize },
+  hint: { fontSize: typeScale.bodySm.fontSize },
+  rtlCopy: { textAlign: 'right', writingDirection: 'rtl' },
+  ltrCopy: { textAlign: 'left', writingDirection: 'ltr' },
   input: { minHeight: 52, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, fontSize: typeScale.heading.fontSize, writingDirection: 'ltr', textAlign: 'left' },
   message: { fontSize: typeScale.body.fontSize, textAlign: 'center' },
   tierRow: { flexDirection: 'row', gap: spacing.sm },

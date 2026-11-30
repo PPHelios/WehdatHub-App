@@ -6,7 +6,7 @@ import { ApiClientError, COLORS } from '@wehdathub/shared';
 import { AddUnitScreen } from '../src/screens/AddUnitScreen';
 import { api } from '../src/api';
 import * as draft from '../src/draft';
-import { greenGradient } from '../src/theme';
+import { emeraldSurfaces, greenGradient } from '../src/theme';
 import { usePrefs } from '../src/prefs';
 
 jest.mock('../src/api', () => ({ api: { extractUnit: jest.fn(), reviewUnit: jest.fn(), createUnit: jest.fn(), placeBox: jest.fn(), placeBoxResolve: jest.fn(), placeSuggest: jest.fn() } }));
@@ -156,7 +156,7 @@ test.each(['light', 'dark'] as const)('currency chips switch from muted to green
   await wrap();
   // The chip shows the currency name in Arabic (the value stays USD).
   const usd = () => screen.getByRole('button', { name: 'دولار' });
-  expect(StyleSheet.flatten(usd().props.style)).toMatchObject({ backgroundColor: COLORS[appearance].soft, borderColor: COLORS[appearance].line });
+  expect(StyleSheet.flatten(usd().props.style)).toMatchObject({ backgroundColor: emeraldSurfaces[appearance].cardSubtle, borderColor: emeraldSurfaces[appearance].border });
   expect(StyleSheet.flatten(screen.getByText('دولار').props.style).color).toBe(COLORS[appearance].muted);
   expect(usd().props.onLayout).toBeUndefined();
   await fireEvent.press(usd());

@@ -19,5 +19,5 @@ export function looksLikePhone(value: string | null | undefined): boolean {
 export function PhoneText({ value, format, copyable, style, ...props }: { value: string; format?: boolean; copyable?: boolean; variant?: TypeVariant; weight?: 'regular' | 'bold' } & TextProps) {
   const shown = format ? displayPhone(value) : value;
   const hold = copyable && looksLikePhone(value) ? { onLongPress: () => { copy(shown, 'phone'); }, accessibilityHint: t(currentLang(), 'cp_hold') } : null;
-  return <Text {...props} {...hold} style={[sx.writingDirectionLtr, style]}>{ltr(shown)}</Text>;
+  return <Text {...props} {...hold} style={[sx.writingDirectionLtr, { fontVariant: ['tabular-nums'] }, style]}>{ltr(shown)}</Text>;
 }

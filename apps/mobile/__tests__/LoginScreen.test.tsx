@@ -83,3 +83,18 @@ test('without Telegram installed it shows the install hint and does not call sig
   expect(await screen.findByTestId('tg-install-hint')).toBeTruthy();
   expect(mockedApi.signup).not.toHaveBeenCalled();
 });
+
+test('the language pill updates the sign-in description and a code message already on screen', async () => {
+  await render(<LoginScreen />);
+  await fireEvent.press(screen.getByTestId('login-lang-en'));
+  expect(screen.getByText('A code reaches you through the bot (Telegram or WhatsApp).')).toBeTruthy();
+
+  await fireEvent.changeText(screen.getByTestId('phone-input'), '01012345678');
+  await fireEvent.press(screen.getByTestId('send-code'));
+  expect(await screen.findByText('If this number is registered, the code reaches you through the bot within a minute.')).toBeTruthy();
+
+  await fireEvent.press(screen.getByTestId('login-lang-ar'));
+  expect(screen.getByText('لو الرقم ده مسجل، الكود هيوصلك على البوت خلال دقيقة.')).toBeTruthy();
+  expect(screen.getByTestId('login-lang-ar').props.accessibilityState.selected).toBe(true);
+  expect(screen.getByTestId('code-input')).toBeTruthy();
+});

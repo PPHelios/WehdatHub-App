@@ -27,14 +27,14 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
   return (
     <Pressable testID={`lead-card-${lead.ref}`} accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled}
       onPress={onPress} onLongPress={onLongPress}
-      style={({ pressed }) => [styles.card, { backgroundColor: selected ? colors.primarySoft : colors.card, borderColor: selected ? colors.primary : colors.border, opacity: disabled ? 0.6 : pressed ? 0.84 : 1 }]}>
+      style={({ pressed }) => [styles.card, { backgroundColor: selected ? colors.primarySoft : colors.card, borderColor: selected ? colors.primary : colors.border, ...(overdue && { borderStartWidth: 4, borderStartColor: colors.badInk }), opacity: disabled ? 0.6 : pressed ? 0.84 : 1 }]}>
       <InitialAvatar name={lead.name} />
       <View style={styles.content}>
         {looksLikePhone(lead.name)
           ? <PhoneText value={lead.name!} style={[styles.name, { color: colors.text }]} numberOfLines={2} />
           : <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{lead.name || lead.ref}</Text>}
         <View style={styles.chips}>
-          <Pill tone="primary" label={stageLabel(lang, lead.stage)} />
+          <Pill tone={lead.stage === 'negotiation' ? 'warn' : lead.stage === 'new' ? 'ok' : 'primary'} label={stageLabel(lang, lead.stage)} />
           {lead.name && lead.name !== lead.ref ? <Pill label={lead.ref} /> : null}
         </View>
         {phone ? <PhoneText testID={`lead-card-phone-${lead.ref}`} value={phoneVisibility === 'full' ? phone : `•••${phone.slice(-4)}`} style={[styles.caption, { color: colors.muted }]} /> : null}
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   name: { fontSize: typeScale.body.fontSize, fontWeight: '800' },
   assignee: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  caption: { fontSize: typeScale.caption.fontSize },
+  caption: { fontSize: typeScale.caption.fontSize, fontVariant: ['tabular-nums'] },
   due: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   dueText: { flex: 1, fontWeight: '600' },
   check: { width: 22, height: 22, borderWidth: 1, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },

@@ -9,9 +9,11 @@ import { BAR_WIDTH, Logo } from '../src/components/Logo';
 import { useAuth } from '../src/auth';
 import { labelOf, FURNISHING } from '../src/unitOptions';
 
-test('bold weights get Cairo Bold, others Cairo Regular, and an own font is kept', () => {
-  expect(StyleSheet.flatten(withBrandFont({ fontWeight: '700' }))).toMatchObject({ fontFamily: 'Cairo-Bold' });
-  expect(StyleSheet.flatten(withBrandFont({ fontSize: 14 }))).toMatchObject({ fontFamily: 'Cairo-Regular' });
+test('text weights select their Readex Pro face, and an own font is kept', () => {
+  expect(StyleSheet.flatten(withBrandFont({ fontWeight: '700' }))).toMatchObject({ fontFamily: 'ReadexPro-Bold' });
+  expect(StyleSheet.flatten(withBrandFont({ fontWeight: '600' }))).toMatchObject({ fontFamily: 'ReadexPro-SemiBold' });
+  expect(StyleSheet.flatten(withBrandFont({ fontWeight: '500' }))).toMatchObject({ fontFamily: 'ReadexPro-Medium' });
+  expect(StyleSheet.flatten(withBrandFont({ fontSize: 14 }))).toMatchObject({ fontFamily: 'ReadexPro-Regular' });
   expect(StyleSheet.flatten(withBrandFont({ fontFamily: 'Menlo' }))?.fontFamily).toBe('Menlo');
 });
 

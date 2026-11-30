@@ -84,8 +84,10 @@
 	</dict>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Cairo-Regular.ttf</string>
-		<string>Cairo-Bold.ttf</string>
+		<string>ReadexPro-Regular.ttf</string>
+		<string>ReadexPro-Medium.ttf</string>
+		<string>ReadexPro-SemiBold.ttf</string>
+		<string>ReadexPro-Bold.ttf</string>
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
