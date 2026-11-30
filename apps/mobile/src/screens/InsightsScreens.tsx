@@ -294,7 +294,7 @@ export function PricesScreen() {
         return (
           <SectionCard key={k} title={k === 'sale' ? t(lang, 'ixSale') : t(lang, 'ixRent')} action={<Icon name={k === 'sale' ? 'tag' : 'key'} color={colors.muted} size={20} />}>
             {rows.length ? rows.map((r) => (
-              <Text key={r.place} testID={`price-${k}-${r.place}`} style={{ color: colors.text }}>{r.place} · {r.units} · <Text weight="bold">{num(r.median)}</Text> ({ltr(`${num(r.low)}–${num(r.high)}`)})</Text>
+              <Text key={r.place} testID={`price-${k}-${r.place}`} style={{ color: colors.text }}>{r.place} · {ltr(num(r.units))} · <Text weight="bold">{num(r.median)}</Text> ({ltr(`${num(r.low)}–${num(r.high)}`)})</Text>
             )) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNone')}</Text>}
           </SectionCard>
         );
@@ -332,7 +332,7 @@ export function WinLossScreen() {
         <Text variant="bodySm" testID="wl-summary" style={{ color: colors.muted }}>{t(lang, 'ixWon')} {d.won} · {t(lang, 'ixLost')} {d.lost} · {rate(d.rate)}</Text>
       </SectionCard>
       <SectionCard title={t(lang, 'ixWhyLost')}>
-        {d.reasons.length ? d.reasons.map((r) => <StatRow key={r.key} label={r.key.replace(/_/g, ' ')} value={`${r.n} (${r.pct}%)`} pct={r.pct} />) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoneShort')}</Text>}
+        {d.reasons.length ? d.reasons.map((r) => <StatRow key={r.key} label={r.key.replace(/_/g, ' ')} value={ltr(`${r.n} (${r.pct}%)`)} pct={r.pct} />) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoneShort')}</Text>}
       </SectionCard>
       <SectionCard title={t(lang, 'ixPerBroker')}>
         {d.brokers.map((g) => <StatRow key={g.key} label={g.name || '—'} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}

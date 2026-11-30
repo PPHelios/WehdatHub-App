@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiClientError, type Lang, type SearchHomePriority } from '@wehdathub/shared';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { errorText } from '../errors';
 import { failed, sent } from '../haptics';
 import { t } from '../i18n';
 import { distributeUnassigned, assignLead, nudgeLead, nudgeOverdueBrokers } from '../leadActions';
+import { configOptions } from '../queries';
 import { reminderLine } from '../reminderLine';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
@@ -14,14 +15,14 @@ import { Chip } from './Chip';
 import { toast } from './Toast';
 
 /** Priority ids that are about one lead waiting on someone; only these get inline nudge / assign. */
-/** The server distributes at most this many per press (see distributeUnassigned in the server). */
-const DISTRIBUTE_BATCH = 100;
 const LEAD_IDS = new Set(['unassigned', 'waiting-over-1h', 'uncontacted-old', 'overdue', 'stuck-leads']);
 
 /** Nudge and assign on a Home decision card, only when the server says this person may (canNudge / canAssign). */
 export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang }) {
   const { colors } = useTheme();
   const queries = useQueryClient();
+  // The server says how many leads one distribute press moves; no number yet means no button yet.
+  const batch = useQuery(configOptions).data?.distributeBatch;
   const [nudged, setNudged] = useState(false);
   const [distributed, setDistributed] = useState(false);
   const [assignedTo, setAssignedTo] = useState<string | null>(null);
@@ -58,9 +59,9 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
 
   return (
     <View style={styles.row}>
-      {isUnassigned && p.canAssign && p.count > 1 && !distributed ? (
+      {isUnassigned && p.canAssign && p.count > 1 && !distributed && batch !== undefined ? (
         <Chip testID={`${p.id}-distribute`} disabled={busy} label={t(lang, 'distributeAll')}
-          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, DISTRIBUTE_BATCH))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); toast(r.assigned ? t(lang, 'distributedN').replace('{n}', String(r.assigned)) : t(lang, 'distributedNone')); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
+          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, batch ?? 0))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); toast(r.assigned ? t(lang, 'distributedN').replace('{n}', String(r.assigned)) : t(lang, 'distributedNone')); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
       ) : null}
       {isUnassigned && p.canAssign && p.count === 1 && rec && !assignedTo ? (
         <Chip testID={`${p.id}-assign`} disabled={busy} label={`→ ${rec.name}`}

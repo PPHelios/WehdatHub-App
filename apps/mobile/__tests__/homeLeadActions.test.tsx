@@ -6,7 +6,7 @@ import { api } from '../src/api';
 import { toast } from '../src/components/Toast';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { distributeUnassigned: jest.fn(), nudgeOverdueBrokers: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { distributeUnassigned: jest.fn(), nudgeOverdueBrokers: jest.fn(), config: jest.fn() } }));
 jest.mock('../src/usage', () => ({ usage: jest.fn() }));
 jest.mock('../src/components/Toast', () => ({ toast: jest.fn() }));
 jest.mock('../src/haptics', () => ({ sent: jest.fn(), failed: jest.fn(), tick: jest.fn() }));
@@ -22,7 +22,10 @@ const overdue = (count: number) => ({
   lead: { ref: 'L-2', version: 1, assigneeId: 'b1', recommendedBroker: null, lastAutoReminderAt: null },
 }) as never;
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  m.config.mockResolvedValue({ minAppVersion: '0.0.0', storeUrl: { android: null, ios: null }, distributeBatch: 100 });
+});
 
 test('distribute asks first, then runs once confirmed and says how many moved', async () => {
   m.distributeUnassigned.mockResolvedValue({ assigned: 3 });

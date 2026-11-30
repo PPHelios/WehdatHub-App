@@ -705,6 +705,8 @@ export interface ReviewResult { ok: boolean; blockers: { field: string; label: s
 export interface FirebaseClientConfig { apiKey: string; appId: string; projectId: string; messagingSenderId: string }
 export interface AppConfig {
   minAppVersion: string;
+  /** Leads one "distribute evenly" press moves (the server caps it; the Home sheet shows this number). */
+  distributeBatch?: number;
   storeUrl: { android: string | null; ios: string | null };
   /** The phone's public Firebase identifiers; null until the server has them. Alerts and crash reports stay off without them. */
   firebase?: { android?: FirebaseClientConfig; ios?: FirebaseClientConfig } | null;
