@@ -211,11 +211,11 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           const names = ar ? ['مبيعات برايمري', 'مبيعات ريسيل', 'عقود إيجار'] : ['Primary sales', 'Resale sales', 'Leases signed'];
           return <PerformanceGrid lang={lang} cards={[
             { key: 'leads', title: t(lang, 'newLeadsChart'), total: cohort.reduce((sum, row) => sum + row.count, 0), values: d.weekly,
-              explanation: ar ? 'ليدز الشركة اللي اتضافت في الفترة المختارة.' : 'Agency leads created during the selected period.',
+              explanation: t(lang, 'hxAgencyLeadsExplain'),
               open: () => nav.navigate('LeadsList', { tab: 'all', period: { days: 'custom', from, to } }) },
             ...keys.map((key, index) => ({
               key, title: names[index], ...d.closings![key],
-              explanation: ar ? 'صفقات الشركة الموقعة أو المدفوعة في الفترة المختارة.' : 'Agency deals signed or paid, dated by close.',
+              explanation: t(lang, 'hxAgencyDealsExplain'),
               open: () => nav.navigate('Deals', { from, to, closedOnly: true, closingScope: 'agency',
                 dealType: key === 'leases' ? 'rent' : 'sale', market: key === 'leases' ? undefined : key }),
             })),

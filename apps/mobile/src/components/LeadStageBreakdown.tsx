@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { HomeLeadStageCount, Lang, LeadStage, SearchHomeData } from '@wehdathub/shared';
-import { stageLabel } from '../i18n';
+import { stageLabel, t } from '../i18n';
+import { toast } from './Toast';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Card } from './Card';
 import { SegmentedControl } from './Charts';
-
-const swatches = ['#0F523E', '#268267', '#356D99', '#A66B17', '#76558B', '#9B464F'];
 
 export function LeadStageBreakdown({ lang, stages, open }: {
   lang: Lang;
@@ -15,29 +14,29 @@ export function LeadStageBreakdown({ lang, stages, open }: {
   open: (stage: LeadStage, range?: { from: string; to: string }) => void;
 }) {
   const { colors } = useTheme();
+  const swatches = [colors.primary, colors.ok, colors.primaryHi, colors.warn, colors.accent, colors.danger];
   const [mode, setMode] = useState<'pipeline' | 'cohort'>('pipeline');
-  const ar = lang === 'ar';
-  const title = ar ? 'الليدز حسب المرحلة' : 'Leads by stage';
+  const title = t(lang, 'hxLeadsByStage');
   const rows: HomeLeadStageCount[] = stages[mode];
   const total = rows.reduce((sum, item) => sum + item.count, 0);
   const range = mode === 'cohort' ? { from: stages.from, to: stages.to } : undefined;
-  const format = new Intl.DateTimeFormat(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
+  const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   const dates = range ? [format.format(new Date(range.from)), format.format(new Date(range.to))].join(" – ") : undefined;
   const explanation = range
-    ? ar ? 'الليدز اللي اتضافت في الفترة دي، حسب مرحلتها دلوقتي.' : 'Leads created in this period, grouped by their current stage.'
-    : ar ? 'كل ليدز الشركة المفتوحة دلوقتي، حسب المرحلة.' : 'All currently open agency leads, grouped by stage.';
+    ? t(lang, 'hxStagePeriod')
+    : t(lang, 'hxStageNow');
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
         <Text weight="bold">{title}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={ar ? 'شرح الليدز حسب المرحلة' : 'About leads by stage'}
-          hitSlop={10} onPress={() => Alert.alert(title, dates ? [explanation, dates].join('\n') : explanation)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutLeadsByStage')}
+          hitSlop={10} onPress={() => toast([title, dates ? [explanation, dates].join('\n') : explanation].join('\n'))}>
           <Text weight="bold" style={{ color: colors.primary }}>ⓘ</Text>
         </Pressable>
       </View>
       <SegmentedControl value={mode} onChange={setMode} options={[
-        { value: 'pipeline', label: ar ? 'المفتوحة' : 'Open pipeline' },
-        { value: 'cohort', label: ar ? 'الجديدة' : 'New leads' },
+        { value: 'pipeline', label: t(lang, 'hxOpenPipeline') },
+        { value: 'cohort', label: t(lang, 'hxNewLeadsTab') },
       ]} />
       {dates ? <Text variant="caption" style={{ color: colors.muted }}>{dates}</Text> : null}
       {total > 0 ? <View style={styles.bar}>

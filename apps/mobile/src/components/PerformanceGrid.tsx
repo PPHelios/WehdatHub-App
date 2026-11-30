@@ -1,9 +1,10 @@
 import React from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { Lang } from '@wehdathub/shared';
 import { AppText as Text } from './AppText';
 import { Card } from './Card';
 import { Sparkline } from './Charts';
+import { toast } from './Toast';
 import { spacing, useTheme } from '../theme';
 
 export function PerformanceGrid({ lang, cards }: {
@@ -19,7 +20,7 @@ export function PerformanceGrid({ lang, cards }: {
             <View style={styles.heading}>
               <Text weight="bold" style={styles.title}>{card.title}</Text>
               <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + card.title}
-                onPress={() => Alert.alert(card.title, card.explanation)}>
+                onPress={() => toast(card.title + '\n' + card.explanation)}>
                 <Text style={{ color: colors.primary }}>ⓘ</Text>
               </Pressable>
             </View>

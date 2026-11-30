@@ -107,5 +107,5 @@ test('shows cold-call due count and campaign cards; due card opens the sheet', a
   expect(screen.getByTestId('today-campaign-run1')).toBeTruthy();
   expect(screen.getByText(/5 \/ 10/)).toBeTruthy();
   await fireEvent.press(screen.getByTestId('today-cold-due'));
-  expect(mockNavigate).toHaveBeenCalledWith('ColdCallSheet', { id: 's1' });
+  expect(mockNavigate).toHaveBeenCalledWith('ColdCallSheet', { id: 'all-due', title: 'مكالماتي المستحقة' });
 });

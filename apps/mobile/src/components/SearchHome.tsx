@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -10,6 +10,7 @@ import { api } from '../api';
 import { isEmptyDraft, loadDraft } from '../draft';
 import { useAuth } from '../auth';
 import { t } from '../i18n';
+import { toast } from './Toast';
 import { usage } from '../usage';
 import type { RootStackParams } from '../navigation';
 import { useRightsState } from '../rights';
@@ -451,9 +452,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
             subtitle={booked?.missing.length ? (lang === 'ar' ? 'تحويل ناقص' : 'Partial FX') : undefined}
             values={booked ? [] : series.values}
             footer={<Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + heroTitle}
-              onPress={() => Alert.alert(heroTitle, booked
-                ? [lang === 'ar' ? 'حسب تاريخ إغلاق الصفقات. التحويل بسعر الشركة.' : 'Dated by deal close. Currency estimates use the agency rates.', ...currencyLines(booked, lang)].join('\n')
-                : (lang === 'ar' ? 'الليدز اللي اتضافت في الفترة والنطاق المختارين.' : 'Leads created during the selected period and scope.'))}>
+              onPress={() => toast(heroTitle + '\n' + (booked ? [t(lang, 'hxBookedDated'), ...currencyLines(booked, lang)].join('\n') : t(lang, 'hxLeadsExplain')))}>
               <Text style={{ color: colors.onPrimary }}>ⓘ</Text>
             </Pressable>}
             onPress={() => booked
@@ -485,12 +484,12 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         const series = data.newLeadsSeries[leadWindow];
         const range = { from: series.from, to: series.to };
         const ar = lang === 'ar';
-        const explanation = ar ? 'الصفقات الموقعة أو المدفوعة في الفترة والنطاق المختارين.' : 'Signed or paid deals closed in the selected period and scope.';
+        const explanation = t(lang, 'hxDealsExplain');
         const keys = ['primary', 'resale', 'leases'] as const;
         const names = ar ? ['مبيعات برايمري', 'مبيعات ريسيل', 'عقود إيجار'] : ['Primary sales', 'Resale sales', 'Leases signed'];
         return <PerformanceGrid lang={lang} cards={[
           { key: 'leads', title: t(lang, 'newLeadsChart'), ...series,
-            explanation: ar ? 'الليدز اللي اتضافت في الفترة والنطاق المختارين.' : 'Leads created in the selected period and scope.',
+            explanation: t(lang, 'hxLeadsExplain'),
             open: () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', ...range } }) },
           ...keys.map((key, index) => ({
             key, title: names[index], ...data.closings![key], explanation,
@@ -524,7 +523,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
           {metrics.map((m) => (
             <View key={m.key} style={styles.metricCell}>
               <Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + m.label} hitSlop={8}
-                onPress={() => Alert.alert(m.label, m.hint + (lang === 'ar' ? '. العدد بيتحدّث حسب الحالة دلوقتي، وفلتر الفترة ما بيغيروش.' : '. This is a live count. The period filter does not change it.'))}>
+                onPress={() => toast(m.label + '\n' + m.hint + t(lang, 'hxLiveCount'))}>
                 <Text style={{ color: colors.primary, alignSelf: 'flex-end' }}>ⓘ</Text>
               </Pressable>
               <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={m.open}
