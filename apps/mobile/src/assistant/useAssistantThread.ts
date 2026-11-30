@@ -257,17 +257,18 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
   /** Voice note to text. `confirm` means the words look risky and the broker should check them before they run. */
   const transcribe = async (file: VoiceFile, mode: AssistantMode): Promise<{ text: string; confirm: boolean } | null> => {
     const gen = generation.current;
+    const started = Date.now();
     setTranscribing(true);
     setVoiceError(null);
     try {
       const { q } = await api.voiceToText(file);
       if (gen !== generation.current) return null;
       const text = (q ?? '').trim();
-      usage('voice_transcript_outcome', Boolean(text), undefined, { outcome: text ? 'sent_as_is' : 'empty', mode });
+      usage('voice_transcript_outcome', Boolean(text), Date.now() - started, { stage: 'response', outcome: text ? 'transcribed' : 'empty', mode });
       refreshCredits();
       return { text, confirm: Boolean(text) && needsVoiceConfirm(text).confirm };
     } catch (e) {
-      usage('voice_transcript_outcome', false, undefined, { outcome: 'error', mode });
+      usage('voice_transcript_outcome', false, Date.now() - started, { stage: 'response', outcome: e instanceof ApiClientError && e.status === 0 ? 'transport_error' : 'server_error', mode });
       if (gen === generation.current) setVoiceError(errorText(e, lang));
       return null;
     } finally {

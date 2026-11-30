@@ -8,3 +8,5 @@ allowBuilds:
   react-native-nitro-modules: false
   "@firebase/util": false
   protobufjs: false
+minimumReleaseAgeExclude:
+  - react-native-nitro-sound@0.2.22

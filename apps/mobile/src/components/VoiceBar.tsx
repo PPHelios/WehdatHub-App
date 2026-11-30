@@ -21,6 +21,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { VoiceFile } from '@wehdathub/shared';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
+import { usage } from '../usage';
 import { cancelRecording, EmptyRecordingError, ensureMic, startRecording, stopRecording } from '../voice';
 import { reportError } from '../errorReport';
 import * as haptics from '../haptics';
@@ -201,11 +202,15 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
       return;
     }
     go('sending');
+    let recorded = false;
     try {
       const file = waiting ?? (await stopRecording());
+      recorded = true;
+      if (id === 'search') usage('voice_transcript_outcome', true, Date.now() - startAt.current, { stage: 'recording', outcome: 'recorded' });
       haptics.sent();
       await onFile?.(file);
     } catch (e) {
+      if (id === 'search' && !recorded) usage('voice_transcript_outcome', false, Date.now() - startAt.current, { stage: 'recording', outcome: e instanceof EmptyRecordingError ? 'empty' : 'stop_failed' });
       if (e instanceof EmptyRecordingError) {
         haptics.failed();
         showTip();
@@ -251,6 +256,7 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
         live.current = 'idle';
         resetUi();
         haptics.failed();
+        if (id === 'search') usage('voice_transcript_outcome', false, Date.now() - startAt.current, { stage: 'recording', outcome: 'permission_denied' });
         onError(t(lang, 'micDenied'));
         return;
       }
@@ -260,6 +266,7 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
       resetUi();
       go('idle');
       // The reason goes to the server's error list, so a phone where the microphone does not start can be fixed.
+      if (id === 'search') usage('voice_transcript_outcome', false, Date.now() - startAt.current, { stage: 'recording', outcome: 'start_failed' });
       reportError(e, 'voice-start');
       haptics.failed();
       onError(t(lang, 'micFailed'));

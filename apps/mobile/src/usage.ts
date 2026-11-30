@@ -30,6 +30,9 @@ export function usage(event: UsageEvent, ok = true, ms?: number, meta?: Item['me
   if (trail.length > 10) trail.shift();
   const token = useAuth.getState().token;
   if (!token) return;
+  if (event === 'voice_transcript_outcome' && typeof meta?.stage === 'string' && typeof meta.outcome === 'string') {
+    void track(event, { stage: meta.stage, outcome: meta.outcome, ok: Number(ok), ...(ms === undefined ? {} : { duration_ms: Math.round(ms) }) });
+  }
   if (IMPORT_STEPS.has(event)) track('feature_used', { feature: event, ok: Number(ok) });
   if (ANALYTICS_ONLY.has(event)) {
     track('feature_used', { feature: event, ok: Number(ok), ...(ms === undefined ? {} : { duration_ms: Math.round(ms) }) })

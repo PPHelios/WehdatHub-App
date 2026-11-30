@@ -625,7 +625,8 @@ test('voice transcript emits voice_transcript_outcome telemetry cleanly without 
   await down();
   await started();
   await up();
-  await waitFor(() => expect(spy).toHaveBeenCalledWith('voice_transcript_outcome', true, undefined, { outcome: 'sent_as_is', mode: 'auto' }));
+  await waitFor(() => expect(spy).toHaveBeenCalledWith('voice_transcript_outcome', true, expect.any(Number), { stage: 'response', outcome: 'transcribed', mode: 'auto' }));
+  expect(spy).toHaveBeenCalledWith('voice_transcript_outcome', true, expect.any(Number), { stage: 'recording', outcome: 'recorded' });
 });
 
 test('SearchScreen routes accountability & reports-mode queries via api.assistantQuery and falls back on 404', async () => {

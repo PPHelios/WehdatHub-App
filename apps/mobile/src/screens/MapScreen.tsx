@@ -34,7 +34,7 @@ export function MapScreen() {
   const lang = currentLang();
   const ar = lang === 'ar';
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const web = useRef<WebView>(null);
+  const web = useRef<WebView<unknown>>(null);
   const [ready, setReady] = useState(false);
   const [deal, setDeal] = useState<Deal | ''>('');
   const [rooms, setRooms] = useState<string>('');
@@ -142,7 +142,7 @@ export function MapScreen() {
         </Pressable>
       </View>
       <View style={[styles.frame, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
-        <WebView ref={web} testID="map-web" style={[styles.flex, { backgroundColor: colors.cardSubtle }]} originWhitelist={['*']} source={{ html, baseUrl: API_BASE_URL }} javaScriptEnabled onMessage={onMessage} onLoadStart={() => setReady(false)} />
+        <WebView<unknown> ref={web} testID="map-web" style={[styles.flex, { backgroundColor: colors.cardSubtle }]} originWhitelist={['*']} source={{ html, baseUrl: API_BASE_URL }} javaScriptEnabled onMessage={onMessage} onLoadStart={() => setReady(false)} />
         <View pointerEvents="box-none" style={styles.search}>
           <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }, elev('md')]}>
             <Icon name="pin" color={colors.primaryInk} size={18} />
