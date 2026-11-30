@@ -77,6 +77,7 @@ const ICONS = {
   area: [{ d: 'M3 4v16h17L3 4zm4 9v3h3' }],
   'thumb-down': [{ d: 'M17 14V3H7.5a2 2 0 0 0-2 1.7l-1.2 7A2 2 0 0 0 6.3 14H10l-1 5a2 2 0 0 0 3.6 1.4L17 14zM17 3h3v11h-3' }],
   send: [{ d: 'M22 2 11 13M22 2l-7 20-4-9-9-4z' }],
+  copy: [{ r: [9, 9, 12, 12, 2] }, { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }],
 } satisfies Record<string, Part[]>;
 
 export type IconName = keyof typeof ICONS;

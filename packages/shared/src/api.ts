@@ -884,6 +884,56 @@ export interface UnitsQuery {
   offset?: number;
 }
 
+/** Ad Studio (server `services/adPrepare.js`): the text is built on the server, so the web and the app say the same thing. */
+export type AdPlatform = 'facebook' | 'instagram' | 'whatsapp' | 'dubizzle' | 'portal';
+export type AdLang = 'ar' | 'en' | 'both';
+export type AdPrice = 'show' | 'request' | 'down';
+export type AdContact = 'me' | 'whatsapp' | 'agency' | 'none';
+export interface AdOptions { platform: AdPlatform; lang: AdLang; price: AdPrice; contact: AdContact; logo: boolean; hooks: string[] }
+/** A marked part of a text (`start`..`end` are positions in that text): something that looks private or risky. A hint, never a block. */
+export interface AdWarning { kind: string; start: number; end: number }
+export interface UnitAd {
+  text: string;
+  /** Posts: one part with no title. Listings (Dubizzle / portals): one part per language, with a title. */
+  parts: { lang: Lang; title: string | null; text: string }[];
+  format: 'post' | 'listing';
+  hashtags: string[];
+  options: AdOptions;
+  hooks: { key: string; ar: string; en: string }[];
+  warnings: AdWarning[];
+  /** `url` is a path under the server (`/api/v1/units/…/ad/photos/…`) that needs the bearer token. */
+  photos: { id: string; url: string }[];
+  hasLogo: boolean;
+  maxPhotos: number;
+  fit: 'original' | 'square' | 'portrait' | 'landscape';
+  canEditAgency: boolean;
+  compoundPlaceId: string | null;
+}
+export type AdCompoundFilter = 'ours' | 'custom' | 'missing' | 'all';
+export interface AdCompoundRow { place_id: string; name_en: string | null; name_ar: string | null; district_en: string | null; district_ar: string | null; ad_ready: boolean; units: number; own: boolean; updated: boolean }
+export interface AdCompoundsPage { items: AdCompoundRow[]; page: number; pages: number; total: number; filter: AdCompoundFilter }
+export interface AdCompoundTexts { short_ar: string | null; short_en: string | null; long_ar: string | null; long_en: string | null }
+export interface AdCompoundDetail {
+  library: AdCompoundTexts & { place_id: string; name_en: string | null; name_ar: string | null; developer: string | null; developer_ar: string | null; district_en: string | null; district_ar: string | null; hashtags: string[]; ad_ready: boolean; version: number; updated_at: string | null; in_library: boolean };
+  own: (AdCompoundTexts & { hashtags: string[]; based_on_version: number | null; review: string | null; updated_at: string | null }) | null;
+  libraryUpdated: boolean;
+  sampleUnit: string | null;
+}
+export type AdTextKey = 'intro_ar' | 'intro_en' | 'outro_ar' | 'outro_en' | 'bio_ar' | 'bio_en' | 'about_ar' | 'about_en';
+export type AdLogoPosition = 'tl' | 'tr' | 'bl' | 'br' | 'center';
+export type AdLogoSize = 's' | 'm' | 'l';
+export interface AdSettings {
+  blocks: { key: string; on: boolean }[];
+  fixedBlocks: string[];
+  texts: Record<AdTextKey, string | null>;
+  limits: Record<AdTextKey, number>;
+  hashtags: string[];
+  /** `opacity` is 0..1 here; saving and the preview take 30–100 (percent). */
+  logo: { position: AdLogoPosition; size: AdLogoSize; opacity: number };
+  hasLogo: boolean;
+}
+export type AdFieldWarnings = Record<string, AdWarning[]>;
+
 /** A failed call: `status` is the HTTP status (0 when the phone could not reach the server), `code` the API's error code. */
 export class ApiClientError extends Error {
   status: number;
@@ -1198,6 +1248,18 @@ export function createApiClient(opts: ApiClientOptions) {
     /** `to` is a lead ref (L-0042) or a mobile number; leave it out to share without a client. */
     unitMessage: (code: string, lang: Lang) => request<{ message: string }>('GET', `/units/${encodeURIComponent(code)}/message`, undefined, { lang }),
     unitShareLink: (code: string, lang: Lang, to?: string) => request<{ url: string; recipientPhone: string | null; leadLinked: boolean }>('POST', `/units/${encodeURIComponent(code)}/share-link`, { lang, ...(to ? { to } : {}) }),
+    /** Omitted choices fall back to the platform's defaults on the server. */
+    unitAd: (code: string, o: Partial<AdOptions> = {}) => request<UnitAd>('GET', `/units/${encodeURIComponent(code)}/ad`, undefined, { platform: o.platform, lang: o.lang, price: o.price, contact: o.contact, logo: o.logo === undefined ? undefined : o.logo ? '1' : '0', hooks: o.hooks === undefined ? undefined : o.hooks.join(',') }),
+    unitAdCheck: (code: string, text: string) => request<{ warnings: AdWarning[] }>('POST', `/units/${encodeURIComponent(code)}/ad/check`, { text }),
+    /** Managers only (others get 404). 30 per page. */
+    adCompounds: (q: { q?: string; filter?: AdCompoundFilter; page?: number } = {}) => request<AdCompoundsPage>('GET', '/ads/compounds', undefined, { ...q }),
+    adCompound: (placeId: string) => request<AdCompoundDetail>('GET', `/ads/compounds/${encodeURIComponent(placeId)}`),
+    saveAdCompound: (placeId: string, body: Partial<Record<keyof AdCompoundTexts, string>> & { hashtags?: string | string[] }) => request<{ warnings: AdFieldWarnings }>('PUT', `/ads/compounds/${encodeURIComponent(placeId)}`, body),
+    resetAdCompound: (placeId: string) => request<{ ok: boolean; removed: boolean }>('DELETE', `/ads/compounds/${encodeURIComponent(placeId)}`),
+    adSettings: () => request<AdSettings>('GET', '/ads/settings'),
+    saveAdStyle: (body: { blocks: AdSettings['blocks']; hashtags: string | string[] } & Partial<Record<AdTextKey, string>>) => request<{ ok: boolean; warnings: AdFieldWarnings }>('PUT', '/ads/settings/style', body),
+    /** `opacity` in percent (30–100). */
+    saveAdLogo: (body: { position: AdLogoPosition; size: AdLogoSize; opacity: number }) => request<{ ok: boolean; logo: AdSettings['logo'] }>('PUT', '/ads/settings/logo', body),
     team: (signal?: AbortSignal) => request<{ items: TeamMember[] }>('GET', '/team', undefined, undefined, signal),
     brokerFinanceSettings: (id: string) => request<{ rate: string | null; deals: number | null; commission: string | null; canRecordMoney?: boolean; canDelegate?: boolean }>('GET', `/team/${encodeURIComponent(id)}/commission-rate`),
     setBrokerMoneyPermission: (id: string, enabled: boolean) => request<{ ok: true }>('POST', `/team/${encodeURIComponent(id)}/money-permission`, { enabled }),

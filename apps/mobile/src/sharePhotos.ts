@@ -5,8 +5,8 @@ import { reportError } from './errorReport';
 export type ShareOutcome = 'sent' | 'cancelled' | 'failed';
 
 /** A picture's address turned into inline data, with its image type (WhatsApp rejects a share that does not name the type). */
-async function toDataUri(url: string): Promise<{ data: string; type: string }> {
-  const res = await fetch(url);
+async function toDataUri(url: string, headers?: Record<string, string>): Promise<{ data: string; type: string }> {
+  const res = await (headers ? fetch(url, { headers }) : fetch(url));
   const blob = await res.blob();
   // The blob's own type is often empty on the phone, and FileReader then labels it application/octet-stream,
   // which the share saves as a .bin file. So the type comes from the server's content-type, not from the blob.
@@ -24,18 +24,24 @@ async function toDataUri(url: string): Promise<{ data: string; type: string }> {
 /**
  * Sends up to 10 of a unit's pictures (with optional text) through the phone's share sheet (WhatsApp or any app).
  * Logs the outcome under `event`: ok is false only when the share failed, and `stage` says where it failed.
+ * `headers` (the bearer token) is for photos the server makes (ad photos with the logo); those are fetched one at a time.
  */
 export async function sharePhotos(
   urls: string[],
   message: string,
   event: UsageEvent,
   meta: Record<string, string | number | boolean> = {},
+  headers?: Record<string, string>,
 ): Promise<ShareOutcome> {
   const t0 = Date.now();
   let stage: 'download' | 'share' = 'download';
   let outcome: ShareOutcome;
   try {
-    const files = await Promise.all(urls.slice(0, 10).map(toDataUri));
+    const picked = urls.slice(0, 10);
+    // Server-made photos go one by one (free-tier server); stored photos come from storage in parallel.
+    const files: { data: string; type: string }[] = [];
+    if (headers) for (const u of picked) files.push(await toDataUri(u, headers));
+    else files.push(...(await Promise.all(picked.map((u) => toDataUri(u)))));
     stage = 'share';
     const res = await Share.open({
       urls: files.map((f) => f.data),

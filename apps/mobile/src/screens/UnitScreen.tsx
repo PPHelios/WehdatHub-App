@@ -11,7 +11,10 @@ import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-n
 import { ApiClientError, currencyLabel, formatUnitPrice, looksLikePhone } from '@wehdathub/shared';
 import type { ApiUnitDetail, UnitStatus } from '@wehdathub/shared';
 import { api } from '../api';
-import { currentLang } from '../auth';
+import { currentLang, useAuth } from '../auth';
+import { API_BASE_URL } from '../config';
+import { meOptions } from '../queries';
+import { adt } from '../adText';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
@@ -172,9 +175,15 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     }
   };
   const [msgOpen, setMsgOpen] = useState(false);
-  const sendMessage = async (text: string) => {
-    const imgs = unit.data?.images ?? [];
-    const r = imgs.length ? await sharePhotos(imgs.slice(0, 6).map((i) => i.url), text, 'unit_share') : 'failed';
+  // The agency logo can go on the photos only when the agency has one (GET /me).
+  const hasLogo = Boolean(useQuery(meOptions()).data?.agency.logoUrl);
+  const sendMessage = async (text: string, logo: boolean) => {
+    const imgs = (unit.data?.images ?? []).slice(0, 6);
+    const token = useAuth.getState().token;
+    // With the logo the server makes each photo (bearer needed); without it the stored photos go as they are.
+    const r = !imgs.length ? 'failed' : logo && hasLogo && token
+      ? await sharePhotos(imgs.map((i) => `${API_BASE_URL}/api/v1/units/${encodeURIComponent(unitCode)}/ad/photos/${encodeURIComponent(i.id)}?logo=1`), text, 'unit_share', { logo: true }, { Authorization: `Bearer ${token}` })
+      : await sharePhotos(imgs.map((i) => i.url), text, 'unit_share');
     if (r === 'failed') {
       // Pictures failed (logged in sharePhotos): say so, then still send the text.
       if (imgs.length) toast(t(lang, 'shareFailed'), true);
@@ -271,7 +280,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             </View>
             <View style={styles.flex}>
               <Text variant="bodySm" weight="bold" style={[ownerTextDirection, { color: colors.text }]}>{ownerName || t(lang, 'unitOwnerGeneric')}</Text>
-              {ownerNumber ? <PhoneText testID="owner-phone" value={ownerNumber} style={[styles.caption, ownerTextDirection, { color: colors.muted }]} /> : null}
+              {ownerNumber ? <PhoneText testID="owner-phone" copyable value={ownerNumber} style={[styles.caption, ownerTextDirection, { color: colors.muted }]} /> : null}
             </View>
             {phone ? (
               <>
@@ -291,7 +300,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           <View style={styles.chips}>
             {u.dealType === 'sale' || u.dealType === 'rent' ? <Pill tone="primary" label={t(lang, u.dealType)} /> : null}
             {propertyType ? <Pill testID="unit-type" tone="primary" label={propertyType} /> : null}
-            {title !== u.code ? <Pill testID="unit-code" tone="primary" label={u.code} /> : null}
+            {title !== u.code ? <Pill testID="unit-code" tone="primary" label={u.code} copy="unit_code" /> : null}
             {finishing ? <Pill testID="unit-finishing" tone="primary" label={finishing} /> : null}
           </View>
           <Text variant="title" accessibilityRole="header" testID="unit-place" style={{ color: colors.text }}>{title}</Text>
@@ -322,6 +331,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             </View>
           </View>
         ) : null}
+        {!rights.dataEntry && u.status === 'active' ? <Button testID="unit-prepare-ad" label={adt(lang).prepare} onPress={() => nav.navigate('PrepareAd', { code: u.code })} /> : null}
         <Button testID="share-link" label={t(lang, 'shareLink')} onPress={openClientLink} />
         {rights.leads && u.status === 'active' ? <Button testID="unit-send-to-lead" variant="secondary" label={lang === 'ar' ? 'ابعت الوحدة لليد' : 'Send unit to a lead'} onPress={() => { setRecipient(null); setPickLead(true); }} /> : null}
         {flyer ? (
@@ -348,7 +358,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           </ScrollView>
         </Modal>
         <ClientLinkModal headline={routeParams?.firstLink ? t(lang, 'firstLinkHeadline') : undefined} visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} />
-        <ShareMessageModal visible={msgOpen} code={u.code} startLang={clientLang()} lang={lang} onSend={sendMessage} onCancel={() => setMsgOpen(false)} />
+        <ShareMessageModal visible={msgOpen} code={u.code} startLang={clientLang()} lang={lang} hasLogo={hasLogo} onSend={sendMessage} onCancel={() => setMsgOpen(false)} />
         <Section testID="unit-flyers" title={t(lang, 'unitFlyersTitle')}>
           <Button testID="flyer" label={t(lang, 'unitFlyerBranded')} loading={flyerBusy === 'dark'} disabled={flyerBusy !== null} onPress={() => makeFlyer('dark')} />
           <View style={styles.flyerVariants}>

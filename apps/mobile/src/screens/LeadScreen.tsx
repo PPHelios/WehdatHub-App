@@ -169,7 +169,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               : <Text accessibilityRole="header" variant="title" style={{ color: colors.text }}>{lead.name || lead.ref}</Text>}
             <View style={styles.chips}>
               <Pill tone="primary" label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />
-              {lead.name && lead.name !== lead.ref ? <Pill label={lead.ref} /> : null}
+              {lead.name && lead.name !== lead.ref ? <Pill testID="lead-ref" label={lead.ref} copy="lead_ref" /> : null}
             </View>
             {lead.createdByName || lead.source ? (
               <Text testID="lead-added-by" variant="caption" style={[styles.caption, { color: colors.muted }]}>

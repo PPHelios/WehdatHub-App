@@ -211,6 +211,8 @@ export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreSc
                 ? hub('hub-reports', t(lang, 'mrHubReports'), t(lang, 'mrHubReportsSub'), 'chart', 'ReportsHub') : null}
             </>
           ) : null}
+
+          {isManagerOrOwner && hasNavApp(nav, 'Ads') ? hub('hub-ads', t(lang, 'ads'), t(lang, 'mrHubAdsSub'), 'send', 'Ads') : null}
         </View>
       ) : null}
 

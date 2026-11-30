@@ -18,6 +18,7 @@ import { PerformanceGrid } from '../components/PerformanceGrid';
 import { MonthlyTargetCard } from '../components/MonthlyTargetCard';
 import { LeadStageBreakdown } from '../components/LeadStageBreakdown';
 import { Chips } from '../components/Chips';
+import { CopyButton } from '../components/CopyButton';
 import { Field } from '../components/Field';
 import { FilterPicker, PeriodPicker, type PeriodChoice } from '../components/FilterPicker';
 import { Icon } from '../components/Icon';
@@ -419,7 +420,10 @@ export function ReportScreen() {
       <Field label={t(lang, 'ixWriteHere')} value={text} onChangeText={setText} multiline testID="report-text" />
       {msg ? <Text testID="report-msg" style={{ color: colors.text }}>{msg}</Text> : null}
       <Button testID="report-send" label={t(lang, 'ixSend')} onPress={send} />
-      <Text selectable style={{ color: colors.muted }}>{t(lang, 'contactEmail')} support@wehdathub.com</Text>
+      <View style={styles.boardHead}>
+        <Text selectable style={[styles.flex1, { color: colors.muted }]}>{t(lang, 'contactEmail')} support@wehdathub.com</Text>
+        <CopyButton testID="support-email-copy" text="support@wehdathub.com" kind="support_email" />
+      </View>
       <Text style={{ color: colors.muted }}>{t(lang, 'appVersionLabel')}: {APP_VERSION} ({APP_BUILD})</Text>
     </ScrollView>
   );
