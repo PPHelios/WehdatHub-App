@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
@@ -17,12 +17,14 @@ export function LeasesScreen() {
   const { colors, elev } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const q = useQuery({ queryKey: ['leases'], queryFn: () => api.leases() });
+  const expired = Boolean((useRoute().params as RootStackParams['Leases'])?.expired);
+  const q = useQuery({ queryKey: ['leases', expired], queryFn: () => expired ? api.leases(false, true) : api.leases() });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const items = q.data.items;
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={async () => { await q.refetch(); }} />}>
+      {expired ? <Text weight="bold">{lang === 'ar' ? 'عقود إيجار منتهية للمراجعة' : 'Expired leases to review'}</Text> : null}
       {items.length === 0 ? <EmptyView title={t(lang, 'leasesEmpty')} icon="key" actionLabel={t(lang, 'openUnits')} onAction={() => nav.navigate('UnitsList')} /> : null}
       {items.map((z) => (
         <Pressable key={z.code} testID={`lease-${z.code}`} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: z.code })} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>

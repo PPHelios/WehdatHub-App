@@ -15,9 +15,9 @@ export function SectionCard({ title, subtitle, action, children, testID }: {
   children: React.ReactNode;
   testID?: string;
 }) {
-  const { colors, elev, scheme } = useTheme();
+  const { colors } = useTheme();
   return (
-    <View testID={testID} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderWidth: scheme === 'dark' ? 1 : 0, borderColor: colors.border }]}>
+    <View testID={testID} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       {title || subtitle || action ? (
         <View style={styles.head}>
           <View style={styles.headCopy}>
@@ -107,7 +107,7 @@ export function MetricStrip({ items }: { items: { label: string; value: string }
 }
 
 /** Compact metric tile with icon badge, tabular numerals, status pill, and optional tap-through. */
-export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID }: {
+export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID, compact = false }: {
   label: string;
   value: string;
   hint?: string;
@@ -115,8 +115,9 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   icon?: IconName;
   onPress?: () => void;
   testID?: string;
+  compact?: boolean;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const rtl = currentLang() === 'ar';
   const palette = {
     critical: { ink: colors.badInk, bg: colors.badSoft },
@@ -127,15 +128,15 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   const body = (
     <>
       <View style={styles.kpiTop}>
+        <Text style={[styles.kpiValue, { color: colors.text }]}>{value}</Text>
         {icon ? (
-          <View style={[styles.kpiIcon, { backgroundColor: palette.bg }]}>
-            <Icon name={icon} size={14} color={tone === 'neutral' ? colors.primaryInk : palette.ink} />
+          <View style={[styles.kpiIcon, compact && styles.compactIcon, { backgroundColor: palette.bg }]}>
+            <Icon name={icon} size={compact ? 11 : 14} color={tone === 'neutral' ? colors.primaryInk : palette.ink} />
           </View>
         ) : null}
-        <Text numberOfLines={2} style={[styles.kpiLabel, { color: colors.muted }]}>{label}</Text>
-        {onPress ? <Chevron rtl={rtl} color={colors.muted} /> : null}
+        {onPress && !compact ? <Chevron rtl={rtl} color={colors.muted} /> : null}
       </View>
-      <Text style={[styles.kpiValue, { color: palette.ink }]}>{value}</Text>
+      <Text style={[styles.kpiLabel, { color: colors.muted }]}>{label}</Text>
       {hint ? (
         <View style={[styles.kpiPill, { backgroundColor: tone === 'neutral' ? colors.card : palette.bg }]}>
           <Text numberOfLines={1} style={[styles.kpiHint, { color: tone === 'neutral' ? colors.muted : palette.ink }]}>{hint}</Text>
@@ -145,9 +146,10 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   );
   const tileStyle = [
     styles.kpi,
+    compact && styles.compactKpi,
     {
-      backgroundColor: colors.cardSubtle,
-      borderWidth: scheme === 'dark' ? 1 : 0,
+      backgroundColor: compact ? colors.card : colors.cardSubtle,
+      borderWidth: 1,
       borderColor: colors.border,
     },
   ];
@@ -166,7 +168,7 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18, padding: spacing.lg, gap: spacing.sm },
+  card: { borderWidth: 1, borderRadius: 18, padding: spacing.lg, gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   headCopy: { flex: 1, gap: 2 },
   title: { fontSize: typeScale.heading.fontSize, fontWeight: '700' },
@@ -186,10 +188,12 @@ const styles = StyleSheet.create({
   stripValue: { fontSize: typeScale.body.fontSize, lineHeight: typeScale.body.lineHeight, fontWeight: '800', fontVariant: ['tabular-nums'] },
   stripLabel: { fontSize: typeScale.micro.fontSize, lineHeight: typeScale.micro.lineHeight + 2, fontWeight: '600', textAlign: 'center' },
   kpi: { flex: 1, minWidth: '45%', minHeight: 104, justifyContent: 'space-between', borderRadius: 14, padding: spacing.md, gap: 6 },
+  compactKpi: { minWidth: 0, minHeight: 70, padding: spacing.sm },
+  compactIcon: { width: 20, height: 20, borderRadius: 10 },
   kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   kpiIcon: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   kpiLabel: { fontSize: typeScale.caption.fontSize, fontWeight: '600', flex: 1 },
-  kpiValue: { fontSize: typeScale.title.fontSize, lineHeight: typeScale.title.lineHeight, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  kpiValue: { flex: 1, fontSize: typeScale.title.fontSize, lineHeight: typeScale.title.lineHeight, fontWeight: '800', fontVariant: ['tabular-nums'] },
   kpiPill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   kpiHint: { fontSize: typeScale.micro.fontSize, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

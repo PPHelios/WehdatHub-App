@@ -1,0 +1,51 @@
+import React from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import type { Lang } from '@wehdathub/shared';
+import { AppText as Text } from './AppText';
+import { Card } from './Card';
+import { Sparkline } from './Charts';
+import { spacing, useTheme } from '../theme';
+
+export function PerformanceGrid({ lang, cards }: {
+  lang: Lang;
+  cards: { key: string; title: string; total: number; values: number[]; previous?: number; explanation: string; open: () => void }[];
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.grid}>
+      {cards.map((card) => (
+        <View key={card.key} style={styles.cell}>
+          <Card style={styles.card}>
+            <View style={styles.heading}>
+              <Text weight="bold" style={styles.title}>{card.title}</Text>
+              <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + card.title}
+                onPress={() => Alert.alert(card.title, card.explanation)}>
+                <Text style={{ color: colors.primary }}>ⓘ</Text>
+              </Pressable>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={card.title + ' ' + card.total} onPress={card.open} style={styles.metric}>
+              <Text variant="title" weight="bold">{card.total.toLocaleString('en-US')}</Text>
+              {card.previous !== undefined && (card.previous !== 0 || card.total !== 0) ? (
+                <Text variant="caption" style={{ color: colors.muted }}>
+                  {card.previous === 0 ? (lang === 'ar' ? 'جديد' : 'New') :
+                    (card.total === card.previous ? '= ' : card.total > card.previous ? '▲ ' : '▼ ') +
+                    (lang === 'ar' ? 'السابق ' : 'Previous ') + card.previous.toLocaleString('en-US')}
+                </Text>
+              ) : null}
+              <Sparkline values={card.values.length > 1 ? card.values : [...card.values, ...card.values]} height={28} stroke={colors.primary} />
+            </Pressable>
+          </Card>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm, marginHorizontal: -spacing.xs },
+  cell: { width: '50%', paddingHorizontal: spacing.xs },
+  card: { flex: 1, padding: spacing.sm, gap: spacing.xs },
+  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  title: { flex: 1 },
+  metric: { gap: spacing.xs },
+});

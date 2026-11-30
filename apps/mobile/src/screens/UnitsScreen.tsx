@@ -56,7 +56,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const route = useRoute<RouteProp<{ p: { old?: boolean; missingPhotos?: boolean } | undefined }, 'p'>>();
+  const route = useRoute<RouteProp<RootStackParams, 'UnitsList'>>();
   const [missingPhotos, setMissingPhotos] = useState(Boolean(route.params?.missingPhotos));
   const [oldOnly, setOldOnly] = useState(Boolean(route.params?.old));
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('active');
@@ -87,9 +87,9 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   const suggest = useQuery({ queryKey: ['compounds', typed], queryFn: () => api.unitCompounds(typed), enabled: showFilters && !compound });
 
   const list = useInfiniteQuery({
-    queryKey: ['units', status, q, compound, staleDays, oldOnly, missingPhotos, deal, type, beds, finishing, furnishing, mine, pmin, pmax], placeholderData: keepPreviousData,
+    queryKey: ['units', status, q, compound, staleDays, oldOnly, missingPhotos, deal, type, beds, finishing, furnishing, mine, pmin, pmax, route.params?.addedFrom, route.params?.addedTo], placeholderData: keepPreviousData,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.units({ status, q, compound: compound || undefined, staleDays: staleDays || undefined, deal: deal || undefined, type: type || undefined, bedrooms: beds ? Number(beds) : undefined, finishing: finishing || undefined, furnishing: furnishing || undefined, mine: mine || undefined, missingPhotos: missingPhotos || undefined, pmin: pmin || undefined, pmax: pmax || undefined, old: oldOnly && status === 'active' ? true : undefined, limit: PAGE, offset: pageParam }),
+    queryFn: ({ pageParam }) => api.units({ status, q, addedFrom: route.params?.addedFrom, addedTo: route.params?.addedTo, compound: compound || undefined, staleDays: staleDays || undefined, deal: deal || undefined, type: type || undefined, bedrooms: beds ? Number(beds) : undefined, finishing: finishing || undefined, furnishing: furnishing || undefined, mine: mine || undefined, missingPhotos: missingPhotos || undefined, pmin: pmin || undefined, pmax: pmax || undefined, old: oldOnly && status === 'active' ? true : undefined, limit: PAGE, offset: pageParam }),
     getNextPageParam: (last: UnitsPage) => (last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined),
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);

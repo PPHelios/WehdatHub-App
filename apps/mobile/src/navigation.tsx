@@ -2,7 +2,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useCallback, useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import type { AssistantMode, LeadQueue, LeadTab, PortalEnquiryRead, UnitFields, UploadFile } from '@wehdathub/shared';
+import type { AssistantMode, HomeWindow, LeadQueue, LeadTab, PortalEnquiryRead, UnitFields, UploadFile } from '@wehdathub/shared';
 import { trackScreen } from './analytics';
 import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef, useNavigation, useRoute } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -28,6 +28,10 @@ import { TeamScreen } from './screens/TeamScreen';
 import { OwnersScreen } from './screens/OwnersScreen';
 import { PlanScreen } from './screens/MoreScreens';
 import { pt } from './projectText';
+import { HeaderWash } from './components/HeaderWash';
+import type { HomeColdOutputFilter } from '@wehdathub/shared';
+import { ColdCallOutputsScreen } from './components/ColdCallOutputs';
+import { CashActivityScreen } from './screens/CashActivityScreen';
 import { DashboardScreen } from './screens/InsightsScreens';
 import { SearchScreen } from './screens/SearchScreen';
 import { UnitsScreen } from './screens/UnitsScreen';
@@ -127,7 +131,7 @@ export type AddUnitParams = {
   /** The post as the import read it (the server's rules reader): the form opens with these fields filled. */ fields?: UnitFields;
   /** The code the post writes: filled even when the reader could not be reached. */ code?: string;
 };
-export type RootStackParams = { Tabs: undefined; Welcome: undefined; MoreMenu: undefined; Settings: undefined; ClientsHub: { initialTab?: 'calendar' | 'pipeline' | 'requests' | 'compare' } | undefined; ProjectsHub: { initialTab?: 'projects' | 'library' | 'prices' } | undefined; TrackingHub: { initialTab?: 'links' | 'leases' | 'searches' } | undefined; DealsHub: { initialTab?: 'deals' | 'commissions' } | undefined; AdminHub: { initialTab?: 'team' | 'rules' | 'requests' | 'portals' } | undefined; ReportsHub: { initialTab?: 'dashboard' | 'winloss' | 'sources' | 'activity' } | undefined; SettingsHub: { initialTab?: 'app' | 'notifications' | 'plan' | 'support' } | undefined; Unit: { code: string; lease?: { tenantName: string; startDate: string; rent: string }; firstLink?: boolean }; Leases: undefined; SavedSearches: undefined; Lead: { ref: string; viewingAt?: string }; NewLead: { name?: string; phone?: string; paste?: string } | undefined; Contacts: undefined; Calendar: { tomorrow?: boolean } | undefined; SentLinks: { search?: string; opened?: boolean; days?: number; leadRef?: string; leadLabel?: string } | undefined; Notifications: undefined; Inbox: undefined; ClientRequests: undefined; Team: { order?: 'overdue' | 'available' } | undefined; Owners: undefined; Owner: { id: string; name: string }; Requests: undefined; ActivityLog: undefined; Invite: undefined; LeadRules: undefined; Dashboard: undefined; Deals: { moneyRef?: string; showMoneyOverview?: boolean; closedOnly?: boolean; from?: string; to?: string; brokerId?: string; brokerRole?: 'closer' | 'participant'; market?: 'resale' | 'primary' | 'unknown'; area?: string } | undefined; Projects: undefined; Project: { id: string; name: string }; ProjectForm: { id?: string } | undefined; Library: undefined; Compare: undefined; Plan: undefined; Usage: undefined; ConnectTelegram: undefined; Platform: undefined; Commissions: { kind?: 'resale' | 'developers'; developerId?: string; developerName?: string; overdue?: boolean } | undefined; Sources: { signedOnly?: boolean } | undefined; Portal: undefined; PortalEnquiry: { message: string; enquiry?: PortalEnquiryRead }; Links: { search?: string; opened?: boolean; days?: number; leadRef?: string; leadLabel?: string } | undefined; Prices: undefined; WinLoss: undefined; Report: undefined; UnitsList: { old?: boolean; missingPhotos?: boolean } | undefined; LeadsList: { tab?: LeadTab; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice } | undefined; Pipeline: undefined; ColdCalls: undefined; ColdCallSheet: { id: string; title?: string }; MapList: undefined; TeamMember: { id: string; name: string; role?: string; me?: boolean; teamLeadId?: string | null }; AddUnit: AddUnitParams | undefined; WhatsAppImport: { zip?: UploadFile; saved?: { id: string; code: string } } | undefined };
+export type RootStackParams = { Tabs: undefined; Welcome: undefined; MoreMenu: undefined; Settings: undefined; ClientsHub: { initialTab?: 'calendar' | 'pipeline' | 'requests' | 'compare' } | undefined; ProjectsHub: { initialTab?: 'projects' | 'library' | 'prices' } | undefined; TrackingHub: { initialTab?: 'links' | 'leases' | 'searches' } | undefined; DealsHub: { initialTab?: 'deals' | 'commissions' } | undefined; AdminHub: { initialTab?: 'team' | 'rules' | 'requests' | 'portals' } | undefined; ReportsHub: { initialTab?: 'dashboard' | 'winloss' | 'sources' | 'activity' } | undefined; SettingsHub: { initialTab?: 'app' | 'notifications' | 'plan' | 'support' } | undefined; Unit: { code: string; lease?: { tenantName: string; startDate: string; rent: string }; firstLink?: boolean }; Leases: { expired?: boolean } | undefined; SavedSearches: undefined; Lead: { ref: string; viewingAt?: string }; NewLead: { name?: string; phone?: string; paste?: string } | undefined; Contacts: undefined; Calendar: { tomorrow?: boolean } | undefined; SentLinks: { search?: string; opened?: boolean; days?: number; leadRef?: string; leadLabel?: string } | undefined; Notifications: undefined; Inbox: undefined; ClientRequests: undefined; Team: { order?: 'overdue' | 'available' } | undefined; Owners: undefined; Owner: { id: string; name: string }; Requests: undefined; ActivityLog: undefined; Invite: undefined; LeadRules: undefined; Dashboard: { from: string; to: string } | undefined; ColdCallOutputs: HomeColdOutputFilter; CashActivity: { metric: "received" | "paid"; from: string; to: string }; Deals: { bookedOnly?: boolean; shareOnly?: boolean; dealType?: "sale" | "rent"; closingScope?: "agency" | "me" | "team"; moneyRef?: string; showMoneyOverview?: boolean; closedOnly?: boolean; from?: string; to?: string; brokerId?: string; brokerRole?: 'closer' | 'participant'; market?: 'resale' | 'primary' | 'unknown'; area?: string } | undefined; Projects: undefined; Project: { id: string; name: string }; ProjectForm: { id?: string } | undefined; Library: undefined; Compare: undefined; Plan: undefined; Usage: undefined; ConnectTelegram: undefined; Platform: undefined; Commissions: { from?: string; to?: string; tracked?: boolean; claimable?: boolean; kind?: 'resale' | 'developers'; developerId?: string; developerName?: string; overdue?: boolean } | undefined; Sources: { signedOnly?: boolean } | undefined; Portal: undefined; PortalEnquiry: { message: string; enquiry?: PortalEnquiryRead }; Links: { search?: string; opened?: boolean; days?: number; leadRef?: string; leadLabel?: string } | undefined; Prices: undefined; WinLoss: undefined; Report: undefined; UnitsList: { addedFrom?: string; addedTo?: string; old?: boolean; missingPhotos?: boolean } | undefined; LeadsList: { tab?: LeadTab; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice; window?: HomeWindow } | undefined; Pipeline: undefined; ColdCalls: undefined; ColdCallSheet: { id: string; title?: string }; MapList: undefined; TeamMember: { id: string; name: string; role?: string; me?: boolean; teamLeadId?: string | null }; AddUnit: AddUnitParams | undefined; WhatsAppImport: { zip?: UploadFile; saved?: { id: string; code: string } } | undefined };
 export const navigationRef = createNavigationContainerRef<RootStackParams>();
 type TabParams = Record<TabKey | 'AddUnitTab', undefined>;
 
@@ -166,13 +170,14 @@ function TabsScreen() {
   ), [hasMoreTab]);
   const screenOptions = useMemo<BottomTabNavigationOptions>(() => ({
     headerTitleAlign: 'center',
+    headerBackground: () => <HeaderWash rtl={lang === 'ar'} />,
     headerLeft: () => <View style={sx.paddingHorizontal8}><Logo bar /></View>,
     headerStyle: { backgroundColor: bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: border },
     headerTitleStyle: { color: text, fontFamily: FONT_BOLD },
     headerShadowVisible: false,
     headerRight,
     ...(wide ? { tabBarPosition: 'left' as const } : {}),
-  }), [bg, border, text, headerRight, wide]);
+  }), [bg, border, text, headerRight, lang, wide]);
   const tabOptions = useMemo(() => (plan?.tabs ?? []).map((spec) => ({ title: spec.label ? spec.label[lang] : t(lang, TAB_TITLE[spec.key]), tabBarIcon: tabIcon(spec.icon), tabBarButtonTestID: spec.fab ? FAB_TEST_ID : undefined })), [plan, lang]);
   if (!plan) {
     return (
@@ -232,7 +237,7 @@ export function RootNavigation() {
               </SafeAreaView>
             ) : <><PlanBanner topInset={options.headerShown === false} onOpenPlan={() => navigationRef.navigate('Plan')} />{children}</>}
           </BottomSafe>
-        )} screenOptions={{ animation: 'slide_from_right', headerTitleStyle: { fontFamily: FONT_BOLD }, headerTintColor: colors.text, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerRight: () => <View style={sx.paddingHorizontal8}><Logo bar /></View> }}>
+        )} screenOptions={{ animation: 'slide_from_right', headerTitleStyle: { fontFamily: FONT_BOLD }, headerTintColor: colors.text, headerStyle: { backgroundColor: colors.bg }, headerBackground: () => <HeaderWash rtl={currentLang() === 'ar'} />, headerShadowVisible: false, headerRight: () => <View style={sx.paddingHorizontal8}><Logo bar /></View> }}>
           <Stack.Screen name="Tabs" component={TabsScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="Unit" getComponent={lazyScreens.Unit} options={{ headerShown: false }} />
@@ -263,6 +268,8 @@ export function RootNavigation() {
           <Stack.Screen name="Prices" getComponent={lazyScreens.Prices} options={{ title: t(currentLang(), 'prices') }} />
           <Stack.Screen name="WinLoss" getComponent={lazyScreens.WinLoss} options={{ title: t(currentLang(), 'winLoss') }} />
           <Stack.Screen name="Report" getComponent={lazyScreens.Report} options={{ title: t(currentLang(), 'report') }} />
+          <Stack.Screen name="ColdCallOutputs" component={ColdCallOutputsScreen} options={{ title: t(currentLang(), 'cc_campaigns') }} />
+          <Stack.Screen name="CashActivity" component={CashActivityScreen} options={{ title: t(currentLang(), 'deals') }} />
           <Stack.Screen name="Deals" getComponent={lazyScreens.Deals} options={{ title: t(currentLang(), 'deals') }} />
           <Stack.Screen name="Commissions" getComponent={lazyScreens.Commissions} options={{ title: t(currentLang(), 'commissions') }} />
           <Stack.Screen name="Sources" getComponent={lazyScreens.Sources} options={{ title: t(currentLang(), 'sources') }} />

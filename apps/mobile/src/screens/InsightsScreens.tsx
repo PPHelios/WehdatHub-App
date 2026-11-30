@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, t
 import { AppText as Text } from '../components/AppText';
 import NetInfo from '@react-native-community/netinfo';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { formatEgp, ltr, type Lang } from '@wehdathub/shared';
 import type { RootStackParams } from '../navigation';
@@ -12,6 +12,11 @@ import { currentLang } from '../auth';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { HeroMetricCard, VerticalBarChart } from '../components/Charts';
+import { ColdCallOutputCards } from '../components/ColdCallOutputs';
+import { FinanceHighlights } from '../components/FinanceHighlights';
+import { PerformanceGrid } from '../components/PerformanceGrid';
+import { MonthlyTargetCard } from '../components/MonthlyTargetCard';
+import { LeadStageBreakdown } from '../components/LeadStageBreakdown';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
 import { FilterPicker, PeriodPicker, type PeriodChoice } from '../components/FilterPicker';
@@ -42,7 +47,8 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const [period, setPeriod] = useState<PeriodChoice>({ days: '30' });
+  const initialRange = useRoute().params as RootStackParams['Dashboard'];
+  const [period, setPeriod] = useState<PeriodChoice>(initialRange?.from && initialRange.to ? { days: 'custom', ...initialRange } : { days: '30' });
   const [metric, setMetric] = useState<'deals' | 'commission' | 'responseMin' | 'updates'>('deals');
   const [scope, setScope] = useState('');
   // Leaderboard filter: a discipline status or 'telegram-off' (set from the update-discipline tiles too).
@@ -63,6 +69,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
     : { from: new Date(Date.now() - daysNum * 86_400_000).toISOString(), to: new Date().toISOString() });
   const q = useQuery({
     queryKey: ['dashboard', period.days, period.from ?? '', period.to ?? '', scope], placeholderData: keepPreviousData,
+    refetchInterval: 60_000, refetchOnMount: 'always',
     queryFn: () => filter ? api.dashboard(daysNum, filter) : api.dashboard(daysNum),
   });
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
@@ -133,7 +140,8 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         title={t(lang, 'ixRecordedComm')}
         value={`${num(d.deals.commission)} ${t(lang, 'egp')}`}
         subtitle={`${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')} · ${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}`}
-        values={d.weekly}
+        chartLabel={t(lang, 'ixWeekly')}
+        values={[...d.weekly].reverse()}
         onPress={() => nav.navigate('Deals', dealsWindow)}
       />
       <SectionCard title={t(lang, 'ixNow')}>
@@ -189,15 +197,42 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
       ) : null}
       <SectionCard title={t(lang, 'ixThisPeriod')}>
         <View style={styles.kpiGrid}>
-          <KpiTile testID="kpi-leads" icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period })} />
-          <KpiTile testID="kpi-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} hint={`${num(d.deals.value)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={() => nav.navigate('Deals', dealsWindow)} />
-          <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} value={`${num(d.deals.commission)} ${t(lang, 'egp')}`} onPress={() => nav.navigate('Deals', dealsWindow)} />
+          <KpiTile testID="kpi-leads" compact icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period })} />
+          <KpiTile testID="kpi-deals" compact icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} hint={`${num(d.deals.value)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={() => nav.navigate('Deals', dealsWindow)} />
+          <KpiTile testID="kpi-commission" compact icon="chart" label={t(lang, 'ixRecordedComm')} value={`${num(d.deals.commission)} ${t(lang, 'egp')}`} onPress={() => nav.navigate('Deals', dealsWindow)} />
         </View>
         {d.reports?.sources !== false && d.sources.length ? <Text style={{ color: colors.muted }}>{d.sources.map((s) => `${s.source} ${s.n}`).join(' · ')}</Text> : null}
       </SectionCard>
       <SectionCard title={t(lang, 'ixPipeline')}>
+        {d.closings && d.leadStages ? (() => {
+          const { from, to, cohort } = d.leadStages;
+          const keys = ['primary', 'resale', 'leases'] as const;
+          const names = ar ? ['مبيعات برايمري', 'مبيعات ريسيل', 'عقود إيجار'] : ['Primary sales', 'Resale sales', 'Leases signed'];
+          return <PerformanceGrid lang={lang} cards={[
+            { key: 'leads', title: t(lang, 'newLeadsChart'), total: cohort.reduce((sum, row) => sum + row.count, 0), values: d.weekly,
+              explanation: ar ? 'ليدز الشركة اللي اتضافت في الفترة المختارة.' : 'Agency leads created during the selected period.',
+              open: () => nav.navigate('LeadsList', { tab: 'all', period: { days: 'custom', from, to } }) },
+            ...keys.map((key, index) => ({
+              key, title: names[index], ...d.closings![key],
+              explanation: ar ? 'صفقات الشركة الموقعة أو المدفوعة في الفترة المختارة.' : 'Agency deals signed or paid, dated by close.',
+              open: () => nav.navigate('Deals', { from, to, closedOnly: true, closingScope: 'agency',
+                dealType: key === 'leases' ? 'rent' : 'sale', market: key === 'leases' ? undefined : key }),
+            })),
+          ]} />;
+        })() : null}
+        <ColdCallOutputCards data={d.coldOutputs} lang={lang} />
+        <FinanceHighlights lang={lang} cash={d.cash} developer={d.developer} booked={d.booked} />
+        {d.targetProgress ? <MonthlyTargetCard lang={lang} target={d.targetProgress} open={(kind) => {
+          const target = d.targetProgress;
+          if (target) nav.navigate('Deals', { from: target.from, to: target.to, closedOnly: true, brokerRole: kind === 'commission' ? 'participant' : 'closer' });
+        }} /> : null}
+        {d.leadStages ? <LeadStageBreakdown
+          lang={lang}
+          stages={d.leadStages}
+          open={(stage, range) => nav.navigate('LeadsList', { tab: stage, period: range ? { days: 'custom', ...range } : undefined })}
+        /> : null}
         {Object.entries(d.pipeline).map(([k, v]) => (
-          <Pressable key={k} accessibilityRole="button" onPress={() => nav.navigate('LeadsList', { tab: k as never, ...scopeNav })}>
+          <Pressable key={k} accessibilityRole="button" onPress={() => nav.navigate('LeadsList', { tab: k as never, ...scopeNav })} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
             <StatRow animate label={stageLabel(lang, k)} value={String(v)} pct={(Number(v) / Math.max(1, ...Object.values(d.pipeline).map(Number))) * 100} />
           </Pressable>
         ))}

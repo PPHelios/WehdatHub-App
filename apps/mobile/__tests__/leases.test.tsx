@@ -5,7 +5,7 @@ import { LeasesScreen } from '../src/screens/LeasesScreen';
 import { api } from '../src/api';
 
 const mockNavigate = jest.fn();
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: undefined }), useNavigation: () => ({ navigate: mockNavigate }) }));
 jest.mock('../src/api', () => ({ api: { leases: jest.fn() } }));
 const m = api as unknown as { leases: jest.Mock };
 

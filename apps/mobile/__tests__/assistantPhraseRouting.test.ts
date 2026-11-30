@@ -2,6 +2,11 @@ import { shouldUseAssistantEndpoint } from '../src/screens/SearchScreen';
 
 describe('SearchScreen shouldUseAssistantEndpoint phrase coverage', () => {
   const assistantQueries = [
+    'show new leads by stage last 3 days',
+    'which leases expired',
+    'how far am i from my monthly target',
+    'my due cold calls',
+    'how many sales did my team close in the last 3 days',
     'Unassigned leads',
     'without broker',
     'no broker',

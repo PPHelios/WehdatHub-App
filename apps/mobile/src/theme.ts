@@ -32,11 +32,16 @@ export type ElevationLevel = keyof typeof elevation;
 export const buttonHeight = { sm: SHAPE['btn-sm'], md: SHAPE['btn-md'], lg: SHAPE['btn-lg'] } as const;
 export const buttonRadius = SHAPE['radius-btn'];
 
-/** Cool Depth Dark Green brand tokens. */
+export const emeraldSurfaces = {
+  light: { bg: '#EEF3F1', card: '#FFFFFF', cardSubtle: '#F5F8F6', border: '#DCE5E1', logoGold: '#C89B3C', headerWash: 'rgba(15, 82, 62, 0.14)', headerBlob: 'rgba(15, 82, 62, 0.12)' },
+  dark: { bg: '#060908', card: '#131A16', cardSubtle: '#1A241F', border: '#28342F', logoGold: '#D9AD4B', headerWash: 'rgba(15, 82, 62, 0.42)', headerBlob: 'rgba(15, 82, 62, 0.28)' },
+} as const;
+
+/** Emerald brand colors. */
 export const GREEN_PALETTE = {
-  primary: COLORS.light.brand,
-  primaryDark: COLORS.light['brand-strong'],
-  primaryLight: COLORS.light['brand-hi'],
+  primary: '#0F523E',
+  primaryDark: '#0A3428',
+  primaryLight: '#166B52',
   primarySoft: COLORS.light['brand-soft'],
   primarySoftDark: COLORS.dark['brand-soft'],
   primaryLine: COLORS.light['brand-line'],
@@ -48,12 +53,18 @@ export const GREEN_PALETTE = {
   emerald: COLORS.dark.ok,
   emeraldMint: '#34D399',
   amber: COLORS.dark.warn,
+  onHeroGold: '#F8D67A',
   red: '#EF4444',
 } as const;
 
 export const greenGradient = {
   backgroundColor: GREEN_PALETTE.primary,
   experimental_backgroundImage: `linear-gradient(145deg, ${GREEN_PALETTE.primaryLight} 0%, ${GREEN_PALETTE.primary} 60%, ${GREEN_PALETTE.primaryDark} 100%)`,
+} as const;
+
+export const emeraldHero = {
+  backgroundColor: GREEN_PALETTE.primary,
+  experimental_backgroundImage: 'linear-gradient(145deg, #0D4434 0%, #15624B 55%, #0A3428 100%)',
 } as const;
 
 export const softGreenGradient = {
@@ -66,16 +77,16 @@ export function useTheme() {
   const appearance = usePrefs((s) => s.appearance);
   const scheme = appearance === 'system' ? system : appearance;
   const c = COLORS[scheme];
-  // Light: a shadow lifts a surface. Dark: shadows vanish on navy, so a 1px border marks the edge instead.
+  const surfaces = emeraldSurfaces[scheme];
+  // Use a visible edge on dark surfaces where shadows are hard to see.
   const elev = (level: ElevationLevel = 'md') =>
-    scheme === 'dark' ? ({ borderWidth: 1, borderColor: c.line } as const) : elevation[level];
+    scheme === 'dark' ? ({ borderWidth: 1, borderColor: surfaces.border } as const) : elevation[level];
   return {
     scheme,
     elev,
     colors: {
-      bg: c.bg,
+      ...surfaces,
       text: c.ink,
-      // Main colour: Cool Depth Dark Green (#0F3F34) with deep ink and soft sage surfaces.
       primary: GREEN_PALETTE.primary,
       primaryInk: scheme === 'dark' ? GREEN_PALETTE.primaryInkDark : GREEN_PALETTE.primaryInk,
       primarySoft: scheme === 'dark' ? GREEN_PALETTE.primarySoftDark : GREEN_PALETTE.primarySoft,
@@ -91,9 +102,6 @@ export function useTheme() {
       accent: c.accent,
       accentInk: c['accent-ink'],
       onAccent: c['on-accent'],
-      card: c.card,
-      cardSubtle: c.soft,
-      border: c.line,
       muted: c.muted,
       soft: c.soft,
       field: c.field,

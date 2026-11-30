@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SearchScreen } from '../src/screens/SearchScreen';
 import { useAuth } from '../src/auth';
@@ -35,7 +35,7 @@ test('team lead home: a Team section for the team items and a Mine section for t
   try {
     const result = await wrap();
     await screen.findByTestId('home-section-team');
-    expect(screen.getByText('Team')).toBeTruthy();
+    expect(within(screen.getByTestId('home-section-team')).getByText('Team')).toBeTruthy();
     expect(screen.getByTestId('home-section-mine')).toBeTruthy();
     expect(screen.getByText('Mine')).toBeTruthy();
     expect(screen.getByTestId('home-late')).toBeTruthy();

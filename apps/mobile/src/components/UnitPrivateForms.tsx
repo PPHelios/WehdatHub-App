@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Linking } from 'react-native';
 import { AppText as Text } from './AppText';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiClientError } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -17,6 +17,7 @@ import { toastError } from './Toast';
 export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { tenantName?: string; startDate?: string; rent?: string } }) {
   const lang = currentLang();
   const { colors } = useTheme();
+  const queries = useQueryClient();
   const lease = useQuery({ queryKey: ['unit', code, 'lease'], queryFn: () => api.unitLease(code), retry: false });
   const [f, setF] = useState({ startDate: prefill?.startDate ?? '', months: '12', rent: prefill?.rent ?? '', increasePct: '', tenantName: prefill?.tenantName ?? '' });
   const contacts = useQuery({ queryKey: ['unit', code, 'lease-contacts'], queryFn: () => api.unitLeaseContacts(code), enabled: Boolean(lease.data?.lease), retry: false });
@@ -33,7 +34,12 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
     try {
       await fn();
       setMsg(t(lang, 'savedOk'));
-      await lease.refetch();
+      await Promise.all([
+        lease.refetch(),
+        queries.invalidateQueries({ queryKey: ['leases'] }),
+        queries.invalidateQueries({ queryKey: ['today'] }),
+        queries.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
     } catch (e) {
       setMsg(toastError(e instanceof ApiClientError && e.status === 422 ? bad : errorText(e, lang)));
     }

@@ -138,7 +138,7 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
       {coldCallDue?.due ? (
         <View style={styles.list}>
           <HomeRow testID="today-cold-due" icon="phone" title={label('مكالمات مستحقة دلوقتي', 'Calls due now')}
-            onPress={() => stack.navigate('ColdCallSheet', { id: coldCallDue.sheetId })}>
+            onPress={() => stack.navigate('ColdCallSheet', { id: 'all-due', title: lang === 'ar' ? 'مكالماتي المستحقة' : 'My due cold calls' })}>
             <Pill label={String(coldCallDue.due)} tone="accent" />
           </HomeRow>
         </View>

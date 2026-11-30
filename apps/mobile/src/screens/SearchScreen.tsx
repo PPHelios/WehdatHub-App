@@ -18,6 +18,7 @@ import { readLeadCommand } from '../components/SearchLeadAction';
 import { useRightsState } from '../rights';
 import type { SearchIntent } from '../searchCapabilities';
 import { SearchPractice } from '../components/SearchPractice';
+import type { HomeAssistantContext } from '@wehdathub/shared';
 import { SearchHome } from '../components/SearchHome';
 import { HomeRow } from '../components/HomeRow';
 import { Button } from '../components/Button';
@@ -49,6 +50,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const practiceKey = broker?.id ? `search-practice-v1:${broker.id}:${broker.role}` : null;
   const [invitation, setInvitation] = useState<string | null>(null);
   const [practicing, setPracticing] = useState(false);
+  const voiceFailedAt = useRef<number | null>(null);
   const micRef = useRef<React.ComponentRef<typeof View>>(null);
   useEffect(() => {
     if (!practiceKey) return;
@@ -137,7 +139,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     }
     return clarify(t(lang, 'clarifySearch'));
   };
-  const thread = useAssistantThread({ brokerId: broker?.id, lang, onIntent: showIntent, onRemember: rememberRecent });
+  const [homeContext, setHomeContext] = useState<HomeAssistantContext>();
+  const thread = useAssistantThread({ homeContext, brokerId: broker?.id, lang, onIntent: showIntent, onRemember: rememberRecent });
   const { turns, full, busy, transcribing } = thread;
   const wide = useWide();
   const [selectedUnit, setSelectedUnit] = useState<string>();
@@ -145,6 +148,10 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const submit = (q: string, source: TurnSource = 'text', fromClarification = false) => {
     const clean = q.trim();
     if (!clean) return;
+    if (source === 'text' && voiceFailedAt.current !== null) {
+      usage('voice_transcript_outcome', true, Date.now() - voiceFailedAt.current, { stage: 'fallback', outcome: 'typed', mode });
+      voiceFailedAt.current = null;
+    }
     setPopoverOpen(false);
     Keyboard.dismiss();
     setSubmitted(clean);
@@ -165,6 +172,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   };
   const onVoice = async (file: Parameters<typeof thread.transcribe>[0]) => {
     const heard = await thread.transcribe(file, mode);
+    voiceFailedAt.current = heard ? null : Date.now();
     if (!heard) return;
     setText(heard.text);
     if (heard.confirm) { setVoiceConfirmOrigin(heard.text); return; }
@@ -173,6 +181,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   };
 
   const resetToHome = useCallback(() => {
+    voiceFailedAt.current = null;
     Keyboard.dismiss();
     setPracticing(false);
     setText('');
@@ -254,7 +263,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   if (practicing) return <SearchPractice onClose={() => { Keyboard.dismiss(); setPracticing(false); }} />;
 
   const home = (
-    <SearchHome openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); submit(prompt); }}
+    <SearchHome onHomeContext={setHomeContext} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); submit(prompt); }}
       invitation={showInvitation ? <View style={styles.invitation}>
         <Button label={t(lang, 'tryPractice')} onPress={startPractice} variant="secondary" size="sm" testID="practice-start" />
         <Button label={t(lang, 'skipPractice')} onPress={dismissInvitation} variant="quiet" size="sm" testID="practice-skip" />
@@ -369,7 +378,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
             placeholder={
               t(lang, mode === 'resale' ? 'sr_phResale' : mode === 'primary' ? 'sr_phPrimary' : mode === 'reports' ? 'sr_phReports' : 'sr_phAuto')
             }
-            onSubmit={() => { submit(text, voiceConfirmOrigin !== null ? 'voice' : 'text'); }} onFile={onVoice} onError={thread.setVoiceError} disabled={transcribing} busy={busy || transcribing} />
+            onSubmit={() => { submit(text, voiceConfirmOrigin !== null ? 'voice' : 'text'); }} onFile={onVoice} onError={(message) => { voiceFailedAt.current = message ? Date.now() : null; thread.setVoiceError(message); }} disabled={transcribing} busy={busy || transcribing} />
         </View>
         <CoachMark id="mic" targetRef={micRef} text={t(lang, 'coachMic')} />
       </Animated.View>

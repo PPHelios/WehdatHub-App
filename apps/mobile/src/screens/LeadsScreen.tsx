@@ -5,7 +5,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { ApiLead, Lang, LeadQueue, LeadTab, LeadsPage } from '@wehdathub/shared';
+import type { ApiLead, HomeWindow, Lang, LeadQueue, LeadTab, LeadsPage } from '@wehdathub/shared';
 import { PlanLockedError } from '@wehdathub/shared';
 import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
@@ -32,7 +32,8 @@ import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { toast } from '../components/Toast';
 
-const TABS: [LeadTab, StringKey][] = [['all', 'tabAll'], ['due_today', 'tabDue'], ['overdue', 'tabOverdue'], ['new', 'st_new'], ['interested', 'st_interested'], ['viewing', 'st_viewing'], ['negotiation', 'st_negotiation'], ['no_next_step', 'tabNoStep']];
+const HOME_TABS: [LeadTab, StringKey][] = [['calls_today', 'kpiFollowUps'], ['overdue_calls', 'kpiLate'], ['viewings_today', 'homeViewingsToday'], ['overdue_viewings', 'homeViewingsOverdue']];
+const TABS: [LeadTab, StringKey][] = [['all', 'tabAll'], ['due_today', 'tabDue'], ['overdue', 'tabOverdue'], ['new', 'st_new'], ['interested', 'st_interested'], ['viewing', 'st_viewing'], ['negotiation', 'st_negotiation'], ['no_next_step', 'tabNoStep'], ['upcoming', 'tabUpcoming']];
 
 /** A lead changed here: the lists, Home and the inbox show it. */
 const invalidateLeadWork = (queries: QueryClient) => Promise.all(['leads', 'today', 'inbox'].map((key) => queries.invalidateQueries({ queryKey: [key] })));
@@ -50,10 +51,12 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const params = (useRoute().params ?? {}) as { tab?: LeadTab; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice };
+  const params = (useRoute().params ?? {}) as { tab?: LeadTab; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice; window?: HomeWindow };
   // The dashboard's period, shown as a removable pill so the list matches the number tapped.
   const [period, setPeriod] = useState<PeriodChoice | undefined>(params.period);
   const created = period ? (period.days === 'custom' ? { from: period.from, to: period.to } : { days: period.days }) : {};
+  // The home's window (today, week, month) the tapped number was counted in: the same leads, shown as a removable pill.
+  const [homeWindow, setHomeWindow] = useState<HomeWindow | undefined>(params.window);
   const [tab, setTab] = useState<LeadTab>(params.tab ?? 'all');
   const selection = useSelectionHighlight(tab, greenGradient);
   const brokerFilter = params.broker;
@@ -76,7 +79,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
     queryFn: () => (api.leadFilters ? api.leadFilters() : Promise.resolve({ sources: [], creators: [] })),
   });
   const list = useInfiniteQuery({
-    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period],
+    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period, homeWindow],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       api.leads({
@@ -89,12 +92,13 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         source: sourceFilter || undefined,
         createdBy: creatorFilter || undefined,
         ...created,
+        window: homeWindow,
       }),
     getNextPageParam: (last: LeadsPage) => (last.more ? last.offset + last.limit : undefined),
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const tabCounts = useQuery({
-    queryKey: ['leads', 'counts', { q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period }],
+    queryKey: ['leads', 'counts', { q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period, homeWindow }],
     queryFn: () =>
       api.leadCounts(
         q || undefined,
@@ -103,7 +107,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         queueFilter,
         sourceFilter || undefined,
         creatorFilter || undefined,
-        { team: teamFilter, ...created },
+        { team: teamFilter, ...created, window: homeWindow },
       ),
     select: (d) => d.counts,
     placeholderData: (previous) => previous,
@@ -162,7 +166,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
             </Pressable>
           ) : null}
           {selection.highlight}
-          {TABS.map(([v, k]) => (
+          {(params.tab && HOME_TABS.some(([value]) => value === params.tab) ? [...TABS, ...HOME_TABS] : TABS).map(([v, k]) => (
             <Pressable key={v} testID={`lead-filter-${v}`} onLayout={selection.measure(v)} accessibilityRole="button" accessibilityState={{ selected: v === tab }} onPress={() => setTab(v)} style={[styles.chip, styles.countedChip, { borderColor: v === tab ? colors.primary : colors.border }, v === tab && !selection.highlight && greenGradient]}>
               <Text variant="caption" weight="bold" style={{ color: v === tab ? colors.onPrimary : colors.muted }}>{k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : t(lang, k)}</Text>
               <Text testID={`lead-filter-count-${v}`} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} variant="caption" weight="bold" style={[styles.chipCount, { color: v === tab ? colors.onPrimary : colors.muted }]}>
@@ -178,6 +182,13 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
             <Pressable testID="lead-filter-period" accessibilityRole="button" accessibilityLabel={`${periodLabel(period, lang)} · ${t(lang, 'clear')}`}
               onPress={() => setPeriod(undefined)} style={[styles.periodPill, { backgroundColor: colors.primarySoft }]}>
               <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{periodLabel(period, lang)}</Text>
+              <Icon name="cross" size={12} color={colors.primaryInk} />
+            </Pressable>
+          ) : null}
+          {homeWindow ? (
+            <Pressable testID="lead-filter-window" accessibilityRole="button" accessibilityLabel={`${t(lang, homeWindow === 'today' ? 'todayShort' : homeWindow === 'week' ? 'weekShort' : 'monthShort')} · ${t(lang, 'clear')}`}
+              onPress={() => setHomeWindow(undefined)} style={[styles.periodPill, { backgroundColor: colors.primarySoft }]}>
+              <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, homeWindow === 'today' ? 'todayShort' : homeWindow === 'week' ? 'weekShort' : 'monthShort')}</Text>
               <Icon name="cross" size={12} color={colors.primaryInk} />
             </Pressable>
           ) : null}

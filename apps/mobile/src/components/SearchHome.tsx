@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AR_LOCALE, ApiClientError, type Lang, type LeadQueue, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError, type Lang, type LeadQueue, type HomeAssistantContext, type HomeScope, type HomeWindow, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
 import { api } from '../api';
+import { isEmptyDraft, loadDraft } from '../draft';
 import { useAuth } from '../auth';
 import { t } from '../i18n';
 import { usage } from '../usage';
@@ -17,16 +18,21 @@ import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { Card } from './Card';
+import { ColdCallOutputCards } from './ColdCallOutputs';
+import { currencyLines, FinanceHighlights } from './FinanceHighlights';
+import { PerformanceGrid } from './PerformanceGrid';
+import { MonthlyTargetCard } from './MonthlyTargetCard';
+import { LeadStageBreakdown } from './LeadStageBreakdown';
 import { HeroMetricCard, SegmentedControl } from './Charts';
 import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
-import { SectionCard, UrgencyBadge } from './SectionCard';
+import { KpiTile, SectionCard, UrgencyBadge } from './SectionCard';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { OldUnitActions } from './TodayCards';
 import { StarterCard, useStarterDismissed } from './StarterCard';
 import { DecisionCard } from './DecisionCard';
 import { HomeLeadActions } from './HomeLeadActions';
-import { allClearLine, decisionSummary, formatPriority, nextStepForRole, priorityPrompt, priorityTitle, type PriorityView } from '../assistant/priorityCopy';
+import { allClearLine, formatPriority, nextStepForRole, priorityPrompt, priorityTitle, type PriorityView } from '../assistant/priorityCopy';
 import { TodayCall, TodayDetails } from './TodayDetails';
 
 interface DiscoveryTip {
@@ -82,7 +88,8 @@ function tipsForRole(
   ];
 }
 
-export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
+export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext }: {
+  onHomeContext?: (context: HomeAssistantContext) => void;
   openQueue: (queue: LeadQueue) => void;
   onTryPrompt?: (prompt: string) => void;
   invitation?: React.ReactNode;
@@ -130,11 +137,15 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
     });
   };
 
+  // One window for the three tiles and the chart: a tap on a tile opens the list with this same window.
+  const [leadWindow, setLeadWindow] = useState<HomeWindow>('week');
+  // Whose numbers: owner Agency or Me, team lead Team or Me, manager Agency, broker Me (the server clamps to what the role may see).
+  const [scope, setScope] = useState<HomeScope>(broker?.role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(broker?.role ?? '') ? 'agency' : 'me');
   const home = useQuery({
-    queryKey: ['today', 'home', broker?.id, lang],
+    queryKey: ['today', 'home', broker?.id, lang, leadWindow, scope],
     queryFn: async (): Promise<Partial<SearchHomeData> & { legacy?: true }> => {
       try {
-        return await api.searchHome();
+        return await api.searchHome(leadWindow, scope);
       } catch (error) {
         if (!(error instanceof ApiClientError) || error.status !== 404) throw error;
         // Older servers expose the scoped Today data without the dedicated brief.
@@ -152,7 +163,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
       }
     },
     // Polls once a minute while the app is open on this screen (TanStack pauses it in the background).
-    enabled: focused && Boolean(broker?.id), refetchInterval: 60_000, staleTime: 0,
+    enabled: focused && Boolean(broker?.id), refetchInterval: 60_000, staleTime: 15_000,
   });
   const overdue = useInfiniteQuery({
     queryKey: ['today', 'overdue-units', broker?.id, lang], queryFn: ({ pageParam }) => api.overdueUnits(pageParam),
@@ -171,6 +182,16 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
   const name = broker?.name?.trim().split(/\s+/)[0];
   const date = new Intl.DateTimeFormat(locale, { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   const entry = broker?.role === 'data_entry';
+  const localDraft = useQuery({
+    queryKey: ['local-unit-draft', broker?.id, focused],
+    queryFn: async () => {
+      const draft = await loadDraft();
+      return Boolean(draft && !isEmptyDraft(draft));
+    },
+    enabled: entry && focused,
+    staleTime: 0,
+    gcTime: 0,
+  });
   const manager = ['owner', 'manager', 'admin'].includes(broker?.role ?? '');
   const teamLead = broker?.role === 'team_lead';
   const { rights, nav: serverNav, workspace } = useRightsState();
@@ -245,11 +266,13 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
     .filter((p) => p.count > 0)
     .map((p) => ({ p, v: formatPriority(p, lang) }))
     .filter((x): x is { p: SearchHomePriority; v: PriorityView } => x.v !== null);
-  const decisions = viewsOf(serverPriorities ?? legacyPriorities());
+  const mappedDecisions = viewsOf(serverPriorities ?? legacyPriorities());
   // Owner/manager/team lead on a server that splits the list: `decisions` is the agency or team, this is the viewer's own.
   // Solo has one list (its `mine` is empty), so it never gets section titles.
   const mine = (manager || teamLead) && !isSolo ? data?.mine : undefined;
-  const splitMine = Array.isArray(mine) ? viewsOf(mine) : null;
+  const personalDecisions = Array.isArray(mine) ? viewsOf(mine) : null;
+  const splitMine = data?.scope ? null : personalDecisions;
+  const decisions = data?.scope === 'me' && personalDecisions ? personalDecisions : mappedDecisions;
   const allDecisions = [...decisions, ...(splitMine ?? [])];
 
   if (entry) {
@@ -265,14 +288,13 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
         onPress={() => nav.navigate('UnitsList', { missingPhotos: true })} />);
     }
   }
-  const card = ({ p, v }: { p: SearchHomePriority; v: PriorityView }, i: number) => {
+  const card = ({ p, v }: { p: SearchHomePriority; v: PriorityView }) => {
     const isViewing = p.id === 'next-viewing';
     const sideAge = ageLabel(p.oldestAt ?? p.lead?.dueAt, lang);
     return (
       <DecisionCard
         key={v.testID}
         testID={v.testID}
-        index={i}
         urgency={p.urgency}
         label={isViewing ? v.value : t(lang, p.urgency === 'high' ? 'pc_urgent' : p.urgency === 'medium' ? 'pc_today' : 'pc_update')}
         value={isViewing ? undefined : sideAge}
@@ -285,7 +307,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
       />
     );
   };
-  if (!entry && !splitMine) decisions.forEach((x, i) => rows.push(card(x, i)));
+  if (!entry && !splitMine) decisions.forEach((x) => rows.push(card(x)));
 
   const hasNavApp = (app: string) => Boolean(serverNav && (serverNav.tabs.some((x) => x.app === app) || serverNav.groups.some((g) => g.items.some((i) => i.app === app))));
   const canTeam = !isSolo && (rights.team || hasNavApp('Team'));
@@ -294,13 +316,24 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
 
   const urgentCount = allDecisions.filter(({ p }) => p.urgency === 'high').length;
   const hasPriority = (id: string) => allDecisions.some(({ p }) => p.id === id);
-  const decisionCount = data?.summary?.decisions ?? allDecisions.filter(({ p }) => p.urgency !== 'low').length;
+  // Each tile is the list count behind its tap, with the same scope and window. The four never overlap.
+  const effectiveScope = data?.scope ?? scope;
+  const selectedSeries = data?.newLeadsSeries?.[leadWindow];
+  const from = selectedSeries?.from;
+  const to = selectedSeries?.to;
+  useEffect(() => {
+    if (from && to) onHomeContext?.({ scope: effectiveScope, from, to });
+  }, [effectiveScope, from, to, onHomeContext]);
+  const scopeNav = !broker?.id ? {} : effectiveScope === 'me' ? { broker: broker.id } : effectiveScope === 'team' ? { team: "members" } : {};
   const metrics = entry || !data ? [] : [
-    // Each number opens the list it counts: own follow-ups today, uncontacted new leads, late follow-ups (the agency's when the number is).
-    { key: 'calls', label: t(lang, 'followUps'), value: data.calls ?? 0, open: () => nav.navigate('LeadsList', { tab: 'due_today', ...(broker?.id && manager ? { broker: broker.id } : {}) }) },
-    { key: 'new', label: t(lang, 'newLeads'), value: data.newLeads ?? 0, open: () => nav.navigate('LeadsList', { queue: 'uncontacted' }) },
-    { key: 'late', label: t(lang, 'late'), value: data.ops?.overdue ?? data.overdue ?? 0, open: () => nav.navigate('LeadsList', { tab: 'overdue', ...(data.ops?.overdue === undefined && broker?.id && manager ? { broker: broker.id } : {}) }) },
-    ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), value: urgentCount, open: undefined }] : []),
+    ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
+    ...(effectiveScope === 'agency' ? [{ key: 'unassigned', label: t(lang, 'kpiUnassigned'), hint: t(lang, 'kpiUnassignedHint'), value: data.unassigned ?? 0, open: () => nav.navigate('LeadsList', { queue: 'unassigned' }) }] : []),
+    { key: 'waiting', label: t(lang, 'kpiWaiting'), hint: t(lang, 'kpiWaitingHint'), value: data.waitingOver1h ?? 0, open: () => nav.navigate('LeadsList', { queue: 'waiting-over-1h', ...scopeNav }) },
+    ...(data.viewingsToday ? [{ key: 'viewings', label: lang === 'ar' ? 'معاينات النهارده' : 'Today’s viewings', hint: lang === 'ar' ? 'لسه معادها مجاش' : 'Still ahead today', value: data.viewingsToday, open: () => nav.navigate('LeadsList', { tab: 'viewings_today', ...scopeNav }) }] : []),
+    ...(data.overdueViewings ? [{ key: 'overdueViewings', label: lang === 'ar' ? 'معاينات متأخرة' : 'Overdue viewings', hint: lang === 'ar' ? 'لسه مفتوحة' : 'Still open', value: data.overdueViewings, open: () => nav.navigate('LeadsList', { tab: 'overdue_viewings', ...scopeNav }) }] : []),
+    { key: 'calls', label: t(lang, 'kpiFollowUps'), hint: t(lang, 'kpiFollowUpsHint'), value: data.calls ?? 0, open: () => nav.navigate('LeadsList', { tab: 'calls_today', ...scopeNav }) },
+    { key: 'late', label: t(lang, 'kpiLate'), hint: t(lang, 'kpiLateHint'), value: data.overdue ?? 0, open: () => nav.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav }) },
+    ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
   ];
   const nextStep = nextStepForRole(broker?.role, lang);
   const runNextStep = () => {
@@ -319,6 +352,17 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
   const completed = data?.completed;
   const summary = completed === undefined ? null
     : t(lang, entry ? 'sh_doneEntry' : manager ? 'sh_doneMgr' : 'sh_doneBroker').replace('{n}', n(completed));
+  const categories = new Set(allDecisions.filter(({ p }) => p.count > 0).map(({ p }) => p.id));
+  for (const item of metrics) {
+    if (item.value <= 0) continue;
+    categories.add(({ waiting: 'waiting-over-1h', late: 'overdue', viewings: 'next-viewing' } as Record<string, string>)[item.key] ?? item.key);
+  }
+  if (data?.coldCallDue?.due) categories.add('cold-calls');
+  if (localDraft.data) categories.add('local-unit-draft');
+  if (data?.developer?.overdue) categories.add('commissions');
+  if (data?.developer?.claimable) categories.add('developer-claims');
+  const priorityCount = categories.size;
+  const priorityLabel = n(priorityCount) + (lang === 'ar' ? ' أولويات' : priorityCount === 1 ? ' priority' : ' priorities');
   const refresh = all ? overdue : home;
   const loading = all ? overdue.isPending : home.isPending && Boolean(broker?.id);
   const failed = refresh.isError && !refresh.data;
@@ -337,7 +381,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
     ? <View style={styles.grid}>{items.map((r, i) => <View key={i} style={styles.cell}>{r}</View>)}</View>
     : <>{items}</>;
 
-  const [leadWindow, setLeadWindow] = useState<'today' | 'week' | 'month'>('week');
   const [starterDismissed, dismissStarter] = useStarterDismissed(broker?.id);
   const meQ = useQuery({ queryKey: ['me'], queryFn: ({ signal }) => api.me(signal), staleTime: 60_000 });
   const planQ = useQuery({ queryKey: ['plan'], queryFn: () => api.plan(), enabled: rights.manager || rights.agencyOwner, staleTime: 60_000 });
@@ -368,15 +411,54 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
         ) : null}
       </View>
       <Text accessibilityRole="header" variant="display" style={{ color: colors.text }}>{greeting}{name ? t(lang, 'sh_withName').replace('{n}', name) : ''}</Text>
+      {!all && !starterDismissed && onboarding ? (
+        <StarterCard
+          onboarding={onboarding}
+          onAddUnit={() => nav.navigate('AddUnit')}
+          onShareSample={() => nav.navigate('UnitsList', {})}
+          onConnectTelegram={() => nav.navigate('ConnectTelegram')}
+          onAsk={() => (nav.navigate as (...a: unknown[]) => void)('Tabs', { screen: 'Search', params: { at: Date.now() } })}
+          onAddPhotos={() => nav.navigate('UnitsList', { missingPhotos: true })}
+          onDismiss={dismissStarter}
+        />
+      ) : null}
+      {!all ? invitation : null}
+      {!entry && !all && !loading && !failed && data ? (
+        <Text testID="home-decisions" variant="body" style={{ color: colors.muted }}>{priorityCount ? priorityLabel : t(lang, 'pc_sumClear')}</Text>
+      ) : null}
+      {!all && entry && data?.unitsAdded ? <HeroMetricCard
+        title={lang === 'ar' ? 'وحدات اتضافت ولسه متاحة' : 'Active units added'}
+        value={n(data.unitsAdded.total)}
+        headerRight={<SegmentedControl inverted value={leadWindow} onChange={setLeadWindow} options={[
+          { value: 'today', label: t(lang, 'todayShort') },
+          { value: 'week', label: t(lang, 'weekShort') },
+          { value: 'month', label: t(lang, 'monthShort') },
+        ]} />}
+        onPress={() => nav.navigate('UnitsList', { addedFrom: data.unitsAdded?.from, addedTo: data.unitsAdded?.to })}
+      /> : null}
       {!entry && data?.newLeadsSeries ? (() => {
         const series = data.newLeadsSeries[leadWindow];
+        const booked = data.booked;
+        const agencyBooked = effectiveScope === 'agency' || isSolo;
+        const heroTitle = booked ? (agencyBooked
+          ? (lang === 'ar' ? 'عمولة الريسيل والإيجارات' : 'Booked commission · Resale & leases')
+          : (lang === 'ar' ? 'حصتي في عمولة الصفقات' : 'My deal commission share')) : t(lang, 'newLeadsChart');
         return (
           <HeroMetricCard
             testID="home-new-leads-chart"
-            title={t(lang, 'newLeadsChart')}
-            value={n(series.total)}
-            values={series.values}
-            onPress={() => nav.navigate('LeadsList', { tab: 'all' })}
+            title={heroTitle}
+            value={booked ? (booked.missing.length && booked.original.length === booked.missing.length ? '—' : booked.display) : n(series.total)}
+            subtitle={booked?.missing.length ? (lang === 'ar' ? 'تحويل ناقص' : 'Partial FX') : undefined}
+            values={booked ? [] : series.values}
+            footer={<Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + heroTitle}
+              onPress={() => Alert.alert(heroTitle, booked
+                ? [lang === 'ar' ? 'حسب تاريخ إغلاق الصفقات. التحويل بسعر الشركة.' : 'Dated by deal close. Currency estimates use the agency rates.', ...currencyLines(booked, lang)].join('\n')
+                : (lang === 'ar' ? 'الليدز اللي اتضافت في الفترة والنطاق المختارين.' : 'Leads created during the selected period and scope.'))}>
+              <Text style={{ color: colors.onPrimary }}>ⓘ</Text>
+            </Pressable>}
+            onPress={() => booked
+              ? nav.navigate('Deals', { from: booked.from, to: booked.to, closedOnly: true, bookedOnly: agencyBooked, shareOnly: !agencyBooked })
+              : nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', from: series.from, to: series.to } })}
             headerRight={
               <SegmentedControl
                 testID="home-leads-window"
@@ -393,33 +475,80 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
           />
         );
       })() : null}
-      {!all && !starterDismissed && onboarding ? (
-        <StarterCard
-          onboarding={onboarding}
-          onAddUnit={() => nav.navigate('AddUnit')}
-          onShareSample={() => nav.navigate('UnitsList', {})}
-          onConnectTelegram={() => nav.navigate('ConnectTelegram')}
-          onAsk={() => (nav.navigate as (...a: unknown[]) => void)('Tabs', { screen: 'Search', params: { at: Date.now() } })}
-          onAddPhotos={() => nav.navigate('UnitsList', { missingPhotos: true })}
-          onDismiss={dismissStarter}
+      {!all && ((broker?.role === 'owner' && !isSolo) || broker?.role === 'team_lead') ? (
+        <SegmentedControl testID="home-scope" value={scope} onChange={setScope}
+          options={broker?.role === 'owner'
+            ? [{ value: 'agency', label: t(lang, 'scopeAgency') }, { value: 'me', label: t(lang, 'scopeMe') }]
+            : [{ value: 'team', label: t(lang, 'scopeTeam') }, { value: 'me', label: t(lang, 'scopeMe') }]} />
+      ) : null}
+      {!all && data?.closings && data.newLeadsSeries ? (() => {
+        const series = data.newLeadsSeries[leadWindow];
+        const range = { from: series.from, to: series.to };
+        const ar = lang === 'ar';
+        const explanation = ar ? 'الصفقات الموقعة أو المدفوعة في الفترة والنطاق المختارين.' : 'Signed or paid deals closed in the selected period and scope.';
+        const keys = ['primary', 'resale', 'leases'] as const;
+        const names = ar ? ['مبيعات برايمري', 'مبيعات ريسيل', 'عقود إيجار'] : ['Primary sales', 'Resale sales', 'Leases signed'];
+        return <PerformanceGrid lang={lang} cards={[
+          { key: 'leads', title: t(lang, 'newLeadsChart'), ...series,
+            explanation: ar ? 'الليدز اللي اتضافت في الفترة والنطاق المختارين.' : 'Leads created in the selected period and scope.',
+            open: () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', ...range } }) },
+          ...keys.map((key, index) => ({
+            key, title: names[index], ...data.closings![key], explanation,
+            open: () => nav.navigate('Deals', { ...range, closedOnly: true, closingScope: effectiveScope,
+              dealType: key === 'leases' ? 'rent' : 'sale', market: key === 'leases' ? undefined : key }),
+          })),
+        ]} />;
+      })() : null}
+      {!all && data?.targetProgress ? <MonthlyTargetCard lang={lang} target={data.targetProgress} open={(kind) => {
+        const target = data.targetProgress;
+        if (target) nav.navigate('Deals', {
+          from: target.from, to: target.to, closedOnly: true,
+          brokerId: target.scope === 'personal' ? broker?.id : undefined,
+          brokerRole: kind === 'commission' ? 'participant' : 'closer',
+        });
+      }} /> : null}
+      {!all && data?.leadStages ? <>
+        <Pressable accessibilityRole="button" onPress={() => {
+          if (data.leadStages) nav.navigate('Dashboard', { from: data.leadStages.from, to: data.leadStages.to });
+        }}>
+          <Text style={{ color: colors.primary }}>{t(lang, 'dashboard')}</Text>
+        </Pressable>
+        <LeadStageBreakdown
+        lang={lang}
+        stages={data.leadStages}
+        open={(stage, range) => nav.navigate('LeadsList', { tab: stage, period: range ? { days: 'custom', ...range } : undefined })}
         />
-      ) : null}
-      {!all ? invitation : null}
-      {!entry && !all && !loading && !failed && data ? (
-        <Text testID="home-decisions" variant="body" style={{ color: colors.muted }}>{decisionSummary(decisionCount, lang)}</Text>
-      ) : null}
+      </> : null}
       {!all && !loading && !failed && metrics.length ? (
         <View testID="home-metrics" style={styles.metrics}>
           {metrics.map((m) => (
-            <Card key={m.key} testID={`home-metric-${m.key}`} style={styles.metric} onPress={m.open}>
-              <Animated.View key={m.value} entering={FadeIn.duration(220).reduceMotion(ReduceMotion.System)}>
-                <Text variant="title" style={{ color: colors.text, fontVariant: ['tabular-nums'] }}>{n(m.value)}</Text>
-              </Animated.View>
-              <Text variant="caption" style={{ color: colors.muted }}>{m.label}</Text>
-            </Card>
+            <View key={m.key} style={styles.metricCell}>
+              <Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + m.label} hitSlop={8}
+                onPress={() => Alert.alert(m.label, m.hint + (lang === 'ar' ? '. العدد بيتحدّث حسب الحالة دلوقتي، وفلتر الفترة ما بيغيروش.' : '. This is a live count. The period filter does not change it.'))}>
+                <Text style={{ color: colors.primary, alignSelf: 'flex-end' }}>ⓘ</Text>
+              </Pressable>
+              <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={m.open}
+              tone={(m.key === 'late' || m.key === 'waiting') && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint}
+              icon={m.key === 'calls' || m.key === 'viewings' ? 'bell' : undefined} /></View>
           ))}
         </View>
       ) : null}
+      {!all && data ? <FinanceHighlights lang={lang} cash={data.cash} developer={data.developer} /> : null}
+      {!all && entry && localDraft.data ? <HomeRow icon="units"
+        title={lang === 'ar' ? 'كمّل مسودة الوحدة' : 'Resume unit draft'}
+        detail={lang === 'ar' ? 'مسودة محفوظة على الجهاز ده' : 'Draft saved on this device'} value="1"
+        onPress={() => nav.navigate('AddUnit')} /> : null}
+      {!all ? <ColdCallOutputCards lang={lang} data={data?.coldOutputs} /> : null}
+      {!all && data?.coldCallDue?.due ? <HomeRow testID="home-cold-calls-due" icon="phone"
+        title={lang === 'ar' ? 'مكالماتي المستحقة' : 'My due cold calls'} value={n(data.coldCallDue.due)}
+        onPress={() => nav.navigate('ColdCallSheet', { id: 'all-due', title: lang === 'ar' ? 'مكالماتي المستحقة' : 'My due cold calls' })} /> : null}
+      {!all ? data?.coldCallCampaigns?.map((campaign) => (
+        <HomeRow key={campaign.runId} icon="phone" title={campaign.campaign}
+          detail={campaign.sheet}
+          value={n(campaign.attempted) + ' / ' + (campaign.eligible == null ? '—' : n(campaign.eligible))}
+          onPress={() => nav.navigate('ColdCallSheet', { id: campaign.sheetId, title: campaign.sheet })}
+        />
+      )) : null}
       {summary && !all ? <Text style={{ color: colors.muted }}>{summary}</Text> : null}
       <View style={styles.brief}>
         {!loading && !failed && entry && total > 0 ? <>
@@ -429,7 +558,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
         {!entry || loading || failed ? (
           <View style={styles.sectionHead}>
             <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{heading}</Text>
-            {urgentCount > 0 ? <UrgencyBadge testID="home-urgent-badge" tone="critical" label={t(lang, 'sh_urgentN').replace('{n}', n(urgentCount))} /> : null}
+            {priorityCount > 0 ? <UrgencyBadge testID="home-urgent-badge" tone="neutral" label={priorityLabel} /> : null}
           </View>
         ) : null}
         {loading ? <Card style={styles.loading}><ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /></Card> :
@@ -437,11 +566,11 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children }: {
           hasRows ? (splitMine ? <>
             {decisions.length ? <View testID={`home-section-${teamLead ? 'team' : 'agency'}`} style={styles.section}>
               <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, teamLead ? 'sh_secTeam' : 'sh_secAgency')}</Text>
-              {cells(decisions.map((x, i) => card(x, i)))}
+              {cells(decisions.map(card))}
             </View> : null}
             {splitMine.length ? <View testID="home-section-mine" style={styles.section}>
               <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'sh_secMine')}</Text>
-              {cells(splitMine.map((x, i) => card(x, i)))}
+              {cells(splitMine.map(card))}
             </View> : null}
           </> : cells(rows)) :
           entry ? null :
@@ -530,8 +659,8 @@ const styles = StyleSheet.create({
   loading: { minHeight: 52, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   cell: { flexBasis: '48%', flexGrow: 1 },
-  metrics: { flexDirection: 'row', gap: spacing.sm },
-  metric: { flex: 1, padding: spacing.md, gap: spacing.xs },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  metricCell: { flexBasis: '48%', flexGrow: 1 },
   clear: { gap: spacing.sm, alignItems: 'flex-start' },
   nextBtn: { minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   tipRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

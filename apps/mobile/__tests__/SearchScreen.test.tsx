@@ -485,7 +485,7 @@ test('Search home hides unknown priority ids and lets a nav priority ask the cha
     const result = await wrap();
     await screen.findByTestId('home-late');
     expect(screen.queryByText(/brand-new-thing/)).toBeNull();
-    expect(screen.getByText('2 things need your decision')).toBeTruthy();
+    expect(screen.getByTestId('home-decisions')).toHaveTextContent('2 priorities');
     expect(screen.getByText('4 unit(s) not updated in over 30 days')).toBeTruthy();
     await result.unmount();
   } finally {

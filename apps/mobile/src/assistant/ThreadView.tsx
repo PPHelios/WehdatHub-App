@@ -16,7 +16,7 @@ import { usage } from '../usage';
 import { TurnView, type TurnHandlers } from './TurnView';
 import type { Turn, TurnSource } from './thread';
 
-const ASSISTANT_NAV_SCREENS = new Set(['LeadsList', 'Team', 'Dashboard', 'Deals', 'Sources', 'Commissions', 'Requests', 'Owners', 'Leases', 'UnitsList', 'WinLoss', 'Prices', 'Plan', 'Projects', 'Calendar']);
+const ASSISTANT_NAV_SCREENS = new Set(['LeadsList', 'Team', 'Dashboard', 'Deals', 'Sources', 'Commissions', 'Requests', 'Owners', 'Leases', 'UnitsList', 'WinLoss', 'Prices', 'Plan', 'Projects', 'Calendar', 'ColdCallSheet', 'CashActivity', 'ColdCallOutputs']);
 
 /** The conversation: a "New conversation" header, then every turn, newest at the bottom. */
 export function ThreadView({ turns, lang, mode, onSend, onRetry, onSearchAnyway, onSeeAll, onNewConversation, onChangeMode, onChangeSearch, onOpenQueue, onRate, onOpenReport, onScroll }: {

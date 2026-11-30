@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiClientError, type ApiUnitListItem, type AssistantFeedbackReason, type AssistantContext, type AssistantMode, type AssistantQueryResponse, type Lang, type SearchResult, type UnitStatus, type VoiceFile } from '@wehdathub/shared';
+import { ApiClientError, type ApiUnitListItem, type AssistantFeedbackReason, type AssistantContext, type AssistantMode, type AssistantQueryResponse, type HomeAssistantContext, type Lang, type SearchResult, type UnitStatus, type VoiceFile } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
 import { parseSearchIntent, type SearchIntent } from '../searchCapabilities';
@@ -33,7 +33,9 @@ export interface FullList {
 
 const asTurnResponse = (units: SearchResult): AssistantQueryResponse => ({ intent: 'unit_search', headline: '', cards: [], aiUsed: false, units });
 
-export function useAssistantThread({ brokerId, lang, onIntent, onRemember }: {
+
+export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeContext }: {
+  homeContext?: HomeAssistantContext;
   brokerId?: string | null;
   lang: Lang;
   /** A request that is a report view (leads, deals...) rather than a chat answer. */
@@ -111,7 +113,7 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember }: {
         track('search_run', { outcome: units.status, duration_ms: Date.now() - started });
         if (alive()) dispatch({ type: 'resolve', id, response: asTurnResponse(units) });
       } else {
-        const res = await api.assistantQuery({ q: req.q, mode: req.mode, lang, ...(req.context ? { previousContext: req.context } : {}) });
+        const res = await api.assistantQuery({ q: req.q, mode: req.mode, lang, ...(homeContext ? { homeContext } : {}), ...(req.context ? { previousContext: req.context } : {}) });
         if (!alive()) return;
         usage('assistant_query_run', true, undefined, { mode: req.mode });
         if (res.intent === 'unit_search' && res.units && (res.units.items.length > 0 || res.units.status === 'ask')) onRemember(req.q);

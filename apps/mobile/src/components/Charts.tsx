@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, Pressable } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop, Rect } from 'react-native-svg';
-import { greenGradient, spacing, typeScale, useTheme } from '../theme';
+import { emeraldHero, greenGradient, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 
 export interface SegmentOption<T extends string> {
@@ -44,7 +44,7 @@ export function SegmentedControl<T extends string>({
             style={[
               styles.segPill,
               active && !inverted && elev('sm'),
-              active && { backgroundColor: inverted ? colors.onPrimary : colors.card },
+              active && (inverted ? { backgroundColor: colors.onPrimary } : greenGradient),
             ]}
           >
             <Text
@@ -55,7 +55,7 @@ export function SegmentedControl<T extends string>({
                 color: active
                   ? inverted
                     ? colors.primary
-                    : colors.text
+                    : colors.onPrimary
                   : inverted
                     ? 'rgba(255,255,255,0.82)'
                     : colors.muted,
@@ -173,6 +173,7 @@ export function HeroMetricCard({
   value,
   subtitle,
   values = [],
+  chartLabel,
   headerRight,
   footer,
   onPress,
@@ -182,6 +183,7 @@ export function HeroMetricCard({
   value: string;
   subtitle?: string;
   values?: number[];
+  chartLabel?: string;
   headerRight?: React.ReactNode;
   footer?: React.ReactNode;
   onPress?: () => void;
@@ -189,7 +191,7 @@ export function HeroMetricCard({
 }) {
   const { colors, elev } = useTheme();
   const content = (
-    <View testID={testID} style={[styles.hero, greenGradient, elev('md')]}>
+    <View testID={testID} style={[styles.hero, emeraldHero, elev('md')]}>
       <View style={styles.heroTop}>
         <Text variant="bodySm" weight="bold" style={styles.heroTitle}>{title}</Text>
         {headerRight}
@@ -204,6 +206,7 @@ export function HeroMetricCard({
       </View>
       {values.length > 1 ? (
         <View style={styles.sparkWrap}>
+          {chartLabel ? <Text variant="caption" style={styles.heroTitle}>{chartLabel}</Text> : null}
           <Sparkline values={values} height={48} stroke={colors.onPrimary} />
         </View>
       ) : null}
@@ -222,12 +225,12 @@ export function HeroMetricCard({
 
 const styles = StyleSheet.create({
   segTrack: { flexDirection: 'row', borderRadius: 999, padding: 3, gap: 2 },
-  segPill: { paddingHorizontal: spacing.md, paddingVertical: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  segPill: { minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: 20, padding: spacing.lg, gap: spacing.sm, overflow: 'hidden' },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
   heroTitle: { color: 'rgba(255,255,255,0.88)' },
   heroValueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  heroValue: { fontSize: typeScale.display.fontSize, lineHeight: typeScale.display.lineHeight, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  heroValue: { fontSize: typeScale.title.fontSize, lineHeight: typeScale.title.lineHeight, fontWeight: '800', fontVariant: ['tabular-nums'] },
   heroPill: { backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: 999 },
   heroPillText: { fontVariant: ['tabular-nums'] },
   sparkWrap: { marginTop: spacing.xs },

@@ -37,6 +37,7 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
         qc.invalidateQueries({ queryKey: ['deals'] }),
         qc.invalidateQueries({ queryKey: ['commissions'] }),
         qc.invalidateQueries({ queryKey: ['today'] }),
+        qc.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
     } catch (e) {
       setMsg(toastError(errorText(e, lang)));

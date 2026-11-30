@@ -124,9 +124,17 @@ export type PeriodChoice = {
 
 const PRESET_DAYS = ['1', '7', '30', '90', '365'] as const;
 
+const cairoDate = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Africa/Cairo' });
+
+function displayedDate(value?: string, exclusiveEnd = false) {
+  if (!value || !value.includes('T')) return value ?? '';
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? cairoDate.format(new Date(at - (exclusiveEnd ? 1 : 0))) : '';
+}
+
 /** "Last 30 days", "Today" or "from → to" for a period choice. */
 export function periodLabel(p: PeriodChoice, lang: Lang): string {
-  if (p.days === 'custom' && p.from && p.to) return `${p.from} → ${p.to}`;
+  if (p.days === 'custom' && p.from && p.to) return [displayedDate(p.from), displayedDate(p.to, true)].join(' → ');
   if (p.days === '1') return t(lang, 'pdToday');
   if (p.days === '7') return t(lang, 'pd7');
   if (p.days === '30') return t(lang, 'pd30');
@@ -150,8 +158,8 @@ export function PeriodPicker({
   const { colors, elev } = useTheme();
   const lang = currentLang();
   const [open, setOpen] = useState(false);
-  const [fromDraft, setFromDraft] = useState(value.from ?? '');
-  const [toDraft, setToDraft] = useState(value.to ?? '');
+  const [fromDraft, setFromDraft] = useState(displayedDate(value.from));
+  const [toDraft, setToDraft] = useState(displayedDate(value.to, true));
   const [err, setErr] = useState<string | null>(null);
 
   const labelFor = (p: PeriodChoice) => periodLabel(p, lang);

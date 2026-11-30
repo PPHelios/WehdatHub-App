@@ -91,11 +91,12 @@ export function ColdCallSheetScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const route = useRoute<RouteProp<RootStackParams, 'ColdCallSheet'>>();
   const sheetId = route.params?.id ?? '';
+  const allDue = sheetId === 'all-due';
   const qc = useQueryClient();
 
   const [status, setStatus] = useState<StatusTab>('all');
   const [showRuns, setShowRuns] = useState(false);
-  const [calling, setCalling] = useState(false);
+  const [calling, setCalling] = useState(allDue);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [callbackRow, setCallbackRow] = useState<ColdCallRow | null>(null);
   const [cbDay, setCbDay] = useState(1);
@@ -127,6 +128,7 @@ export function ColdCallSheetScreen() {
 
   const list = useInfiniteQuery({
     queryKey,
+    enabled: !allDue,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.coldCallRows(sheetId, { status: status === 'all' ? undefined : status, offset: pageParam }),
     getNextPageParam: (last: ColdCallSheetPage, allPages) => {
@@ -135,7 +137,7 @@ export function ColdCallSheetScreen() {
     },
   });
 
-  const queue = useQuery({ queryKey: ['coldCalls', 'next', sheetId], queryFn: () => api.nextColdCallRow(sheetId), enabled: calling });
+  const queue = useQuery({ queryKey: ['coldCalls', 'next', sheetId], queryFn: () => api.nextColdCallRow(allDue ? null : sheetId), enabled: calling });
   const firstPage = list.data?.pages[0];
   const sheet = firstPage?.sheet;
   const queueRow = stayRow ?? queue.data?.row ?? null;
@@ -658,7 +660,7 @@ export function ColdCallSheetScreen() {
           </View>
         ) : null}
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
+        {!allDue ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
           {STATUS_TABS.map((s) => {
             const active = s === status;
             const label = s === 'all' ? t(lang, 'tabAll') : t(lang, STATUS_KEY[s]);
@@ -678,7 +680,7 @@ export function ColdCallSheetScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </ScrollView> : null}
         <Pressable
           testID="cc-include-notes-toggle"
           accessibilityRole="checkbox"

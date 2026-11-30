@@ -14,6 +14,7 @@ function normalizeForRoute(raw: string): string {
 export function shouldUseAssistantEndpoint(clean: string, mode: AssistantMode, hasContext = false): boolean {
   if (mode !== 'auto') return true;
   const q = normalizeForRoute(clean);
+  if (/\bleads by stage\b|\blead pipeline\b|(?:ال)?ليدز حسب المرحل[هة]|\bexpired leases\b|\bleases (?:have )?expired\b|\bdue cold calls\b|\bcold calls due\b|\bcold[- ]call (?:outputs?|leads|units)\b|\b(?:monthly target|target progress|sales closed|leases signed|money (?:received|paid)|deal commission share|booked commission|overdue viewings)\b|\bhow many (?:sales|leases) did\b/.test(q)) return true;
   if (hasContext && /^(?:closed deals by broker|الصفقات المقفوله لكل بروكر)$/.test(q)) return true;
   if (/\b(?:profit|earnings|revenue)\b|(?:كسبنا|ربحنا|ارباح|عملنا كام)|(?:عدد\s+)?الصفقات\s+المقفوله|(?:احسن|افضل|التوب)\s+سيلز|ايه اللي محتاج تدخلي|what needs my attention/.test(q) ||
       /(?:عنده\s+كام\s+ليد|(?:ضاف|سجل|دخل|خلص|عمل|كمل)\s+كام\s+(?:ليد|عميل|متابعه)|كام\s+متابعه\s+(?:خلص|عمل|كمل)|(?:كام|كم)\s+(?:ليد|عميل|متابعه).*(?:ضاف|سجل|دخل|خلص|عمل|كمل)|how many follow[ -]?ups did)/.test(q)) return true;

@@ -132,10 +132,32 @@ export interface SearchHomePriority {
   extra?: Record<string, string | number | boolean | null>;
 }
 export interface LeadSeriesBucket {
+  from?: string;
+  to?: string;
   labels: string[];
   values: number[];
   total: number;
 }
+/** The home's window: today, the last 7 days (week) or the last 28 days (month). Same meaning on the server. */
+export type HomeWindow = 'today' | 'week' | 'month';
+/** Whose numbers the home shows: me, the team (team lead) or the agency (owner, manager). */
+export interface HomeAssistantContext { scope: HomeScope; from: string; to: string }
+export type HomeScope = 'me' | 'team' | 'agency';
+
+export interface HomeLeadStageCount { stage: LeadStage; count: number }
+
+export interface HomeColdOutputs { scope: HomeScope; from: string; to: string; leads: number; units: number }
+export interface HomeColdOutputFilter { scope: HomeScope; from: string; to: string; kind: "lead_created" | "unit_created" }
+
+export interface HomeMoneyFigure {
+  from: string;
+  to: string;
+  display: string;
+  missing: string[];
+  original: string[];
+  currencies?: { currency: string; amount: string; rate: string | null; rateSavedAt: string | null; egp: string | null }[];
+}
+
 export interface SearchHomeData {
   hour: number;
   units?: { total: number; items: TodayOldUnit[] } | null;
@@ -144,7 +166,17 @@ export interface SearchHomeData {
   overdue?: number;
   calls?: number;
   newLeads?: number;
+  unassigned?: number;
+  scope?: HomeScope;
+  closings?: Record<"primary" | "resale" | "leases", { total: number; values: number[]; previous?: number }> | null;
+  booked?: HomeMoneyFigure | null;
+  cash?: Record<"received" | "paid", HomeMoneyFigure> | null;
+  developer?: { from: string; to: string; expected: number; count: number; claimable: number; overdue: number } | null;
+  targetProgress?: (DealMoneySummary["target"] & { from: string; to: string }) | null;
+  leadStages?: { pipeline: HomeLeadStageCount[]; cohort: HomeLeadStageCount[]; from: string; to: string } | null;
   tomorrowViewings?: number;
+  viewingsToday?: number;
+  overdueViewings?: number;
   nextViewing?: TodayTask | null;
   waitingOver1h?: number;
   missingPhotos?: number;
@@ -152,6 +184,11 @@ export interface SearchHomeData {
   approvals?: { access: number; names: number } | null;
   commissions?: { overdue: number; registrations: number } | null;
   leasesSoon?: number;
+  expiredLeases?: number | null;
+  unitsAdded?: { from: string; to: string; total: number };
+  coldCallDue?: TodayData["coldCallDue"];
+  coldCallCampaigns?: TodayData["coldCallCampaigns"];
+  coldOutputs?: HomeColdOutputs | null;
   newLeadsSeries?: { today: LeadSeriesBucket; week: LeadSeriesBucket; month: LeadSeriesBucket } | null;
   /** Owner/manager: the agency items. Brokers get the one list here. */
   priorities?: SearchHomePriority[];
@@ -197,7 +234,7 @@ export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'view
 export type LeadMatchField = 'price_min' | 'price_max' | 'area_min' | 'area_max' | 'bedrooms_min';
 export type LeadMatchAdjustments = { requestId: string } & Partial<Record<LeadMatchField, string>>;
 export type LeadQueue = 'unassigned' | 'uncontacted' | 'new-under-1h' | 'delayed-first-contact' | 'waiting-over-1h' | 'late-response' | 'overdue' | 'viewings-tomorrow' | 'viewings' | 'approaching-sla' | 'opened-no-followup';
-export type LeadTab = 'all' | LeadStage | 'due_today' | 'overdue' | 'no_next_step';
+export type LeadTab = 'all' | LeadStage | 'due_today' | 'overdue' | 'no_next_step' | 'upcoming' | 'calls_today' | 'overdue_calls' | 'viewings_today' | 'overdue_viewings';
 export interface ApiLead {
   ref: string;
   name: string | null;
@@ -370,6 +407,13 @@ export interface DashboardDisciplineSummary {
   totalMissed: number;
 }
 export interface DashboardData {
+  leadStages?: SearchHomeData['leadStages'];
+  targetProgress?: SearchHomeData['targetProgress'];
+  closings?: SearchHomeData['closings'];
+  cash?: SearchHomeData['cash'];
+  booked?: SearchHomeData['booked'];
+  coldOutputs?: HomeColdOutputs | null;
+  developer?: SearchHomeData['developer'];
   team?: { id: string; name: string }[];
   teamLeads?: { id: string; name: string }[];
   mode?: ApiWorkspace['mode'];
@@ -496,6 +540,10 @@ export interface WinLossGroup { key: string; name?: string; won: number; lost: n
 export interface WinLossData { days: number; won: number; lost: number; rate: number | null; reasons: { key: string; n: number; pct: number }[]; brokers: WinLossGroup[]; sources: WinLossGroup[] }
 export type Row = Record<string, unknown>;
 export interface DealsFilterOpts {
+  bookedOnly?: boolean;
+  shareOnly?: boolean;
+  dealType?: "sale" | "rent";
+  closingScope?: HomeScope;
   closedOnly?: boolean;
   from?: string;
   to?: string;
@@ -814,6 +862,8 @@ export interface MapUnits {
 }
 
 export interface UnitsQuery {
+  addedFrom?: string;
+  addedTo?: string;
   missingPhotos?: boolean;
   status?: 'active' | 'sold' | 'archived';
   q?: string;
@@ -1021,7 +1071,7 @@ export function createApiClient(opts: ApiClientOptions) {
     map: (f: MapFilters = {}) => request<MapData>('GET', '/map', undefined, { ...f }),
     mapUnits: (placeId: string, f: MapFilters = {}) => request<MapUnits>('GET', `/map/places/${encodeURIComponent(placeId)}/units`, undefined, { ...f }),
     search: (q: string, o: { ai?: boolean; drop?: boolean; status?: UnitStatus; offset?: number; f?: string; market?: 'resale' | 'primary'; sort?: string } = {}) => request<SearchResult>('GET', '/search', undefined, { q, ai: o.ai, drop: o.drop, status: o.status, offset: o.offset, f: o.f, market: o.market, sort: o.sort }),
-    leadCounts: (q?: string, broker?: string, assigned?: 'last', queue?: LeadQueue, source?: string, createdBy?: string, more: { team?: string; days?: string; from?: string; to?: string } = {}) => request<{ counts: Record<string, number> }>('GET', '/leads/counts', undefined, { q, broker, assigned, queue, source, createdBy, ...more }),
+    leadCounts: (q?: string, broker?: string, assigned?: 'last', queue?: LeadQueue, source?: string, createdBy?: string, more: { team?: string; days?: string; from?: string; to?: string; window?: HomeWindow } = {}) => request<{ counts: Record<string, number> }>('GET', '/leads/counts', undefined, { q, broker, assigned, queue, source, createdBy, ...more }),
     leadFilters: () => request<LeadFiltersOptions>('GET', '/leads/filters'),
     /** Sends a recorded note; the server writes it down and answers the text to search. */
     voiceToText: (file: VoiceFile) => {
@@ -1033,7 +1083,7 @@ export function createApiClient(opts: ApiClientOptions) {
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
     removeDevice: (token: string) => request<{ ok: true }>('POST', '/devices/remove', { token }),
     /** days or from/to (YYYY-MM-DD): only leads created in that period, the dashboard's own window. */
-    leads: (o: { tab?: LeadTab; q?: string; offset?: number; broker?: string; team?: string; assigned?: 'last'; queue?: LeadQueue; source?: string; createdBy?: string; days?: string; from?: string; to?: string } = {}) => request<LeadsPage>('GET', '/leads', undefined, { tab: o.tab && o.tab !== 'all' ? o.tab : undefined, q: o.q, offset: o.offset || undefined, broker: o.broker, team: o.team, assigned: o.assigned, queue: o.queue, source: o.source, createdBy: o.createdBy, days: o.days, from: o.from, to: o.to }),
+    leads: (o: { tab?: LeadTab; q?: string; offset?: number; broker?: string; team?: string; assigned?: 'last'; queue?: LeadQueue; source?: string; createdBy?: string; days?: string; from?: string; to?: string; window?: HomeWindow } = {}) => request<LeadsPage>('GET', '/leads', undefined, { tab: o.tab && o.tab !== 'all' ? o.tab : undefined, q: o.q, offset: o.offset || undefined, broker: o.broker, team: o.team, assigned: o.assigned, queue: o.queue, source: o.source, createdBy: o.createdBy, days: o.days, from: o.from, to: o.to, window: o.window }),
     coldCallSheets: (status: 'active' | 'archived' | 'all' = 'active', offset = 0) => request<{ sheets: ColdCallSheet[]; manageEnabled: boolean; canUpload?: boolean }>('GET', '/cold-calls/sheets', undefined, { status, offset: offset || undefined }),
     previewColdCallImport: (file: UploadFile, title: string, sourceLabel: string) => {
       const form = new FormData();
@@ -1046,7 +1096,9 @@ export function createApiClient(opts: ApiClientOptions) {
     coldCallRuns: (sheetId: string) => request<{ runs: ColdCallRun[] }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs`),
     startColdCallRun: (sheetId: string, campaignName: string) => request<{ run: ColdCallRun }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs`, { campaignName }),
     closeColdCallRun: (sheetId: string, runId: string) => request<{ run: Omit<ColdCallRun, 'campaign_name'> }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs/${encodeURIComponent(runId)}/close`),
-    nextColdCallRow: (sheetId: string) => request<{ row: ColdCallRow | null; assigned: number; worked: number; due: number; scheduled?: number; dropped?: number }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/next`),
+    coldCallOutputs: (filter: HomeColdOutputFilter, offset = 0) =>
+      request<{ items: { id: string; occurred_at: string; sheet: string; broker: string | null }[]; more: boolean }>('GET', '/cold-calls/outputs', undefined, { ...filter, offset }),
+    nextColdCallRow: (sheetId: string | null) => request<{ row: ColdCallRow | null; assigned: number; worked: number; due: number; scheduled?: number; dropped?: number }>('GET', sheetId === null ? "/cold-calls/next" : `/cold-calls/sheets/${encodeURIComponent(sheetId)}/next`),
     coldCallRows: (sheetId: string, o: { status?: ColdCallStatus; offset?: number } = {}) => request<ColdCallSheetPage>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/rows`, undefined, { status: o.status, offset: o.offset || undefined }),
     assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),
     assignColdCallRow: (rowId: string, assigneeId: string | null, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/assign`, { assigneeId, version }),
@@ -1097,7 +1149,7 @@ export function createApiClient(opts: ApiClientOptions) {
     nudgeLead: (ref: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/nudge`, {}),
     distributeUnassigned: () => request<{ assigned: number }>('POST', '/leads/distribute-unassigned', {}),
     nudgeOverdueBrokers: () => request<{ nudged: number; skipped: number; totalBrokers: number; capped: boolean }>('POST', '/leads/nudge-overdue', {}),
-    assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null }) => request<AssistantQueryResponse>('POST', '/assistant/query', body),
+    assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null; homeContext?: HomeAssistantContext }) => request<AssistantQueryResponse>('POST', '/assistant/query', body),
     assistantEvidence: (filter: AssistantEvidenceFilter, offset: number) =>
       request<AssistantEvidencePage>('POST', '/assistant/evidence', { filter, offset }),
     assistantFeedback: (body: AssistantFeedback) => request<void>('POST', '/assistant/feedback', body),
@@ -1138,7 +1190,7 @@ export function createApiClient(opts: ApiClientOptions) {
       for (const p of photos) form.append('photos', p as unknown as Blob);
       return request<{ code: string; photos: number; photosFailed: number }>('POST', '/units', form);
     },
-    searchHome: () => request<SearchHomeData>('GET', '/today/home'),
+    searchHome: (window: HomeWindow = 'week', scope: HomeScope = 'me') => request<SearchHomeData>('GET', '/today/home', undefined, { window, scope }),
     overdueUnits: (offset: number) => request<{ total: number; items: TodayOldUnit[] }>('GET', '/today/overdue-units', undefined, { offset }),
     today: () => request<TodayData>('GET', '/today'),
     unit: (code: string) => request<ApiUnitDetail>('GET', `/units/${encodeURIComponent(code)}`),
@@ -1196,6 +1248,10 @@ export function createApiClient(opts: ApiClientOptions) {
               broker: opts.brokerId,
               closedOnly: opts.closedOnly ? '1' : undefined,
               brokerRole: opts.brokerRole,
+              dealType: opts.dealType,
+              closingScope: opts.closingScope,
+              booked: opts.bookedOnly ? "1" : undefined,
+              share: opts.shareOnly ? "1" : undefined,
               market: opts.market,
               area: opts.area,
               summary: opts.summary ? '1' : undefined,
@@ -1205,8 +1261,8 @@ export function createApiClient(opts: ApiClientOptions) {
     dealReport: (report: 'recent' | 'last', week?: number, page = 0) => request<DealsData>('GET', '/deals', undefined, { report, week, page }),
     dealDetail: (ref: string) => request<{ deal: Row }>('GET', `/deals/${encodeURIComponent(ref)}`),
     dealStatus: (ref: string, status: string, version?: number, signing?: { commission?: string; markSold?: boolean }) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version, ...signing }),
-    commissions: (kind: 'resale' | 'developers', status?: string, page = 0, o: { developer?: string; overdue?: boolean; period?: 'month' | 'week' | 'all' } = {}) =>
-      request<CommissionsData>('GET', '/commissions', undefined, { kind, status, page, developer: o.developer, overdue: o.overdue ? '1' : undefined, period: o.period }),
+    commissions: (kind: 'resale' | 'developers', status?: string, page = 0, o: { developer?: string; overdue?: boolean; period?: 'month' | 'week' | 'all'; from?: string; to?: string; tracked?: boolean } = {}) =>
+      request<CommissionsData>('GET', '/commissions', undefined, { kind, status, page, developer: o.developer, overdue: o.overdue ? '1' : undefined, period: o.period, from: o.from, to: o.to, tracked: o.tracked ? "1" : undefined }),
     commission: (id: string) => request<{ commission: Row }>('GET', `/commissions/${id}`),
     commissionMove: (id: string, body: Row) => request<{ ok: true }>('POST', `/commissions/${id}`, body),
     sources: (month?: string, signed?: boolean) => request<SourcesData>('GET', '/sources', undefined, { month, signed: signed ? '1' : undefined }),
@@ -1274,6 +1330,8 @@ export function createApiClient(opts: ApiClientOptions) {
     unitLease: (code: string) => request<{ rent: boolean; lease: { startDate: string; months: number; rent: number | null; increasePct: number | null; tenantName: string | null; remind: boolean; done?: boolean } | null }>('GET', `/units/${encodeURIComponent(code)}/lease`),
     createDeal: (b: Record<string, string>) => request<{ ok: true; ref: string; duplicate: boolean }>('POST', '/deals', b),
     dealMoney: (ref: string) => request<DealMoneyData>('GET', `/deals/${encodeURIComponent(ref)}/money`),
+    cashActivity: (metric: 'received' | 'paid', from: string, to: string, offset = 0) =>
+      request<{ items: { id: string; ref: number; day: string; currency: string; amount: string }[]; more: boolean }>('GET', '/deals/cash-activity', undefined, { metric, from, to, offset }),
     dealMoneySummary: () => request<DealMoneySummary>('GET', '/deals/money-summary', undefined, { scope: 'group' }),
     setOwnMoneyTarget: (details: { deals: string; commission: string }) => request<{ ok: true }>('POST', '/deals/money-summary/target', details),
     dealFinanceDefaults: () => request<DealFinanceDefaults>('GET', '/deals/finance-defaults'),
@@ -1299,7 +1357,7 @@ export function createApiClient(opts: ApiClientOptions) {
     },
     deleteAvatar: () => request<{ avatarUrl: null }>('DELETE', '/me/avatar'),
     removeLogo: () => request<{ ok: true }>('POST', '/settings/logo/remove', {}),
-    leases: (soon = false) => request<{ items: LeaseRow[] }>('GET', `/leases${soon ? '?soon=1' : ''}`),
+    leases: (soon = false, expired = false) => request<{ items: LeaseRow[] }>('GET', '/leases', undefined, { soon: soon ? '1' : undefined, expired: expired ? '1' : undefined }),
     unitLeaseDone: (code: string, kind: 'renewed' | 'leaving' | 'relist') => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/done`, { kind }),
     unitLeaseContacts: (code: string) => request<{ tenant: { name: string | null; ref: string; phone: string } | null; owner: { name: string | null; phone: string } | null }>('GET', `/units/${encodeURIComponent(code)}/lease/contacts`),
     saveUnitLease: (code: string, l: { startDate: string; months: string; rent: string; increasePct: string; tenantName: string } | { remove: true }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease`, l),

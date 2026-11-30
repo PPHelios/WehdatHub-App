@@ -89,7 +89,7 @@ export function DealsScreen() {
     if (route.params?.moneyRef) setMoneyRef(route.params.moneyRef);
   }, [route.params?.moneyRef]);
   const [status, setStatus] = useState('');
-  const { from, to, brokerId, brokerRole, market, area, closedOnly } = route.params ?? {};
+  const { from, to, brokerId, brokerRole, market, area, closedOnly, dealType, closingScope, bookedOnly, shareOnly } = route.params ?? {};
   const [filters, setFilters] = useState<DealsFilterOpts>(() => ({
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -98,6 +98,10 @@ export function DealsScreen() {
     ...(market ? { market } : {}),
     ...(area ? { area } : {}),
     ...(closedOnly ? { closedOnly } : {}),
+    ...(dealType ? { dealType } : {}),
+    ...(closingScope ? { closingScope } : {}),
+    ...(bookedOnly ? { bookedOnly } : {}),
+    ...(shareOnly ? { shareOnly } : {}),
   }));
   useEffect(() => {
     setFilters({
@@ -108,10 +112,14 @@ export function DealsScreen() {
       ...(market ? { market } : {}),
       ...(area ? { area } : {}),
     ...(closedOnly ? { closedOnly } : {}),
+      ...(dealType ? { dealType } : {}),
+      ...(closingScope ? { closingScope } : {}),
+      ...(bookedOnly ? { bookedOnly } : {}),
+      ...(shareOnly ? { shareOnly } : {}),
     });
     setStatus('');
-  }, [from, to, brokerId, brokerRole, market, area, closedOnly]);
-  const hasFilters = Boolean(filters.closedOnly || filters.from || filters.to || filters.brokerId || filters.market || filters.area);
+  }, [from, to, brokerId, brokerRole, market, area, closedOnly, dealType, closingScope, bookedOnly, shareOnly]);
+  const hasFilters = Boolean(filters.shareOnly || filters.bookedOnly || filters.closingScope || filters.dealType || filters.closedOnly || filters.from || filters.to || filters.brokerId || filters.market || filters.area);
   const queryKey = hasFilters ? ['deals', status, filters] : ['deals', status];
   const q = useInfiniteQuery({
     queryKey,
@@ -188,11 +196,11 @@ export function DealsScreen() {
           <Card variant="elevated" style={styles.cardGap} testID={`deal-${str(x.ref)}`}>
             <Text variant="body" weight="bold" style={{ color: colors.text }}>#{str(x.ref)} · {dealStatusLabel(str(x.status), ar)}</Text>
             <Text style={{ color: colors.text }}>{[str(x.client_name), str(x.unit_code), str(x.price) ? num(x.price) : ''].filter(Boolean).join(' · ')}</Text>
-            {!rights.dataEntry && ['signed', 'paid'].includes(str(x.status)) ? (
+            {closingScope !== 'team' && !rights.dataEntry && ['signed', 'paid'].includes(str(x.status)) ? (
               <Button variant="secondary" label={t(lang, 'dealMoneyTitle')}
                 onPress={() => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`)} />
             ) : null}
-            {str(x.deal_type) === 'rent' && x.unit_code ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: str(x.closed_at).slice(0, 10), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
+            {closingScope !== 'team' && str(x.deal_type) === 'rent' && x.unit_code ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: str(x.closed_at).slice(0, 10), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
             {x.finance_draft && str(x.status) === 'pending' ? (
               <Section title={t(lang, 'dealSaveDraft')}>
                 {x.commission_pending ? (
@@ -327,7 +335,7 @@ function DeveloperCommissionActions({ id, version, expected, paid }: { id: strin
     try {
       await api.commissionMove(id, { action, version, ...(action === 'payment' ? { amount: value } : { remind_on: value }) });
       setAction(null);
-      await Promise.all([qc.invalidateQueries({ queryKey: ['commissions'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['commissions'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['dashboard'] }), qc.invalidateQueries({ queryKey: ['cashActivity'] })]);
     } catch (error) {
       toast(errorText(error, lang), true);
     } finally {
@@ -362,14 +370,14 @@ export function CommissionsScreen() {
   const rights = useRights();
   const params = useRoute<RouteProp<RootStackParams, 'Commissions'>>().params;
   const [kind, setKind] = useState<'resale' | 'developers'>(params?.kind ?? 'resale');
-  const [filter, setFilter] = useState<'all' | 'claimable' | 'overdue'>(params?.overdue ? 'overdue' : 'all');
+  const [filter, setFilter] = useState<'all' | 'claimable' | 'overdue'>(params?.overdue ? 'overdue' : params?.claimable ? 'claimable' : 'all');
   const [developerId, setDeveloperId] = useState<string | undefined>(params?.developerId);
   const [developerName, setDeveloperName] = useState<string | undefined>(params?.developerName);
 
   useEffect(() => {
     if (!params) return;
     if (params.kind) setKind(params.kind);
-    if (params.overdue !== undefined) setFilter(params.overdue ? 'overdue' : 'all');
+    if (params.overdue !== undefined || params.claimable !== undefined) setFilter(params.overdue ? 'overdue' : params.claimable ? 'claimable' : 'all');
     if (params.developerId !== undefined) setDeveloperId(params.developerId);
     if (params.developerName !== undefined) setDeveloperName(params.developerName);
   }, [params]);
@@ -378,10 +386,10 @@ export function CommissionsScreen() {
   const overdueArg = kind === 'developers' && filter === 'overdue';
   const devArg = kind === 'developers' ? developerId : undefined;
   const q = useInfiniteQuery({
-    queryKey: ['commissions', kind, filter, devArg], placeholderData: keepPreviousData,
+    queryKey: ['commissions', kind, filter, devArg, params?.from, params?.to, params?.tracked], placeholderData: keepPreviousData,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => kind === 'developers'
-      ? api.commissions(kind, statusArg, pageParam, { developer: devArg, overdue: overdueArg, period: 'all' })
+      ? api.commissions(kind, statusArg, pageParam, { developer: devArg, overdue: overdueArg, period: 'all', from: params?.from, to: params?.to, tracked: params?.tracked })
       : api.commissions(kind, statusArg, pageParam),
     getNextPageParam: (lastPage, allPages, lastPageParam) => {
       const loaded = allPages.reduce((sum, p) => sum + p.items.length, 0);
