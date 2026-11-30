@@ -92,6 +92,12 @@ android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
+    // The Android SDK's CMake 3.31.6 package also pins Ninja to 1.12.1.
+    externalNativeBuild {
+        cmake {
+            version "3.31.6"
+        }
+    }
 
     namespace "com.wehdathub"
     defaultConfig {
