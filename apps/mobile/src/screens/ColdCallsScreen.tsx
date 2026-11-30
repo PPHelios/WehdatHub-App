@@ -9,6 +9,8 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Chips } from '../components/Chips';
+import { Button } from '../components/Button';
+import { ColdCallImportSheet } from '../components/ColdCallImportSheet';
 import { Chevron, Icon } from '../components/Icon';
 import { Pill } from '../components/Pill';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
@@ -25,6 +27,7 @@ export function ColdCallsScreen() {
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const [status, setStatus] = useState<SheetStatusFilter>('active');
+  const [showImport, setShowImport] = useState(false);
 
   const q = useQuery({
     queryKey: ['coldCalls', 'sheets', status],
@@ -60,10 +63,11 @@ export function ColdCallsScreen() {
             <Text variant="body" weight="bold" style={{ color: colors.text }} numberOfLines={1}>{item.title}</Text>
             <View style={styles.metaRow}>
               <Pill label={item.source_label} tone="primary" />
+              {item.sheet_kind && item.sheet_kind !== 'leads' ? <Pill label={t(lang, item.sheet_kind === 'owners' ? 'cc_kind_owners' : 'cc_kind_mixed')} /> : null}
               {item.status !== 'active' ? <Pill label={t(lang, 'archived')} /> : null}
             </View>
             <Text variant="caption" style={{ color: colors.muted }}>
-              {unworked} {t(lang, 'cc_remaining')} · {converted} {t(lang, 'cc_converted')} · {total} {t(lang, 'cc_total')}
+              {unworked} {t(lang, 'cc_remaining')} · {converted} {t(lang, 'cc_converted')}{item.need_unit_count ? ` · ${item.need_unit_count} ${t(lang, 'cc_need_unit')}` : ''}{item.unit_collected_count ? ` · ${item.unit_collected_count} ${t(lang, 'cc_unit_collected')}` : ''} · {total} {t(lang, 'cc_total')}
             </Text>
           </View>
           <Chevron rtl={lang === 'ar'} color={colors.muted} />
@@ -86,9 +90,10 @@ export function ColdCallsScreen() {
           value={status}
           onChange={setStatus}
         />
-        <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cc_uploadWebHint')}</Text>
+        {q.data?.canUpload ? <Button label={lang === 'ar' ? 'أضف شيت' : 'Add sheet'} onPress={() => setShowImport(true)} /> : null}
       </View>
 
+      {showImport ? <ColdCallImportSheet lang={lang} onClose={() => setShowImport(false)} onImported={(sheet) => { setShowImport(false); void q.refetch(); openSheet(sheet); }} /> : null}
       <View style={styles.flex}>
         {q.isPending ? (
           <Loading label={t(lang, 'loading')} />

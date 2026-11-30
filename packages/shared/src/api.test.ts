@@ -138,4 +138,28 @@ describe('cold calling & lead filter parity', () => {
     expect(err.extra.message).toBe('Updated elsewhere');
     expect(err.extra.row).toEqual(latestRow);
   });
+
+  it('calls convertColdCallRowToOwner, coldCallUnitPrefill, updateColdCallNotes, and owners({ coldCallUnitless })', async () => {
+    const row = { id: 'r1', sheet_id: 's1', row_num: 1, phone_e164: '+201012345678', status: 'need_unit', version: 2 };
+    const f = vi.fn()
+      .mockResolvedValueOnce(reply(200, { outcome: 'created', row, owner: { id: 'o1', code: 'O-0001', name: 'Ahmed' } }))
+      .mockResolvedValueOnce(reply(200, { rowId: 'r1', sheetId: 's1', ownerId: 'o1', ownerName: 'Ahmed', ownerPhone: '+201012345678', compound: 'Mivida', notes: '3BR Mivida 8M', isVipMasked: false }))
+      .mockResolvedValueOnce(reply(200, { ok: true, row }))
+      .mockResolvedValueOnce(reply(200, { items: [], more: false }));
+    const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch });
+
+    const conv = await api.convertColdCallRowToOwner('r1', { version: 1 });
+    expect(conv.outcome).toBe('created');
+    expect(f.mock.calls[0][0]).toBe('https://x.test/api/v1/cold-calls/rows/r1/convert-owner');
+
+    const prefill = await api.coldCallUnitPrefill('r1', true);
+    expect(prefill.notes).toBe('3BR Mivida 8M');
+    expect(f.mock.calls[1][0]).toBe('https://x.test/api/v1/cold-calls/rows/r1/unit-prefill?includeNotes=1');
+
+    await api.updateColdCallNotes('r1', { notes: 'Updated note', version: 2 });
+    expect(f.mock.calls[2][0]).toBe('https://x.test/api/v1/cold-calls/rows/r1/notes');
+
+    await api.owners({ coldCallUnitless: true });
+    expect(f.mock.calls[3][0]).toBe('https://x.test/api/v1/owners?coldCallUnitless=1');
+  });
 });

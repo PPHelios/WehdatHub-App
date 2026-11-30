@@ -9,8 +9,9 @@ import { api } from '../src/api';
 import { useAuth } from '../src/auth';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { me: jest.fn(), owners: jest.fn(), ownerRenames: jest.fn(), owner: jest.fn(), ownerPrivate: jest.fn(), accessRequests: jest.fn(), activityLog: jest.fn(), answerAccess: jest.fn(), testRole: jest.fn(), logout: jest.fn() } }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }), useRoute: () => ({ params: { id: 'o1', name: 'Hassan' } }) }));
+const mockNavigate = jest.fn();
+jest.mock('../src/api', () => ({ api: { me: jest.fn(), owners: jest.fn(), coldCallUnitPrefill: jest.fn(), ownerRenames: jest.fn(), owner: jest.fn(), ownerPrivate: jest.fn(), accessRequests: jest.fn(), activityLog: jest.fn(), answerAccess: jest.fn(), testRole: jest.fn(), logout: jest.fn() } }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: (...args: unknown[]) => mockNavigate(...args), goBack: jest.fn() }), useRoute: () => ({ params: { id: 'o1', name: 'Hassan' } }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 const rights = (o: object) => ({ addUnits: true, editUnits: true, leads: true, search: true, team: false, owners: true, manager: false, agencyOwner: false, dataEntry: false, teamLead: false, ...o });
@@ -49,6 +50,16 @@ test('owner details can call or open WhatsApp for a full number', async () => {
   } finally {
     open.mockRestore();
   }
+});
+
+test('a cold-call row with no unit gets its own Create unit button', async () => {
+  m.owners.mockResolvedValue({ items: [{ ...owner, pending_rows: [{ rowId: 'r9', sheetId: 's1', sheetTitle: 'Oct', compound: null, unitFields: { price_value: 5000000 } }] }], more: false });
+  m.coldCallUnitPrefill.mockResolvedValue({ rowId: 'r9', sheetId: 's1', ownerId: 'o1', ownerName: 'X', ownerPhone: '+201011122233', compound: null, notes: null, unitFields: { price_value: 5000000 }, listingCode: null, isVipMasked: false });
+  await wrap(<OwnersScreen />);
+  await fireEvent.press(await screen.findByTestId('owners-cc-unitless-filter'));
+  await fireEvent.press(await screen.findByTestId('owner-create-unit-row-r9'));
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('AddUnit', expect.objectContaining({ coldCallRowId: 'r9' })));
+  expect(m.coldCallUnitPrefill).toHaveBeenCalledWith('r9', true);
 });
 
 test('owner history is collapsed and shows the event details when opened', async () => {
