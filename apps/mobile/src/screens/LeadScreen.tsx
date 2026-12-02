@@ -27,6 +27,7 @@ import { ViewingForm, viewingInstant } from '../components/ViewingForm';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { stageLabel, t } from '../i18n';
+import { lastCallLine } from '../lastCall';
 import { eventText } from '../leadEvents';
 import type { RootStackParams } from '../navigation';
 import { useRights } from '../rights';
@@ -178,6 +179,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               </Text>
             ) : null}
             {lead.assignee ? <Text variant="caption" style={[styles.caption, { color: colors.muted }]}>{lead.assignee}</Text> : null}
+            {lastCallLine(lead, lang) ? <Text testID="lead-last-call" variant="caption" style={[styles.caption, { color: lead.lastCallOutcome === 'no_answer' ? colors.danger : colors.muted }]}>{lastCallLine(lead, lang)}</Text> : null}
           </View>
         </View>
         {lead.phones.map((phone) => <ContactRow key={phone} phone={phone} kind="lead" lang={lang} />)}

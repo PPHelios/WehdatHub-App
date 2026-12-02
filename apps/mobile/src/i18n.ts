@@ -80,7 +80,7 @@ noPhotoYet: 'لسه مفيش صور', sendClient: 'ابعت لعميل', ago0: '
     st_reservation: 'حجز / EOI', st_future_opportunity: 'فرصة مستقبلية', st_junk: 'سبام / غير صالح',
     tabRotation: 'روتيشن', tabAfterViewing: 'بعد المعاينة', tabNoAnswer: 'مردش',
     leadsViewGrid: 'بطاقات', leadsViewList: 'قائمة', backToCockpit: 'كل البطاقات',
-    noAnswerMark: 'ما ردش', quickAddTitle: 'إضافة سريعة', quickAddLead: 'ليد جديد', quickAddUnit: 'وحدة جديدة',
+    noAnswerMark: 'ما ردش', lastCall: 'آخر مكالمة', lastCallAnswered: 'رد', quickAddTitle: 'إضافة سريعة', quickAddLead: 'ليد جديد', quickAddUnit: 'وحدة جديدة',
   },
   en: {
     hxRateNotSet: ' · Rate not set', hxMoneyReceived: 'Money received', hxMoneyPaid: 'Money paid', hxDatedTxn: 'Dated by the transaction. The EGP estimate uses the agency rates.', hxPartialFx: 'Partial FX',
@@ -161,7 +161,7 @@ noPhotoYet: 'No photo yet', sendClient: 'Send to client', ago0: 'Today', ago1: '
     st_reservation: 'Reservation', st_future_opportunity: 'Future opportunity', st_junk: 'Junk',
     tabRotation: 'Rotation', tabAfterViewing: 'After viewing', tabNoAnswer: 'No answer',
     leadsViewGrid: 'Cockpit', leadsViewList: 'List', backToCockpit: 'All buckets',
-    noAnswerMark: 'No answer', quickAddTitle: 'Quick add', quickAddLead: 'New lead', quickAddUnit: 'New unit',
+    noAnswerMark: 'No answer', lastCall: 'Last call', lastCallAnswered: 'answered', quickAddTitle: 'Quick add', quickAddLead: 'New lead', quickAddUnit: 'New unit',
   },
 } as const;
 

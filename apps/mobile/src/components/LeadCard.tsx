@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ApiLead, Lang } from '@wehdathub/shared';
 import { rowDate } from '../dates';
+import { lastCallLine } from '../lastCall';
 import { stageLabel, t } from '../i18n';
 import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
@@ -40,6 +41,7 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
         <View style={styles.chips}>
           <Pill tone={stageTone(lead.stage)} label={stageLabel(lang, lead.stage)} />
           {lead.name && lead.name !== lead.ref ? <Pill label={lead.ref} /> : null}
+          {lead.lastCallOutcome === 'no_answer' ? <Pill testID={`lead-card-noanswer-${lead.ref}`} tone="warn" label={t(lang, 'noAnswerMark')} /> : null}
         </View>
         {phone ? <PhoneText testID={`lead-card-phone-${lead.ref}`} value={phoneVisibility === 'full' ? phone : `•••${phone.slice(-4)}`} style={[styles.caption, { color: colors.muted }]} /> : null}
         {lead.assignee || phoneVisibility === 'full' ? (
