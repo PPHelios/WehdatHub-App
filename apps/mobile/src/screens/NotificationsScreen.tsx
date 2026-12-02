@@ -173,6 +173,7 @@ export function NotificationsScreen() {
         ))}
         <Button testID="save-quiet" label={t(lang, 'save')} onPress={saveQuiet} loading={quietBusy} />
       </View>
+      {rights.manager || rights.agencyOwner ? <NotificationLogBox /> : null}
       <AppSettings />
     </ScrollView>
   );
