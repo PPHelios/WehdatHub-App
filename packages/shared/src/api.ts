@@ -354,6 +354,9 @@ export interface ProjectRead {
   found: string[];
 }
 export type DeveloperPick = { id: string; name: string; name_en?: string | null } | { global_id: string; name: string; name_en?: string | null };
+export interface SharedFile { filename: string; mime: string; base64?: string; text?: string }
+export interface NotificationLogItem { id: number; kind: string; title: string; brokerName: string; channel: string; reason: string | null; status: string | null; createdAt: string; deliveredAt: string | null }
+export interface NotificationLog { items: NotificationLogItem[]; page: number; more: boolean; people?: { id: string; name: string }[] }
 export interface MarketPlace { area_id: string | null; name_ar: string | null; name_en: string | null; property_type: string; listing_type: string }
 export interface MarketFunnelRow { month: string; leads: number; response_min: number | null; rates: Partial<Record<'contacted_pct' | 'viewing_pct' | 'deals_pct' | 'lost_pct', number | null>> | null }
 export interface MarketData {
@@ -1438,6 +1441,9 @@ export function createApiClient(opts: ApiClientOptions) {
     deletePhase: (projectId: string, phaseId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/phases/${phaseId}/delete`, {}),
     savePlan: (projectId: string, b: PlanInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/plans`, b),
     deletePlan: (projectId: string, planId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/plans/${planId}/delete`, {}),
+    leadExport: (ref: string) => request<SharedFile>('GET', `/leads/${encodeURIComponent(ref)}/export`),
+    leadCalendar: (ref: string) => request<SharedFile>('GET', `/leads/${encodeURIComponent(ref)}/viewing.ics`),
+    notificationLog: (q: { page?: number; person?: string; from?: string; to?: string } = {}) => request<NotificationLog>('GET', '/notifications/log', undefined, { ...q }),
     market: () => request<MarketData>('GET', '/market'),
     catalogueUpdates: () => request<{ items: CatalogueUpdate[] }>('GET', '/catalogue/updates'),
     readCatalogueUpdate: (text: string) => request<{ update: CatalogueUpdate }>('POST', '/catalogue/updates', { text }),
