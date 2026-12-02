@@ -35,3 +35,37 @@ test('Egyptian spelling preserves the original name and note', () => {
     target: 'سارة', stage: 'viewing', note: 'اتفقنا على بكرة', lostReason: undefined,
   });
 });
+
+const stageWords: [string, string, string][] = [
+  ['new', 'new', 'جديد'], ['contacted', 'contacted', 'اتكلمنا'], ['interested', 'interested', 'مهتم'],
+  ['viewing', 'viewing', 'معاينة'], ['negotiation', 'negotiation', 'تفاوض'], ['won', 'won', 'اتقفلت'],
+  ['reservation', 'reservation', 'حجز'], ['future opportunity', 'future_opportunity', 'فرصة مستقبلية'],
+  ['junk', 'junk', 'سبام'], ['spam', 'junk', 'غير صالح'],
+];
+
+test.each(stageWords)('moves to %s / Arabic word', (en, stage, ar) => {
+  expect(readLeadCommand(`Move L-0002 to ${en === 'future opportunity' ? 'future_opportunity' : en}`)).toMatchObject({ ref: 'L-0002', stage });
+  expect(readLeadCommand(`انقل L-0002 إلى ${ar}`)).toMatchObject({ ref: 'L-0002', stage });
+});
+
+test('lost works in both languages with a reason', () => {
+  expect(readLeadCommand('Move L-0002 to lost; reason: price')).toMatchObject({ stage: 'lost', lostReason: 'price' });
+  expect(readLeadCommand('غير L-0002 إلى ضاعت؛ السبب: السعر')).toMatchObject({ stage: 'lost', lostReason: 'السعر' });
+});
+
+test('note only, both languages', () => {
+  expect(readLeadCommand('note to L-0002: call Sunday')).toEqual({ ref: 'L-0002', note: 'call Sunday' });
+  expect(readLeadCommand('ضيف ملاحظة لـ L-0002: كلمه الأحد')).toEqual({ ref: 'L-0002', note: 'كلمه الأحد' });
+  expect(readLeadCommand('ضيف ملاحظة لـ منى علي: كلمها الأحد')).toEqual({ target: 'منى علي', note: 'كلمها الأحد' });
+});
+
+test('incomplete commands are flagged, never guessed', () => {
+  expect(readLeadCommand('Move L-0002 to lost')).toBe('incomplete');
+  expect(readLeadCommand('Move L-0002 to viewing; reason: price')).toBe('incomplete');
+  expect(readLeadCommand('Move L-0002 to somewhere')).toBe('incomplete');
+  expect(readLeadCommand('انقل L-0002 إلى مكان')).toBe('incomplete');
+});
+
+test.each(['شقة في التجمع', 'فيلا للبيع في الشيخ زايد', '3 bedroom apartment in New Cairo', 'انقل الاثاث', 'note about price'])(
+  'plain search text %s is not a command', (text) => { expect(readLeadCommand(text)).toBeNull(); },
+);
