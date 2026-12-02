@@ -354,6 +354,19 @@ export interface ProjectRead {
   found: string[];
 }
 export type DeveloperPick = { id: string; name: string; name_en?: string | null } | { global_id: string; name: string; name_en?: string | null };
+export interface MarketPlace { area_id: string | null; name_ar: string | null; name_en: string | null; property_type: string; listing_type: string }
+export interface MarketFunnelRow { month: string; leads: number; response_min: number | null; rates: Partial<Record<'contacted_pct' | 'viewing_pct' | 'deals_pct' | 'lost_pct', number | null>> | null }
+export interface MarketData {
+  placesN: number;
+  marketFunnel: MarketFunnelRow[];
+  agencyFunnel: MarketFunnelRow[];
+  reports: {
+    demand: (MarketPlace & { suppressed: boolean; searches: number | null; zero_result: number | null; zero_pct: number | null; supply: number | null; hot?: boolean })[];
+    prices: (MarketPlace & { trend: { month: string; p25: number; p50: number; p75: number }[]; last: { p25: number; p50: number; p75: number } })[];
+    closing: (MarketPlace & { sold: number; days: number | null; gap_pct: number | null })[];
+    seasonality: { month: string; new_units: number | null; searches: number | null }[];
+  };
+}
 export interface CatalogueUpdate { id: string; status: 'preview' | 'applied' | 'undone' | 'discarded'; action: string; input: string; title: string; lines: string[]; units: number; canUndo: boolean; createdAt: string; appliedAt: string | null; createdByName: string | null }
 export interface PriceSheetSummary { new?: number; changed?: number; removed?: number; same?: number; invalid?: number; repeated?: number }
 export interface PriceSheetList { pricesUpdatedAt: string | null; freshness: 'fresh' | 'stale' | 'none' | string; sheets: { id: string; fileName: string | null; status: 'preview' | 'applied' | 'discarded'; summary: PriceSheetSummary; createdAt: string; appliedAt: string | null; uploadedByName: string | null }[] }
@@ -1425,6 +1438,7 @@ export function createApiClient(opts: ApiClientOptions) {
     deletePhase: (projectId: string, phaseId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/phases/${phaseId}/delete`, {}),
     savePlan: (projectId: string, b: PlanInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/plans`, b),
     deletePlan: (projectId: string, planId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/plans/${planId}/delete`, {}),
+    market: () => request<MarketData>('GET', '/market'),
     catalogueUpdates: () => request<{ items: CatalogueUpdate[] }>('GET', '/catalogue/updates'),
     readCatalogueUpdate: (text: string) => request<{ update: CatalogueUpdate }>('POST', '/catalogue/updates', { text }),
     applyCatalogueUpdate: (id: string) => request<{ update: CatalogueUpdate; changed: number }>('POST', `/catalogue/updates/${id}/apply`, {}),
