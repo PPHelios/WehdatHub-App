@@ -81,6 +81,7 @@ noPhotoYet: 'لسه مفيش صور', sendClient: 'ابعت لعميل', ago0: '
     tabRotation: 'روتيشن', tabAfterViewing: 'بعد المعاينة', tabNoAnswer: 'مردش',
     leadsViewGrid: 'بطاقات', leadsViewList: 'قائمة', backToCockpit: 'كل البطاقات',
     noAnswerMark: 'ما ردش', lastCall: 'آخر مكالمة', lastCallAnswered: 'رد', quickAddTitle: 'إضافة سريعة', quickAddLead: 'ليد جديد', quickAddUnit: 'وحدة جديدة',
+    teamPolicyTitle: 'إشعارات الفريق', teamPolicyHint: 'اختار لكل إشعار: شغّال ولا مقفول، القناة، والتكرار. لو قفلته للفريق كله، محدش يقدر يغيّره. الإشعارات المهمة (ليد اتسلّم، متابعة، معاينة) دايمًا شغّالة وفورية.', teamPolicyUrgent: 'مهم: دايمًا فوري', teamPolicyOwnerLocked: 'المالك قافله', teamPolicyForce: 'للفريق كله', teamPolicyChoose: 'هو يختار', teamPolicyOn: 'شغّال', teamPolicyOff: 'مقفول', teamPolicySaved: 'إشعارات الفريق اتحفظت.',
   },
   en: {
     hxRateNotSet: ' · Rate not set', hxMoneyReceived: 'Money received', hxMoneyPaid: 'Money paid', hxDatedTxn: 'Dated by the transaction. The EGP estimate uses the agency rates.', hxPartialFx: 'Partial FX',
@@ -162,6 +163,7 @@ noPhotoYet: 'No photo yet', sendClient: 'Send to client', ago0: 'Today', ago1: '
     tabRotation: 'Rotation', tabAfterViewing: 'After viewing', tabNoAnswer: 'No answer',
     leadsViewGrid: 'Cockpit', leadsViewList: 'List', backToCockpit: 'All buckets',
     noAnswerMark: 'No answer', lastCall: 'Last call', lastCallAnswered: 'answered', quickAddTitle: 'Quick add', quickAddLead: 'New lead', quickAddUnit: 'New unit',
+    teamPolicyTitle: 'Team notifications', teamPolicyHint: 'For each alert pick on or off, the channel and how often. Force it for everyone and nobody can change it. Urgent ones (assigned lead, follow-up, viewing) are always on and immediate.', teamPolicyUrgent: 'Urgent: always immediate', teamPolicyOwnerLocked: 'Locked by the owner', teamPolicyForce: 'Force for everyone', teamPolicyChoose: 'They choose', teamPolicyOn: 'On', teamPolicyOff: 'Off', teamPolicySaved: 'Team notifications saved.',
   },
 } as const;
 

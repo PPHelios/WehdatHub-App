@@ -1295,6 +1295,8 @@ export function createApiClient(opts: ApiClientOptions) {
       const hasScope = Boolean(scope?.broker || scope?.team);
       return request<DashboardData>('GET', '/dashboard', undefined, { days, ...scope, strictScope: hasScope ? '1' : undefined });
     },
+    teamNotificationPolicy: () => request<TeamNotificationPolicy>('GET', '/team/notification-policy'),
+    saveTeamNotificationPolicy: (kinds: Record<string, TeamPolicyChange | null>) => request<TeamNotificationPolicy>('PUT', '/team/notification-policy', { kinds }),
     setTeamStyle: (style: ApiWorkspace['teamStyle']) => request<{ ok: true; style: ApiWorkspace['teamStyle'] }>('POST', '/team/style', { style }),
     pricePerM2: () => request<{ minUnits: number; items: PriceRow[] }>('GET', '/insights/prices'),
     winLoss: (days = 30, range?: { from?: string; to?: string }) => request<WinLossData>('GET', '/insights/winloss', undefined, { days, ...range }),
@@ -1467,6 +1469,9 @@ export function createApiClient(opts: ApiClientOptions) {
 export type ApiClient = ReturnType<typeof createApiClient>;
 
 export type NotifyChannel = 'both' | 'telegram' | 'web' | 'app' | 'whatsapp';
+export interface TeamPolicyKind { kind: string; label: { ar: string; en: string }; urgent: boolean; on: boolean | null; channel: NotifyChannel | null; frequency: NotifyFrequency | null; lock: 'owner' | 'manager' | null; mayChange: boolean }
+export interface TeamNotificationPolicy { kinds: TeamPolicyKind[] }
+export interface TeamPolicyChange { on?: boolean; channel?: NotifyChannel; frequency?: NotifyFrequency; lock?: boolean }
 export type NotifyFrequency = 'immediate' | 'hourly' | 'daily';
 export interface NotifyKind { label: { ar: string; en: string }; on: boolean; channel: NotifyChannel; frequency: NotifyFrequency; locked: 'owner' | 'manager' | null; urgent: boolean }
 export interface NotificationSettings { agencyUnitChecks?: { enabled: boolean; locked: boolean }; kinds: Record<string, NotifyKind>; reminderMinutes: number[]; quiet: { enabled: boolean; start: number; end: number }; telegramLinked: boolean }

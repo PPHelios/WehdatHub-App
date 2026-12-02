@@ -2,7 +2,6 @@ import React, { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ApiLead, Lang } from '@wehdathub/shared';
 import { rowDate } from '../dates';
-import { lastCallLine } from '../lastCall';
 import { stageLabel, t } from '../i18n';
 import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
