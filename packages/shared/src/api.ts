@@ -354,6 +354,8 @@ export interface ProjectRead {
   found: string[];
 }
 export type DeveloperPick = { id: string; name: string; name_en?: string | null } | { global_id: string; name: string; name_en?: string | null };
+export interface PhaseInput { id?: string; name: string; status: 'launching' | 'selling' | 'sold_out'; delivery_year?: string; delivery_quarter?: string }
+export interface PlanInput { id?: string; phase_id?: string; name: string; down_payment_pct: string; years: string; frequency: string; discount_pct?: string; maintenance_pct?: string; maintenance_due?: string; maintenance_splits?: string; milestone_pct?: string[]; milestone_months?: string[]; milestone_label?: string[]; fee_label?: string[]; fee_amount?: string[] }
 export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean }
 export interface ClientRequest { id: string; summary: string; summary_en?: string; broker_name?: string; lead: { ref: string; name: string | null } | null; matches: number; alerts: boolean; fulfilled_at: string | null; created_at: string }
 export interface ClientRequestsPage { items: ClientRequest[]; page: number; more?: boolean; pages?: number }
@@ -1414,6 +1416,10 @@ export function createApiClient(opts: ApiClientOptions) {
     savedSearch: (id: string) => request<{ name: string; total: number; items: ApiUnitListItem[] }>('GET', `/saved-searches/${id}`),
     deleteSavedSearch: (id: string) => request<{ ok: true }>('POST', `/saved-searches/${id}/delete`, {}),
     saveDeveloper: (b: Record<string, string>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/developers/${id}` : '/catalogue/developers', b),
+    savePhase: (projectId: string, b: PhaseInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/phases`, b),
+    deletePhase: (projectId: string, phaseId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/phases/${phaseId}/delete`, {}),
+    savePlan: (projectId: string, b: PlanInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/plans`, b),
+    deletePlan: (projectId: string, planId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/plans/${planId}/delete`, {}),
     saveProject: (b: Record<string, string | string[]>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/projects/${id}` : '/catalogue/projects', b),
     uploadLogo: (file: UploadFile) => {
       const form = new FormData();
