@@ -31,6 +31,7 @@ export function ReportsHubScreen() {
     ...((nav ? hasNavApp(nav, 'WinLoss') : !isSolo) ? [{ id: 'winloss' as const, label: t(lang, 'hb_winLoss'), testID: 'hub-tab-winloss' }] : []),
     ...((nav ? hasNavApp(nav, 'Sources') : !isSolo) ? [{ id: 'sources' as const, label: t(lang, 'hb_sources'), testID: 'hub-tab-sources' }] : []),
     ...((nav ? hasNavApp(nav, 'ActivityLog') : !isSolo) ? [{ id: 'activity' as const, label: t(lang, 'hb_activity'), testID: 'hub-tab-activity' }] : []),
+    ...(workspace?.analytics && (rights.manager || rights.agencyOwner) ? [{ id: 'market' as const, label: t(lang, 'mk_title'), testID: 'hub-tab-market' }] : []),
   ];
   const activeTab: ReportsHubTab = tabs.some((x) => x.id === tab) ? tab : (tabs[0]?.id ?? 'dashboard');
   const sourcesDirtyRef = useRef(false);
