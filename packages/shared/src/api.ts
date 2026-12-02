@@ -354,6 +354,11 @@ export interface ProjectRead {
   found: string[];
 }
 export type DeveloperPick = { id: string; name: string; name_en?: string | null } | { global_id: string; name: string; name_en?: string | null };
+export interface CatalogueUpdate { id: string; status: 'preview' | 'applied' | 'undone' | 'discarded'; action: string; input: string; title: string; lines: string[]; units: number; canUndo: boolean; createdAt: string; appliedAt: string | null; createdByName: string | null }
+export interface PriceSheetSummary { new?: number; changed?: number; removed?: number; same?: number; invalid?: number; repeated?: number }
+export interface PriceSheetList { pricesUpdatedAt: string | null; freshness: 'fresh' | 'stale' | 'none' | string; sheets: { id: string; fileName: string | null; status: 'preview' | 'applied' | 'discarded'; summary: PriceSheetSummary; createdAt: string; appliedAt: string | null; uploadedByName: string | null }[] }
+export interface PriceSheetEntry { action: 'new' | 'changed' | 'removed' | 'same' | 'invalid' | 'repeated'; row: number | null; code: string | null; devCode: string | null; type: string | null; bedrooms: number | null; area: number | null; areaTo: number | null; price: number | null; priceFrom: boolean; perM2: number | null; oldPrice: number | null; sold: boolean; oldStatus: string | null; listingId: string | null; error: string | null }
+export interface PriceSheetDetail { id: string; fileName: string | null; status: 'preview' | 'applied' | 'discarded'; source: string; summary: PriceSheetSummary; createdAt: string; entries: PriceSheetEntry[] }
 export interface PhaseInput { id?: string; name: string; status: 'launching' | 'selling' | 'sold_out'; delivery_year?: string; delivery_quarter?: string }
 export interface PlanInput { id?: string; phase_id?: string; name: string; down_payment_pct: string; years: string; frequency: string; discount_pct?: string; maintenance_pct?: string; maintenance_due?: string; maintenance_splits?: string; milestone_pct?: string[]; milestone_months?: string[]; milestone_label?: string[]; fee_label?: string[]; fee_amount?: string[] }
 export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean }
@@ -1420,6 +1425,15 @@ export function createApiClient(opts: ApiClientOptions) {
     deletePhase: (projectId: string, phaseId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/phases/${phaseId}/delete`, {}),
     savePlan: (projectId: string, b: PlanInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/plans`, b),
     deletePlan: (projectId: string, planId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/plans/${planId}/delete`, {}),
+    catalogueUpdates: () => request<{ items: CatalogueUpdate[] }>('GET', '/catalogue/updates'),
+    readCatalogueUpdate: (text: string) => request<{ update: CatalogueUpdate }>('POST', '/catalogue/updates', { text }),
+    applyCatalogueUpdate: (id: string) => request<{ update: CatalogueUpdate; changed: number }>('POST', `/catalogue/updates/${id}/apply`, {}),
+    discardCatalogueUpdate: (id: string) => request<{ ok: true }>('POST', `/catalogue/updates/${id}/discard`, {}),
+    undoCatalogueUpdate: (id: string) => request<{ ok: true; restored: number; skipped: number }>('POST', `/catalogue/updates/${id}/undo`, {}),
+    priceSheets: (projectId: string) => request<PriceSheetList>('GET', `/catalogue/projects/${projectId}/sheets`),
+    priceSheet: (projectId: string, sheetId: string) => request<{ sheet: PriceSheetDetail }>('GET', `/catalogue/projects/${projectId}/sheets/${sheetId}`),
+    applyPriceSheet: (projectId: string, sheetId: string, sold: string[]) => request<{ ok: true; created: number; updated: number; sold: number }>('POST', `/catalogue/projects/${projectId}/sheets/${sheetId}/apply`, { sold }),
+    discardPriceSheet: (projectId: string, sheetId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/sheets/${sheetId}/discard`, {}),
     saveProject: (b: Record<string, string | string[]>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/projects/${id}` : '/catalogue/projects', b),
     uploadLogo: (file: UploadFile) => {
       const form = new FormData();
