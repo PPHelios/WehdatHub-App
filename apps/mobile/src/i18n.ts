@@ -82,6 +82,7 @@ noPhotoYet: 'لسه مفيش صور', sendClient: 'ابعت لعميل', ago0: '
     leadsViewGrid: 'بطاقات', leadsViewList: 'قائمة', backToCockpit: 'كل البطاقات',
     noAnswerMark: 'ما ردش', lastCall: 'آخر مكالمة', lastCallAnswered: 'رد', quickAddTitle: 'إضافة سريعة', quickAddLead: 'ليد جديد', quickAddUnit: 'وحدة جديدة',
     teamPolicyTitle: 'إشعارات الفريق', teamPolicyHint: 'اختار لكل إشعار: شغّال ولا مقفول، القناة، والتكرار. لو قفلته للفريق كله، محدش يقدر يغيّره. الإشعارات المهمة (ليد اتسلّم، متابعة، معاينة) دايمًا شغّالة وفورية.', teamPolicyUrgent: 'مهم: دايمًا فوري', teamPolicyOwnerLocked: 'المالك قافله', teamPolicyForce: 'للفريق كله', teamPolicyChoose: 'هو يختار', teamPolicyOn: 'شغّال', teamPolicyOff: 'مقفول', teamPolicySaved: 'إشعارات الفريق اتحفظت.',
+    secretDetailsTitle: 'مين يشوف التفاصيل السرية للوحدة؟', secretRestricted: 'صاحب الوحدة والمديرين', secretAll: 'كل البروكرز', secretDetailsHint: 'التفاصيل السرية: اسم المالك ورقمه والعمولة والعنوان. مبتظهرش أبدًا لصفحات العملاء.', ownerAlertsTitle: 'تنبيهات ليا', ownerAlertsHint: 'اختار التنبيهات اللي توصلك عن التطبيق نفسه.', ownerAlertsAllOff: 'كل التنبيهات مقفولة. مش هيوصلك أي حاجة حتى لو التطبيق وقع.', ownerAlertsAll: 'كل التنبيهات', ownerAlertsMedium: 'المتوسطة والعالية', ownerAlertsHigh: 'العالية بس',
   },
   en: {
     hxRateNotSet: ' · Rate not set', hxMoneyReceived: 'Money received', hxMoneyPaid: 'Money paid', hxDatedTxn: 'Dated by the transaction. The EGP estimate uses the agency rates.', hxPartialFx: 'Partial FX',
@@ -164,6 +165,7 @@ noPhotoYet: 'No photo yet', sendClient: 'Send to client', ago0: 'Today', ago1: '
     leadsViewGrid: 'Cockpit', leadsViewList: 'List', backToCockpit: 'All buckets',
     noAnswerMark: 'No answer', lastCall: 'Last call', lastCallAnswered: 'answered', quickAddTitle: 'Quick add', quickAddLead: 'New lead', quickAddUnit: 'New unit',
     teamPolicyTitle: 'Team notifications', teamPolicyHint: 'For each alert pick on or off, the channel and how often. Force it for everyone and nobody can change it. Urgent ones (assigned lead, follow-up, viewing) are always on and immediate.', teamPolicyUrgent: 'Urgent: always immediate', teamPolicyOwnerLocked: 'Locked by the owner', teamPolicyForce: 'Force for everyone', teamPolicyChoose: 'They choose', teamPolicyOn: 'On', teamPolicyOff: 'Off', teamPolicySaved: 'Team notifications saved.',
+    secretDetailsTitle: 'Who sees a unit\'s secret details?', secretRestricted: 'The unit\'s broker and managers', secretAll: 'Every broker', secretDetailsHint: 'Secret details: owner name and phone, commission, address. They never reach client pages.', ownerAlertsTitle: 'Alerts to me', ownerAlertsHint: 'Choose which alerts about the app itself reach you.', ownerAlertsAllOff: 'Every alert is off. You will hear nothing, even if the app breaks.', ownerAlertsAll: 'Everything', ownerAlertsMedium: 'Medium and up', ownerAlertsHigh: 'High only',
   },
 } as const;
 

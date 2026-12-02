@@ -606,6 +606,9 @@ export interface LinkOpen { at: string; device: 'iphone' | 'android' | 'mac' | '
 export interface SentLink { createdAt: string; unitCode: string; compound: string | null; opens: number; lastOpenedAt: string | null; recipientPhone: string | null; leadRef: string | null; leadName: string | null; note: string | null }
 export interface ViewingSet { lead: ApiLead; viewing: { id: string; startsAt: string; place: string | null; status: string }; url: string; message: string; wa: string | null }
 export interface LeadDetail { lead: ApiLead; timeline: LeadEvent[]; canClaim?: boolean; canCollaborate?: boolean; canWork?: boolean; canAssign?: boolean }
+export type SecretDetailsScope = 'restricted' | 'all';
+export type OwnerAlertSeverity = 'low' | 'medium' | 'high';
+export interface OwnerAlerts { minSeverity: OwnerAlertSeverity; categories: { id: string; severity: OwnerAlertSeverity; label: { ar: string; en: string }; on: boolean }[] }
 export interface AppSettingsSwitches {
   brokersMayWrite?: boolean;
   dataEntryOwners?: boolean;
@@ -1109,8 +1112,10 @@ export function createApiClient(opts: ApiClientOptions) {
   return {
     notificationSettings: () => request<NotificationSettings>('GET', '/notification-settings'),
     saveNotificationSettings: (body: NotificationSettingsInput) => request<NotificationSettings>('PUT', '/notification-settings', body),
-    appSettings: () => request<{ draftStyle: string; quietLine: boolean; switches: AppSettingsSwitches | null }>('GET', '/settings'),
-    saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
+    appSettings: () => request<{ draftStyle: string; quietLine: boolean; secretDetails?: SecretDetailsScope; switches: AppSettingsSwitches | null }>('GET', '/settings'),
+    ownerAlerts: () => request<OwnerAlerts>('GET', '/settings/owner-alerts'),
+    saveOwnerAlerts: (body: { minSeverity?: OwnerAlertSeverity; categories?: Record<string, boolean> }) => request<OwnerAlerts>('PUT', '/settings/owner-alerts', body),
+    saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
     trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options'),
     signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en' }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
     requestCode: (phone: string) => request<{ ok: true; codeMinutes: number }>('POST', '/auth/code/request', { phone }),
