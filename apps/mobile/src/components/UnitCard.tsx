@@ -141,7 +141,8 @@ function SideTag({ label, testID, check }: { label: string; testID: string; chec
  */
 export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons }: { unit: ApiUnitListItem & { features?: string[] }; lang: Lang; onPress: (code: string) => void; reasons?: string[] }) {
   const { colors, elev } = useTheme();
-  const place = [unit.district, unit.city].filter(Boolean).join(' · ');
+  const placeParts = [unit.district, unit.city].filter((p): p is string => Boolean(p));
+  const place = placeParts.filter((p, i) => i === 0 || p.toLowerCase() !== placeParts[0].toLowerCase()).join(' · ');
   const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const parts = [unit.compound, lang === 'en' ? unit.phaseEn : unit.phase]
     .filter((x): x is string => Boolean(x))

@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useCallback, useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { AssistantMode, HomeWindow, LeadQueue, LeadTab, PortalEnquiryRead, UnitFields, UploadFile } from '@wehdathub/shared';
 import { trackScreen } from './analytics';
@@ -17,6 +17,7 @@ import { FAB_TEST_ID, FloatingTabBar } from './components/FloatingTabBar';
 import { SideNav } from './components/SideNav';
 import { MenuButton } from './components/MenuButton';
 import { NotificationBell, inboxUnreadOptions } from './components/NotificationBell';
+import { ChoiceSheet, type ChoiceAsk } from './components/Sheet';
 import type { IconName } from './components/Icon';
 import { Logo } from './components/Logo';
 import { FONT_BOLD } from './fonts';
@@ -166,12 +167,34 @@ function TabsScreen() {
   useQuery({ ...inboxUnreadOptions, refetchInterval: 60_000, refetchOnWindowFocus: 'always', enabled: ready });
   const plan = useMemo(() => (ready ? tabPlan(nav, rights) : null), [ready, nav, rights]);
   const hasMoreTab = Boolean(plan?.tabs.some((x) => x.key === 'More'));
+  const [quickAddAsk, setQuickAddAsk] = useState<ChoiceAsk | null>(null);
+  const canQuickAdd = rights.leads || rights.addUnits;
+  const openQuickAdd = useCallback(() => {
+    if (rights.leads && rights.addUnits) {
+      setQuickAddAsk({
+        title: t(lang, 'quickAddTitle'),
+        actions: [
+          { label: t(lang, 'quickAddLead'), onPress: () => navigationRef.navigate('NewLead') },
+          { label: t(lang, 'quickAddUnit'), onPress: () => navigationRef.navigate('AddUnit') },
+        ],
+      });
+    } else if (rights.leads) {
+      navigationRef.navigate('NewLead');
+    } else if (rights.addUnits) {
+      navigationRef.navigate('AddUnit');
+    }
+  }, [lang, rights.addUnits, rights.leads]);
   const headerRight = useCallback(() => (
     <View style={sx.flexDirectionRow_alignItemsCenter}>
+      {canQuickAdd ? (
+        <Pressable testID="header-quick-add" accessibilityRole="button" accessibilityLabel={t(lang, 'quickAddTitle')} hitSlop={8} onPress={openQuickAdd} style={{ padding: 8 }}>
+          <Icon name="plus" color={text} size={22} />
+        </Pressable>
+      ) : null}
       <NotificationBell onPress={openInbox} />
       {hasMoreTab ? null : <MenuButton onPress={openMoreMenu} />}
     </View>
-  ), [hasMoreTab]);
+  ), [canQuickAdd, hasMoreTab, lang, openQuickAdd, text]);
   const screenOptions = useMemo<BottomTabNavigationOptions>(() => ({
     headerTitleAlign: 'center',
     headerBackground: () => <HeaderWash rtl={lang === 'ar'} />,
@@ -191,20 +214,23 @@ function TabsScreen() {
     );
   }
   return (
-    <Tabs.Navigator tabBar={wide ? renderSideNav : renderTabBar} initialRouteName={plan.initial} screenOptions={screenOptions}>
-      {plan.tabs.map((spec, i) => {
-        const k = spec.key;
-        return (
-          <Tabs.Screen
-            key={k}
-            name={k === 'AddUnit' ? 'AddUnitTab' : k}
-            component={TAB_SCREENS[k]}
-            options={k === 'Search' ? { ...tabOptions[i], headerTitle: '', headerLeft: () => <View style={sx.paddingHorizontal12}><Logo compact size={0.45} /></View> } : tabOptions[i]}
-            listeners={k === 'AddUnit' ? addUnitListeners : undefined}
-          />
-        );
-      })}
-    </Tabs.Navigator>
+    <>
+      <Tabs.Navigator tabBar={wide ? renderSideNav : renderTabBar} initialRouteName={plan.initial} screenOptions={screenOptions}>
+        {plan.tabs.map((spec, i) => {
+          const k = spec.key;
+          return (
+            <Tabs.Screen
+              key={k}
+              name={k === 'AddUnit' ? 'AddUnitTab' : k}
+              component={TAB_SCREENS[k]}
+              options={k === 'Search' ? { ...tabOptions[i], headerTitle: '', headerLeft: () => <View style={sx.paddingHorizontal12}><Logo compact size={0.45} /></View> } : tabOptions[i]}
+              listeners={k === 'AddUnit' ? addUnitListeners : undefined}
+            />
+          );
+        })}
+      </Tabs.Navigator>
+      <ChoiceSheet ask={quickAddAsk} onClose={() => setQuickAddAsk(null)} cancelLabel={t(lang, 'cancel')} testID="header-quick-add-sheet" />
+    </>
   );
 }
 

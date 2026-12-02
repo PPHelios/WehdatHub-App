@@ -11,6 +11,10 @@ import { Pill } from './Pill';
 import { Avatar } from './Avatar';
 import { InitialAvatar } from './InitialAvatar';
 
+/** Stage pill colour: won green, lost/junk muted, future calm, reservation and negotiation warm. */
+export const stageTone = (stage: string): 'ok' | 'warn' | 'accent' | 'neutral' | 'primary' =>
+  stage === 'won' || stage === 'new' ? 'ok' : stage === 'negotiation' || stage === 'reservation' ? 'warn' : stage === 'lost' || stage === 'junk' ? 'neutral' : stage === 'future_opportunity' ? 'accent' : 'primary';
+
 export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility = 'masked', selected, disabled = false, onPress, onLongPress }: {
   lead: ApiLead;
   lang: Lang;
@@ -34,7 +38,7 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
           ? <PhoneText value={lead.name!} style={[styles.name, { color: colors.text }]} numberOfLines={2} />
           : <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{lead.name || lead.ref}</Text>}
         <View style={styles.chips}>
-          <Pill tone={lead.stage === 'negotiation' ? 'warn' : lead.stage === 'new' ? 'ok' : 'primary'} label={stageLabel(lang, lead.stage)} />
+          <Pill tone={stageTone(lead.stage)} label={stageLabel(lang, lead.stage)} />
           {lead.name && lead.name !== lead.ref ? <Pill label={lead.ref} /> : null}
         </View>
         {phone ? <PhoneText testID={`lead-card-phone-${lead.ref}`} value={phoneVisibility === 'full' ? phone : `•••${phone.slice(-4)}`} style={[styles.caption, { color: colors.muted }]} /> : null}

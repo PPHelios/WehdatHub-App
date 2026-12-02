@@ -10,14 +10,23 @@ import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { HomeRow } from './HomeRow';
 
+export function fmtHomeMoney(raw: string): string {
+  return raw.replace(/(\d+(?:\.\d+)?)\s*(EGP|USD|EUR)/g, (_, numStr, cur) => {
+    const n = Number(numStr);
+    if (!Number.isFinite(n)) return `${numStr} ${cur}`;
+    const formatted = Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${formatted} ${cur}`;
+  });
+}
+
 export function currencyLines(figure: HomeMoneyFigure, lang: Lang) {
   const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   return figure.currencies?.map(({ amount, currency, rate, rateSavedAt, egp }) => {
-    const original = amount + ' ' + currency;
+    const original = fmtHomeMoney(`${amount} ${currency}`);
     if (currency === 'EGP') return original;
     if (!rate) return original + t(lang, 'hxRateNotSet');
-    return [original + ' × ' + rate + ' = ' + egp + ' EGP', rateSavedAt ? format.format(new Date(rateSavedAt)) : ''].filter(Boolean).join(' · ');
-  }) ?? figure.original;
+    return [original + ' × ' + rate + ' = ' + fmtHomeMoney(`${egp} EGP`), rateSavedAt ? format.format(new Date(rateSavedAt)) : ''].filter(Boolean).join(' · ');
+  }) ?? figure.original.map(fmtHomeMoney);
 }
 
 export function FinanceHighlights({ lang, cash, developer, booked }: {
@@ -33,20 +42,25 @@ export function FinanceHighlights({ lang, cash, developer, booked }: {
     const title = metric === 'received' ? t(lang, 'hxMoneyReceived') : t(lang, 'hxMoneyPaid');
     const note = t(lang, 'hxDatedTxn');
     const partial = figure.missing.length ? t(lang, 'hxPartialFx') + ' · ' + figure.missing.join(', ') : '';
+    const sameSingleEgp = figure.original.length === 1 && figure.original[0] === figure.display;
     return {
-      key: String(metric), title, value: figure.missing.length && figure.missing.length === figure.original.length ? "—" : figure.display, detail: partial || figure.original.join(' · '),
+      key: String(metric), title, value: figure.missing.length && figure.missing.length === figure.original.length ? '—' : fmtHomeMoney(figure.display),
+      detail: partial || (sameSingleEgp ? undefined : figure.original.map(fmtHomeMoney).join(' · ')),
       explain: [note, partial, ...currencyLines(figure, lang)].filter(Boolean).join('\n'),
       open: () => nav.navigate('CashActivity', { metric, from: figure.from, to: figure.to }),
     };
   }) : [];
-  if (booked) cards.unshift({
-    key: 'booked',
-    title: t(lang, 'hxBookedTitle'),
-    value: booked.missing.length && booked.missing.length === booked.original.length ? "—" : booked.display,
-    detail: booked.missing.length ? t(lang, 'hxPartialFx') + ' · ' + booked.missing.join(', ') : booked.original.join(' · '),
-    explain: [t(lang, 'hxBookedExplain'), ...currencyLines(booked, lang)].join('\n'),
-    open: () => nav.navigate('Deals', { from: booked.from, to: booked.to, closedOnly: true, closingScope: 'agency', bookedOnly: true }),
-  });
+  if (booked) {
+    const sameSingleEgp = booked.original.length === 1 && booked.original[0] === booked.display;
+    cards.unshift({
+      key: 'booked',
+      title: t(lang, 'hxBookedTitle'),
+      value: booked.missing.length && booked.missing.length === booked.original.length ? '—' : fmtHomeMoney(booked.display),
+      detail: booked.missing.length ? t(lang, 'hxPartialFx') + ' · ' + booked.missing.join(', ') : (sameSingleEgp ? undefined : booked.original.map(fmtHomeMoney).join(' · ')),
+      explain: [t(lang, 'hxBookedExplain'), ...currencyLines(booked, lang)].join('\n'),
+      open: () => nav.navigate('Deals', { from: booked.from, to: booked.to, closedOnly: true, closingScope: 'agency', bookedOnly: true }),
+    });
+  }
   const commissionRows = developer ? [
     { key: 'expected', title: t(lang, 'hxDevExpectedTitle'),
       value: developer.expected.toLocaleString('en-US') + ' EGP', show: developer.count,

@@ -20,7 +20,7 @@ import { AppText as Text } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { Card } from './Card';
 import { ColdCallOutputCards } from './ColdCallOutputs';
-import { currencyLines, FinanceHighlights } from './FinanceHighlights';
+import { currencyLines, FinanceHighlights, fmtHomeMoney } from './FinanceHighlights';
 import { PerformanceGrid } from './PerformanceGrid';
 import { MonthlyTargetCard } from './MonthlyTargetCard';
 import { LeadStageBreakdown } from './LeadStageBreakdown';
@@ -363,7 +363,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   if (data?.developer?.overdue) categories.add('commissions');
   if (data?.developer?.claimable) categories.add('developer-claims');
   const priorityCount = categories.size;
-  const priorityLabel = n(priorityCount) + (lang === 'ar' ? ' أولويات' : priorityCount === 1 ? ' priority' : ' priorities');
+  const priorityWord = priorityCount === 1 ? 'أولوية' : priorityCount === 2 ? 'أولويتين' : priorityCount <= 10 ? 'أولويات' : 'أولوية';
+  const priorityLabel = n(priorityCount) + (lang === 'ar' ? ` ${priorityWord}` : priorityCount === 1 ? ' priority' : ' priorities');
   const refresh = all ? overdue : home;
   const loading = all ? overdue.isPending : home.isPending && Boolean(broker?.id);
   const failed = refresh.isError && !refresh.data;
@@ -448,7 +449,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
           <HeroMetricCard
             testID="home-new-leads-chart"
             title={heroTitle}
-            value={booked ? (booked.missing.length && booked.original.length === booked.missing.length ? '—' : booked.display) : n(series.total)}
+            value={booked ? (booked.missing.length && booked.original.length === booked.missing.length ? '—' : fmtHomeMoney(booked.display)) : n(series.total)}
             subtitle={booked?.missing.length ? (lang === 'ar' ? 'تحويل ناقص' : 'Partial FX') : undefined}
             values={booked ? [] : series.values}
             footer={<Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + heroTitle}

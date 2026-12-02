@@ -229,12 +229,13 @@ export interface ColdCallResults extends ColdCallFigures {
 export interface ColdCallRunCompare { days: number; runs: { id: string; campaign_name: string; started_at: string; closed_at: string | null; eligible: number | null; attempted: number; reached: number; reachRate: number | null; coverage: number | null; newLeads: number; ownersAdded: number; unitsCreated: number }[] }
 export interface ColdCallOutcomeRows { kind: ColdCallOutcomeKind; rows: { id: string; occurred_at: string; row_id: string; row_num: number; name: string | null; phone_e164: string | null; status: ColdCallStatus; logged_by: string | null; assignee_name: string | null }[]; callers: { name: string; count: number }[] }
 export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; coldCallDue?: ColdCallDue | null; coldCallCampaigns?: ColdCallCampaignCard[] | null; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
-export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negotiation' | 'won' | 'lost';
-export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'won', 'lost'];
+export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negotiation' | 'reservation' | 'won' | 'lost' | 'future_opportunity' | 'junk';
+export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'reservation', 'won', 'lost', 'future_opportunity', 'junk'];
+export type CallOutcome = 'answered' | 'no_answer';
 export type LeadMatchField = 'price_min' | 'price_max' | 'area_min' | 'area_max' | 'bedrooms_min';
 export type LeadMatchAdjustments = { requestId: string } & Partial<Record<LeadMatchField, string>>;
 export type LeadQueue = 'unassigned' | 'uncontacted' | 'new-under-1h' | 'delayed-first-contact' | 'waiting-over-1h' | 'late-response' | 'overdue' | 'viewings-tomorrow' | 'viewings' | 'approaching-sla' | 'opened-no-followup';
-export type LeadTab = 'all' | LeadStage | 'due_today' | 'overdue' | 'no_next_step' | 'upcoming' | 'calls_today' | 'overdue_calls' | 'viewings_today' | 'overdue_viewings';
+export type LeadTab = 'all' | LeadStage | 'due_today' | 'overdue' | 'no_next_step' | 'upcoming' | 'rotation' | 'after_viewing' | 'no_answer' | 'calls_today' | 'overdue_calls' | 'viewings_today' | 'overdue_viewings';
 export interface ApiLead {
   ref: string;
   name: string | null;
@@ -248,6 +249,7 @@ export interface ApiLead {
   followUpKind: 'call' | 'viewing' | null;
   followUpNote: string | null;
   lastContactAt: string | null;
+  lastCallOutcome?: CallOutcome | null;
   assignee: string | null;
   assigneeId?: string | null;
   assigneeAvatarUrl?: string | null;
@@ -1194,7 +1196,7 @@ export function createApiClient(opts: ApiClientOptions) {
     notificationsReadAll: () => request<{ ok: boolean; unread: number }>('POST', '/notifications/read-all', {}),
     notificationsDeleteAll: () => request<{ ok: boolean; unread: number }>('POST', '/notifications/delete-all', {}),
     leadLang: (ref: string, version: number, lang: 'ar' | 'en' | null) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/lang`, { lang, version }),
-    leadCalled: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version }),
+    leadCalled: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, ...(outcome ? { outcome } : {}) }),
     nudgeBroker: (id: string) => request<void>('POST', `/brokers/${encodeURIComponent(id)}/nudge`, {}),
     nudgeLead: (ref: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/nudge`, {}),
     distributeUnassigned: () => request<{ assigned: number }>('POST', '/leads/distribute-unassigned', {}),

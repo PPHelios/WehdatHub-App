@@ -87,7 +87,7 @@ test('without Telegram installed it shows the install hint and does not call sig
 test('the language pill updates the sign-in description and a code message already on screen', async () => {
   await render(<LoginScreen />);
   await fireEvent.press(screen.getByTestId('login-lang-en'));
-  expect(screen.getByText('A code reaches you through the bot (Telegram or WhatsApp).')).toBeTruthy();
+  expect(screen.getByText('You’ll get a code from the Telegram bot.')).toBeTruthy();
 
   await fireEvent.changeText(screen.getByTestId('phone-input'), '01012345678');
   await fireEvent.press(screen.getByTestId('send-code'));

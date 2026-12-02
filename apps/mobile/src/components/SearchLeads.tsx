@@ -9,7 +9,7 @@ import { normalizeSearchWords } from '../searchCapabilities';
 import { useDebounced } from '../useDebounced';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
-import { AR_LOCALE } from '@wehdathub/shared';
+import { AR_LOCALE, LEAD_STAGES } from '@wehdathub/shared';
 import type { LeadMatchAdjustments, LeadMatchField, LeadQueue, LeadStage, LeadTab } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -37,7 +37,6 @@ const MATCH_FIELDS: [LeadMatchField, string, string][] = [
   ['area_max', 'Maximum area (m²)', 'أقصى مساحة (م²)'],
   ['bedrooms_min', 'Minimum bedrooms', 'أقل عدد غرف'],
 ];
-const STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'won', 'lost'];
 
 export function SearchLeads({ assignedInitially, initialQueue, lookup, matching = false, initialTab, requestedAssignee }: { assignedInitially: boolean; initialQueue?: LeadQueue; lookup?: string; matching?: boolean; initialTab?: LeadTab; requestedAssignee?: string }) {
   const { colors } = useTheme();
@@ -100,7 +99,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
   });
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const stages = counts.data?.counts;
-  const max = Math.max(1, ...STAGES.map((item) => stages?.[item] ?? 0));
+  const max = Math.max(1, ...LEAD_STAGES.map((item) => stages?.[item] ?? 0));
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{t(lang, 'sl_title')}</Text>
@@ -140,7 +139,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
       {counts.isError ? <ErrorView message={errorText(counts.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => counts.refetch()} /> : null}
       {stages && !queryText && !initialTab ? <Card style={styles.card}>
         {selection.highlight}
-        {STAGES.map((item) => <Pressable key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
+        {LEAD_STAGES.map((item) => <Pressable key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
           <StatRow animate label={t(lang, `st_${item}`)} value={number.format(stages[item] ?? 0)} pct={(stages[item] ?? 0) / max * 100} />
         </Pressable>)}
       </Card> : null}

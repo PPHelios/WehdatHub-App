@@ -18,6 +18,7 @@ import { looksLikePhone, PhoneText } from '../components/PhoneText';
 import { InitialAvatar } from '../components/InitialAvatar';
 import { TimelineEntry } from '../components/TimelineEntry';
 import { Pill } from '../components/Pill';
+import { stageTone } from '../components/LeadCard';
 import { Field } from '../components/Field';
 import { Section } from '../components/Section';
 import { LeadActions } from '../components/LeadActions';
@@ -168,7 +169,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               ? <PhoneText accessibilityRole="header" value={lead.name!} variant="title" style={{ color: colors.text }} />
               : <Text accessibilityRole="header" variant="title" style={{ color: colors.text }}>{lead.name || lead.ref}</Text>}
             <View style={styles.chips}>
-              <Pill tone={lead.stage === 'negotiation' ? 'warn' : lead.stage === 'new' ? 'ok' : 'primary'} label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />
+              <Pill tone={stageTone(lead.stage)} label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />
               {lead.name && lead.name !== lead.ref ? <Pill testID="lead-ref" label={lead.ref} copy="lead_ref" /> : null}
             </View>
             {lead.createdByName || lead.source ? (
@@ -185,7 +186,10 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
 
       {q.data.canClaim ? <Button testID="lead-claim" label={lang === 'ar' ? 'استلم الليد' : 'Take lead'} loading={act.isPending} onPress={() => run((l) => api.claimLead(l.ref, l.version))} /> : null}
       {canCollaborate ? <>
-        <Button testID="lead-called" label={t(lang, 'iCalled')} loading={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version))} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={sx.flex1}><Button testID="lead-called" label={t(lang, 'iCalled')} loading={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version))} /></View>
+          <View style={sx.flex1}><Button testID="lead-no-answer" variant="secondary" label={t(lang, 'noAnswerMark')} loading={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version, 'no_answer'))} /></View>
+        </View>
 
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Field label={t(lang, 'addNote')} value={note} onChangeText={setNote} multiline />

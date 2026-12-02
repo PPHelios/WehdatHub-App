@@ -10,6 +10,7 @@ import { AdsCompoundScreen, AdsScreen } from '../src/screens/AdsScreens';
 import { PrepareAdScreen } from '../src/screens/PrepareAdScreen';
 import { MoreScreen } from '../src/screens/MoreScreen';
 import { api } from '../src/api';
+import { API_BASE_URL } from '../src/config';
 import { useAuth } from '../src/auth';
 import { usePrefs } from '../src/prefs';
 
@@ -159,11 +160,11 @@ describe('Logo tab', () => {
     await wrap(<AdsScreen />);
     await waitFor(() => expect(screen.getByTestId('ads-logo-preview')).toBeTruthy());
     const src = () => screen.getByTestId('ads-logo-preview').props.source;
-    expect(src().uri).toBe('https://wehdathub.com/api/v1/ads/logo-preview?position=br&size=m&opacity=70');
+    expect(src().uri).toBe(`${API_BASE_URL}/api/v1/ads/logo-preview?position=br&size=m&opacity=70`);
     expect(src().headers).toEqual({ Authorization: 'Bearer tok' });
     await fireEvent.press(screen.getByText('فوق شمال'));
     await fireEvent.press(screen.getByText('50%'));
-    expect(src().uri).toBe('https://wehdathub.com/api/v1/ads/logo-preview?position=tl&size=m&opacity=50');
+    expect(src().uri).toBe(`${API_BASE_URL}/api/v1/ads/logo-preview?position=tl&size=m&opacity=50`);
     await act(async () => { fireEvent.press(screen.getByTestId('ads-save-logo')); });
     await waitFor(() => expect(mocked.saveAdLogo).toHaveBeenCalledWith({ position: 'tl', size: 'm', opacity: 50 }));
   });

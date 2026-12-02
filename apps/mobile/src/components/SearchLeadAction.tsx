@@ -15,8 +15,8 @@ import { Button } from './Button';
 import { ErrorView, Loading } from './StateViews';
 
 const stageNames: Record<string, LeadStage> = {
-  new: 'new', contacted: 'contacted', interested: 'interested', viewing: 'viewing', negotiation: 'negotiation', won: 'won', lost: 'lost',
-  جديد: 'new', اتكلمنا: 'contacted', مهتم: 'interested', معاينه: 'viewing', تفاوض: 'negotiation', اتقفلت: 'won', ضاعت: 'lost', 'ما تمتش': 'lost',
+  new: 'new', contacted: 'contacted', interested: 'interested', viewing: 'viewing', negotiation: 'negotiation', won: 'won', lost: 'lost', reservation: 'reservation', eoi: 'reservation', future_opportunity: 'future_opportunity', future: 'future_opportunity', junk: 'junk', spam: 'junk',
+  جديد: 'new', اتكلمنا: 'contacted', مهتم: 'interested', معاينه: 'viewing', تفاوض: 'negotiation', اتقفلت: 'won', ضاعت: 'lost', 'ما تمتش': 'lost', حجز: 'reservation', 'فرصه مستقبليه': 'future_opportunity', سبام: 'junk', 'غير صالح': 'junk',
 };
 
 type Command = { ref?: string; target?: string; stage?: LeadStage; note?: string; lostReason?: string };

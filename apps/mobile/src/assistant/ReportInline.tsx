@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { AR_LOCALE, formatEgp, type LeadStage, type Lang } from '@wehdathub/shared';
+import { AR_LOCALE, LEAD_STAGES, formatEgp, type Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -13,7 +13,6 @@ import { ErrorView, Loading } from '../components/StateViews';
 import { StatRow } from '../components/StatRow';
 import type { ReportSpec } from './thread';
 
-const STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'won', 'lost'];
 
 /** A short version of a report, shown inside the chat. The full screen opens from the button. */
 export function ReportInline({ report, lang, onOpenFull }: { report: ReportSpec; lang: Lang; onOpenFull: () => void }) {
@@ -33,7 +32,7 @@ export function ReportInline({ report, lang, onOpenFull }: { report: ReportSpec;
   const d = board.data;
   const rows: { label: string; value: number; text?: string }[] = [];
   if (report.kind === 'deals') weeks.forEach((n, i) => rows.push({ label: `${t(lang, 'ixWeek')} ${number.format(i + 1)}`, value: n }));
-  else if (report.kind === 'leads' && stages) STAGES.forEach((s) => rows.push({ label: t(lang, `st_${s}`), value: stages[s] ?? 0 }));
+  else if (report.kind === 'leads' && stages) LEAD_STAGES.forEach((s) => rows.push({ label: t(lang, `st_${s}`), value: stages[s] ?? 0 }));
   else if (report.kind === 'ranking' && d) [...d.board].sort((a, b) => (b.deals ?? 0) - (a.deals ?? 0) || (b.value ?? 0) - (a.value ?? 0)).slice(0, 3).forEach((r) => rows.push({
     label: r.name,
     value: r.deals ?? 0,

@@ -1,4 +1,5 @@
-import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
@@ -28,12 +29,15 @@ import { Split, useColumns, useWide } from '../layout';
 import { LeadScreen } from './LeadScreen';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
+import { SegmentedControl } from '../components/Charts';
+import { LeadsCockpit } from '../components/LeadsCockpit';
 import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { toast } from '../components/Toast';
 
 const HOME_TABS: [LeadTab, StringKey][] = [['calls_today', 'kpiFollowUps'], ['overdue_calls', 'kpiLate'], ['viewings_today', 'homeViewingsToday'], ['overdue_viewings', 'homeViewingsOverdue']];
-const TABS: [LeadTab, StringKey][] = [['all', 'tabAll'], ['due_today', 'tabDue'], ['overdue', 'tabOverdue'], ['new', 'st_new'], ['interested', 'st_interested'], ['viewing', 'st_viewing'], ['negotiation', 'st_negotiation'], ['no_next_step', 'tabNoStep'], ['upcoming', 'tabUpcoming']];
+const TABS: [LeadTab, StringKey][] = [['all', 'tabAll'], ['due_today', 'tabDue'], ['overdue', 'tabOverdue'], ['rotation', 'tabRotation'], ['no_answer', 'tabNoAnswer'], ['after_viewing', 'tabAfterViewing'], ['new', 'st_new'], ['contacted', 'st_contacted'], ['interested', 'st_interested'], ['viewing', 'st_viewing'], ['negotiation', 'st_negotiation'], ['reservation', 'st_reservation'], ['won', 'st_won'], ['lost', 'st_lost'], ['future_opportunity', 'st_future_opportunity'], ['junk', 'st_junk'], ['no_next_step', 'tabNoStep'], ['upcoming', 'tabUpcoming']];
+const VIEW_MODE_KEY = 'wehdathub.leadsViewMode';
 
 /** A lead changed here: the lists, Home and the inbox show it. */
 const invalidateLeadWork = (queries: QueryClient) => Promise.all(['leads', 'today', 'inbox'].map((key) => queries.invalidateQueries({ queryKey: [key] })));
@@ -58,6 +62,13 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   // The home's window (today, week, month) the tapped number was counted in: the same leads, shown as a removable pill.
   const [homeWindow, setHomeWindow] = useState<HomeWindow | undefined>(params.window);
   const [tab, setTab] = useState<LeadTab>(params.tab ?? 'all');
+  const explicitFilter = Boolean(params.tab || params.queue || params.period || params.window || params.broker || params.team);
+  // null until the saved choice is read, so the list does not flash before the cockpit.
+  const [viewMode, setViewMode] = useState<'grid' | 'list' | null>(explicitFilter ? 'list' : null);
+  useEffect(() => {
+    if (explicitFilter) return;
+    AsyncStorage.getItem(VIEW_MODE_KEY).then((v) => setViewMode(v === 'grid' ? 'grid' : 'list')).catch(() => setViewMode('list'));
+  }, [explicitFilter]);
   const selection = useSelectionHighlight(tab, greenGradient);
   const brokerFilter = params.broker;
   const teamFilter = params.team;
@@ -74,6 +85,12 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const wideColumns = useColumns();
   const columns = single ? 1 : wideColumns;
   const q = useDebounced(text.trim());
+  const changeViewMode = useCallback((mode: 'grid' | 'list') => {
+    setViewMode(mode);
+    AsyncStorage.setItem(VIEW_MODE_KEY, mode).catch(() => undefined);
+    // The cockpit has no filter controls: drop hidden filters so its counts match what a tile opens.
+    if (mode === 'grid') { setText(''); setUnassigned(false); setSourceFilter(''); setCreatorFilter(''); setPeriod(undefined); setHomeWindow(undefined); }
+  }, []);
   const filterMeta = useQuery({
     queryKey: ['leads', 'filters'],
     queryFn: () => (api.leadFilters ? api.leadFilters() : Promise.resolve({ sources: [], creators: [] })),
@@ -128,7 +145,8 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       title: l.name || l.ref,
       actions: [
         ...(l.phones[0] ? [{ label: t(lang, 'quickCall'), onPress: () => { Linking.openURL(`tel:${l.phones[0]}`).catch(() => undefined); } }] : []),
-        { label: t(lang, 'markCalled'), onPress: () => { api.leadCalled(l.ref, l.version).then(() => { tick(); return invalidateLeadWork(queries); }).catch((e) => toast(errorText(e, lang), true)); } },
+        { label: t(lang, 'markCalled'), onPress: () => { api.leadCalled(l.ref, l.version, 'answered').then(() => { tick(); return invalidateLeadWork(queries); }).catch((e) => toast(errorText(e, lang), true)); } },
+        { label: t(lang, 'noAnswerMark'), onPress: () => { api.leadCalled(l.ref, l.version, 'no_answer').then(() => { tick(); return invalidateLeadWork(queries); }).catch((e) => toast(errorText(e, lang), true)); } },
       ],
     });
   }, [queries, lang]);
@@ -153,6 +171,29 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
+      <View style={styles.viewToggleRow}>
+        <SegmentedControl<'grid' | 'list'>
+          testID="leads-view-switch"
+          value={viewMode ?? 'list'}
+          onChange={changeViewMode}
+          options={[
+            { value: 'grid', label: t(lang, 'leadsViewGrid') },
+            { value: 'list', label: t(lang, 'leadsViewList') },
+          ]}
+        />
+      </View>
+      {viewMode === null ? null : viewMode === 'grid' ? (
+        <LeadsCockpit
+          lang={lang}
+          counts={tabCounts}
+          refreshing={list.isRefetching}
+          onRefresh={() => { queries.invalidateQueries({ queryKey: ['leads', 'counts'] }); }}
+          onSelectTab={(nextTab) => { setTab(nextTab); setViewMode('list'); }}
+          onOpenColdCalls={() => nav.navigate('ColdCalls')}
+          onOpenOwners={() => nav.navigate('Owners')}
+        />
+      ) : (
+      <>
       <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <Icon name="search" size={18} color={colors.primaryInk} />
         <TextInput testID="leads-search" style={[styles.searchInput, { color: colors.text }]} value={text} onChangeText={setText} placeholder={t(lang, 'searchLeads')} placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="search" />
@@ -243,6 +284,8 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
           </>
         )}
       </View>
+      </>
+      )}
       <ChoiceSheet ask={quickAsk} onClose={() => setQuickAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lead-quick-sheet" />
       {assigning ? <BulkAssign leads={Object.values(sel)} onCancel={() => setAssigning(false)} onDone={() => { setAssigning(false); setSelecting(false); setSel({}); tick(); invalidateLeadWork(queries); }} /> : null}
     </View>
@@ -263,6 +306,7 @@ const LeadItem = memo(function LeadItemView({ coach, lead, lang, picked, onPress
 });
 
 const styles = StyleSheet.create({
+  viewToggleRow: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
   periodPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
   flex: { flex: 1 },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.sm, minHeight: 46, borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md },

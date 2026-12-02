@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   bubble: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, maxWidth: '85%', borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   bubbleText: { flexShrink: 1 },
   answer: { gap: spacing.md },
-  thumb: { alignSelf: 'flex-end', padding: spacing.xs },
+  thumb: { alignSelf: 'flex-end', padding: spacing.xs, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   block: { gap: spacing.md },
   carousel: { gap: spacing.md, paddingEnd: spacing.lg },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Share from 'react-native-share';
 import Clipboard from '@react-native-clipboard/clipboard';
 import type { UnitAd } from '@wehdathub/shared';
+import { API_BASE_URL } from '../src/config';
 import { PrepareAdScreen } from '../src/screens/PrepareAdScreen';
 import { UnitScreen } from '../src/screens/UnitScreen';
 import { ShareMessageModal } from '../src/components/ShareMessageModal';
@@ -102,7 +103,7 @@ test('Share sends the picked photos and the text through the share sheet, with t
   await fireEvent.press(screen.getByTestId('ad-photo-p1')); // unpick the cover: p2 is now first
   await act(async () => { fireEvent.press(screen.getByTestId('ad-share')); });
   await waitFor(() => expect(shareOpen).toHaveBeenCalledTimes(1));
-  expect(asGlobal.fetch).toHaveBeenCalledWith('https://wehdathub.com/api/v1/units/A-1/ad/photos/p2?fit=square', { headers: { Authorization: 'Bearer tok' } });
+  expect(asGlobal.fetch).toHaveBeenCalledWith(`${API_BASE_URL}/api/v1/units/A-1/ad/photos/p2?fit=square`, { headers: { Authorization: 'Bearer tok' } });
   expect(asGlobal.fetch).toHaveBeenCalledTimes(1);
   expect(shareOpen.mock.calls[0][0].message).toBe('شقة في ميفيدا');
   expect(Clipboard.setString).not.toHaveBeenCalled();
@@ -174,5 +175,5 @@ test('unit share with the logo on fetches the branded photos with the token', as
   await waitFor(() => expect(screen.getByTestId('msg-text').props.value).toBe('hi'));
   await act(async () => { fireEvent.press(screen.getByTestId('msg-send')); });
   await waitFor(() => expect(shareOpen).toHaveBeenCalledTimes(1));
-  expect(asGlobal.fetch).toHaveBeenCalledWith('https://wehdathub.com/api/v1/units/A-1/ad/photos/i1?logo=1', { headers: { Authorization: 'Bearer tok' } });
+  expect(asGlobal.fetch).toHaveBeenCalledWith(`${API_BASE_URL}/api/v1/units/A-1/ad/photos/i1?logo=1`, { headers: { Authorization: 'Bearer tok' } });
 });
