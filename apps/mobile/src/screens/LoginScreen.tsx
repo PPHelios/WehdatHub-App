@@ -24,6 +24,18 @@ const TELEGRAM_STORE = Platform.OS === 'ios' ? 'https://apps.apple.com/app/teleg
 
 type TrialOptions = Awaited<ReturnType<typeof api.trialOptions>>;
 
+/** Friendly text for the signup call: 409 taken/used, 403 closed, 503 channel off; everything else is the shared message. */
+function signupError(e: unknown, lang: Lang): string {
+  if (e instanceof ApiClientError) {
+    if (e.code === 'phone_taken') return t(lang, 'signupTaken');
+    if (e.code === 'trial_used') return t(lang, 'trialUsed');
+    if (e.code === 'closed') return t(lang, 'signupClosed');
+    if (e.code === 'agency') return t(lang, 'needAgency');
+    if (e.status === 503) return t(lang, 'signupOff');
+  }
+  return errorText(e, lang);
+}
+
 export function LoginScreen() {
   const { colors } = useTheme();
   const signIn = useAuth((s) => s.signIn);
@@ -66,9 +78,9 @@ export function LoginScreen() {
 
   const startSignup = async (channel: 'telegram' | 'whatsapp') => {
     const parsed = signupSchema.safeParse({ name, phone, agency: tier === 'team' ? agency : undefined, tier, channel, lang: LANG });
-    if (!parsed.success) {
-      const pOk = phoneSchema.safeParse(phone).success;
-      return setMessage({ text: (lang) => t(lang, pOk ? 'yourName' : 'badPhone'), bad: true });
+    if (!parsed.success || (tier === 'team' && !agency.trim())) {
+      const key = !name.trim() ? 'needName' : !phoneSchema.safeParse(phone).success ? 'badPhone' : 'needAgency';
+      return setMessage({ text: (lang) => t(lang, key), bad: true });
     }
     if (channel === 'telegram' && (await Linking.canOpenURL('tg://').catch(() => true)) === false) {
       setTgMissing(true);
@@ -91,7 +103,7 @@ export function LoginScreen() {
       setStep('code');
       setMessage({ text: (lang) => t(lang, channel === 'whatsapp' ? 'waVerifyHint' : 'tgVerifyHint'), bad: false });
     } catch (e) {
-      setMessage({ text: (lang) => errorText(e, lang), bad: true });
+      setMessage({ text: (lang) => signupError(e, lang), bad: true });
     } finally {
       setBusy(false);
     }
