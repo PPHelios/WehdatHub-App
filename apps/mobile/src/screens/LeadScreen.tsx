@@ -27,6 +27,9 @@ import { ViewingForm, viewingInstant } from '../components/ViewingForm';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { stageLabel, t } from '../i18n';
+import { lastCallLine } from '../lastCall';
+import { shareServerFile } from '../shareFile';
+import { toast } from '../components/Toast';
 import { eventText } from '../leadEvents';
 import type { RootStackParams } from '../navigation';
 import { useRights } from '../rights';
@@ -118,6 +121,14 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const [askLost, setAskLost] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const rights = useRights();
+  /** Asks the server for a file (client data zip, calendar entry) and opens the phone's share sheet with it. */
+  const shareFile = async (get: () => Promise<Parameters<typeof shareServerFile>[0]>, failKey: 'exportFail' | 'noOpenViewing') => {
+    try {
+      await shareServerFile(await get());
+    } catch (e) {
+      toast(e instanceof ApiClientError && e.status === 429 ? t(lang, 'exportLimit') : e instanceof ApiClientError && e.status === 404 ? t(lang, failKey) : t(lang, 'exportFail'), true);
+    }
+  };
   const team = useQuery(teamOptions(rights.team));
 
   /** Every quick action: send it with the version the screen shows; a 409 means it changed elsewhere, so show the latest. */
@@ -178,6 +189,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               </Text>
             ) : null}
             {lead.assignee ? <Text variant="caption" style={[styles.caption, { color: colors.muted }]}>{lead.assignee}</Text> : null}
+            {lastCallLine(lead, lang) ? <Text testID="lead-last-call" variant="caption" style={[styles.caption, { color: lead.lastCallOutcome === 'no_answer' ? colors.danger : colors.muted }]}>{lastCallLine(lead, lang)}</Text> : null}
           </View>
         </View>
         {lead.phones.map((phone) => <ContactRow key={phone} phone={phone} kind="lead" lang={lang} />)}
@@ -217,6 +229,8 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           />
         </Section>
       ) : null}
+      {canCollaborate && lead.followUpKind === 'viewing' ? <Button testID="lead-calendar" variant="secondary" label={t(lang, 'addToCalendar')} onPress={() => shareFile(() => api.leadCalendar(lead.ref), 'noOpenViewing')} /> : null}
+      {rights.agencyOwner ? <Button testID="lead-export" variant="secondary" label={t(lang, 'exportData')} onPress={() => shareFile(() => api.leadExport(lead.ref), 'exportFail')} /> : null}
       {canWork && (rights.team || rights.agencyOwner) ? <LeadActions lead={lead} /> : null}
 
       {lead.kind === 'buyer' || lead.kind === 'tenant' ? (

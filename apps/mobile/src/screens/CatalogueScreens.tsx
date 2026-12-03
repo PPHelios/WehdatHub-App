@@ -14,6 +14,8 @@ import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
 import { PhotoGallery } from '../components/PhotoGallery';
 import { ProjectGallery } from '../components/ProjectGallery';
+import { ProjectPlansEditor } from '../components/ProjectPlansEditor';
+import { PriceSheetsCard } from '../components/PriceSheetsCard';
 import { Count, Pager, ProjectCardView } from '../components/ProjectList';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
@@ -77,6 +79,7 @@ export function ProjectsScreen() {
       <Gate q={query}>
         {(d) => (
           <View style={styles.gap}>
+            {d.canEdit ? <Button testID="catalogue-updates" variant="secondary" label={t(lang, 'cuTitle')} onPress={() => nav.navigate('CatalogueUpdates')} /> : null}
             {d.canEdit ? <Button testID="new-project" label={T.newProject} onPress={() => nav.navigate('ProjectForm', {})} /> : null}
             <Count projects={d.projects.total} lang={lang} />
             {d.projects.items.length ? d.projects.items.map((p, i) => (
@@ -150,7 +153,9 @@ export function ProjectScreen() {
               ) : null}
             </Card>
             {p.notes ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.notes}</Text><Text style={{ color: colors.text }}>{str(p.notes)}</Text></Card> : null}
-            {d.plans.length ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.payPlans}</Text>{d.plans.map((pl) => <Text key={str(pl.id)} style={{ color: colors.text }}>{str(pl.name)} · {str(pl.down_payment_pct)}% · {str(pl.years)} {T.years}</Text>)}</Card> : null}
+            {!d.canEdit && d.plans.length ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.payPlans}</Text>{d.plans.map((pl) => <Text key={str(pl.id)} style={{ color: colors.text }}>{str(pl.name)} · {str(pl.down_payment_pct)}% · {str(pl.years)} {T.years}</Text>)}</Card> : null}
+            {d.canEdit ? <ProjectPlansEditor projectId={id} phases={d.phases} plans={d.plans} lang={lang} onChanged={() => { qc.invalidateQueries({ queryKey: ['project', id] }); }} /> : null}
+            {d.canEdit ? <PriceSheetsCard projectId={id} lang={lang} /> : null}
             {d.materials.length ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.files}</Text>{d.materials.map((m) => <Text key={str(m.id)} style={{ color: colors.text }}>{str(m.title ?? m.name)}</Text>)}</Card> : null}
             <Card><Text style={[styles.h, { color: colors.text }]}>{T.projectUnits} ({d.units.length})</Text>{d.units.map((u) => (
               <Pressable key={str(u.id)} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: str(u.code) })}><Text style={{ color: colors.primaryInk }}>{str(u.code)} · {num(u.price_value)} · {str(u.status)}</Text></Pressable>

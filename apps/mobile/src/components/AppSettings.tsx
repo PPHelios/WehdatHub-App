@@ -12,6 +12,9 @@ import { useRights } from '../rights';
 import { t } from '../i18n';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Avatar } from './Avatar';
+import { OwnerAlertsBox } from './OwnerAlertsBox';
+import { Chips } from './Chips';
+import { meOptions } from '../queries';
 import { Button } from './Button';
 import { Field } from './Field';
 import { Icon } from './Icon';
@@ -27,6 +30,7 @@ export function AppSettings() {
   const setAvatar = useAuth((s) => s.setAvatar);
   const rights = useRights();
   const qc = useQueryClient();
+  const platformOwner = useQuery(meOptions()).data?.platformOwner === true;
   const q = useQuery({ queryKey: ['app-settings'], queryFn: () => api.appSettings() });
   const [style, setStyle] = useState('');
   const [quiet, setQuiet] = useState(true);
@@ -137,6 +141,15 @@ export function AppSettings() {
           ))}
         </>
       ) : null}
+      {saved.secretDetails ? (
+        <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]} testID="secret-section">
+          <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'secretDetailsTitle')}</Text>
+          <Chips<'restricted' | 'all'> testID="secret-scope" disabled={busy} value={saved.secretDetails} onChange={(v) => { if (v !== saved.secretDetails) persist({ secretDetails: v }, () => undefined); }}
+            options={[{ value: 'restricted', label: t(lang, 'secretRestricted') }, { value: 'all', label: t(lang, 'secretAll') }]} />
+          <Text style={{ color: colors.muted }}>{t(lang, 'secretDetailsHint')}</Text>
+        </View>
+      ) : null}
+      {platformOwner ? <OwnerAlertsBox /> : null}
       {rights.manager || rights.agencyOwner ? (
         <>
           <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'logoTitle')}</Text>

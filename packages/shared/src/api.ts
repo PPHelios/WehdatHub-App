@@ -354,6 +354,29 @@ export interface ProjectRead {
   found: string[];
 }
 export type DeveloperPick = { id: string; name: string; name_en?: string | null } | { global_id: string; name: string; name_en?: string | null };
+export interface SharedFile { filename: string; mime: string; base64?: string; text?: string }
+export interface NotificationLogItem { id: number; kind: string; title: string; brokerName: string; channel: string; reason: string | null; status: string | null; createdAt: string; deliveredAt: string | null }
+export interface NotificationLog { items: NotificationLogItem[]; page: number; more: boolean; people?: { id: string; name: string }[] }
+export interface MarketPlace { area_id: string | null; name_ar: string | null; name_en: string | null; property_type: string; listing_type: string }
+export interface MarketFunnelRow { month: string; leads: number; response_min: number | null; rates: Partial<Record<'contacted_pct' | 'viewing_pct' | 'deals_pct' | 'lost_pct', number | null>> | null }
+export interface MarketData {
+  placesN: number;
+  marketFunnel: MarketFunnelRow[];
+  agencyFunnel: MarketFunnelRow[];
+  reports: {
+    demand: (MarketPlace & { suppressed: boolean; searches: number | null; zero_result: number | null; zero_pct: number | null; supply: number | null; hot?: boolean })[];
+    prices: (MarketPlace & { trend: { month: string; p25: number; p50: number; p75: number }[]; last: { p25: number; p50: number; p75: number } })[];
+    closing: (MarketPlace & { sold: number; days: number | null; gap_pct: number | null })[];
+    seasonality: { month: string; new_units: number | null; searches: number | null }[];
+  };
+}
+export interface CatalogueUpdate { id: string; status: 'preview' | 'applied' | 'undone' | 'discarded'; action: string; input: string; title: string; lines: string[]; units: number; canUndo: boolean; createdAt: string; appliedAt: string | null; createdByName: string | null }
+export interface PriceSheetSummary { new?: number; changed?: number; removed?: number; same?: number; invalid?: number; repeated?: number }
+export interface PriceSheetList { pricesUpdatedAt: string | null; freshness: 'fresh' | 'stale' | 'none' | string; sheets: { id: string; fileName: string | null; status: 'preview' | 'applied' | 'discarded'; summary: PriceSheetSummary; createdAt: string; appliedAt: string | null; uploadedByName: string | null }[] }
+export interface PriceSheetEntry { action: 'new' | 'changed' | 'removed' | 'same' | 'invalid' | 'repeated'; row: number | null; code: string | null; devCode: string | null; type: string | null; bedrooms: number | null; area: number | null; areaTo: number | null; price: number | null; priceFrom: boolean; perM2: number | null; oldPrice: number | null; sold: boolean; oldStatus: string | null; listingId: string | null; error: string | null }
+export interface PriceSheetDetail { id: string; fileName: string | null; status: 'preview' | 'applied' | 'discarded'; source: string; summary: PriceSheetSummary; createdAt: string; entries: PriceSheetEntry[] }
+export interface PhaseInput { id?: string; name: string; status: 'launching' | 'selling' | 'sold_out'; delivery_year?: string; delivery_quarter?: string }
+export interface PlanInput { id?: string; phase_id?: string; name: string; down_payment_pct: string; years: string; frequency: string; discount_pct?: string; maintenance_pct?: string; maintenance_due?: string; maintenance_splits?: string; milestone_pct?: string[]; milestone_months?: string[]; milestone_label?: string[]; fee_label?: string[]; fee_amount?: string[] }
 export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean }
 export interface ClientRequest { id: string; summary: string; summary_en?: string; broker_name?: string; lead: { ref: string; name: string | null } | null; matches: number; alerts: boolean; fulfilled_at: string | null; created_at: string }
 export interface ClientRequestsPage { items: ClientRequest[]; page: number; more?: boolean; pages?: number }
@@ -606,6 +629,9 @@ export interface LinkOpen { at: string; device: 'iphone' | 'android' | 'mac' | '
 export interface SentLink { createdAt: string; unitCode: string; compound: string | null; opens: number; lastOpenedAt: string | null; recipientPhone: string | null; leadRef: string | null; leadName: string | null; note: string | null }
 export interface ViewingSet { lead: ApiLead; viewing: { id: string; startsAt: string; place: string | null; status: string }; url: string; message: string; wa: string | null }
 export interface LeadDetail { lead: ApiLead; timeline: LeadEvent[]; canClaim?: boolean; canCollaborate?: boolean; canWork?: boolean; canAssign?: boolean }
+export type SecretDetailsScope = 'restricted' | 'all';
+export type OwnerAlertSeverity = 'low' | 'medium' | 'high';
+export interface OwnerAlerts { minSeverity: OwnerAlertSeverity; categories: { id: string; severity: OwnerAlertSeverity; label: { ar: string; en: string }; on: boolean }[] }
 export interface AppSettingsSwitches {
   brokersMayWrite?: boolean;
   dataEntryOwners?: boolean;
@@ -1109,8 +1135,10 @@ export function createApiClient(opts: ApiClientOptions) {
   return {
     notificationSettings: () => request<NotificationSettings>('GET', '/notification-settings'),
     saveNotificationSettings: (body: NotificationSettingsInput) => request<NotificationSettings>('PUT', '/notification-settings', body),
-    appSettings: () => request<{ draftStyle: string; quietLine: boolean; switches: AppSettingsSwitches | null }>('GET', '/settings'),
-    saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
+    appSettings: () => request<{ draftStyle: string; quietLine: boolean; secretDetails?: SecretDetailsScope; switches: AppSettingsSwitches | null }>('GET', '/settings'),
+    ownerAlerts: () => request<OwnerAlerts>('GET', '/settings/owner-alerts'),
+    saveOwnerAlerts: (body: { minSeverity?: OwnerAlertSeverity; categories?: Record<string, boolean> }) => request<OwnerAlerts>('PUT', '/settings/owner-alerts', body),
+    saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
     trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options'),
     signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en' }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
     requestCode: (phone: string) => request<{ ok: true; codeMinutes: number }>('POST', '/auth/code/request', { phone }),
@@ -1295,6 +1323,8 @@ export function createApiClient(opts: ApiClientOptions) {
       const hasScope = Boolean(scope?.broker || scope?.team);
       return request<DashboardData>('GET', '/dashboard', undefined, { days, ...scope, strictScope: hasScope ? '1' : undefined });
     },
+    teamNotificationPolicy: () => request<TeamNotificationPolicy>('GET', '/team/notification-policy'),
+    saveTeamNotificationPolicy: (kinds: Record<string, TeamPolicyChange | null>) => request<TeamNotificationPolicy>('PUT', '/team/notification-policy', { kinds }),
     setTeamStyle: (style: ApiWorkspace['teamStyle']) => request<{ ok: true; style: ApiWorkspace['teamStyle'] }>('POST', '/team/style', { style }),
     pricePerM2: () => request<{ minUnits: number; items: PriceRow[] }>('GET', '/insights/prices'),
     winLoss: (days = 30, range?: { from?: string; to?: string }) => request<WinLossData>('GET', '/insights/winloss', undefined, { days, ...range }),
@@ -1407,6 +1437,23 @@ export function createApiClient(opts: ApiClientOptions) {
     savedSearch: (id: string) => request<{ name: string; total: number; items: ApiUnitListItem[] }>('GET', `/saved-searches/${id}`),
     deleteSavedSearch: (id: string) => request<{ ok: true }>('POST', `/saved-searches/${id}/delete`, {}),
     saveDeveloper: (b: Record<string, string>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/developers/${id}` : '/catalogue/developers', b),
+    savePhase: (projectId: string, b: PhaseInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/phases`, b),
+    deletePhase: (projectId: string, phaseId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/phases/${phaseId}/delete`, {}),
+    savePlan: (projectId: string, b: PlanInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/plans`, b),
+    deletePlan: (projectId: string, planId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/plans/${planId}/delete`, {}),
+    leadExport: (ref: string) => request<SharedFile>('GET', `/leads/${encodeURIComponent(ref)}/export`),
+    leadCalendar: (ref: string) => request<SharedFile>('GET', `/leads/${encodeURIComponent(ref)}/viewing.ics`),
+    notificationLog: (q: { page?: number; person?: string; from?: string; to?: string } = {}) => request<NotificationLog>('GET', '/notifications/log', undefined, { ...q }),
+    market: () => request<MarketData>('GET', '/market'),
+    catalogueUpdates: () => request<{ items: CatalogueUpdate[] }>('GET', '/catalogue/updates'),
+    readCatalogueUpdate: (text: string) => request<{ update: CatalogueUpdate }>('POST', '/catalogue/updates', { text }),
+    applyCatalogueUpdate: (id: string) => request<{ update: CatalogueUpdate; changed: number }>('POST', `/catalogue/updates/${id}/apply`, {}),
+    discardCatalogueUpdate: (id: string) => request<{ ok: true }>('POST', `/catalogue/updates/${id}/discard`, {}),
+    undoCatalogueUpdate: (id: string) => request<{ ok: true; restored: number; skipped: number }>('POST', `/catalogue/updates/${id}/undo`, {}),
+    priceSheets: (projectId: string) => request<PriceSheetList>('GET', `/catalogue/projects/${projectId}/sheets`),
+    priceSheet: (projectId: string, sheetId: string) => request<{ sheet: PriceSheetDetail }>('GET', `/catalogue/projects/${projectId}/sheets/${sheetId}`),
+    applyPriceSheet: (projectId: string, sheetId: string, sold: string[]) => request<{ ok: true; created: number; updated: number; sold: number }>('POST', `/catalogue/projects/${projectId}/sheets/${sheetId}/apply`, { sold }),
+    discardPriceSheet: (projectId: string, sheetId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/sheets/${sheetId}/discard`, {}),
     saveProject: (b: Record<string, string | string[]>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/projects/${id}` : '/catalogue/projects', b),
     uploadLogo: (file: UploadFile) => {
       const form = new FormData();
@@ -1467,6 +1514,9 @@ export function createApiClient(opts: ApiClientOptions) {
 export type ApiClient = ReturnType<typeof createApiClient>;
 
 export type NotifyChannel = 'both' | 'telegram' | 'web' | 'app' | 'whatsapp';
+export interface TeamPolicyKind { kind: string; label: { ar: string; en: string }; urgent: boolean; on: boolean | null; channel: NotifyChannel | null; frequency: NotifyFrequency | null; lock: 'owner' | 'manager' | null; mayChange: boolean }
+export interface TeamNotificationPolicy { kinds: TeamPolicyKind[] }
+export interface TeamPolicyChange { on?: boolean; channel?: NotifyChannel; frequency?: NotifyFrequency; lock?: boolean }
 export type NotifyFrequency = 'immediate' | 'hourly' | 'daily';
 export interface NotifyKind { label: { ar: string; en: string }; on: boolean; channel: NotifyChannel; frequency: NotifyFrequency; locked: 'owner' | 'manager' | null; urgent: boolean }
 export interface NotificationSettings { agencyUnitChecks?: { enabled: boolean; locked: boolean }; kinds: Record<string, NotifyKind>; reminderMinutes: number[]; quiet: { enabled: boolean; start: number; end: number }; telegramLinked: boolean }

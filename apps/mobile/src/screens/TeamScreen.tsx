@@ -100,7 +100,7 @@ export function TeamScreen() {
         {order ? <Text style={{ color: colors.muted, padding: spacing.lg }}>{order === 'overdue'
           ? (lang === 'ar' ? 'الأكتر في المتابعات المتأخرة الأول' : 'Most overdue follow-ups first')
           : (lang === 'ar' ? 'البروكرز اللي مش في إجازة، الأقل في الليدز المفتوحين الأول' : 'Brokers who are not away, fewest open leads first')}</Text> : null}
-        {canManage ? <View>{switcher}<View style={styles.toolbar}>{styleSelector}<Button testID="team-add" size="sm" label={t(lang, 'invite')} onPress={() => nav.navigate('Invite')} /></View></View> : null}</View>}
+        {canManage ? <View>{switcher}<View style={styles.toolbar}>{styleSelector}<Button testID="team-policy" size="sm" variant="secondary" label={t(lang, 'teamPolicyTitle')} onPress={() => nav.navigate('TeamPolicy')} /><Button testID="team-add" size="sm" label={t(lang, 'invite')} onPress={() => nav.navigate('Invite')} /></View></View> : null}</View>}
       ListEmptyComponent={<EmptyView title={t(lang, 'teamEmpty')} icon="team" actionLabel={t(lang, canManage ? 'invite' : 'askAssistant')} onAction={() => (canManage ? nav.navigate('Invite') : openAssistant(nav))} />}
       renderItem={({ item }) => (
         <Pressable testID={`member-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('TeamMember', { id: item.id, name: item.name, role: item.role, me: item.me, teamLeadId: item.teamLeadId ?? null })}
