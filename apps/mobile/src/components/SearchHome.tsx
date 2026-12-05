@@ -335,7 +335,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     { key: 'calls', label: t(lang, 'kpiFollowUps'), hint: t(lang, 'kpiFollowUpsHint'), value: data.calls ?? 0, open: () => nav.navigate('LeadsList', { tab: 'calls_today', ...scopeNav }) },
     { key: 'late', label: t(lang, 'kpiLate'), hint: t(lang, 'kpiLateHint'), value: data.overdue ?? 0, open: () => nav.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav }) },
     ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
-  ];
+  ].filter((m) => m.value > 0);
   const nextStep = nextStepForRole(broker?.role, lang);
   const runNextStep = () => {
     if (nextStep.action === 'add-unit') nav.navigate('AddUnit');

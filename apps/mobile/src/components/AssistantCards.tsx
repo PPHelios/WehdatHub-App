@@ -118,10 +118,10 @@ function CardBody({
         }
       >
         <View style={styles.kpiGrid}>
-          <KpiTile label={t(lang, 'ac_appUpdates')} value={num(b.updates ?? 0)} hint={fill(t(lang, 'ac_updates48'), { n: num(b.updates48h ?? 0) })} tone={b.discipline === 'silent' ? 'critical' : b.discipline === 'lagging' ? 'warn' : 'ok'} />
-          <KpiTile label={t(lang, 'ac_openLeads')} value={num(b.open ?? 0)} hint={b.noNextStep ? `${num(b.noNextStep)} ${t(lang, 'ac_noStep')}` : undefined} tone={b.noNextStep ? 'warn' : 'neutral'} />
-          <KpiTile label={t(lang, 'ac_medianReply')} value={b.responseMin != null ? `${num(b.responseMin)} ${t(lang, 'ac_min')}` : '—'} />
-          <KpiTile label={t(lang, 'ac_dealsMissed')} value={`${num(b.deals)} / ${num(b.missed ?? 0)}`} tone={b.missed ? 'warn' : 'ok'} />
+          <KpiTile keepZero label={t(lang, 'ac_appUpdates')} value={num(b.updates ?? 0)} hint={fill(t(lang, 'ac_updates48'), { n: num(b.updates48h ?? 0) })} tone={b.discipline === 'silent' ? 'critical' : b.discipline === 'lagging' ? 'warn' : 'ok'} />
+          <KpiTile keepZero label={t(lang, 'ac_openLeads')} value={num(b.open ?? 0)} hint={b.noNextStep ? `${num(b.noNextStep)} ${t(lang, 'ac_noStep')}` : undefined} tone={b.noNextStep ? 'warn' : 'neutral'} />
+          <KpiTile keepZero label={t(lang, 'ac_medianReply')} value={b.responseMin != null ? `${num(b.responseMin)} ${t(lang, 'ac_min')}` : '—'} />
+          <KpiTile keepZero label={t(lang, 'ac_dealsMissed')} value={`${num(b.deals)} / ${num(b.missed ?? 0)}`} tone={b.missed ? 'warn' : 'ok'} />
         </View>
       </SectionCard>
     );
@@ -132,9 +132,9 @@ function CardBody({
     return (
       <SectionCard testID="card-broker-discipline" title={t(lang, 'ac_discTitle')}>
         <View style={styles.kpiGrid}>
-          <KpiTile label={t(lang, 'ac_consistent')} value={num(s.consistent)} tone="ok" />
-          <KpiTile label={t(lang, 'ac_lagging')} value={num(s.lagging)} tone={s.lagging ? 'warn' : 'neutral'} />
-          <KpiTile label={t(lang, 'ac_silent48')} value={num(s.silent)} tone={s.silent ? 'critical' : 'ok'} />
+          <KpiTile keepZero label={t(lang, 'ac_consistent')} value={num(s.consistent)} tone="ok" />
+          <KpiTile keepZero label={t(lang, 'ac_lagging')} value={num(s.lagging)} tone={s.lagging ? 'warn' : 'neutral'} />
+          <KpiTile keepZero label={t(lang, 'ac_silent48')} value={num(s.silent)} tone={s.silent ? 'critical' : 'ok'} />
         </View>
         {onNudgeBroker && onNudgeAll && card.rows.filter((b) => b.canNudgeBroker && !nudgedBrokers[b.brokerId ?? b.id]).length > 1 ? (
           <Button testID="assistant-nudge-all" size="sm" variant="secondary" label={t(lang, 'ac_nudgeAll')} onPress={() => onNudgeAll(card.rows.filter((b) => b.canNudgeBroker && !nudgedBrokers[b.brokerId ?? b.id]).map((b) => b.brokerId ?? b.id))} />

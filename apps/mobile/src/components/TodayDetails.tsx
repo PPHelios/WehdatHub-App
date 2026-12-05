@@ -62,6 +62,7 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
   };
   const leases = brief?.leases ? [] : (q.data.leases ?? []);
   const stats: [StringKey, number, string][] = [['followUps', counts.followUpsToday, colors.primary], ['viewings', counts.viewings, colors.accent], ['newLeads', counts.newLeads, colors.ok]];
+  const used = stats.filter(([, n]) => n > 0);
 
   const preEnd = planState.phase === 'none' ? preEndStatus(planState.allowance) : null;
   const unitPct = unitWarnPct(planState.allowance?.units);
@@ -113,8 +114,8 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
         </View>
       ) : null}
 
-      {!brief ? <View style={styles.stats}>
-        {stats.map(([k, n, tone]) => (
+      {!brief && used.length ? <View style={styles.stats}>
+        {used.map(([k, n, tone]) => (
           <View key={k} style={[styles.stat, [{ backgroundColor: colors.card, borderColor: colors.border, borderTopColor: tone }, sx.borderTopWidth3]]}>
             <Text style={[styles.statN, { color: tone }]}>{n}</Text>
             <Text style={{ color: colors.muted }}>{t(lang, k)}</Text>

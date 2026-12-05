@@ -96,7 +96,7 @@ export function MetricStrip({ items }: { items: { label: string; value: string }
   const { colors } = useTheme();
   return (
     <View style={[styles.strip, { backgroundColor: colors.cardSubtle }]}>
-      {items.map((it, i) => (
+      {items.filter((it) => !isBlankFigure(it.value)).map((it, i) => (
         <View key={it.label} style={[styles.stripCell, i > 0 && { borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: colors.border }]}>
           <Text style={[styles.stripValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>
           <Text style={[styles.stripLabel, { color: colors.muted }]}>{it.label}</Text>
@@ -106,8 +106,11 @@ export function MetricStrip({ items }: { items: { label: string; value: string }
   );
 }
 
+/** A figure with nothing in it ("0", "0 EGP", "—") is not shown. A "0%" rate is a real result and stays. */
+const isBlankFigure = (value: string) => !/[1-9١-٩%]/.test(value);
+
 /** Compact metric tile with icon badge, tabular numerals, status pill, and optional tap-through. */
-export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID, compact = false }: {
+export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID, compact = false, keepZero = false }: {
   label: string;
   value: string;
   hint?: string;
@@ -116,6 +119,8 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   onPress?: () => void;
   testID?: string;
   compact?: boolean;
+  /** Assistant answers keep their zeros: there \"0\" is the answer. */
+  keepZero?: boolean;
 }) {
   const { colors } = useTheme();
   const rtl = currentLang() === 'ar';
@@ -125,6 +130,7 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
     ok: { ink: colors.okInk, bg: colors.okSoft },
     neutral: { ink: colors.text, bg: colors.primarySoft },
   }[tone];
+  if (!keepZero && isBlankFigure(value)) return null;
   const body = (
     <>
       <View style={styles.kpiTop}>
