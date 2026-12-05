@@ -18,6 +18,8 @@ import type { LeadAction } from '../components/SearchLeadAction';
 import { CommandExamples } from '../components/CommandExamples';
 import { manyClients, mayBeClientCommand, newRequestId, readLeadCommand } from '../leadCommand';
 import { parseSearchIntent } from '../searchCapabilities';
+import { forgetHeard } from '../voiceHeard';
+import { contextOf } from '../assistant/thread';
 import { shouldUseAssistantEndpoint } from '../assistant/routing';
 import { useRightsState } from '../rights';
 import type { SearchIntent } from '../searchCapabilities';
@@ -83,8 +85,6 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const [toolsOpen, setToolsOpen] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [action, setAction] = useState<LeadAction>();
-  // The last voice note: its token goes with follow-up calls only while the words are unchanged.
-  const heardRef = useRef<{ text: string; token?: string } | null>(null);
   const [report, setReport] = useState<ReportKind | null>(null);
   const { rights, nav: appNav } = useRightsState();
   const [leadFilters, setLeadFilters] = useState<LeadFilters>({});
@@ -165,24 +165,20 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     setSubmitted(clean);
     hidden.value = false;
     slide.value = 0;
-    if (source === 'text') heardRef.current = null;
-    const voiceToken = tokenFor(clean);
+    if (source === 'text') forgetHeard(clean);
     if (rights.leads) {
       const command = readLeadCommand(clean);
       const intent = parseSearchIntent(clean).kind;
       const maybe = mode === 'auto' && (intent === 'search' || intent === 'source') && (manyClients(clean) || mayBeClientCommand(clean, shouldUseAssistantEndpoint(clean, mode)));
       if (command || maybe) {
-        openAction(clean, { command, voiceToken });
+        openAction(clean, { command });
         return;
       }
     }
     setReport(null);
-    thread.send(clean, { source, mode, voiceToken, ...(report === 'leads' || report === 'deals' ? { report } : {}) });
+    thread.send(clean, { source, mode, ...(report === 'leads' || report === 'deals' ? { report } : {}) });
   };
-  function tokenFor(clean: string) {
-    return heardRef.current?.text === clean ? heardRef.current.token : undefined;
-  }
-  function openAction(clean: string, o: Pick<LeadAction, 'command' | 'voiceToken' | 'forced'>) {
+  function openAction(clean: string, o: Pick<LeadAction, 'command' | 'forced'>) {
     setSubmitted(clean);
     setAction({ id: newRequestId(), text: clean, ...o });
     setReport('lead-action');
@@ -190,7 +186,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   /** "Search instead" on the card, or the way out of a "which one did you mean". */
   const searchInstead = () => {
     setReport(null);
-    thread.send(submitted, { source: 'text', mode, voiceToken: tokenFor(submitted), forceSearch: true });
+    thread.send(submitted, { source: 'text', mode, forceSearch: true });
   };
   const sendFrom = (q: string, source: TurnSource, m?: AssistantMode, context?: Parameters<typeof thread.send>[1]['context']) => {
     setText('');
@@ -202,7 +198,6 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     const heard = await thread.transcribe(file, mode);
     voiceFailedAt.current = heard ? null : Date.now();
     if (!heard) return;
-    heardRef.current = { text: heard.text.trim(), token: heard.voiceToken };
     setText(heard.text);
     if (heard.confirm) { setVoiceConfirmOrigin(heard.text); return; }
     setVoiceConfirmOrigin(null);
@@ -219,7 +214,6 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     setToolsOpen(false);
     setCommandsOpen(false);
     setAction(undefined);
-    heardRef.current = null;
     setPopoverOpen(false);
     setMode('auto');
     setLeadFilters({});
@@ -341,8 +335,16 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   );
   const last = turns[turns.length - 1];
   const canMarkUpdate = rights.leads && !report && last?.status === 'done' && Boolean(last.response?.units);
-  // Typed costs 1, a voice note 3 (nothing more once its words wait to be sent unchanged).
-  const costKey = mode !== 'auto' || (voiceConfirmOrigin !== null && text === voiceConfirmOrigin) ? null : text.trim() ? 'costTyped' as const : 'costVoice' as const;
+  // Typed costs 1 (up to 2 when the assistant or Ask answers), a voice note 3 and nothing more for its unchanged words.
+  const priceOf = (clean: string) => {
+    if (!clean) return 'costVoice' as const;
+    if (voiceConfirmOrigin !== null && text === voiceConfirmOrigin) return null;
+    const intent = parseSearchIntent(clean);
+    if (rights.leads && (readLeadCommand(clean) || (mode === 'auto' && (intent.kind === 'search' || intent.kind === 'source') && mayBeClientCommand(clean, shouldUseAssistantEndpoint(clean, mode))))) return 'costTyped' as const;
+    if (shouldUseAssistantEndpoint(clean, mode, Boolean(contextOf(turns))) || (intent.kind === 'source' && intent.source === 'primary')) return 'costAssistant' as const;
+    return intent.kind === 'search' || intent.kind === 'source' ? 'costTyped' as const : null;
+  };
+  const costKey = priceOf(text.trim());
   const composer = (
       <Animated.View style={[styles.composerStack, barSlide]}>
         <ComposerPopover

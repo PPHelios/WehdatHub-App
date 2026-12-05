@@ -22,19 +22,19 @@ import { ErrorView, Loading } from './StateViews';
 const STAGES: LeadStage[] = ['contacted', 'interested', 'viewing', 'negotiation', 'reservation', 'won', 'lost', 'future_opportunity', 'junk'];
 
 /** One command being handled. A null `command` asks the server to read the words. `forced`: the broker said it is an update. */
-export type LeadAction = { id: string; text: string; command: LeadCommand | null; voiceToken?: string; forced?: boolean };
+export type LeadAction = { id: string; text: string; command: LeadCommand | null; forced?: boolean };
 
 /** The confirm card: nothing is saved before the broker presses Confirm. Missing parts are picked by tapping. */
 export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAction; onClose: () => void; onSearch: () => void }) {
   const lang = currentLang();
   const { colors } = useTheme();
   const qc = useQueryClient();
-  const { text, command, voiceToken, forced } = action;
+  const { text, command, forced } = action;
   const many = manyClients(text);
 
   const read = useQuery({
     queryKey: ['lead-command', action.id],
-    queryFn: () => api.leadCommand({ text, ...(voiceToken ? { voiceToken } : {}) }),
+    queryFn: () => api.leadCommand({ text }),
     enabled: !command && !many,
     retry: false, staleTime: Infinity, gcTime: 0, refetchOnReconnect: false, refetchOnWindowFocus: false,
   });
@@ -58,7 +58,9 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
   const stage = stagePick ?? change?.stage;
   const note = (byTaps ? noteText.trim() : change?.note) || undefined;
   const lostReason = stage === 'lost' ? change?.lostReason || reasonText.trim() || undefined : undefined;
-  const problem = many ? 'multiple_clients' : answer?.problem;
+  // The save was refused for its follow-up: drop that one and let the broker pick again.
+  const [refused, setRefused] = useState<'follow_up_past' | 'unit_not_found'>();
+  const problem = many ? 'multiple_clients' as const : refused ?? answer?.problem;
   const followUp = followPick ?? (problem ? undefined : answer?.change.followUp);
   const contacted = answer?.change.contacted;
 
@@ -84,7 +86,6 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
       ids.current.set(key, requestId);
       return api.leadUpdate(ref!, {
         version: detail.data!.lead.version, ...body, requestId, text,
-        ...(voiceToken ? { voiceToken } : {}),
         ...(answer?.readToken ? { readToken: answer.readToken } : {}),
       });
     },
@@ -92,7 +93,10 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
       await Promise.all(['leads', 'lead', 'dashboard', 'today', 'search-credits'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
       onClose();
     },
-    onError: async () => { await detail.refetch(); },
+    onError: async (e) => {
+      if (e instanceof ApiClientError && (e.code === 'follow_up_past' || e.code === 'unit_not_found')) { setRefused(e.code); setFollow(undefined); }
+      await detail.refetch();
+    },
   });
   const lead = detail.data?.lead;
   const allowed = Boolean(detail.data?.canWork || detail.data?.canCollaborate);
@@ -126,9 +130,9 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
         {followUp ? row(`${t(lang, followUp.kind === 'viewing' ? 'fuViewing' : 'fuCall')} · ${rowDate(lang, followUp.at)}${followUp.unitCode ? ` · ${followUp.unitCode}` : ''}`) : null}
         {stage === 'lost' && change?.lostReason ? row(`${t(lang, 'lostReason')} · ${change.lostReason}`) : null}
         {stage === 'lost' && !change?.lostReason ? <Field testID="sla-reason" label={t(lang, 'lostReason')} value={reasonText} onChangeText={setReason} maxLength={200} /> : null}
-        {byTaps || problem ? <FollowUpPicker onSave={(f) => setFollow({ at: f.at.toISOString(), kind: f.kind })} /> : null}
+        {byTaps || problem ? <FollowUpPicker onSave={(f) => { submit.reset(); setFollow({ at: f.at.toISOString(), kind: f.kind }); }} /> : null}
         {!allowed ? <Text style={{ color: colors.danger }}>{t(lang, 'slaNoPerm')}</Text> : null}
-        {submit.isError ? <Text style={{ color: colors.danger }}>{submit.error instanceof ApiClientError && submit.error.status === 409 ? t(lang, 'leadChanged') : errorText(submit.error, lang)}</Text> : null}
+        {submit.isError && !refused ? <Text style={{ color: colors.danger }}>{submit.error instanceof ApiClientError && submit.error.status === 409 ? t(lang, 'leadChanged') : errorText(submit.error, lang)}</Text> : null}
         {allowed ? <Button testID="sla-confirm" label={t(lang, 'slaConfirm')} loading={submit.isPending} disabled={!ready || detail.isFetching} onPress={() => submit.mutate()} /> : null}
       </View> : null}
       {ref && !command?.ref ? <Button variant="secondary" label={t(lang, 'slaChoose')} disabled={submit.isPending} onPress={() => { submit.reset(); setPickedRef(undefined); setRejected(true); }} /> : null}

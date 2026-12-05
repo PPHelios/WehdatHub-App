@@ -20,7 +20,7 @@ const L2 = mk('L-2', 'منى علي', 'viewing', '201000000002');
 const all = [L1, L2];
 const detail = (canWork = true, canCollaborate = true) => (ref: string) => Promise.resolve({ lead: all.find((l) => l.ref === ref), canWork, canCollaborate });
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-const show = async (text: string, extra: { voiceToken?: string; forced?: boolean } = {}) => {
+const show = async (text: string, extra: { forced?: boolean } = {}) => {
   const onClose = jest.fn();
   const onSearch = jest.fn();
   await render(<QueryClientProvider client={client()}><SearchLeadAction action={{ id: text, text, command: readLeadCommand(text), ...extra }} onClose={onClose} onSearch={onSearch} /></QueryClientProvider>);
@@ -101,16 +101,16 @@ test('note only sends the note and no stage', async () => {
 
 const said = 'I called Mona, she likes it';
 
-test('a server-read command shows the card, picks among matches, and sends the read token and voice token', async () => {
+test('a server-read command shows the card, picks among matches, and sends the read token and text', async () => {
   m.leadCommand.mockResolvedValue({ kind: 'command', change: { stage: 'interested', contacted: true, followUp: { at: '2027-01-02T10:00:00.000Z', kind: 'call' } }, candidates: [{ ref: 'L-1', name: 'Mona' }, { ref: 'L-2', name: 'Mona' }], readToken: 'rt' });
-  await show(said, { voiceToken: 'vt' });
+  await show(said);
   await fireEvent.press(await screen.findByTestId('sla-candidate-L-2'));
   expect(await screen.findByText('Stage · Viewing → Interested')).toBeTruthy();
   expect(screen.getByText(`You said: ${said}`)).toBeTruthy();
-  expect(m.leadCommand).toHaveBeenCalledWith({ text: said, voiceToken: 'vt' });
+  expect(m.leadCommand).toHaveBeenCalledWith({ text: said });
   expect(m.leadUpdate).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('sla-confirm'));
-  await waitFor(() => expect(m.leadUpdate).toHaveBeenCalledWith('L-2', expect.objectContaining({ readToken: 'rt', voiceToken: 'vt', text: said, contacted: true, followUp: { at: '2027-01-02T10:00:00.000Z', kind: 'call' } })));
+  await waitFor(() => expect(m.leadUpdate).toHaveBeenCalledWith('L-2', expect.objectContaining({ readToken: 'rt', requestId: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/), text: said, contacted: true, followUp: { at: '2027-01-02T10:00:00.000Z', kind: 'call' } })));
 });
 
 test('"search" from the server runs the search; a forced client update stays on the card', async () => {
@@ -164,4 +164,26 @@ test('Home search: price by the send action, command examples, search instead, a
   await waitFor(() => expect(m.search).toHaveBeenCalledWith('my client wants a villa', { drop: false, status: 'active' }));
   await fireEvent.press(await screen.findByTestId('mark-client-update'));
   expect(await screen.findByTestId('lead-picker-input')).toBeTruthy();
+});
+
+test.each([['follow_up_past', 'That time has passed. Pick a new one.'], ['unit_not_found', 'That unit was not found.']])(
+  'a save refused for %s says so and offers a new follow-up', async (code, line) => {
+    m.leadCommand.mockResolvedValue({ kind: 'command', change: { followUp: { at: '2027-01-02T10:00:00.000Z', kind: 'viewing', unitCode: 'X1' } }, candidates: [{ ref: 'L-1', name: 'Mona' }] });
+    m.leadUpdate.mockRejectedValue(new ApiClientError(422, code));
+    await show('called Mona');
+    await fireEvent.press(await screen.findByTestId('sla-confirm'));
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.getByTestId('fu-pick')).toBeTruthy();
+    expect(screen.getByTestId('sla-confirm').props.accessibilityState.disabled).toBe(true);
+  });
+
+test('the price line follows where the words will go', async () => {
+  await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
+  const type = (v: string) => fireEvent.changeText(screen.getByTestId('search-input'), v);
+  await type('villa in Rehab');
+  expect(screen.getByText('Sending costs 1 credit')).toBeTruthy();
+  await type('Primary apartments in New Cairo');
+  expect(screen.getByText('Sending costs up to 2 credits')).toBeTruthy();
+  await type('agency dashboard');
+  expect(screen.getByText('Sending costs up to 2 credits')).toBeTruthy();
 });
