@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, StretchInY, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { track } from '../analytics';
-import { useAuth } from '../auth';
+import { currentLang, useAuth } from '../auth';
 import { Button } from './Button';
+import { CommandExamples } from './CommandExamples';
 import { AppText as Text } from './AppText';
 import { VoiceBar } from './VoiceBar';
 import { radius, spacing, typeScale, useTheme } from '../theme';
@@ -118,6 +119,7 @@ export function SearchPractice({ onClose }: { onClose: () => void }) {
             {row('practice-requirements', copy('Apartment · 2 bedrooms · up to EGP 8m', 'شقة · غرفتين · لحد 8 مليون جنيه'))}
             {row('practice-match', 'DEMO-01')}
           </>}
+          {step === 0 && !entry ? <CommandExamples lang={currentLang()} /> : null}
           {step === 2 ? <Button label={copy('Back to Search', 'ارجع للبحث')} onPress={onClose} testID="practice-done" /> : null}
         </View>
       </ScrollView>

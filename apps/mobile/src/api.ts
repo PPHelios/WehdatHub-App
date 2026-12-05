@@ -4,12 +4,14 @@ import { API_BASE_URL, APP_VERSION } from './config';
 import { useAuth } from './auth';
 import { BACKGROUND_WRITE, beginBusy } from './busy';
 import { usePlanLock } from './planLock';
+import { voiceTokenFor } from './voiceHeard';
 
 /** The one API client: sends the stored token and signs the phone out when the server ends the session. */
 export const api = createApiClient({
   baseUrl: API_BASE_URL,
   headers: { 'X-App-Platform': Platform.OS, 'X-App-Version': APP_VERSION },
   getToken: () => useAuth.getState().token,
+  voiceTokenFor,
   // The busy rule: a write locks the screen until it ends (the app's own background writes do not).
   onWrite: (_method, path) => (BACKGROUND_WRITE.test(path) ? undefined : beginBusy()),
   // The plan guard said 402: the pay / ask-your-manager sheet opens (no raw error text).

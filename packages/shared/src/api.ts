@@ -229,6 +229,14 @@ export interface ColdCallResults extends ColdCallFigures {
 export interface ColdCallRunCompare { days: number; runs: { id: string; campaign_name: string; started_at: string; closed_at: string | null; eligible: number | null; attempted: number; reached: number; reachRate: number | null; coverage: number | null; newLeads: number; ownersAdded: number; unitsCreated: number }[] }
 export interface ColdCallOutcomeRows { kind: ColdCallOutcomeKind; rows: { id: string; occurred_at: string; row_id: string; row_num: number; name: string | null; phone_e164: string | null; status: ColdCallStatus; logged_by: string | null; assignee_name: string | null }[]; callers: { name: string; count: number }[] }
 export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; coldCallDue?: ColdCallDue | null; coldCallCampaigns?: ColdCallCampaignCard[] | null; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
+export interface LeadFollowUpChange { at: string; kind: 'call' | 'viewing'; unitCode?: string }
+export interface LeadChange { stage?: LeadStage; note?: string; lostReason?: string; contacted?: boolean; followUp?: LeadFollowUpChange }
+/** `/leads/command`: what the server read in the words. Nothing is saved by it. */
+export type LeadCommandResponse =
+  | { kind: 'search' }
+  | { kind: 'command'; change: LeadChange; name?: string; candidates: { ref: string; name: string }[]; problem?: 'follow_up_past' | 'unit_not_found' | 'multiple_clients'; readToken?: string };
+/** `requestId` is one per save: a retry with the same id is not written twice. */
+export interface LeadUpdateInput extends LeadChange { version: number; requestId?: string; text?: string; readToken?: string }
 export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negotiation' | 'reservation' | 'won' | 'lost' | 'future_opportunity' | 'junk';
 export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'reservation', 'won', 'lost', 'future_opportunity', 'junk'];
 export type CallOutcome = 'answered' | 'no_answer';
@@ -1058,6 +1066,7 @@ export const isPlanLocked = (e: unknown): e is PlanLockedError => e instanceof P
 export interface ApiClientOptions {
   baseUrl: string;
   getToken: () => string | null;
+  voiceTokenFor?: (text: string) => string | undefined;
   /** Called when the server says the session is over (HTTP 401 on a call that sent a token). */
   onUnauthorized?: () => void;
   /** Called when the plan guard refuses a call (402 plan_readonly / plan_blocked), just before the call rejects with a PlanLockedError. The app shows its pay / ask-your-manager sheet from here. */
@@ -1132,6 +1141,12 @@ export function createApiClient(opts: ApiClientOptions) {
     throw new ApiClientError(res.status, code, Number.isFinite(retry) && retry > 0 ? retry : null, extra);
   }
 
+  /** `{ voiceToken }` when these words are exactly a voice note the server heard. */
+  const voice = (text: string | undefined): { voiceToken?: string } => {
+    const voiceToken = text ? opts.voiceTokenFor?.(text) : undefined;
+    return voiceToken ? { voiceToken } : {};
+  };
+
   return {
     notificationSettings: () => request<NotificationSettings>('GET', '/notification-settings'),
     saveNotificationSettings: (body: NotificationSettingsInput) => request<NotificationSettings>('PUT', '/notification-settings', body),
@@ -1150,14 +1165,14 @@ export function createApiClient(opts: ApiClientOptions) {
     units: (q: UnitsQuery = {}) => request<UnitsPage>('GET', '/units', undefined, { ...q }),
     map: (f: MapFilters = {}) => request<MapData>('GET', '/map', undefined, { ...f }),
     mapUnits: (placeId: string, f: MapFilters = {}) => request<MapUnits>('GET', `/map/places/${encodeURIComponent(placeId)}/units`, undefined, { ...f }),
-    search: (q: string, o: { ai?: boolean; drop?: boolean; status?: UnitStatus; offset?: number; f?: string; market?: 'resale' | 'primary'; sort?: string } = {}) => request<SearchResult>('GET', '/search', undefined, { q, ai: o.ai, drop: o.drop, status: o.status, offset: o.offset, f: o.f, market: o.market, sort: o.sort }),
+    search: (q: string, o: { ai?: boolean; drop?: boolean; status?: UnitStatus; offset?: number; f?: string; market?: 'resale' | 'primary'; sort?: string } = {}) => request<SearchResult>('GET', '/search', undefined, { q, ai: o.ai, drop: o.drop, status: o.status, offset: o.offset, f: o.f, market: o.market, sort: o.sort, ...voice(q) }),
     leadCounts: (q?: string, broker?: string, assigned?: 'last', queue?: LeadQueue, source?: string, createdBy?: string, more: { team?: string; days?: string; from?: string; to?: string; window?: HomeWindow } = {}) => request<{ counts: Record<string, number> }>('GET', '/leads/counts', undefined, { q, broker, assigned, queue, source, createdBy, ...more }),
     leadFilters: () => request<LeadFiltersOptions>('GET', '/leads/filters'),
     /** Sends a recorded note; the server writes it down and answers the text to search. */
     voiceToText: (file: VoiceFile) => {
       const form = new FormData();
       form.append('voice', file as unknown as Blob);
-      return request<{ q: string }>('POST', '/search/voice', form);
+      return request<{ q: string; voiceToken?: string }>('POST', '/search/voice', form);
     },
     config: (signal?: AbortSignal) => request<AppConfig>('GET', '/config', undefined, undefined, signal),
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
@@ -1210,7 +1225,7 @@ export function createApiClient(opts: ApiClientOptions) {
     sentLinks: (offset = 0) => request<{ offset: number; hasMore: boolean; items: SentLink[] }>('GET', '/links', undefined, { offset: offset || undefined }),
     extractLead: (message: string) => request<{ name: string; phones: string[]; kind: ApiLead['kind']; source: string; note: string; requestCriteria?: LeadRequestCriteria; portal?: undefined } | { portal: true; enquiry: PortalEnquiryRead }>('POST', '/leads/extract', { message }),
     createLead: (l: NewLead) => request<{ outcome: 'created' | 'merged'; lead: ApiLead; requestError?: string }>('POST', '/leads', { lawfulBasis: 'client_request', ...l }),
-    askResults: (a: AskQuery) => request<AskResults>('GET', '/ask/results', undefined, { q: a.q, page: a.page ?? 1, per: a.per, sort: a.sort ?? 'best', drop: a.drop?.length ? a.drop.join(',') : undefined, pmin: a.pmin, pmax: a.pmax, amin: a.amin, amax: a.amax, dmax: a.dmax, imax: a.imax, bed: a.bed, units: a.units, f: a.token, sl: a.token ? a.logId : undefined }),
+    askResults: (a: AskQuery) => request<AskResults>('GET', '/ask/results', undefined, { q: a.q, page: a.page ?? 1, per: a.per, sort: a.sort ?? 'best', drop: a.drop?.length ? a.drop.join(',') : undefined, pmin: a.pmin, pmax: a.pmax, amin: a.amin, amax: a.amax, dmax: a.dmax, imax: a.imax, bed: a.bed, units: a.units, f: a.token, sl: a.token ? a.logId : undefined, ...voice(a.q) }),
     /** What the broker did next, for the search log. Never blocks the screen. */
     askAction: (logId: string, action: AskAction, detail?: string) => request<void>('POST', '/ask/action', { log_id: logId, action, detail }),
     askReport: (logId: string, note: string) => request<{ ok: true }>('POST', '/ask/report', { log_id: logId, note }),
@@ -1229,15 +1244,16 @@ export function createApiClient(opts: ApiClientOptions) {
     nudgeLead: (ref: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/nudge`, {}),
     distributeUnassigned: () => request<{ assigned: number }>('POST', '/leads/distribute-unassigned', {}),
     nudgeOverdueBrokers: () => request<{ nudged: number; skipped: number; totalBrokers: number; capped: boolean }>('POST', '/leads/nudge-overdue', {}),
-    assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null; homeContext?: HomeAssistantContext }) => request<AssistantQueryResponse>('POST', '/assistant/query', body),
+    assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null; homeContext?: HomeAssistantContext }) => request<AssistantQueryResponse>('POST', '/assistant/query', { ...body, ...voice(body.q) }),
     assistantEvidence: (filter: AssistantEvidenceFilter, offset: number) =>
       request<AssistantEvidencePage>('POST', '/assistant/evidence', { filter, offset }),
     assistantFeedback: (body: AssistantFeedback) => request<void>('POST', '/assistant/feedback', body),
     unitMatchingLeads: (code: string) => request<{ partial: boolean; items: { ref: string; name: string | null; reason?: string }[] }>('GET', `/units/${encodeURIComponent(code)}/matching-leads`),
     addLeadRequest: (ref: string, requestCriteria: LeadRequestCriteria) => request<{ id: string }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests`, { requestCriteria }),
     leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; items: { code: string; title: string | null }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
-    leadUpdate: (ref: string, change: { version: number; stage?: LeadStage; note?: string; lostReason?: string }) =>
-      request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, change),
+    leadCommand: (body: { text: string }) => request<LeadCommandResponse>('POST', '/leads/command', { ...body, ...voice(body.text) }),
+    leadUpdate: (ref: string, change: LeadUpdateInput) =>
+      request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, { ...change, ...voice(change.text) }),
     leadStage: (ref: string, version: number, stage: LeadStage, lostReason?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/stage`, { version, stage, lostReason }),
     completeLeadFollowUp: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version }),
     leadFollowUp: (ref: string, version: number, at: string, kind: 'call' | 'viewing', note?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up`, { version, at, kind, note }),
@@ -1416,7 +1432,7 @@ export function createApiClient(opts: ApiClientOptions) {
     /** Moves a lead to a broker of the team, or back to the managers with null. */
     assignLead: (ref: string, version: number, brokerId: string | null) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/assign`, { version, brokerId }),
     claimLead: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/claim`, { version }),
-    ask: (question: string) => request<AskAnswer>('POST', '/ask', { question }),
+    ask: (question: string) => request<AskAnswer>('POST', '/ask', { question, ...voice(question) }),
     unitStatus: (code: string, status: 'active' | 'sold' | 'archived') => request<{ ok: true; status: string }>('POST', `/units/${encodeURIComponent(code)}/status`, { status }),
     editColleagueUnit: (code: string, body: { version: number; price?: number; description?: string; status?: UnitStatus }) => request<{ ok: true }>('PATCH', `/units/${encodeURIComponent(code)}/colleague`, body),
     unitDelete: (code: string) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/delete`, {}),

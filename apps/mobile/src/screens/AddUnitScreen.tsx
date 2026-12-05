@@ -91,7 +91,6 @@ export function AddUnitScreen() {
   const [slow, setSlow] = useState<string | null>(null);
   const [dupAck, setDupAck] = useState(false);
   const saved = useRef(false);
-  const [photoAi, setPhotoAi] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -221,7 +220,6 @@ export function AddUnitScreen() {
         descAuto.current = isAutoDraft(str(d.fields.clean_summary));
         setDescribe(d.describe);
         setPhotos(d.photos);
-        setPhotoAi(d.photoAi);
         setNotice(t(lang, 'draftRestored'));
       }
       const s = shared.current;
@@ -242,9 +240,9 @@ export function AddUnitScreen() {
   // Save the draft as the broker types (after a short pause).
   useEffect(() => {
     if (!ready || editCode || fresh) return;
-    const h = setTimeout(() => saveDraft({ fields, photos, describe, photoAi }), 600);
+    const h = setTimeout(() => saveDraft({ fields, photos, describe }), 600);
     return () => clearTimeout(h);
-  }, [fields, photos, describe, photoAi, ready, editCode, fresh]);
+  }, [fields, photos, describe, ready, editCode, fresh]);
 
   // The server checks the form as the broker types: what is missing, warnings, a duplicate and (edit) what changes.
   useEffect(() => {
@@ -385,7 +383,7 @@ export function AddUnitScreen() {
         return nav.popTo('WhatsAppImport', { saved: { id: importId, code: editCode } });
         return nav.goBack();
       }
-      const sent = { ...body, photo_ai: photoAi ? '1' : '', ...(force ? { force: '1' } : {}) };
+      const sent = { ...body, ...(force ? { force: '1' } : {}) };
       // Photos already stored by their own upload go as keys; on an old server they are prepared and sent here as before.
       const keyed = files.length > 0 && files.every((p) => p.key);
       const prepared = keyed ? [] : await compressPhotos(files, (d, n) => setProgress(0.6 * (d / Math.max(1, n))));
@@ -536,7 +534,6 @@ export function AddUnitScreen() {
               else setPhotos(next);
             }}
           />
-          {editCode ? null : <SwitchRow label={t(lang, 'aiOrder')} value={photoAi} onChange={setPhotoAi} />}
         </View>
 
         <View style={styles.stack}>

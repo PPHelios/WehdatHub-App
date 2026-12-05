@@ -9,6 +9,7 @@ import { timed, usage } from '../usage';
 import { track, trackFirstQuestion } from '../analytics';
 import { useAuth } from '../auth';
 import { needsVoiceConfirm } from '../voiceConfirm';
+import { rememberHeard } from '../voiceHeard';
 import { shouldUseAssistantEndpoint } from './routing';
 import { contextOf, persistableTurns, PERSISTED_TURNS, threadReducer, type ReportSpec, type Turn, type TurnSource } from './thread';
 
@@ -261,11 +262,12 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
     setTranscribing(true);
     setVoiceError(null);
     try {
-      const { q } = await api.voiceToText(file);
+      const { q, voiceToken } = await api.voiceToText(file);
       if (gen !== generation.current) return null;
       const text = (q ?? '').trim();
       usage('voice_transcript_outcome', Boolean(text), Date.now() - started, { stage: 'response', outcome: text ? 'transcribed' : 'empty', mode });
       refreshCredits();
+      rememberHeard(text, voiceToken);
       return { text, confirm: Boolean(text) && needsVoiceConfirm(text).confirm };
     } catch (e) {
       usage('voice_transcript_outcome', false, Date.now() - started, { stage: 'response', outcome: e instanceof ApiClientError && e.status === 0 ? 'transport_error' : 'server_error', mode });
