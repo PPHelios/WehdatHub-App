@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LEAD_STAGES } from '@wehdathub/shared';
 import { LeadsScreen } from '../../src/screens/LeadsScreen';
-import { readLeadCommand } from '../../src/components/SearchLeadAction';
+import { readLeadCommand } from '../../src/leadCommand';
 import { stageTone } from '../../src/components/LeadCard';
 import { api } from '../../src/api';
 

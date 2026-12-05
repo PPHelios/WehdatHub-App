@@ -26,7 +26,7 @@ afterEach(() => usePrefs.setState({ appearance: 'system' }));
 
 test('a pasted message fills the fields', async () => {
   m.extractUnit.mockResolvedValue({ fields: { property_type: 'apartment', bedrooms: '3', area_value: '150' } });
-  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '' });
   await wrap();
   await fireEvent.changeText(screen.getByTestId('describe'), 'شقة 3 غرف');
   await fireEvent.press(screen.getByTestId('fill'));
@@ -35,7 +35,7 @@ test('a pasted message fills the fields', async () => {
 
 test('with AI credits used up, the quick reader still fills the fields and says so', async () => {
   m.extractUnit.mockRejectedValue(new ApiClientError(402, 'ai_blocked', null, { error: 'ai_blocked', fallback: true, message: 'Credits are used up. The quick reader filled what it could: check every field.', fields: { property_type: 'apartment', bedrooms: '3' } }));
-  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '' });
   await wrap();
   await fireEvent.changeText(screen.getByTestId('describe'), 'شقة 3 غرف');
   await fireEvent.press(screen.getByTestId('fill'));
@@ -46,7 +46,7 @@ test('with AI credits used up, the quick reader still fills the fields and says 
 test('review blockers list what is missing; Save then says so next to the button and marks the field', async () => {
   usePrefs.setState({ appearance: 'light' });
   m.reviewUnit.mockResolvedValue({ ok: false, blockers: [{ field: 'area_value', label: 'Area' }], warnings: [], duplicate: null });
-  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '' });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('blockers')).toBeTruthy());
   expect(screen.getByText('• Area')).toBeTruthy();
@@ -68,7 +68,7 @@ test('one "before save" box sits below the form; tapping a missing row marks it 
   usePrefs.setState({ appearance: 'light' });
   const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
   m.reviewUnit.mockResolvedValue({ ok: false, blockers: [{ field: 'area_value', label: 'Area' }], warnings: [{ field: 'price_value', text: 'Check the price' }], duplicate: null });
-  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '' });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('blockers')).toBeTruthy());
   expect(screen.getByText(/Before you save|قبل الحفظ/)).toBeTruthy();
@@ -97,7 +97,7 @@ test('one "before save" box sits below the form; tapping a missing row marks it 
 test('a rule blocker (villa built-up area) marks the input that fixes it', async () => {
   usePrefs.setState({ appearance: 'light' });
   m.reviewUnit.mockResolvedValue({ ok: false, blockers: [{ field: 'bua', label: 'Built-up area' }], warnings: [], duplicate: null });
-  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '' });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('blockers')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('save-unit'));
@@ -106,7 +106,7 @@ test('a rule blocker (villa built-up area) marks the input that fixes it', async
 
 test('warnings require acknowledgement, and changing the form clears it', async () => {
   m.reviewUnit.mockResolvedValue({ ok: true, blockers: [], warnings: [{ field: 'price_value', text: 'Check the price' }], duplicate: null });
-  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '' });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('warnings')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('save-unit'));
@@ -124,7 +124,7 @@ test('a duplicate asks before saving again', async () => {
   m.reviewUnit.mockResolvedValueOnce({ ok: true, blockers: [], warnings: [], duplicate: null });
   m.reviewUnit.mockResolvedValue({ ok: true, blockers: [], warnings: [], duplicate: 'NH-V12' });
   m.createUnit.mockResolvedValueOnce({ code: 'NH-V13', photos: 0, photosFailed: 0 });
-  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '' });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('save-unit')).toBeEnabled());
   await fireEvent.press(screen.getByTestId('save-unit'));
@@ -135,7 +135,7 @@ test('a duplicate asks before saving again', async () => {
 });
 
 test('a saved draft comes back when the screen opens again, with its place as the chip', async () => {
-  await draft.saveDraft({ fields: { listing_type: 'rent', compound: 'Mivida' }, photos: [], describe: 'x', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'rent', compound: 'Mivida' }, photos: [], describe: 'x' });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('ubox-place')).toBeTruthy());
   expect(screen.getByText(/Mivida/)).toBeTruthy();
@@ -165,7 +165,7 @@ test.each(['light', 'dark'] as const)('currency chips switch from muted to green
 });
 
 test('a rental omits delivery and payment but retains the owner section', async () => {
-  await draft.saveDraft({ fields: { listing_type: 'rent' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'rent' }, photos: [], describe: '' });
   await wrap();
   await waitFor(() => expect(screen.queryByTestId('f-delivery_year')).toBeNull());
   expect(screen.getByTestId('f-owner_phone')).toBeTruthy();
@@ -182,7 +182,7 @@ test('the code comes right after the place picker, before sale or rent', async (
 });
 
 test('the client description is written from the unit fields while nobody has typed in it', async () => {
-  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida', property_type: 'apartment', bedrooms: '3', area_value: '150' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida', property_type: 'apartment', bedrooms: '3', area_value: '150' }, photos: [], describe: '' });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('clean-summary').props.value).toMatch(/3 (bedrooms|غرف)/));
 });
@@ -201,7 +201,7 @@ test('without a place, the form explains the requirement and Save refuses', asyn
 test('a place picked in the box lets the save through', async () => {
   m.reviewUnit.mockResolvedValue({ ok: true, blockers: [], warnings: [], duplicate: null });
   m.createUnit.mockResolvedValue({ code: 'NH-V14', photos: 0, photosFailed: 0 });
-  await draft.saveDraft({ fields: { listing_type: 'sale', area_id: 'a1', place_label: 'New Cairo' }, photos: [], describe: '', photoAi: false });
+  await draft.saveDraft({ fields: { listing_type: 'sale', area_id: 'a1', place_label: 'New Cairo' }, photos: [], describe: '' });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('save-unit')).toBeEnabled());
   await fireEvent.press(screen.getByTestId('save-unit'));
@@ -213,7 +213,7 @@ test('the agency\'s first unit opens with the client link ready, only once', asy
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     qc.setQueryData(['me'], { broker: { id: 'b-first' }, onboarding: { hasUnit: false } });
     m.createUnit.mockResolvedValueOnce({ code, photos: 0, photosFailed: 0 });
-    await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '', photoAi: false });
+    await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '' });
     const r = await render(<QueryClientProvider client={qc}><AddUnitScreen /></QueryClientProvider>);
     await waitFor(() => expect(screen.getByTestId('save-unit')).toBeEnabled());
     await fireEvent.press(screen.getByTestId('save-unit'));

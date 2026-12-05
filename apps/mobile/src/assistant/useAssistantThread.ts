@@ -16,7 +16,7 @@ const THREAD_KEY = 'wehdathub.thread.v1';
 const MAX_PERSISTED_CHARS = 400000;
 
 type SearchParams = { drop: boolean; status: UnitStatus; f?: string | null; market?: 'resale' | 'primary' | null; sort?: string | null };
-type Req = { gen: number; q: string; kind: 'assistant' | 'search' | 'primary'; mode: AssistantMode; context: AssistantContext | null; search: SearchParams };
+type Req = { gen: number; q: string; kind: 'assistant' | 'search' | 'primary'; mode: AssistantMode; context: AssistantContext | null; search: SearchParams; voiceToken?: string };
 
 /** The full list behind "See all": paged results for one query, one status at a time. */
 export interface FullList {
@@ -109,7 +109,7 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
         const { drop, status, f, market, sort } = req.search;
         const started = Date.now();
         track('search_started');
-        const units = await timed('search', () => api.search(req.q, { drop, status, ...(f ? { f } : {}), ...(market ? { market } : {}), ...(sort ? { sort } : {}) })).catch((e) => { track('search_run', { outcome: 'error', duration_ms: Date.now() - started }); throw e; });
+        const units = await timed('search', () => api.search(req.q, { drop, status, ...(f ? { f } : {}), ...(market ? { market } : {}), ...(sort ? { sort } : {}), ...(req.voiceToken ? { voiceToken: req.voiceToken } : {}) })).catch((e) => { track('search_run', { outcome: 'error', duration_ms: Date.now() - started }); throw e; });
         track('search_run', { outcome: units.status, duration_ms: Date.now() - started });
         if (alive()) dispatch({ type: 'resolve', id, response: asTurnResponse(units) });
       } else {
@@ -151,7 +151,7 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
   };
 
   /** A new question: a chat turn, or a report view through `onIntent`. */
-  const send = (q: string, o: { source: TurnSource; mode: AssistantMode; report?: 'leads' | 'deals'; forceSearch?: boolean; context?: AssistantContext | null }) => {
+  const send = (q: string, o: { source: TurnSource; mode: AssistantMode; report?: 'leads' | 'deals'; forceSearch?: boolean; context?: AssistantContext | null; voiceToken?: string }) => {
     const clean = q.trim();
     if (!clean) return;
     generation.current += 1;
@@ -161,12 +161,12 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
     setFull(null);
     const search: SearchParams = { drop: false, status: 'active' };
     const context = o.context === undefined ? contextOf(turnsRef.current) : o.context;
-    if (!o.forceSearch && shouldUseAssistantEndpoint(clean, o.mode, Boolean(context))) { start(clean, o.source, { kind: 'assistant', mode: o.mode, search }, context); return; }
+    if (!o.forceSearch && shouldUseAssistantEndpoint(clean, o.mode, Boolean(context))) { start(clean, o.source, { kind: 'assistant', mode: o.mode, search, voiceToken: o.voiceToken }, context); return; }
     const intent: SearchIntent = o.forceSearch ? { kind: 'search' } : parseSearchIntent(clean, o.report);
     if (intent.kind === 'search' || intent.kind === 'source') {
       const primary = intent.kind === 'source' && intent.source === 'primary';
       if (!primary) onRemember(clean);
-      start(clean, o.source, { kind: primary ? 'primary' : 'search', mode: o.mode, search });
+      start(clean, o.source, { kind: primary ? 'primary' : 'search', mode: o.mode, search, voiceToken: o.voiceToken });
       return;
     }
     onIntent(intent, clean);
@@ -255,18 +255,18 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
   };
 
   /** Voice note to text. `confirm` means the words look risky and the broker should check them before they run. */
-  const transcribe = async (file: VoiceFile, mode: AssistantMode): Promise<{ text: string; confirm: boolean } | null> => {
+  const transcribe = async (file: VoiceFile, mode: AssistantMode): Promise<{ text: string; confirm: boolean; voiceToken?: string } | null> => {
     const gen = generation.current;
     const started = Date.now();
     setTranscribing(true);
     setVoiceError(null);
     try {
-      const { q } = await api.voiceToText(file);
+      const { q, voiceToken } = await api.voiceToText(file);
       if (gen !== generation.current) return null;
       const text = (q ?? '').trim();
       usage('voice_transcript_outcome', Boolean(text), Date.now() - started, { stage: 'response', outcome: text ? 'transcribed' : 'empty', mode });
       refreshCredits();
-      return { text, confirm: Boolean(text) && needsVoiceConfirm(text).confirm };
+      return { text, confirm: Boolean(text) && needsVoiceConfirm(text).confirm, voiceToken };
     } catch (e) {
       usage('voice_transcript_outcome', false, Date.now() - started, { stage: 'response', outcome: e instanceof ApiClientError && e.status === 0 ? 'transport_error' : 'server_error', mode });
       if (gen === generation.current) setVoiceError(errorText(e, lang));

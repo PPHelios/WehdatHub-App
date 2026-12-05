@@ -229,6 +229,14 @@ export interface ColdCallResults extends ColdCallFigures {
 export interface ColdCallRunCompare { days: number; runs: { id: string; campaign_name: string; started_at: string; closed_at: string | null; eligible: number | null; attempted: number; reached: number; reachRate: number | null; coverage: number | null; newLeads: number; ownersAdded: number; unitsCreated: number }[] }
 export interface ColdCallOutcomeRows { kind: ColdCallOutcomeKind; rows: { id: string; occurred_at: string; row_id: string; row_num: number; name: string | null; phone_e164: string | null; status: ColdCallStatus; logged_by: string | null; assignee_name: string | null }[]; callers: { name: string; count: number }[] }
 export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; coldCallDue?: ColdCallDue | null; coldCallCampaigns?: ColdCallCampaignCard[] | null; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
+export interface LeadFollowUpChange { at: string; kind: 'call' | 'viewing'; unitCode?: string }
+export interface LeadChange { stage?: LeadStage; note?: string; lostReason?: string; contacted?: boolean; followUp?: LeadFollowUpChange }
+/** `/leads/command`: what the server read in the words. Nothing is saved by it. */
+export type LeadCommandResponse =
+  | { kind: 'search' }
+  | { kind: 'command'; change: LeadChange; name?: string; candidates: { ref: string; name: string }[]; problem?: 'follow_up_past' | 'unit_not_found' | 'multiple_clients'; readToken?: string };
+/** `requestId` is one per save: a retry with the same id is not written twice. */
+export interface LeadUpdateInput extends LeadChange { version: number; requestId?: string; text?: string; voiceToken?: string; readToken?: string }
 export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negotiation' | 'reservation' | 'won' | 'lost' | 'future_opportunity' | 'junk';
 export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'reservation', 'won', 'lost', 'future_opportunity', 'junk'];
 export type CallOutcome = 'answered' | 'no_answer';
@@ -1150,14 +1158,14 @@ export function createApiClient(opts: ApiClientOptions) {
     units: (q: UnitsQuery = {}) => request<UnitsPage>('GET', '/units', undefined, { ...q }),
     map: (f: MapFilters = {}) => request<MapData>('GET', '/map', undefined, { ...f }),
     mapUnits: (placeId: string, f: MapFilters = {}) => request<MapUnits>('GET', `/map/places/${encodeURIComponent(placeId)}/units`, undefined, { ...f }),
-    search: (q: string, o: { ai?: boolean; drop?: boolean; status?: UnitStatus; offset?: number; f?: string; market?: 'resale' | 'primary'; sort?: string } = {}) => request<SearchResult>('GET', '/search', undefined, { q, ai: o.ai, drop: o.drop, status: o.status, offset: o.offset, f: o.f, market: o.market, sort: o.sort }),
+    search: (q: string, o: { ai?: boolean; drop?: boolean; status?: UnitStatus; offset?: number; f?: string; market?: 'resale' | 'primary'; sort?: string; voiceToken?: string } = {}) => request<SearchResult>('GET', '/search', undefined, { q, ai: o.ai, drop: o.drop, status: o.status, offset: o.offset, f: o.f, market: o.market, sort: o.sort, voiceToken: o.voiceToken }),
     leadCounts: (q?: string, broker?: string, assigned?: 'last', queue?: LeadQueue, source?: string, createdBy?: string, more: { team?: string; days?: string; from?: string; to?: string; window?: HomeWindow } = {}) => request<{ counts: Record<string, number> }>('GET', '/leads/counts', undefined, { q, broker, assigned, queue, source, createdBy, ...more }),
     leadFilters: () => request<LeadFiltersOptions>('GET', '/leads/filters'),
     /** Sends a recorded note; the server writes it down and answers the text to search. */
     voiceToText: (file: VoiceFile) => {
       const form = new FormData();
       form.append('voice', file as unknown as Blob);
-      return request<{ q: string }>('POST', '/search/voice', form);
+      return request<{ q: string; voiceToken?: string }>('POST', '/search/voice', form);
     },
     config: (signal?: AbortSignal) => request<AppConfig>('GET', '/config', undefined, undefined, signal),
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
@@ -1236,7 +1244,8 @@ export function createApiClient(opts: ApiClientOptions) {
     unitMatchingLeads: (code: string) => request<{ partial: boolean; items: { ref: string; name: string | null; reason?: string }[] }>('GET', `/units/${encodeURIComponent(code)}/matching-leads`),
     addLeadRequest: (ref: string, requestCriteria: LeadRequestCriteria) => request<{ id: string }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests`, { requestCriteria }),
     leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; items: { code: string; title: string | null }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
-    leadUpdate: (ref: string, change: { version: number; stage?: LeadStage; note?: string; lostReason?: string }) =>
+    leadCommand: (body: { text: string; voiceToken?: string }) => request<LeadCommandResponse>('POST', '/leads/command', body),
+    leadUpdate: (ref: string, change: LeadUpdateInput) =>
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, change),
     leadStage: (ref: string, version: number, stage: LeadStage, lostReason?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/stage`, { version, stage, lostReason }),
     completeLeadFollowUp: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version }),

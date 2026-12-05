@@ -14,7 +14,11 @@ import { Chip } from '../components/Chip';
 import { ComposerPopover } from '../components/ComposerPopover';
 import { Icon } from '../components/Icon';
 import { useKeyboardVisible } from '../components/KeyboardLift';
-import { readLeadCommand } from '../components/SearchLeadAction';
+import type { LeadAction } from '../components/SearchLeadAction';
+import { CommandExamples } from '../components/CommandExamples';
+import { manyClients, mayBeClientCommand, newRequestId, readLeadCommand } from '../leadCommand';
+import { parseSearchIntent } from '../searchCapabilities';
+import { shouldUseAssistantEndpoint } from '../assistant/routing';
 import { useRightsState } from '../rights';
 import type { SearchIntent } from '../searchCapabilities';
 import { SearchPractice } from '../components/SearchPractice';
@@ -77,6 +81,10 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const credits = useSearchCredits();
   const [submitted, setSubmitted] = useState('');
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [commandsOpen, setCommandsOpen] = useState(false);
+  const [action, setAction] = useState<LeadAction>();
+  // The last voice note: its token goes with follow-up calls only while the words are unchanged.
+  const heardRef = useRef<{ text: string; token?: string } | null>(null);
   const [report, setReport] = useState<ReportKind | null>(null);
   const { rights, nav: appNav } = useRightsState();
   const [leadFilters, setLeadFilters] = useState<LeadFilters>({});
@@ -145,7 +153,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const wide = useWide();
   const [selectedUnit, setSelectedUnit] = useState<string>();
 
-  const submit = (q: string, source: TurnSource = 'text', fromClarification = false) => {
+  const submit = (q: string, source: TurnSource = 'text') => {
     const clean = q.trim();
     if (!clean) return;
     if (source === 'text' && voiceFailedAt.current !== null) {
@@ -157,12 +165,32 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     setSubmitted(clean);
     hidden.value = false;
     slide.value = 0;
-    if (!fromClarification && rights.leads && readLeadCommand(clean)) {
-      setReport('lead-action');
-      return;
+    if (source === 'text') heardRef.current = null;
+    const voiceToken = tokenFor(clean);
+    if (rights.leads) {
+      const command = readLeadCommand(clean);
+      const intent = parseSearchIntent(clean).kind;
+      const maybe = mode === 'auto' && (intent === 'search' || intent === 'source') && (manyClients(clean) || mayBeClientCommand(clean, shouldUseAssistantEndpoint(clean, mode)));
+      if (command || maybe) {
+        openAction(clean, { command, voiceToken });
+        return;
+      }
     }
     setReport(null);
-    thread.send(clean, { source, mode, forceSearch: fromClarification, ...(report === 'leads' || report === 'deals' ? { report } : {}) });
+    thread.send(clean, { source, mode, voiceToken, ...(report === 'leads' || report === 'deals' ? { report } : {}) });
+  };
+  function tokenFor(clean: string) {
+    return heardRef.current?.text === clean ? heardRef.current.token : undefined;
+  }
+  function openAction(clean: string, o: Pick<LeadAction, 'command' | 'voiceToken' | 'forced'>) {
+    setSubmitted(clean);
+    setAction({ id: newRequestId(), text: clean, ...o });
+    setReport('lead-action');
+  }
+  /** "Search instead" on the card, or the way out of a "which one did you mean". */
+  const searchInstead = () => {
+    setReport(null);
+    thread.send(submitted, { source: 'text', mode, voiceToken: tokenFor(submitted), forceSearch: true });
   };
   const sendFrom = (q: string, source: TurnSource, m?: AssistantMode, context?: Parameters<typeof thread.send>[1]['context']) => {
     setText('');
@@ -174,6 +202,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     const heard = await thread.transcribe(file, mode);
     voiceFailedAt.current = heard ? null : Date.now();
     if (!heard) return;
+    heardRef.current = { text: heard.text.trim(), token: heard.voiceToken };
     setText(heard.text);
     if (heard.confirm) { setVoiceConfirmOrigin(heard.text); return; }
     setVoiceConfirmOrigin(null);
@@ -188,6 +217,9 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     setSubmitted('');
     setReport(null);
     setToolsOpen(false);
+    setCommandsOpen(false);
+    setAction(undefined);
+    heardRef.current = null;
     setPopoverOpen(false);
     setMode('auto');
     setLeadFilters({});
@@ -275,6 +307,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
         {(recent.length ? recent : (['searchExample1', 'searchExample2', 'searchExample3'] as const).map((k) => t(lang, k))).map((q, i) => (
           <HomeRow key={q} title={q} testID={recent.length ? `searchRecent${i + 1}` : `searchExample${i + 1}`} onPress={() => { setText(q); submit(q); }} />
         ))}
+        {rights.leads ? <HomeRow testID="search-commands" title={t(lang, 'slaCommands')} icon="leads" expanded={commandsOpen} onPress={() => setCommandsOpen((value) => !value)} /> : null}
+        {rights.leads && commandsOpen ? <CommandExamples lang={lang} onPick={setText} /> : null}
         {([{ value: 'deals', label: t(lang, 'closedDeals') },
           ...(rights.leads ? [{ value: 'leads', label: t(lang, 'leadsTab') }] : []),
           ...(rights.manager ? [{ value: 'dashboard', label: t(lang, 'dashboard') }, { value: 'ranking', label: t(lang, 'brokerRanking') }] : []),
@@ -294,9 +328,9 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const mainEl = (
       <Animated.View key={atHome ? 'brief' : 'results'} entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)} style={styles.flex}>
         {report ? (
-          <ReportView report={report} lang={lang} submitted={submitted} clarification={clarification} canSeeLeads={rights.leads} leadFilters={leadFilters} assignee={assignee} dealLastMonth={dealLastMonth}
+          <ReportView report={report} lang={lang} clarification={clarification} canSeeLeads={rights.leads} action={action} leadFilters={leadFilters} assignee={assignee} dealLastMonth={dealLastMonth}
             onShowLeads={() => { setLeadFilters({}); setAssignee(undefined); setReport('leads'); }}
-            onSearchInstead={() => submit(submitted, 'text', true)}
+            onSearchInstead={searchInstead}
             onCloseAction={() => { setReport('leads'); setSubmitted(''); setText(''); }} />
         ) : full ? (
           <FullResults full={full} lang={lang} onStatus={thread.setFullStatus} onRetry={thread.rerunFull} onMore={() => thread.loadMore()} onScroll={onScroll}
@@ -305,6 +339,10 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
         ) : turns.length && !wide ? threadEl : home}
       </Animated.View>
   );
+  const last = turns[turns.length - 1];
+  const canMarkUpdate = rights.leads && !report && last?.status === 'done' && Boolean(last.response?.units);
+  // Typed costs 1, a voice note 3 (nothing more once its words wait to be sent unchanged).
+  const costKey = mode !== 'auto' || (voiceConfirmOrigin !== null && text === voiceConfirmOrigin) ? null : text.trim() ? 'costTyped' as const : 'costVoice' as const;
   const composer = (
       <Animated.View style={[styles.composerStack, barSlide]}>
         <ComposerPopover
@@ -351,6 +389,12 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
             />
           </View>
         ) : null}
+        {canMarkUpdate ? (
+          <View style={styles.modeChipRow}>
+            <Chip testID="mark-client-update" label={t(lang, 'slaIsUpdate')} onPress={() => openAction(last.question, { command: readLeadCommand(last.question), forced: true })} />
+          </View>
+        ) : null}
+        {costKey ? <Text testID="send-cost" variant="caption" style={[styles.cost, { color: colors.muted, backgroundColor: colors.bg }]}>{t(lang, costKey)}</Text> : null}
         <View testID="search-composer" style={[styles.barBox, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: colors.shadow }]}>
           <VoiceBar
             compact
@@ -423,6 +467,7 @@ const styles = StyleSheet.create({
   tools: { gap: spacing.sm },
   composerFrame: { overflow: 'hidden' },
   composerStack: { position: 'absolute', start: 22, end: 22, bottom: 12 },
+  cost: { alignSelf: 'flex-end', paddingHorizontal: spacing.sm },
   modeChipRow: { flexDirection: 'row', marginBottom: spacing.xs },
   barBox: { padding: 4, borderRadius: 26, borderWidth: 1, shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 8 },
   err: { padding: spacing.lg, textAlign: 'center' },

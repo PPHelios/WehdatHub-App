@@ -1,89 +1,139 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiClientError } from '@wehdathub/shared';
-import type { LeadStage } from '@wehdathub/shared';
-import { normalizeSearchWords } from '../searchCapabilities';
+import type { LeadStage, LeadUpdateInput } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
+import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { t } from '../i18n';
+import { manyClients, newRequestId, type LeadCommand } from '../leadCommand';
+import { FollowUpPicker } from '../screens/LeadScreen';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
-import { LeadPicker } from './LeadPicker';
 import { Button } from './Button';
+import { Chips } from './Chips';
+import { CommandExamples } from './CommandExamples';
+import { Field } from './Field';
+import { LeadPicker } from './LeadPicker';
 import { ErrorView, Loading } from './StateViews';
 
-const stageNames: Record<string, LeadStage> = {
-  new: 'new', contacted: 'contacted', interested: 'interested', viewing: 'viewing', negotiation: 'negotiation', won: 'won', lost: 'lost', reservation: 'reservation', eoi: 'reservation', future_opportunity: 'future_opportunity', future: 'future_opportunity', junk: 'junk', spam: 'junk',
-  جديد: 'new', اتكلمنا: 'contacted', مهتم: 'interested', معاينه: 'viewing', تفاوض: 'negotiation', اتقفلت: 'won', ضاعت: 'lost', 'ما تمتش': 'lost', حجز: 'reservation', 'فرصه مستقبليه': 'future_opportunity', سبام: 'junk', 'غير صالح': 'junk',
-};
+const STAGES: LeadStage[] = ['contacted', 'interested', 'viewing', 'negotiation', 'reservation', 'won', 'lost', 'future_opportunity', 'junk'];
 
-type Command = { ref?: string; target?: string; stage?: LeadStage; note?: string; lostReason?: string };
-type Parsed = Command | 'incomplete' | null;
+/** One command being handled. A null `command` asks the server to read the words. `forced`: the broker said it is an update. */
+export type LeadAction = { id: string; text: string; command: LeadCommand | null; voiceToken?: string; forced?: boolean };
 
-function leadTarget(value: string) {
-  const target = value.trim().replace(/^(?:lead|العميل|الليد)\s+/i, '');
-  if (/^L-\d{1,8}$/i.test(target)) return { ref: target.toUpperCase() };
-  return target && !/^(?:the lead|lead|this lead|العميل|الليد)$/i.test(target) ? { target } : null;
-}
-
-export function readLeadCommand(text: string): Parsed {
-  const move = /^(?:move|change|انقل|غيّر|غير)\s+(.+?)\s+(?:to|إلى|الى|الي|إلي|لـ)\s+([^;؛]+)(.*)$/i.exec(text);
-  const noteOnly = /^(?:note(?:\s+to)?|add (?:a )?note to|ملاحظ[ةه](?:\s+(?:لـ|ل|على))?|ضيف ملاحظ[ةه](?:\s+(?:لـ|ل|على))?)\s+(.+?)(?:\s*:\s*|\s+(?:that|إن|ان)\s+)(.+)$/is.exec(text);
-  if (noteOnly) {
-    const target = leadTarget(noteOnly[1]);
-    return target && noteOnly[2].trim() ? { ...target, note: noteOnly[2].trim() } : 'incomplete';
-  }
-  if (!move && /^(?:add (?:a )?note to|ضيف ملاحظ[ةه])\s+/i.test(text)) return 'incomplete';
-  if (!move && !/^(?:move|change|note|add (?:a )?note|انقل|غير|غيّر|ملاحظ[ةه]|ضيف ملاحظ[ةه])\s+.*(?:L-\d|\blead\b|العميل|الليد)/i.test(text)) return null;
-  if (!move) return 'incomplete';
-  const stage = stageNames[normalizeSearchWords(move[2].trim().replace(/[.!؟]+$/, ''))];
-  const suffix = move[3].trim();
-  const note = /[;؛]\s*(?:note|ملاحظ[ةه])\s*:\s*([^;؛]+)/i.exec(suffix)?.[1].trim();
-  const lostReason = /[;؛]\s*(?:reason|السبب)\s*:\s*([^;؛]+)/i.exec(suffix)?.[1].trim();
-  const rest = suffix.replace(/[;؛]\s*(?:note|ملاحظ[ةه]|reason|السبب)\s*:\s*[^;؛]+/gi, '').trim();
-  const target = leadTarget(move[1]);
-  if (!target || (!stage && !/L-\d|lead|العميل|الليد/i.test(move[1]))) return target ? null : 'incomplete';
-  if (!stage || rest || (stage === 'lost' && !lostReason) || (stage !== 'lost' && lostReason)) return 'incomplete';
-  return { ...target, stage, note, lostReason };
-}
-
-export function SearchLeadAction({ command, onClose }: { command: Parsed; onClose: () => void }) {
+/** The confirm card: nothing is saved before the broker presses Confirm. Missing parts are picked by tapping. */
+export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAction; onClose: () => void; onSearch: () => void }) {
   const lang = currentLang();
   const { colors } = useTheme();
   const qc = useQueryClient();
-  const change = command && command !== 'incomplete' ? command : null;
+  const { text, command, voiceToken, forced } = action;
+  const many = manyClients(text);
+
+  const read = useQuery({
+    queryKey: ['lead-command', action.id],
+    queryFn: () => api.leadCommand({ text, ...(voiceToken ? { voiceToken } : {}) }),
+    enabled: !command && !many,
+    retry: false, staleTime: Infinity, gcTime: 0, refetchOnReconnect: false, refetchOnWindowFocus: false,
+  });
+  const answer = read.data?.kind === 'command' ? read.data : null;
+  const isSearch = read.data?.kind === 'search' && !forced;
+  const searched = useRef(false);
+  useEffect(() => {
+    if (isSearch && !searched.current) { searched.current = true; onSearch(); }
+  }, [isSearch, onSearch]);
+  const readDone = Boolean(read.data || read.isError);
+  useEffect(() => { if (readDone) qc.invalidateQueries({ queryKey: ['search-credits'] }); }, [qc, readDone]);
+
+  const reading = !command && !many && (read.isPending || isSearch);
+  const change = command ?? answer?.change ?? null;
+  // Nothing usable was read (AI off, out of credits, or unclear): the same card, filled by taps.
+  const byTaps = !(change?.stage || change?.note || answer?.change.followUp || answer?.change.contacted);
+  const [stagePick, setStage] = useState<LeadStage>();
+  const [noteText, setNote] = useState('');
+  const [reasonText, setReason] = useState('');
+  const [followPick, setFollow] = useState<LeadUpdateInput['followUp']>();
+  const stage = stagePick ?? change?.stage;
+  const note = (byTaps ? noteText.trim() : change?.note) || undefined;
+  const lostReason = stage === 'lost' ? change?.lostReason || reasonText.trim() || undefined : undefined;
+  const problem = many ? 'multiple_clients' : answer?.problem;
+  const followUp = followPick ?? (problem ? undefined : answer?.change.followUp);
+  const contacted = answer?.change.contacted;
+
+  const candidates = answer?.candidates ?? [];
   const [pickedRef, setPickedRef] = useState<string>();
-  const ref = change?.ref ?? pickedRef;
+  const [rejected, setRejected] = useState(false);
+  // A name is never guessed. A code in the words is used when the server could not read them.
+  const codeInText = read.isError ? /\bL-\d{1,8}\b/i.exec(text)?.[0].toUpperCase() : undefined;
+  const ref = pickedRef ?? (rejected ? undefined : command?.ref ?? (candidates.length === 1 ? candidates[0].ref : codeInText));
+
   const detail = useQuery({ queryKey: ['lead', ref], queryFn: () => api.lead(ref!), enabled: Boolean(ref) });
+  // One id per distinct save: pressing Confirm again after a lost answer repeats it.
+  const ids = useRef(new Map<string, string>());
   const submit = useMutation({
-    mutationFn: () => api.leadUpdate(ref!, { version: detail.data!.lead.version, stage: change!.stage, note: change!.note, lostReason: change!.lostReason }),
+    mutationFn: () => {
+      const body = {
+        stage, note, lostReason,
+        ...(contacted !== undefined ? { contacted } : {}),
+        ...(followUp ? { followUp } : {}),
+      };
+      const key = JSON.stringify([ref, body]);
+      const requestId = ids.current.get(key) ?? newRequestId();
+      ids.current.set(key, requestId);
+      return api.leadUpdate(ref!, {
+        version: detail.data!.lead.version, ...body, requestId, text,
+        ...(voiceToken ? { voiceToken } : {}),
+        ...(answer?.readToken ? { readToken: answer.readToken } : {}),
+      });
+    },
     onSuccess: async () => {
-      await Promise.all(['leads', 'lead', 'dashboard', 'today'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
+      await Promise.all(['leads', 'lead', 'dashboard', 'today', 'search-credits'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
       onClose();
     },
     onError: async () => { await detail.refetch(); },
   });
   const lead = detail.data?.lead;
   const allowed = Boolean(detail.data?.canWork || detail.data?.canCollaborate);
-  return <ScrollView contentContainerStyle={styles.content}>
+  const ready = Boolean(stage || note || followUp || contacted) && !(stage === 'lost' && !lostReason);
+  const row = (value: string) => <Text style={{ color: colors.text }}>{value}</Text>;
+
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
     <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{t(lang, 'slaTitle')}</Text>
-    {!change ? <Text style={{ color: colors.text }}>{t(lang, 'slaHelp')}</Text> : null}
-    {change?.target && !ref ? <LeadPicker initial={change.target} onPick={(picked) => setPickedRef(picked.ref)} /> : null}
-    {ref && detail.isPending ? <Loading label={t(lang, 'loading')} /> : null}
-    {detail.isError ? <ErrorView message={errorText(detail.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => detail.refetch()} /> : null}
-    {lead && change ? <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.title, { color: colors.text }]}>{lead.name || lead.ref}</Text>
-      <Text style={{ color: colors.muted }}>{lead.ref}</Text>
-      {change.stage ? <Text style={{ color: colors.text }}>{t(lang, 'stage')} · {t(lang, `st_${lead.stage}`)} → {t(lang, `st_${change.stage}`)}</Text> : null}
-      {change.note ? <Text style={{ color: colors.text }}>{t(lang, 'addNote')} · {change.note}</Text> : null}
-      {change.lostReason ? <Text style={{ color: colors.text }}>{t(lang, 'lostReason')} · {change.lostReason}</Text> : null}
-      {!allowed ? <Text style={{ color: colors.danger }}>{t(lang, 'slaNoPerm')}</Text> : null}
-      {submit.isError ? <Text style={{ color: colors.danger }}>{submit.error instanceof ApiClientError && submit.error.status === 409 ? t(lang, 'leadChanged') : errorText(submit.error, lang)}</Text> : null}
-      {allowed ? <Button label={t(lang, 'slaConfirm')} loading={submit.isPending} disabled={detail.isFetching} onPress={() => submit.mutate()} /> : null}
-    </View> : null}
-    {change?.target && ref ? <Button variant="secondary" label={t(lang, 'slaChoose')} disabled={submit.isPending} onPress={() => { submit.reset(); setPickedRef(undefined); }} /> : null}
+    <Text testID="sla-heard" style={{ color: colors.muted }}>{t(lang, 'slaHeard')}: {text}</Text>
+    {reading ? <Loading label={t(lang, 'loading')} /> : null}
+    {read.isError ? <Text testID="sla-read-error" style={{ color: colors.danger }}>{errorText(read.error, lang)}</Text> : null}
+    {problem ? <Text style={{ color: colors.danger }}>{t(lang, problem === 'multiple_clients' ? 'slaOne' : problem === 'follow_up_past' ? 'slaPast' : 'slaNoUnit')}</Text> : null}
+    {!reading && problem !== 'multiple_clients' ? <>
+      {byTaps ? <><Text style={{ color: colors.muted }}>{t(lang, 'slaHelp')}</Text><CommandExamples lang={lang} /></> : null}
+      {!ref ? (!rejected && candidates.length > 1
+        ? candidates.map((c) => <Button key={c.ref} testID={`sla-candidate-${c.ref}`} variant="secondary" label={`${c.name} · ${c.ref}`} onPress={() => setPickedRef(c.ref)} />)
+        : <LeadPicker initial={command?.target ?? answer?.name ?? ''} onPick={(picked) => setPickedRef(picked.ref)} />) : null}
+      {ref && detail.isPending ? <Loading label={t(lang, 'loading')} /> : null}
+      {detail.isError ? <ErrorView message={errorText(detail.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => detail.refetch()} /> : null}
+      {lead ? <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.title, { color: colors.text }]}>{lead.name || lead.ref}</Text>
+        <Text style={{ color: colors.muted }}>{lead.ref}</Text>
+        {byTaps ? <>
+          <Text style={{ color: colors.muted }}>{t(lang, 'slaPickStage')}</Text>
+          <Chips<LeadStage> testID="sla-stage" options={STAGES.map((s) => ({ value: s, label: t(lang, `st_${s}`) }))} value={stage ?? ''} onChange={setStage} />
+          <Field testID="sla-note" label={t(lang, 'addNote')} value={noteText} onChangeText={setNote} multiline maxLength={1000} />
+        </> : null}
+        {stage ? row(`${t(lang, 'stage')} · ${t(lang, `st_${lead.stage}`)} → ${t(lang, `st_${stage}`)}`) : null}
+        {note && !byTaps ? row(`${t(lang, 'addNote')} · ${note}`) : null}
+        {contacted ? row(t(lang, 'slaContacted')) : null}
+        {followUp ? row(`${t(lang, followUp.kind === 'viewing' ? 'fuViewing' : 'fuCall')} · ${rowDate(lang, followUp.at)}${followUp.unitCode ? ` · ${followUp.unitCode}` : ''}`) : null}
+        {stage === 'lost' && change?.lostReason ? row(`${t(lang, 'lostReason')} · ${change.lostReason}`) : null}
+        {stage === 'lost' && !change?.lostReason ? <Field testID="sla-reason" label={t(lang, 'lostReason')} value={reasonText} onChangeText={setReason} maxLength={200} /> : null}
+        {byTaps || problem ? <FollowUpPicker onSave={(f) => setFollow({ at: f.at.toISOString(), kind: f.kind })} /> : null}
+        {!allowed ? <Text style={{ color: colors.danger }}>{t(lang, 'slaNoPerm')}</Text> : null}
+        {submit.isError ? <Text style={{ color: colors.danger }}>{submit.error instanceof ApiClientError && submit.error.status === 409 ? t(lang, 'leadChanged') : errorText(submit.error, lang)}</Text> : null}
+        {allowed ? <Button testID="sla-confirm" label={t(lang, 'slaConfirm')} loading={submit.isPending} disabled={!ready || detail.isFetching} onPress={() => submit.mutate()} /> : null}
+      </View> : null}
+      {ref && !command?.ref ? <Button variant="secondary" label={t(lang, 'slaChoose')} disabled={submit.isPending} onPress={() => { submit.reset(); setPickedRef(undefined); setRejected(true); }} /> : null}
+    </> : null}
+    <Button testID="sla-search" variant="secondary" label={t(lang, 'slaSearchInstead')} disabled={submit.isPending} onPress={onSearch} />
     <Button variant="secondary" label={t(lang, 'cancel')} disabled={submit.isPending} onPress={onClose} />
   </ScrollView>;
 }

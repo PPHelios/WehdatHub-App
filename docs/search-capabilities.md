@@ -20,7 +20,7 @@ The floating composer sends typed text and voice transcripts to the same local p
 | Latest assignment | Leads assigned last month | العملاء اللي اتسلموا الشهر اللي فات | Latest assignment timestamp in the previous Cairo calendar month |
 | Assignee filter | Show leads assigned to Sara Hassan · Only Sara’s | العملاء اللي مع سارة حسن · بس بتوع سارة | Filter by a visible broker, directly or in the active lead view. Ask the user to choose when the name is ambiguous |
 | Create lead | Add lead Ahmed 01012345678 | ضيف عميل أحمد ٠١٠١٢٣٤٥٦٧٨ | Existing editable form. Confirm Save there |
-| Stage and note | Move Sara to viewing; note: Saturday agreed | انقل سارة إلى معاينة؛ ملاحظة: اتفقنا على السبت | Pick a lead by name or phone, or specify a lead code. Versioned preview and confirmation |
+| Client commands | Move Sara to viewing; note: Saturday agreed | انقل سارة إلى معاينة؛ ملاحظة: اتفقنا على السبت | See Client commands below. Confirm card before every save |
 | Client history | What did we last promise Sara? | آخر حاجة وعدنا بيها سارة | Find the lead and open the original timeline. No inferred promise summary |
 | Unit review | Which units need confirmation? | الوحدات اللي محتاجة مراجعة | Existing units-to-confirm filter |
 | Missing photos | Which units are missing photos? | وحدات من غير صور | Existing unit list with the missing-photo filter |
@@ -43,6 +43,19 @@ The floating composer sends typed text and voice transcripts to the same local p
 Unsupported or ambiguous reports keep the original question and offer an applicable route or clarification. Ordinary unclassified property text continues into unit search. Access checks, scope, and confirmation remain with the owning services.
 
 The trash icon beside the floating composer clears chat for its current result, composer, filters, and local recent searches. It does not delete leads or saved searches. The ring around the composer action button shows the signed-in person’s remaining personal allowance, or a full allowance ring when there is no personal cap (usage details are in the menu). Owners and managers also see an agency segment. Exact balances are in More → My usage and limits. Lead rows open the lead, where Matching units is available. Explicit property matching requests open the matches directly.
+
+## Client commands
+
+Typed or voice. The free reader in `apps/mobile/src/leadCommand.ts` accepts a sentence only when it understands all of it. The examples shown in the app are `commandExamples` there, and each is covered by a test:
+
+| English | Egyptian Arabic |
+|---|---|
+| Move L-0002 to viewing | انقل L-0002 إلى معاينة |
+| Set L-0002 as negotiation and add note: wants a discount | خلي العميل أحمد مهتم |
+| L-0002 is lost because price | انقل L-0002 للتفاوض وضيف ملاحظة: عايز خصم |
+| Add note to Mona: call her Sunday | ضيف ملاحظة لـ منى: كلمها الأحد |
+
+Other sentences that may be about a client go to `POST /api/v1/leads/command` (AI), which can answer that it is a search. One client per command. Every save needs the confirm card, and missing parts are picked by tapping. The same card is offered when AI is unavailable or credits are out. "Search instead" is on the card; "This is a client update" is offered after a unit search. Typed costs 1 credit and voice 3.
 
 ## Search home
 

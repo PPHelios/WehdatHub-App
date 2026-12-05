@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { UnitFields, UploadFile } from '@wehdathub/shared';
 
 const KEY = 'wehdathub.draft.unit.v1';
-export interface UnitDraft { fields: UnitFields; photos: UploadFile[]; describe: string; photoAi: boolean }
+export interface UnitDraft { fields: UnitFields; photos: UploadFile[]; describe: string }
 
 /** A half-filled unit survives a closed app or a dead connection. Plain storage is fine: no client phone numbers are kept except the owner's typed number, so it is cleared on save and on sign-out. */
 export async function saveDraft(d: UnitDraft): Promise<void> {
@@ -18,7 +18,7 @@ export async function loadDraft(): Promise<UnitDraft | null> {
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return null;
     const d = JSON.parse(raw) as UnitDraft;
-    return d && typeof d === 'object' && d.fields ? { fields: d.fields, photos: Array.isArray(d.photos) ? d.photos.map(({ pct: _pct, failed: _failed, ...p }) => p) : [], describe: d.describe || '', photoAi: Boolean(d.photoAi) } : null;
+    return d && typeof d === 'object' && d.fields ? { fields: d.fields, photos: Array.isArray(d.photos) ? d.photos.map(({ pct: _pct, failed: _failed, ...p }) => p) : [], describe: d.describe || '' } : null;
   } catch {
     return null;
   }
