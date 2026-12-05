@@ -253,8 +253,8 @@ function MoneyOverview() {
   const label = scope === 'agency' ? t(lang, 'moneyAgencyPayouts') : t(lang, 'moneyPaidToYou');
   return (
     <SectionCard title={t(lang, 'moneyThisMonth')}>
-      <Text>{t(lang, 'brokerMonthlyDeals')} · {goal(target.deals, target.target_deals)}</Text>
-      <Text>{t(lang, 'brokerMonthlyCredit')} · {goal(target.commission, target.target_commission)}</Text>
+      {Number(target.deals) || target.target_deals ? <Text>{t(lang, 'brokerMonthlyDeals')} · {goal(target.deals, target.target_deals)}</Text> : null}
+      {Number(target.commission) || target.target_commission ? <Text>{t(lang, 'brokerMonthlyCredit')} · {goal(target.commission, target.target_commission)}</Text> : null}
       {own ? <>
         <Field label={t(lang, 'brokerMonthlyDeals')} value={own.deals} onChangeText={(deals) => setOwn({ ...own, deals })} keyboardType="number-pad" />
         <Field label={t(lang, 'brokerMonthlyCredit')} value={own.commission} onChangeText={(commission) => setOwn({ ...own, commission })} keyboardType="number-pad" />
@@ -287,8 +287,8 @@ function MoneyOverview() {
         onPress={() => setDefaults({ ...defaultsQuery.data.presets, defaultRate: defaultsQuery.data.defaultRate ?? '' })} /> : null}
       {[[received, t(lang, 'moneyAgencyCollections')], [paid, label],
         [with_brokers, t(lang, scope === 'agency' ? 'moneyHeldByBrokers' : 'moneyHeldByYou')]].map(([figure, title]) => {
-        if (!figure || typeof figure === 'string' || typeof title !== 'string') return null;
-        const original = figure.original.join(' + ') || '0 EGP';
+        if (!figure || typeof figure === 'string' || typeof title !== 'string' || !figure.original.length) return null;
+        const original = figure.original.join(' + ');
         return (
           <View key={title}>
             <Text>{title} · {original}</Text>

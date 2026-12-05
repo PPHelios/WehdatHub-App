@@ -33,6 +33,7 @@ export function MetricRow({ card, lang, num, onNavigate, onOpenLead }: {
           const d = typeof item.delta === 'number' && item.delta !== 0 ? item.delta : null;
           return (
             <KpiTile
+              keepZero
               key={`${item.label}-${i}`}
               label={item.label}
               value={val}

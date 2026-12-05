@@ -37,7 +37,7 @@ export function FinanceHighlights({ lang, cash, developer, booked }: {
 }) {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const { colors } = useTheme();
-  const cards = cash ? (['received', 'paid'] as const).map((metric) => {
+  const cards = cash ? (['received', 'paid'] as const).filter((metric) => cash[metric].original.length).map((metric) => {
     const figure = cash[metric];
     const title = metric === 'received' ? t(lang, 'hxMoneyReceived') : t(lang, 'hxMoneyPaid');
     const note = t(lang, 'hxDatedTxn');
@@ -50,7 +50,7 @@ export function FinanceHighlights({ lang, cash, developer, booked }: {
       open: () => nav.navigate('CashActivity', { metric, from: figure.from, to: figure.to }),
     };
   }) : [];
-  if (booked) {
+  if (booked?.original.length) {
     const sameSingleEgp = booked.original.length === 1 && booked.original[0] === booked.display;
     cards.unshift({
       key: 'booked',

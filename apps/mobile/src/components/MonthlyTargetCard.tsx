@@ -19,6 +19,7 @@ export function MonthlyTargetCard({ lang, target, open }: {
     { key: 'deals', label: t(lang, 'hxDeals'), actual: target.deals, goal: target.target_deals },
     { key: 'commission', label: t(lang, 'hxCommissionEgp'), actual: target.commission, goal: target.target_commission },
   ] as const;
+  if (!metrics.some((m) => (m.goal ?? 0) > 0)) return null;
   return (
     <Card style={{ padding: spacing.md, gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
