@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
+import { PerformanceGrid } from '../src/components/PerformanceGrid';
 import { KpiTile } from '../src/components/SectionCard';
 
 test('a tile with nothing in it is not shown, unless it answers a question', async () => {
@@ -15,4 +16,11 @@ test('a tile with nothing in it is not shown, unless it answers a question', asy
   expect(screen.getByTestId('used')).toBeTruthy();
   expect(screen.getByTestId('rate')).toBeTruthy();
   expect(screen.getByTestId('answer')).toBeTruthy();
+});
+
+test('a sales card with nothing in it is not shown', async () => {
+  const card = (key: string, total: number) => ({ key, title: key, total, values: [total], explanation: '', open: () => {} });
+  await render(<PerformanceGrid lang="en" cards={[card('Primary', 0), card('Resale', 2)]} />);
+  expect(screen.queryByText('Primary')).toBeNull();
+  expect(screen.getByText('Resale')).toBeTruthy();
 });

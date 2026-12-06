@@ -9,12 +9,15 @@ import { spacing, useTheme } from '../theme';
 
 export function PerformanceGrid({ lang, cards }: {
   lang: Lang;
-  cards: { key: string; title: string; total: number; values: number[]; previous?: number; explanation: string; open: () => void }[];
+  cards: { key: string; title: string; total: number; values?: number[]; previous?: number; explanation: string; open: () => void }[];
 }) {
   const { colors } = useTheme();
+  // A tile with nothing in it is not shown.
+  const used = cards.filter((card) => card.total !== 0);
+  if (!used.length) return null;
   return (
     <View style={styles.grid}>
-      {cards.map((card) => (
+      {used.map((card) => (
         <View key={card.key} style={styles.cell}>
           <Card style={styles.card}>
             <View style={styles.heading}>
@@ -33,7 +36,7 @@ export function PerformanceGrid({ lang, cards }: {
                     (lang === 'ar' ? 'السابق ' : 'Previous ') + card.previous.toLocaleString('en-US')}
                 </Text>
               ) : null}
-              <Sparkline values={card.values.length > 1 ? card.values : [...card.values, ...card.values]} height={28} stroke={colors.primary} />
+              {card.values?.length ? <Sparkline values={card.values.length > 1 ? card.values : [...card.values, ...card.values]} height={28} stroke={colors.primary} /> : null}
             </Pressable>
           </Card>
         </View>

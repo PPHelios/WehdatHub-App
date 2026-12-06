@@ -116,11 +116,11 @@ export function TeamScreen() {
             </View>
             <Chevron rtl={lang === 'ar'} color={colors.muted} />
           </View>
-          <View style={[styles.metrics, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
-            <Text variant="caption" weight="bold" style={[styles.metric, { color: colors.primaryInk }]}>{item.open} {t(lang, 'openLeads')}</Text>
-            <Text variant="caption" weight="bold" style={[styles.metric, { color: item.overdue ? colors.danger : colors.muted }]}>{item.overdue} {t(lang, 'overdue')}</Text>
-            <Text variant="caption" weight="bold" style={[styles.metric, { color: colors.muted }]}>{item.soon} {t(lang, 'dueSoon')}</Text>
-          </View>
+          {item.open || item.overdue || item.soon ? <View style={[styles.metrics, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
+            {item.open ? <Text variant="caption" weight="bold" style={[styles.metric, { color: colors.primaryInk }]}>{item.open} {t(lang, 'openLeads')}</Text> : null}
+            {item.overdue ? <Text variant="caption" weight="bold" style={[styles.metric, { color: colors.danger }]}>{item.overdue} {t(lang, 'overdue')}</Text> : null}
+            {item.soon ? <Text variant="caption" weight="bold" style={[styles.metric, { color: colors.muted }]}>{item.soon} {t(lang, 'dueSoon')}</Text> : null}
+          </View> : null}
         </Pressable>
       )}
     />

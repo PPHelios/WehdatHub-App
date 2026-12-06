@@ -138,12 +138,12 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
       </SectionCard> : <>
       <HeroMetricCard
         testID="dash-hero"
-        title={t(lang, 'ixRecordedComm')}
-        value={`${num(d.deals.commission)} ${t(lang, 'egp')}`}
-        subtitle={`${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')} · ${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}`}
+        title={t(lang, d.deals.commission ? 'ixRecordedComm' : 'ixNewLeads')}
+        value={d.deals.commission ? `${num(d.deals.commission)} ${t(lang, 'egp')}` : num(d.leads)}
+        subtitle={[d.deals.n ? `${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')}` : '', d.deals.commission && d.leads ? `${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}` : ''].filter(Boolean).join(' · ')}
         chartLabel={t(lang, 'ixWeekly')}
         values={[...d.weekly].reverse()}
-        onPress={() => nav.navigate('Deals', dealsWindow)}
+        onPress={() => (d.deals.commission ? nav.navigate('Deals', dealsWindow) : nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period }))}
       />
       <SectionCard title={t(lang, 'ixNow')}>
         <View style={styles.kpiGrid}>
@@ -230,9 +230,10 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         {d.leadStages ? <LeadStageBreakdown
           lang={lang}
           stages={d.leadStages}
-          open={(stage, range) => nav.navigate('LeadsList', { tab: stage, period: range ? { days: 'custom', ...range } : undefined })}
+          open={(stage, range) => nav.navigate('LeadsList', { tab: stage, ...scopeNav, period: range ? { days: 'custom', ...range } : undefined })}
         /> : null}
-        {Object.entries(d.pipeline).map(([k, v]) => (
+        {/* The stage card above already lists these; the plain list is only for a server that sends no stage card. */}
+        {Object.entries(d.leadStages ? {} : d.pipeline).map(([k, v]) => (
           <Pressable key={k} accessibilityRole="button" onPress={() => nav.navigate('LeadsList', { tab: k as never, ...scopeNav })} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
             <StatRow animate label={stageLabel(lang, k)} value={String(v)} pct={(Number(v) / Math.max(1, ...Object.values(d.pipeline).map(Number))) * 100} />
           </Pressable>

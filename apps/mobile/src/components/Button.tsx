@@ -62,8 +62,8 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
       onPress={handle}
       style={[
         styles.base,
-        variant === 'primary' || variant === 'secondary' || wa ? elev('sm') : null,
-        { minHeight: buttonHeight[size], backgroundColor: wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.card : 'transparent', borderColor: wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : variant === 'danger' ? fill : variant === 'quiet' ? 'transparent' : colors.lineStrong, opacity: blocked ? 0.6 : 1 },
+        variant === 'primary' || wa ? elev('sm') : null,
+        { minHeight: buttonHeight[size], backgroundColor: wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : 'transparent', borderColor: wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : variant === 'danger' ? fill : variant === 'quiet' ? 'transparent' : colors.primaryLine, opacity: blocked ? 0.6 : 1 },
         variant === 'primary' && greenGradient,
       ]}
     >

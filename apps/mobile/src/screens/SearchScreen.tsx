@@ -19,8 +19,7 @@ import { CommandExamples } from '../components/CommandExamples';
 import { manyClients, mayBeClientCommand, newRequestId, readLeadCommand } from '../leadCommand';
 import { parseSearchIntent } from '../searchCapabilities';
 import { forgetHeard } from '../voiceHeard';
-import { contextOf } from '../assistant/thread';
-import { shouldUseAssistantEndpoint } from '../assistant/routing';
+import { isHelperCommand, isHelperQuestion, shouldUseAssistantEndpoint } from '../assistant/routing';
 import { useRightsState } from '../rights';
 import type { SearchIntent } from '../searchCapabilities';
 import { SearchPractice } from '../components/SearchPractice';
@@ -166,17 +165,21 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     hidden.value = false;
     slide.value = 0;
     if (source === 'text') forgetHeard(clean);
-    if (rights.leads) {
-      const command = readLeadCommand(clean);
-      const intent = parseSearchIntent(clean).kind;
-      const maybe = mode === 'auto' && (intent === 'search' || intent === 'source') && (manyClients(clean) || mayBeClientCommand(clean, shouldUseAssistantEndpoint(clean, mode)));
-      if (command || maybe) {
-        openAction(clean, { command });
-        return;
-      }
+    // The typed words leave the composer once the send went through; a failed send keeps them.
+    const cleared = () => setText((cur) => (cur.trim() === clean ? '' : cur));
+    if (opensCard(clean)) {
+      openAction(clean, { command: null });
+      cleared();
+      return;
     }
     setReport(null);
-    thread.send(clean, { source, mode, ...(report === 'leads' || report === 'deals' ? { report } : {}) });
+    thread.send(clean, { source, mode, ...(report === 'leads' || report === 'deals' ? { report } : {}) }).then((ok) => { if (ok) cleared(); });
+  };
+  // The server previews only explicit note and stage moves (readLeadCommand) and answers questions; every other possible client command opens the card.
+  const opensCard = (clean: string) => {
+    if (!rights.leads || readLeadCommand(clean) || isHelperQuestion(clean) || isHelperCommand(clean)) return false;
+    const intent = parseSearchIntent(clean).kind;
+    return mode === 'auto' && (intent === 'search' || intent === 'source') && (manyClients(clean) || mayBeClientCommand(clean, shouldUseAssistantEndpoint(clean, mode)));
   };
   function openAction(clean: string, o: Pick<LeadAction, 'command' | 'forced'>) {
     setSubmitted(clean);
@@ -315,7 +318,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
 
   const voiceErr = thread.voiceError ? <Text testID="voice-error" style={[styles.err, { color: colors.danger }]}>{thread.voiceError}</Text> : null;
   const threadEl = (
-    <ThreadView turns={turns} lang={lang} mode={mode} onScroll={onScroll} onSend={sendFrom} onRetry={(id) => thread.retry(id)} onSearchAnyway={(id) => thread.retry(id, { drop: true })}
+    <ThreadView turns={turns} lang={lang} mode={mode} onScroll={onScroll} onSend={sendFrom} onRetry={(id) => { const asked = turns.find((x) => x.id === id)?.question; thread.retry(id).then((ok) => { if (ok && asked) setText((cur) => (cur.trim() === asked ? '' : cur)); }); }} onSelect={thread.select} onSearchAnyway={(id) => thread.retry(id, { drop: true })}
       onSeeAll={thread.openFull} onNewConversation={resetToHome} onChangeMode={setMode} onOpenQueue={(queue) => openHomeReport('leads', queue)} onRate={thread.rate} onOpenReport={openFullReport}
       onChangeSearch={(q) => setText(q)} />
   );
@@ -335,16 +338,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   );
   const last = turns[turns.length - 1];
   const canMarkUpdate = rights.leads && !report && last?.status === 'done' && Boolean(last.response?.units);
-  // Typed costs 1 (up to 2 when the assistant or Ask answers), a voice note 3 and nothing more for its unchanged words.
-  const priceOf = (clean: string) => {
-    if (!clean) return 'costVoice' as const;
-    if (voiceConfirmOrigin !== null && text === voiceConfirmOrigin) return null;
-    const intent = parseSearchIntent(clean);
-    if (rights.leads && (readLeadCommand(clean) || (mode === 'auto' && (intent.kind === 'search' || intent.kind === 'source') && mayBeClientCommand(clean, shouldUseAssistantEndpoint(clean, mode))))) return 'costTyped' as const;
-    if (shouldUseAssistantEndpoint(clean, mode, Boolean(contextOf(turns))) || (intent.kind === 'source' && intent.source === 'primary')) return 'costAssistant' as const;
-    return intent.kind === 'search' || intent.kind === 'source' ? 'costTyped' as const : null;
-  };
-  const costKey = priceOf(text.trim());
+  const costKey = voiceConfirmOrigin !== null ? null : text.trim() ? 'costTyped' : 'costVoice';
   const composer = (
       <Animated.View style={[styles.composerStack, barSlide]}>
         <ComposerPopover
@@ -378,7 +372,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
                 submit(text, 'voice');
               }}
             />
-            <Button testID="voice-confirm-dismiss" size="sm" variant="quiet" label={t(lang, 'cancel')} onPress={() => setVoiceConfirmOrigin(null)} />
+            <Button testID="voice-confirm-dismiss" size="sm" variant="quiet" label={t(lang, 'cancel')} onPress={() => { thread.cancelVoice(); setVoiceConfirmOrigin(null); }} />
           </View>
         ) : null}
         {mode !== 'auto' ? (

@@ -32,6 +32,6 @@ test('shows the agency funnel beside the market median and the reports for its p
 test('without places the agency sees the explanation instead of empty reports', async () => {
   m.market.mockResolvedValue({ placesN: 0, agencyFunnel: [], marketFunnel: [], reports: { demand: [], prices: [], closing: [], seasonality: [] } });
   await wrap();
-  await waitFor(() => expect(screen.queryByTestId('mk-demand')).toBeNull());
-  expect(screen.getByTestId('mk-funnel')).toBeTruthy();
+  await waitFor(() => expect(screen.getByTestId('mk-funnel')).toBeTruthy());
+  expect(screen.queryByTestId('mk-demand')).toBeNull();
 });

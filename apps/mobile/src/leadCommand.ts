@@ -5,12 +5,12 @@ import { normalizeSearchWords } from './searchCapabilities';
 export type LeadCommand = { ref?: string; target?: string; stage?: LeadStage; note?: string; lostReason?: string };
 
 const stages: Record<string, LeadStage> = {
-  new: 'new', contacted: 'contacted', interested: 'interested', viewing: 'viewing', negotiation: 'negotiation', won: 'won', lost: 'lost', reservation: 'reservation', eoi: 'reservation', 'future opportunity': 'future_opportunity', future_opportunity: 'future_opportunity', future: 'future_opportunity', junk: 'junk', spam: 'junk',
+  new: 'new', contacted: 'contacted', interested: 'interested', viewing: 'viewing', showing: 'viewing', negotiation: 'negotiation', won: 'won', lost: 'lost', reservation: 'reservation', eoi: 'reservation', 'future opportunity': 'future_opportunity', future_opportunity: 'future_opportunity', future: 'future_opportunity', junk: 'junk', spam: 'junk',
   جديد: 'new', اتكلمنا: 'contacted', مهتم: 'interested', معاينه: 'viewing', تفاوض: 'negotiation', اتقفلت: 'won', ضاعت: 'lost', 'ما تمتش': 'lost', حجز: 'reservation', 'فرصه مستقبليه': 'future_opportunity', سبام: 'junk', 'غير صالح': 'junk',
 };
 
 const NOTE_AND = String.raw`and\s+(?:add\s+)?(?:a\s+)?note|و\s*(?:ضيف|اكتب|سجل)\s+ملاحظ[ةه]|وملاحظ[ةه]`;
-const REASON = 'because|reason|عشان|علشان|السبب';
+const REASON = String.raw`because(?:\s+of)?|reason|بسبب|عشان|علشان|السبب`;
 const NOTE = `${NOTE_AND}|add\\s+(?:a\\s+)?note|note|ملاحظ[ةه]`;
 const SUFFIX_START = new RegExp(`(?:\\s*[;؛,،]\\s*|\\s+)(?=(?:${NOTE_AND}|${REASON})(?:\\s|:))|\\s*[;؛,،]\\s*(?=(?:${NOTE})(?:\\s|:))`, 'i');
 const CLAUSE = new RegExp(`^(?:\\s*[;؛,،]\\s*|\\s+)?(?:(${NOTE})|(${REASON}))(?:\\s*:\\s*|\\s+)`, 'i');
@@ -87,7 +87,7 @@ export function readLeadCommand(text: string): LeadCommand | null {
     words.pop();
   }
   // normalizeSearchWords drops the shadda, so غيّر and خلّي read as غير and خلي.
-  const verb = /^(?:move|change|set|انقل|غير|خلي)$/.exec(normalizeSearchWords(words[0] ?? ''))?.[0];
+  const verb = /^(?:move|change|set|mark|انقل|غير|خلي)$/.exec(normalizeSearchWords(words[0] ?? ''))?.[0];
   if (verb) words.shift();
   while (words.length && /^(?:حاله|مرحله|status|stage|of)$/.test(normalizeSearchWords(words[0]))) words.shift();
   while (words.length && /^(?:status|stage)$/i.test(words[words.length - 1])) words.pop();
@@ -97,7 +97,7 @@ export function readLeadCommand(text: string): LeadCommand | null {
   // "X is S" and "خلي X S" also look like searches: the client must be named clearly (a code, or "client X").
   const clear = Boolean(target.ref) || CLIENT_PREFIX.test(named);
   if (verb === 'خلي' || (!verb && isForm)) { if (!clear) return null; }
-  else if (!verb || !linked) return null;
+  else if (!verb || (!linked && verb !== 'mark')) return null;
   if (suffix.lostReason && stage !== 'lost') return null;
   return { ...target, stage, ...suffix };
 }
@@ -119,8 +119,8 @@ export function mayBeClientCommand(text: string, reportPhrase = false): boolean 
 
 /** Examples shown to brokers. Each one is read by the free reader above (see the tests). */
 export const commandExamples = (lang: Lang): string[] => lang === 'ar'
-  ? ['انقل L-0002 إلى معاينة', 'خلي العميل أحمد مهتم', 'انقل L-0002 للتفاوض وضيف ملاحظة: عايز خصم', 'ضيف ملاحظة لـ منى: كلمها الأحد']
-  : ['Move L-0002 to viewing', 'Set L-0002 as negotiation and add note: wants a discount', 'L-0002 is lost because price', 'Add note to Mona: call her Sunday'];
+  ? ['انقل منى إلى معاينة', 'خلي العميل أحمد مهتم', 'انقل منى للتفاوض وضيف ملاحظة: عايز خصم', 'ضيف ملاحظة لـ منى: كلمها الأحد']
+  : ['Move Mona to showing', 'Set Mona as negotiation and add note: wants a discount', 'Mark Mona lost because of price', 'Add note to Mona: call her Sunday'];
 
 /** A random id for one save, so a retry after a lost answer never saves twice. */
 export const newRequestId = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {

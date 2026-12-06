@@ -49,7 +49,7 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
       await api.dealMoneyCommand(dealRef, form.action === 'add_balance'
         ? { ...form, currency: form.currency.trim().toUpperCase() } : form);
       setForm(null);
-      await Promise.all([qc.invalidateQueries({ queryKey }), qc.invalidateQueries({ queryKey: ['today'] })]);
+      await Promise.all([qc.invalidateQueries({ queryKey }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['deals'] })]);
     } catch (e) {
       setError(errorText(e, lang));
     } finally {

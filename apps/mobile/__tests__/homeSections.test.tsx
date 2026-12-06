@@ -100,7 +100,7 @@ test('a lead queue card with a per-broker count opens a breakdown, and a broker 
     expect(screen.getByText('Ali · 2')).toBeTruthy();
     expect(screen.getByText('Sara · 1')).toBeTruthy();
     fireEvent.press(screen.getByTestId('breakdown-b1'));
-    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned', broker: 'b1' });
+    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned', broker: 'b1', label: 'Unassigned leads · Ali' });
     await result.unmount();
   } finally {
     useAuth.setState({ broker: previous });

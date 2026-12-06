@@ -32,6 +32,23 @@ export function SectionCard({ title, subtitle, action, children, testID }: {
   );
 }
 
+/** A section inside an answer card: a small heading over its content, with no box of its own. */
+export function CardBlock({ title, subtitle, testID, children }: {
+  title?: string;
+  subtitle?: string;
+  testID?: string;
+  children: React.ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View testID={testID} style={styles.block}>
+      {title ? <Text accessibilityRole="header" style={[styles.blockTitle, { color: colors.text }]}>{title}</Text> : null}
+      {subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}
+      {children}
+    </View>
+  );
+}
+
 /** Soft high-contrast status badge for urgency counts and labels. */
 export function UrgencyBadge({ label, tone = 'neutral', testID }: { label: string; tone?: BadgeTone; testID?: string }) {
   const { colors } = useTheme();
@@ -174,11 +191,13 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 18, padding: spacing.lg, gap: spacing.sm },
+  card: { borderWidth: 1, borderRadius: 18, padding: spacing.lg, gap: spacing.md },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   headCopy: { flex: 1, gap: 2 },
   title: { fontSize: typeScale.heading.fontSize, fontWeight: '700' },
   subtitle: { fontSize: typeScale.caption.fontSize },
+  block: { gap: spacing.sm },
+  blockTitle: { fontSize: typeScale.bodySm.fontSize, lineHeight: typeScale.bodySm.lineHeight, fontWeight: '700' },
   badge: { borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: 'flex-start', flexShrink: 1 },
   badgeText: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700', fontVariant: ['tabular-nums'], flexShrink: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: 'flex-start', flexShrink: 1 },

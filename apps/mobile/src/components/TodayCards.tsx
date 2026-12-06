@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { TodayCards as Cards } from '@wehdathub/shared';
+import { ltr } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { errorText } from '../errors';
@@ -14,6 +15,7 @@ import { radius, spacing, typeScale, useTheme } from '../theme';
 import { toast } from './Toast';
 import type { IconName } from './Icon';
 import { HomeRow } from './HomeRow';
+import { fmtHomeMoney } from './FinanceHighlights';
 import { UrgencyBadge, type BadgeTone } from './SectionCard';
 import { sx } from '../sharedStyles';
 
@@ -74,8 +76,10 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
         : (lang === 'ar' ? 'اتدفع لك الشهر ده' : 'Paid to you this month');
       const estimate = figure.egp.missing.length
         ? (lang === 'ar' ? 'تقدير الجنيه ناقص' : 'EGP estimate incomplete')
-        : `≈ ${figure.egp.display}`;
-      const details = figure.original.length ? `${figure.original.join(' + ')} · ${estimate}` : (lang === 'ar' ? 'لسه مفيش تحصيل' : 'No collections yet');
+        : ltr(`≈ ${fmtHomeMoney(figure.egp.display)}`);
+      const details = figure.original.length
+        ? [...figure.original.map((amount) => ltr(fmtHomeMoney(amount))), ...(figure.original.some((amount) => !amount.endsWith(' EGP')) ? [estimate] : [])].join('\n')
+        : (lang === 'ar' ? 'لسه مفيش تحصيل' : 'No collections yet');
       info.push(tile('money', 'money', title, details, () => nav.navigate('Deals', { showMoneyOverview: true })));
     }
     for (const ref of cards.moneyFollowUps ?? []) {

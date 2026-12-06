@@ -31,6 +31,8 @@ export const UNIT_STATUS: Opt[] = [
 export const VIEWING_STATUS: Opt[] = [
   { value: 'proposed', ar: 'مستنية تأكيد العميل', en: 'Waiting for the client' }, { value: 'confirmed', ar: 'العميل أكّد', en: 'Confirmed' },
   { value: 'reschedule', ar: 'العميل عايز ميعاد تاني', en: 'Client asks another time' }, { value: 'cancelled', ar: 'اتلغت', en: 'Cancelled' },
+  // A viewing follow-up with no calendar booking (answer lists only).
+  { value: 'planned', ar: 'متابعة من غير حجز', en: 'Follow-up only' },
 ];
 export const options = (list: Opt[], lang: Lang) => list.map((o) => ({ value: o.value, label: lang === 'ar' ? o.ar : o.en }));
 

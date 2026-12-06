@@ -90,7 +90,7 @@ export interface TodayCards {
 }
 interface DealMoneyFigure {
   original: string[];
-  egp: { display: string; missing: string[] };
+  egp: { display: string; missing: string[]; appliedRates?: Record<string, string> };
 }
 export interface DealMoneySummary {
   scope: 'personal' | 'agency';
@@ -108,9 +108,9 @@ export interface LeaseRow { code: string; tenant_name: string | null; tenant_ref
 export type SearchHomePriorityUrgency = 'high' | 'medium' | 'low';
 export type SearchHomePriorityAction =
   /** mine: true on the viewer's own items; the list then shows only their leads. */
-  | { kind: 'queue'; queue: LeadQueue; mine?: boolean }
+  | { kind: 'queue'; queue: LeadQueue; mine?: boolean; team?: 'members' }
   | { kind: 'leads_tab'; tab: LeadTab; mine?: boolean }
-  | { kind: 'screen'; screen: 'Sources' | 'Requests' | 'Owners' | 'Commissions' | 'Leases' }
+  | { kind: 'screen'; screen: 'Sources' | 'Requests' | 'Owners' | 'Commissions' | 'Leases'; soon?: boolean }
   | { kind: 'lead'; ref: string }
   | { kind: 'units_missing_photos' }
   | { kind: 'units_old' };
@@ -149,13 +149,18 @@ export interface HomeLeadStageCount { stage: LeadStage; count: number }
 export interface HomeColdOutputs { scope: HomeScope; from: string; to: string; leads: number; units: number }
 export interface HomeColdOutputFilter { scope: HomeScope; from: string; to: string; kind: "lead_created" | "unit_created" }
 
-export interface HomeMoneyFigure {
-  from: string;
-  to: string;
+export interface MoneyFigure {
   display: string;
   missing: string[];
   original: string[];
   currencies?: { currency: string; amount: string; rate: string | null; rateSavedAt: string | null; egp: string | null }[];
+}
+export interface CommissionFigure extends MoneyFigure {
+  collections?: Record<'collected' | 'outstanding' | 'untracked', MoneyFigure>;
+}
+export interface HomeMoneyFigure extends CommissionFigure {
+  from: string;
+  to: string;
 }
 
 export interface SearchHomeData {
@@ -170,6 +175,7 @@ export interface SearchHomeData {
   scope?: HomeScope;
   closings?: Record<"primary" | "resale" | "leases", { total: number; values: number[]; previous?: number }> | null;
   booked?: HomeMoneyFigure | null;
+  commissionTrends?: Record<"resale" | "primary", HomeMoneyFigure & { values: number[] }> | null;
   cash?: Record<"received" | "paid", HomeMoneyFigure> | null;
   developer?: { from: string; to: string; expected: number; count: number; claimable: number; overdue: number } | null;
   targetProgress?: (DealMoneySummary["target"] & { from: string; to: string }) | null;
@@ -242,8 +248,8 @@ export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'view
 export type CallOutcome = 'answered' | 'no_answer';
 export type LeadMatchField = 'price_min' | 'price_max' | 'area_min' | 'area_max' | 'bedrooms_min';
 export type LeadMatchAdjustments = { requestId: string } & Partial<Record<LeadMatchField, string>>;
-export type LeadQueue = 'unassigned' | 'uncontacted' | 'new-under-1h' | 'delayed-first-contact' | 'waiting-over-1h' | 'late-response' | 'overdue' | 'viewings-tomorrow' | 'viewings' | 'approaching-sla' | 'opened-no-followup';
-export type LeadTab = 'all' | LeadStage | 'due_today' | 'overdue' | 'no_next_step' | 'upcoming' | 'rotation' | 'after_viewing' | 'no_answer' | 'calls_today' | 'overdue_calls' | 'viewings_today' | 'overdue_viewings';
+export type LeadQueue = 'unassigned' | 'uncontacted' | 'new-under-1h' | 'delayed-first-contact' | 'waiting-over-1h' | 'late-response' | 'overdue' | 'viewings-tomorrow' | 'viewings' | 'approaching-sla' | 'opened-no-followup' | 'stuck';
+export type LeadTab = 'all' | LeadStage | 'due_today' | 'overdue' | 'no_next_step' | 'upcoming' | 'rotation' | 'after_viewing' | 'no_answer' | 'calls_today' | 'overdue_calls' | 'viewings_today' | 'overdue_viewings' | 'calls_made_today' | `entered_${LeadStage}`;
 export interface ApiLead {
   ref: string;
   name: string | null;
@@ -507,7 +513,7 @@ export type AssistantCard =
   | { kind: 'broker_scorecard'; broker: DashboardBoardRow }
   | { kind: 'broker_discipline'; summary: DashboardDisciplineSummary; rows: DashboardBoardRow[] }
   | { kind: 'metric_row'; title?: string; comparisonLabel?: string; items: { label: string; value: number | string; tone?: 'neutral' | 'ok' | 'warn' | 'critical'; unit?: string; evidence?: AssistantEvidenceFilter; /** Change (now minus the previous equal-length period), when the server has it. */ delta?: number | null; /** Whether that change is good news (a lower response time is). */ deltaGood?: boolean }[]; summary?: string; link?: AssistantCardLink }
-  | { kind: 'bar_breakdown'; title: string; rows: { key: string; label: string; count: number; valueLabel?: string; value?: number; commission?: number; spend?: number | null; won?: number; avatarUrl?: string | null }[]; summary?: string; link?: AssistantCardLink }
+  | { kind: 'bar_breakdown'; title: string; /** 'stages' = the Home stage chart; 'rows' = the same lines for counts that overlap. */ layout?: 'stages' | 'rows'; rows: { key: string; label: string; count: number; valueLabel?: string; value?: number; commission?: number; spend?: number | null; won?: number; avatarUrl?: string | null; /** What this one bar opens, with the same filters as its number. */ link?: AssistantCardLink; /** A target: the bar fills towards it. */ goal?: number }[]; summary?: string; link?: AssistantCardLink }
   | { kind: 'trend'; title: string; points: { label: string; value: number }[]; direction: 'rising' | 'falling' | 'flat'; directionLabel: string; changePct: number | null; summary: string; link?: AssistantCardLink }
   | { kind: 'share'; title: string; total: number; parts: { key: string; label: string; value: number; pct: number }[]; summary: string; link?: AssistantCardLink }
   | { kind: 'price_range'; title: string; place: string | null; unit: 'EGP'; units: number; min: number; max: number; median: number; bins: { from: number; to: number; count: number }[]; budget?: { value: number; label: string }; summary: string; link?: AssistantCardLink }
@@ -547,6 +553,10 @@ export interface AssistantContext {
 }
 export interface AssistantQueryResponse {
   intent: string;
+  actionId?: string;
+  choices?: { id: string; label: string }[];
+  /** A confirm card: the server previews one write (lead update, or a helper command such as helper_call). */
+  preview?: { kind: string };
   route?: string;
   /** With route 'clarify': 'units_or_clients' means the two suggestions are the two choices. */
   clarifyKind?: string;
@@ -598,7 +608,7 @@ export interface DealSummary {
   byMarket?: { market: string; deals: number; commissionTotal: number; volume: number }[];
   byArea?: { areaKey: string; areaLabel: string; deals: number; commissionTotal: number; volume: number }[];
 }
-export interface DealsData { summary?: { from: string; to: string; weeks: number[] }; dealSummary?: DealSummary; items: Row[]; more: boolean; totals: Row[]; statuses: string[] }
+export interface DealsData { summary?: { from: string; to: string; weeks: number[] }; dealSummary?: DealSummary; commissionFigure?: HomeMoneyFigure; items: (Row & { commissionFigure?: CommissionFigure })[]; more: boolean; totals: Row[]; statuses: string[] }
 export interface CommissionDeveloperSummary {
   developerId: string;
   developerName: string;
@@ -631,12 +641,12 @@ export interface DealMoneyData {
 export interface SourcesData { month: string; rows: { source: string; leads: number; deals: number; commission: number; spend: number | null; perLead: number | null; perDeal: number | null; adBurn?: boolean }[]; totals: Row }
 export interface AskAnswer { answer: string; found: boolean; lang: Lang; dataDates: string | null; /** "local": the AI was off, out of credit or failed, and the answer is the line written from the data. */ source?: 'ai' | 'local'; log_id?: string | null }
 export interface UnitImage { id: string; url: string; position: number }
-export interface ApiViewing { id: string; startsAt: string; place: string | null; status: string; proposedAt: string | null; clientNote: string | null; leadRef: string; leadName: string | null; unitCode: string | null }
+export interface ApiViewing { /** Who takes it (answer lists only). */ brokerName?: string | null; id: string; startsAt: string; place: string | null; status: string; proposedAt: string | null; clientNote: string | null; leadRef: string; leadName: string | null; unitCode: string | null }
 /** One counted open of a client link: when, the device class, and which phone (1 = the first one seen). */
 export interface LinkOpen { at: string; device: 'iphone' | 'android' | 'mac' | 'windows' | 'linux' | 'other'; visitor: number }
 export interface SentLink { createdAt: string; unitCode: string; compound: string | null; opens: number; lastOpenedAt: string | null; recipientPhone: string | null; leadRef: string | null; leadName: string | null; note: string | null }
 export interface ViewingSet { lead: ApiLead; viewing: { id: string; startsAt: string; place: string | null; status: string }; url: string; message: string; wa: string | null }
-export interface LeadDetail { lead: ApiLead; timeline: LeadEvent[]; canClaim?: boolean; canCollaborate?: boolean; canWork?: boolean; canAssign?: boolean }
+export interface LeadDetail { lead: ApiLead; showingAt?: string | null; timeline: LeadEvent[]; canClaim?: boolean; canCollaborate?: boolean; canWork?: boolean; canAssign?: boolean }
 export type SecretDetailsScope = 'restricted' | 'all';
 export type OwnerAlertSeverity = 'low' | 'medium' | 'high';
 export interface OwnerAlerts { minSeverity: OwnerAlertSeverity; categories: { id: string; severity: OwnerAlertSeverity; label: { ar: string; en: string }; on: boolean }[] }
@@ -1169,16 +1179,17 @@ export function createApiClient(opts: ApiClientOptions) {
     leadCounts: (q?: string, broker?: string, assigned?: 'last', queue?: LeadQueue, source?: string, createdBy?: string, more: { team?: string; days?: string; from?: string; to?: string; window?: HomeWindow } = {}) => request<{ counts: Record<string, number> }>('GET', '/leads/counts', undefined, { q, broker, assigned, queue, source, createdBy, ...more }),
     leadFilters: () => request<LeadFiltersOptions>('GET', '/leads/filters'),
     /** Sends a recorded note; the server writes it down and answers the text to search. */
-    voiceToText: (file: VoiceFile) => {
+    voiceToText: (file: VoiceFile, actionId?: string) => {
       const form = new FormData();
       form.append('voice', file as unknown as Blob);
+      if (actionId) form.append('actionId', actionId);
       return request<{ q: string; voiceToken?: string }>('POST', '/search/voice', form);
     },
     config: (signal?: AbortSignal) => request<AppConfig>('GET', '/config', undefined, undefined, signal),
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
     removeDevice: (token: string) => request<{ ok: true }>('POST', '/devices/remove', { token }),
     /** days or from/to (YYYY-MM-DD): only leads created in that period, the dashboard's own window. */
-    leads: (o: { tab?: LeadTab; q?: string; offset?: number; broker?: string; team?: string; assigned?: 'last'; queue?: LeadQueue; source?: string; createdBy?: string; days?: string; from?: string; to?: string; window?: HomeWindow } = {}) => request<LeadsPage>('GET', '/leads', undefined, { tab: o.tab && o.tab !== 'all' ? o.tab : undefined, q: o.q, offset: o.offset || undefined, broker: o.broker, team: o.team, assigned: o.assigned, queue: o.queue, source: o.source, createdBy: o.createdBy, days: o.days, from: o.from, to: o.to, window: o.window }),
+    leads: (o: { tab?: LeadTab; q?: string; offset?: number; broker?: string; team?: string; assigned?: 'last'; queue?: LeadQueue; source?: string; createdBy?: string; days?: string; from?: string; to?: string; window?: HomeWindow; performer?: string } = {}) => request<LeadsPage>('GET', '/leads', undefined, { tab: o.tab && o.tab !== 'all' ? o.tab : undefined, q: o.q, offset: o.offset || undefined, broker: o.broker, team: o.team, assigned: o.assigned, queue: o.queue, source: o.source, createdBy: o.createdBy, days: o.days, from: o.from, to: o.to, window: o.window, performer: o.performer }),
     coldCallSheets: (status: 'active' | 'archived' | 'all' = 'active', offset = 0) => request<{ sheets: ColdCallSheet[]; manageEnabled: boolean; canUpload?: boolean }>('GET', '/cold-calls/sheets', undefined, { status, offset: offset || undefined }),
     previewColdCallImport: (file: UploadFile, title: string, sourceLabel: string) => {
       const form = new FormData();
@@ -1221,7 +1232,7 @@ export function createApiClient(opts: ApiClientOptions) {
     lead: (ref: string) => request<LeadDetail>('GET', `/leads/${encodeURIComponent(ref)}`),
     /** Sets a viewing. Nothing is sent: the answer carries the client's message and link for the broker to send or not. */
     setViewing: (ref: string, o: { version: number; at: string; unitCode?: string; place?: string; lang: Lang }) => request<ViewingSet>('POST', `/leads/${encodeURIComponent(ref)}/viewing`, o),
-    viewings: (o: { from?: string; to?: string; tomorrow?: boolean } = {}) => request<{ items: ApiViewing[] }>('GET', '/viewings', undefined, { from: o.from, to: o.to, tomorrow: o.tomorrow ? '1' : undefined }),
+    viewings: (o: { from?: string; to?: string; tomorrow?: boolean; all?: boolean; broker?: string; homeQueue?: 'today' | 'overdue'; scope?: HomeScope } = {}) => request<{ items: ApiViewing[] }>('GET', '/viewings', undefined, { from: o.from, to: o.to, tomorrow: o.tomorrow ? '1' : undefined, all: o.all ? '1' : undefined, broker: o.broker, homeQueue: o.homeQueue, scope: o.scope }),
     sentLinks: (offset = 0) => request<{ offset: number; hasMore: boolean; items: SentLink[] }>('GET', '/links', undefined, { offset: offset || undefined }),
     extractLead: (message: string) => request<{ name: string; phones: string[]; kind: ApiLead['kind']; source: string; note: string; requestCriteria?: LeadRequestCriteria; portal?: undefined } | { portal: true; enquiry: PortalEnquiryRead }>('POST', '/leads/extract', { message }),
     createLead: (l: NewLead) => request<{ outcome: 'created' | 'merged'; lead: ApiLead; requestError?: string }>('POST', '/leads', { lawfulBasis: 'client_request', ...l }),
@@ -1244,7 +1255,9 @@ export function createApiClient(opts: ApiClientOptions) {
     nudgeLead: (ref: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/nudge`, {}),
     distributeUnassigned: () => request<{ assigned: number }>('POST', '/leads/distribute-unassigned', {}),
     nudgeOverdueBrokers: () => request<{ nudged: number; skipped: number; totalBrokers: number; capped: boolean }>('POST', '/leads/nudge-overdue', {}),
-    assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null; homeContext?: HomeAssistantContext }) => request<AssistantQueryResponse>('POST', '/assistant/query', { ...body, ...voice(body.q) }),
+    assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null; homeContext?: HomeAssistantContext; actionId?: string; selection?: string; channel?: 'text' | 'voice' }) => request<AssistantQueryResponse>('POST', '/assistant/query', { ...body, ...voice(body.q) }),
+    assistantConfirm: (actionId: string) => request<{ ok: boolean; status?: string }>('POST', '/assistant/confirm', { actionId }),
+    assistantCancel: (actionId: string) => request<{ ok: boolean; confirmStatus?: string }>('POST', '/assistant/cancel', { actionId }),
     assistantEvidence: (filter: AssistantEvidenceFilter, offset: number) =>
       request<AssistantEvidencePage>('POST', '/assistant/evidence', { filter, offset }),
     assistantFeedback: (body: AssistantFeedback) => request<void>('POST', '/assistant/feedback', body),

@@ -7,11 +7,12 @@ import { radius, spacing, typeScale, useTheme } from '../theme';
 
 /** A collapsible part of a long page: the title is always visible, the body opens on tap. */
 export function Section({ title, testID, startOpen = false, children }: { title: string; testID?: string; startOpen?: boolean; children: React.ReactNode }) {
-  const { colors, elev } = useTheme();
+  const { colors } = useTheme();
   const [open, setOpen] = useState(startOpen);
   return (
-    <View style={[styles.box, elev('md'), { borderColor: colors.border, backgroundColor: colors.card }]}>
-      <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)} style={styles.head}>
+    <View style={[styles.box, { borderColor: colors.border, backgroundColor: colors.card }]}>
+      <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)}
+        style={({ pressed }) => [styles.head, { backgroundColor: pressed ? colors.primarySoft : colors.cardSubtle }]}>
         <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
         <Chevron rtl={currentLang() === 'ar'} color={colors.muted} expanded={open} />
       </Pressable>
@@ -21,8 +22,8 @@ export function Section({ title, testID, startOpen = false, children }: { title:
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  box: { borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.md, minHeight: 48 },
   title: { flexShrink: 1, fontSize: typeScale.body.fontSize, fontWeight: '700' },
-  body: { padding: spacing.md, gap: spacing.md },
+  body: { padding: spacing.lg, gap: spacing.md },
 });

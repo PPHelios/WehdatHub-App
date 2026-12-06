@@ -7,8 +7,8 @@ import { api } from '../src/api';
 import { useAuth } from '../src/auth';
 import { useAssistantThread } from '../src/assistant/useAssistantThread';
 
-jest.mock('../src/api', () => ({ api: { assistantQuery: jest.fn(), search: jest.fn(), ask: jest.fn(), searchCredits: jest.fn(), assistantFeedback: jest.fn() } }));
-const mocked = api as unknown as Record<'assistantQuery' | 'search' | 'ask' | 'assistantFeedback', jest.Mock>;
+jest.mock('../src/api', () => ({ api: { assistantQuery: jest.fn(), search: jest.fn(), ask: jest.fn(), searchCredits: jest.fn(), assistantFeedback: jest.fn(), voiceToText: jest.fn(), assistantCancel: jest.fn() } }));
+const mocked = api as unknown as Record<'assistantQuery' | 'search' | 'ask' | 'assistantFeedback' | 'voiceToText' | 'assistantCancel', jest.Mock>;
 const KEY = 'wehdathub.thread.v1:b1';
 
 const unit = (id: string) => ({ id, code: id } as never);
@@ -45,9 +45,11 @@ test('retry of a failed turn asks the same question again on the same turn', asy
   expect(h.result.current.turns).toHaveLength(1);
   expect(h.result.current.turns[0]).toMatchObject({ id, question: 'villa in zayed', error: undefined });
   expect(mocked.assistantQuery.mock.calls.map((c) => c[0].q)).toEqual(['villa in zayed', 'villa in zayed']);
+  expect(mocked.assistantQuery.mock.calls[0][0].actionId).toEqual(expect.any(String));
+  expect(mocked.assistantQuery.mock.calls[1][0].actionId).toBe(mocked.assistantQuery.mock.calls[0][0].actionId);
 });
 
-test('a stale 404 from an older question does not start its search; a retry does', async () => {
+test('a server 404 never reroutes a question to separately billed unit search', async () => {
   const first = deferred<AssistantQueryResponse>();
   mocked.assistantQuery.mockReturnValueOnce(first.promise).mockResolvedValueOnce(answer());
   const h = await setup();
@@ -56,10 +58,33 @@ test('a stale 404 from an older question does not start its search; a retry does
   await act(async () => { first.reject(notFound()); });
   await waitFor(() => expect(h.result.current.turns[0].status).toBe('error'));
   expect(mocked.search).not.toHaveBeenCalledWith('old question', expect.anything());
-  mocked.assistantQuery.mockRejectedValueOnce(notFound());
+  mocked.assistantQuery.mockResolvedValueOnce(answer());
   await act(async () => { h.result.current.retry(h.result.current.turns[0].id); });
-  await waitFor(() => expect(mocked.search).toHaveBeenCalledWith('old question', expect.anything()));
   await waitFor(() => expect(h.result.current.turns[0].status).toBe('done'));
+  expect(mocked.search).not.toHaveBeenCalled();
+});
+
+test('an unfamiliar auto question reaches the shared interpreter', async () => {
+  mocked.assistantQuery.mockResolvedValueOnce(answer({ intent: 'crm_leads' }));
+  const h = await setup();
+  const q = 'متبعات متأخرة عندى؟';
+  await act(async () => { h.result.current.send(q, { source: 'text', mode: 'auto' }); });
+  expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q, mode: 'auto' }));
+  expect(mocked.search).not.toHaveBeenCalled();
+});
+
+test('an edited voice transcript keeps the original helper reservation and waits for approval', async () => {
+  mocked.voiceToText.mockResolvedValueOnce({ q: 'lead status' });
+  mocked.assistantQuery.mockResolvedValueOnce(answer({ intent: 'crm_leads' }));
+  const h = await setup();
+  await act(async () => {
+    expect(await h.result.current.transcribe({ uri: 'file:///search.m4a', name: 'search.m4a', type: 'audio/m4a' }, 'auto')).toEqual({ text: 'lead status', confirm: true });
+  });
+  const actionId = mocked.voiceToText.mock.calls[0][1];
+  expect(actionId).toEqual(expect.any(String));
+  expect(mocked.assistantQuery).not.toHaveBeenCalled();
+  await act(async () => { h.result.current.send('my lead status', { source: 'voice', mode: 'auto' }); });
+  expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'my lead status', actionId, channel: 'voice' }));
 });
 
 test('a response that lands after a reset is dropped', async () => {

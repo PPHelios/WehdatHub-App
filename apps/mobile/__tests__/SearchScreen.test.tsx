@@ -11,24 +11,26 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 const mockNavigate = jest.fn();
-jest.mock('../src/api', () => ({ api: { me: jest.fn(), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), voiceToText: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assignLead: jest.fn(), nudgeLead: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }) } }));
+jest.mock('../src/api', () => ({ api: { me: jest.fn().mockResolvedValue({}), assistantCancel: jest.fn().mockResolvedValue({ ok: true }), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), voiceToText: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assignLead: jest.fn(), nudgeLead: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }) } }));
 jest.mock('../src/voice', () => ({ ensureMic: jest.fn(), startRecording: jest.fn(), stopRecording: jest.fn(), cancelRecording: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useIsFocused: () => true }));
 const mocked = api as unknown as { search: jest.Mock; voiceToText: jest.Mock; ask: jest.Mock; askResults: jest.Mock; assistantQuery: jest.Mock; assignLead: jest.Mock; nudgeLead: jest.Mock };
+const unitAnswer = (units: unknown) => ({ intent: 'unit_search', headline: '', aiUsed: false, cards: [], units });
+const primaryAnswer = { intent: 'primary_answer', headline: '', aiUsed: false, cards: [{ kind: 'text_answer', answer: 'Matching projects', found: true }] };
 const v = voice as unknown as { ensureMic: jest.Mock; startRecording: jest.Mock; stopRecording: jest.Mock; cancelRecording: jest.Mock };
 
 const wrap = (client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })) =>
   render(<QueryClientProvider client={client}><SearchScreen /></QueryClientProvider>);
 
-beforeEach(async () => { await AsyncStorage.clear(); useAuth.setState({ broker: { id: 'search-test', lang: 'en' } as ApiBroker }); jest.restoreAllMocks(); jest.clearAllMocks(); mockNavigate.mockReset(); v.startRecording.mockReset(); });
+beforeEach(async () => { await AsyncStorage.clear(); useAuth.setState({ broker: { id: 'search-test', lang: 'en' } as ApiBroker }); jest.restoreAllMocks(); jest.clearAllMocks(); mocked.assistantQuery.mockReset().mockResolvedValue(unitAnswer({ status: 'none', total: 0, items: [] })); mockNavigate.mockReset(); v.startRecording.mockReset(); });
 
 test('typed search shows the no-results state with a way forward', async () => {
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa');
   await fireEvent.press(screen.getByTestId('search-go'));
   await waitFor(() => expect(screen.getByText(/No results|مفيش نتايج/)).toBeTruthy());
-  expect(mocked.search).toHaveBeenCalledWith('villa', { drop: false, status: 'active' });
+  expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'villa' }));
 });
 
 test.each([
@@ -38,14 +40,14 @@ test.each([
   const broker = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'search-test', lang } as ApiBroker });
   try {
-    mocked.ask.mockResolvedValue({ answer: 'Matching projects', found: true, lang });
+    mocked.assistantQuery.mockResolvedValueOnce(primaryAnswer);
     mocked.askResults.mockResolvedValue({ projects: [] });
     const result = await wrap();
     await fireEvent.changeText(screen.getByTestId('search-input'), text);
     await fireEvent.press(screen.getByTestId('search-go'));
     await waitFor(() => expect(screen.getByText('Matching projects')).toBeTruthy());
     await waitFor(() => expect(screen.getByText(lang === 'ar' ? 'مفيش مشروع بالبحث ده.' : 'No project matches this search.')).toBeTruthy());
-    expect(mocked.ask).toHaveBeenCalledWith(text);
+    expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: text, lang }));
     expect(screen.queryByTestId('search-source')).toBeNull();
     expect(mocked.search).not.toHaveBeenCalled();
     await result.unmount();
@@ -55,21 +57,21 @@ test.each([
 });
 
 test('a Primary keyword does not opt the next unmarked request into Ask', async () => {
-  mocked.ask.mockResolvedValue({ answer: 'Matching projects', found: true, lang: 'en' });
+  mocked.assistantQuery.mockResolvedValueOnce(primaryAnswer);
   mocked.askResults.mockResolvedValue({ projects: [] });
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'Primary apartments');
   await fireEvent.press(screen.getByTestId('search-go'));
   await waitFor(() => expect(screen.getByText('Matching projects')).toBeTruthy());
   await fireEvent.changeText(screen.getByTestId('search-input'), 'Developer apartments');
   await fireEvent.press(screen.getByTestId('search-go'));
-  await waitFor(() => expect(mocked.search).toHaveBeenCalledWith('Developer apartments', { drop: false, status: 'active' }));
-  expect(mocked.ask).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'Developer apartments' })));
+  expect(mocked.ask).not.toHaveBeenCalled();
 });
 
 test('an ask lets the broker search without the unknown words', async () => {
-  mocked.search.mockResolvedValueOnce({ status: 'ask', source: 'parser', total: 0, items: [], ask: { terms: ['xyz'], withoutTotal: 4 } });
+  mocked.assistantQuery.mockResolvedValueOnce(unitAnswer({ status: 'ask', source: 'parser', total: 0, items: [], ask: { terms: ['xyz'], withoutTotal: 4 } }));
   mocked.search.mockResolvedValueOnce({ status: 'none', source: 'parser', total: 0, items: [] });
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa xyz');
@@ -94,7 +96,7 @@ const clock = (later: number) => {
 };
 
 test('the button is a mic when the box is empty and a send arrow when there is text', async () => {
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   await wrap();
   expect(screen.getByTestId('search-mic')).toBeTruthy();
   expect(screen.getByTestId('icon-mic')).toBeTruthy();
@@ -116,18 +118,19 @@ test('a denied microphone explains and does not record', async () => {
   expect(v.startRecording).not.toHaveBeenCalled();
 });
 
-test('hold, release, then the heard text is searched', async () => {
+test('hold, release, then approve the heard text before searching', async () => {
   v.ensureMic.mockResolvedValue(true);
   v.startRecording.mockResolvedValue(undefined);
   v.stopRecording.mockResolvedValue({ uri: 'file:///a.m4a', name: 'search.m4a', type: 'audio/mp4' });
   mocked.voiceToText.mockResolvedValue({ q: 'شقة في التجمع' });
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   clock(3000);
   await wrap();
   await down();
   await started();
   await up();
-  await waitFor(() => expect(mocked.search).toHaveBeenCalledWith('شقة في التجمع', { drop: false, status: 'active' }));
+  await fireEvent.press(await screen.findByTestId('voice-confirm-send'));
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'شقة في التجمع' })));
 });
 
 test.each(['villa', 'Primary apartments'])('a recent search supersedes pending transcription (%s)', async (query) => {
@@ -136,8 +139,8 @@ test.each(['villa', 'Primary apartments'])('a recent search supersedes pending t
   v.stopRecording.mockResolvedValue({ uri: 'file:///a.m4a', name: 'search.m4a', type: 'audio/mp4' });
   let finishTranscription!: (result: { q: string }) => void;
   mocked.voiceToText.mockReturnValueOnce(new Promise((resolve) => { finishTranscription = resolve; }));
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
-  mocked.ask.mockResolvedValue({ answer: 'Matching projects', found: true, lang: 'en' });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
+  if (query !== 'villa') mocked.assistantQuery.mockResolvedValueOnce(primaryAnswer);
   mocked.askResults.mockResolvedValue({ projects: [] });
   clock(3000);
   await wrap();
@@ -150,9 +153,9 @@ test.each(['villa', 'Primary apartments'])('a recent search supersedes pending t
   await screen.findByText(query === 'villa' ? /No results/ : 'Matching projects');
   await act(async () => finishTranscription({ q: 'stale transcript' }));
 
-  expect(screen.getByTestId('search-input').props.value).toBe(query);
-  expect(screen.getByTestId('search-go')).toBeEnabled();
-  expect(mocked.search.mock.calls.map(([text]) => text)).toEqual(query === 'villa' ? [query] : []);
+  // The sent search leaves the composer; the stale transcript never lands in it.
+  expect(screen.getByTestId('search-input').props.value).toBe('');
+  expect(mocked.assistantQuery.mock.calls.map(([request]) => request.q)).toEqual([query]);
 });
 
 test('sliding left past the line cancels and sends nothing', async () => {
@@ -174,7 +177,7 @@ test('sliding up locks the note, then send uploads it', async () => {
   v.startRecording.mockResolvedValue(undefined);
   v.stopRecording.mockResolvedValue({ uri: 'file:///a.m4a', name: 'search.m4a', type: 'audio/mp4' });
   mocked.voiceToText.mockResolvedValue({ q: 'villa' });
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   clock(4000);
   await wrap();
   await down();
@@ -185,7 +188,8 @@ test('sliding up locks the note, then send uploads it', async () => {
   expect(v.cancelRecording).not.toHaveBeenCalled();
   expect(mocked.voiceToText).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('search-go'));
-  await waitFor(() => expect(mocked.search).toHaveBeenCalledWith('villa', { drop: false, status: 'active' }));
+  await fireEvent.press(await screen.findByTestId('voice-confirm-send'));
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'villa' })));
 });
 
 test('a quick tap never touches the microphone and shows the hold hint', async () => {
@@ -207,7 +211,7 @@ test('leaving the app mid-note keeps it: stopped rail with bin and send, and sen
   v.ensureMic.mockResolvedValue(true);
   v.stopRecording.mockResolvedValue({ uri: 'file:///a.m4a', name: 'search.m4a', type: 'audio/mp4' });
   mocked.voiceToText.mockResolvedValue({ q: 'villa' });
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   let change: (s: string) => void = () => undefined;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, h) => { change = h as (s: string) => void; return { remove: jest.fn() }; });
   clock(3000);
@@ -225,7 +229,7 @@ test('leaving the app mid-note keeps it: stopped rail with bin and send, and sen
 });
 
 test('ignored words are shown under the results', async () => {
-  mocked.search.mockResolvedValue({ status: 'results', source: 'parser', total: 1, items: [], ignoredTerms: ['xyz'], counts: { active: 1, sold: 0, archived: 0 } });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'results', source: 'parser', total: 1, items: [], ignoredTerms: ['xyz'], counts: { active: 1, sold: 0, archived: 0 } }));
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa xyz');
   await fireEvent.press(screen.getByTestId('search-go'));
@@ -233,7 +237,7 @@ test('ignored words are shown under the results', async () => {
 });
 
 test('a guessed spelling is shown as "could not find, did you mean", and what the filters cannot say is listed', async () => {
-  mocked.search.mockResolvedValue({ status: 'results', source: 'parser', total: 2, items: [], guesses: [{ typed: 'hyde', as: 'hyde park' }], unapplied: ['near the mall'], reading: 'apartment · Hyde Park', counts: { active: 2, sold: 0, archived: 0 } });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'results', source: 'parser', total: 2, items: [], guesses: [{ typed: 'hyde', as: 'hyde park' }], unapplied: ['near the mall'], reading: 'apartment · Hyde Park', counts: { active: 2, sold: 0, archived: 0 } }));
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'apartment in hyde near the mall');
   await fireEvent.press(screen.getByTestId('search-go'));
@@ -244,7 +248,7 @@ test('a guessed spelling is shown as "could not find, did you mean", and what th
 
 test('Sold and Archived show their counts from the start and one tap searches them', async () => {
   const counts = { active: 3, sold: 2, archived: 0 };
-  mocked.search.mockResolvedValueOnce({ status: 'results', source: 'parser', total: 3, items: [], unitStatus: 'active', counts });
+  mocked.assistantQuery.mockResolvedValueOnce(unitAnswer({ status: 'results', source: 'parser', total: 3, items: [], unitStatus: 'active', counts }));
   mocked.search.mockResolvedValueOnce({ status: 'none', source: 'parser', total: 2, items: [], unitStatus: 'sold', counts });
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa');
@@ -256,7 +260,7 @@ test('Sold and Archived show their counts from the start and one tap searches th
 });
 
 test('when AI credits are used up the results still come, with a note and a way to the unit filters', async () => {
-  mocked.search.mockResolvedValue({ status: 'none', source: 'fallback', aiError: 'PLAN_QUOTA_EXCEEDED', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'fallback', aiError: 'PLAN_QUOTA_EXCEEDED', total: 0, items: [] }));
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa');
   await fireEvent.press(screen.getByTestId('search-go'));
@@ -264,8 +268,20 @@ test('when AI credits are used up the results still come, with a note and a way 
   expect(screen.getByTestId('quick-reader-units')).toBeTruthy();
 });
 
+test('quick reader with matches opens the same results instead of unfiltered inventory', async () => {
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({
+    status: 'results', source: 'fallback', aiError: 'PLAN_QUOTA_EXCEEDED', total: 1, items: [],
+  }));
+  await wrap();
+  await fireEvent.changeText(screen.getByTestId('search-input'), '3 bedroom apartment in Zayed');
+  await fireEvent.press(screen.getByTestId('search-go'));
+  await fireEvent.press(await screen.findByTestId('quick-reader-units'));
+  expect(screen.getByTestId('search-results-list')).toBeTruthy();
+  expect(mockNavigate).not.toHaveBeenCalledWith('UnitsList');
+});
+
 test('no credits note when the AI simply was not needed', async () => {
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa');
   await fireEvent.press(screen.getByTestId('search-go'));
@@ -274,14 +290,14 @@ test('no credits note when the AI simply was not needed', async () => {
 });
 
 test('samples show when there are no recent searches, then the last searches replace them', async () => {
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   await AsyncStorage.removeItem('wehdathub.recentSearches:search-test'); // earlier tests searched too
   const first = await wrap();
   await fireEvent.press(screen.getByTestId('search-tools'));
   expect(screen.getByTestId('searchExample1')).toBeTruthy();
   await fireEvent.changeText(screen.getByTestId('search-input'), ' villa ');
   await fireEvent.press(screen.getByTestId('search-go'));
-  await waitFor(() => expect(mocked.search).toHaveBeenCalled());
+  await screen.findByText(/No results|مفيش نتايج/);
   await first.unmount();
   await wrap();
   // The conversation comes back after a restart; a new one shows the home again.
@@ -293,11 +309,11 @@ test('samples show when there are no recent searches, then the last searches rep
 });
 
 test('clear chat resets the composer and removes local recent searches', async () => {
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa');
   await fireEvent.press(screen.getByTestId('search-go'));
-  await waitFor(() => expect(mocked.search).toHaveBeenCalled());
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalled());
   await fireEvent.press(screen.getByTestId('search-clear-chat'));
   expect(screen.getByTestId('search-input').props.value).toBe('');
   expect(AsyncStorage.removeItem).toHaveBeenCalledWith('wehdathub.recentSearches:search-test');
@@ -535,7 +551,7 @@ test('progressive Try asking tips adapt by role, execute, and retire once tried 
 
     mocked.assistantQuery.mockResolvedValueOnce({ intent: 'crm_team', headline: 'Team activity', aiUsed: false, cards: [] });
     await fireEvent.press(screen.getByTestId('try-tip-mgr-team'));
-    await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith({ q: 'team workload', mode: 'auto', lang: 'en' }));
+    await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'team workload', mode: 'auto', lang: 'en' })));
     await first.unmount();
 
     // Solo/team without Sources nav should omit plan-gated Sources tip.
@@ -619,7 +635,7 @@ test('voice transcript emits voice_transcript_outcome telemetry cleanly without 
   v.startRecording.mockResolvedValue(undefined);
   v.stopRecording.mockResolvedValue({ uri: 'file:///a.m4a', name: 'search.m4a', type: 'audio/mp4' });
   mocked.voiceToText.mockResolvedValue({ q: 'villa in Zayed' });
-  mocked.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
   clock(3000);
   await wrap();
   await down();
@@ -629,7 +645,7 @@ test('voice transcript emits voice_transcript_outcome telemetry cleanly without 
   expect(spy).toHaveBeenCalledWith('voice_transcript_outcome', true, expect.any(Number), { stage: 'recording', outcome: 'recorded' });
 });
 
-test('SearchScreen routes accountability & reports-mode queries via api.assistantQuery and falls back on 404', async () => {
+test('SearchScreen routes accountability questions and displays server errors without a second search', async () => {
   mocked.assistantQuery.mockResolvedValueOnce({
     intent: 'crm_discipline',
     headline: '1 silent broker(s)',
@@ -645,10 +661,10 @@ test('SearchScreen routes accountability & reports-mode queries via api.assistan
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'who is not updating leads?');
   await fireEvent.press(screen.getByTestId('search-go'));
-  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith({ q: 'who is not updating leads?', mode: 'auto', lang: 'en' }));
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'who is not updating leads?', mode: 'auto', lang: 'en' })));
   expect(await screen.findByTestId('card-broker-discipline')).toBeTruthy();
 
-  // Legacy 404 fallback in resale mode falls back cleanly to api.search.
+  // A 404 stays on the original turn.
   mocked.assistantQuery.mockRejectedValueOnce(new ApiClientError(404, 'not_found'));
   mocked.search.mockResolvedValueOnce({ status: 'none', source: 'parser', total: 0, items: [] });
   await fireEvent.changeText(screen.getByTestId('search-input'), '');
@@ -656,10 +672,10 @@ test('SearchScreen routes accountability & reports-mode queries via api.assistan
   await fireEvent.press(await screen.findByTestId('popover-mode-resale'));
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa');
   await fireEvent.press(screen.getByTestId('search-go'));
-  await waitFor(() => expect(mocked.search).toHaveBeenCalledWith('villa', { drop: false, status: 'active' }));
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'villa' })));
 });
 
-test('legacy 404 fallback in auto mode routes known lead queue commands instead of inventory search', async () => {
+test('a 404 for a lead question does not start a second request', async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'fb-mgr', role: 'manager', lang: 'en' } as ApiBroker });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -671,10 +687,7 @@ test('legacy 404 fallback in auto mode routes known lead queue commands instead 
     const view = await wrap(client);
     await fireEvent.changeText(screen.getByTestId('search-input'), 'overdue follow-ups');
     await fireEvent.press(screen.getByTestId('search-go'));
-    // The answer shows in the chat first; the full report opens from it.
-    await waitFor(() => expect(screen.getByTestId('report-inline')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('report-open-full'));
-    await waitFor(() => expect(api.leads).toHaveBeenCalledWith(expect.objectContaining({ queue: 'overdue' })));
+    expect(await screen.findByTestId('turn-error')).toBeTruthy();
     expect(mocked.search).not.toHaveBeenCalled();
     await view.unmount();
   } finally {
@@ -685,7 +698,7 @@ test('legacy 404 fallback in auto mode routes known lead queue commands instead 
 test('reverse-order stale 404 fallback from request A does not overwrite newer search B or recents', async () => {
   let rejectA!: (e: Error) => void;
   mocked.assistantQuery.mockImplementationOnce(() => new Promise((_, rej) => { rejectA = rej; }));
-  mocked.search.mockResolvedValueOnce({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValueOnce(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
 
   await wrap();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'waiting over 1h');
@@ -698,11 +711,29 @@ test('reverse-order stale 404 fallback from request A does not overwrite newer s
   await act(async () => {
     rejectA(new ApiClientError(404, 'not_found'));
   });
-  expect(mocked.search).toHaveBeenCalledTimes(1);
+  expect(mocked.search).not.toHaveBeenCalled();
   expect(screen.getByText(/No results|مفيش نتايج/)).toBeTruthy();
 });
 
-test('lead update and stage change commands by name or phone route to SearchLeadAction without hitting assistant', async () => {
+test('a named stage change goes through the shared assistant', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'brk-1', role: 'broker', lang: 'en' } as ApiBroker });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  client.setQueryData(['me'], {
+    rights: { addUnits: true, editUnits: true, leads: true, search: true, team: false, owners: false, manager: false, agencyOwner: false, dataEntry: false, teamLead: false },
+  });
+  try {
+    const view = await wrap(client);
+    await fireEvent.changeText(screen.getByTestId('search-input'), 'Move Ahmed Hassan to viewing');
+    await fireEvent.press(screen.getByTestId('search-go'));
+    await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'Move Ahmed Hassan to viewing' })));
+    await view.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
+test('an explicit stage move by phone goes to the server (the assistant previews it), not the card', async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'brk-1', role: 'broker', lang: 'en' } as ApiBroker });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -713,8 +744,8 @@ test('lead update and stage change commands by name or phone route to SearchLead
     const view = await wrap(client);
     await fireEvent.changeText(screen.getByTestId('search-input'), 'Move 01012345678 to viewing');
     await fireEvent.press(screen.getByTestId('search-go'));
-    await waitFor(() => expect(screen.getByText(/Review lead update|راجع تعديل العميل/)).toBeTruthy());
-    expect(mocked.assistantQuery).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'Move 01012345678 to viewing' })));
+    expect(screen.queryByText(/Review lead update|راجع تعديل العميل/)).toBeNull();
     await view.unmount();
   } finally {
     useAuth.setState({ broker: previous });
@@ -908,11 +939,7 @@ test('assistant Change search restores original query for editing and View all m
   // The first answer stays in the thread; act on the newest one.
   await waitFor(() => expect(screen.getAllByTestId('assistant-view-all-markets')).toHaveLength(2));
   await fireEvent.press(screen.getAllByTestId('assistant-view-all-markets')[1]);
-  await waitFor(() => expect(mocked.search).toHaveBeenCalledWith(
-    'apartments in zayed',
-    expect.objectContaining({ drop: false, status: 'active' }),
-  ));
-  expect(mocked.search.mock.calls[0]?.[1]?.market).toBeUndefined();
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'apartments in zayed', mode: 'auto' })));
 });
 
 test('assistant project results seed AskResults without duplicate page-1 askResults fetch and search refreshes credits', async () => {
@@ -973,7 +1000,7 @@ test('assistant project results seed AskResults without duplicate page-1 askResu
 test.each([
   ['en', 'overdue leads', 'Market: Resale', 'Which market did you mean?'],
   ['ar', 'عملاء متأخرين', 'السوق: ريسيل', 'تقصد أنهي سوق؟'],
-] as const)('paired %s assistant clarify preserves Change search without showing noResults', async (lang, query, filterLabel, headline) => {
+] as const)('paired %s assistant clarify hides Change search (nothing to edit yet) without showing noResults', async (lang, query, filterLabel, headline) => {
   const prev = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'pair-test', lang } as ApiBroker });
   try {
@@ -992,7 +1019,7 @@ test.each([
     await fireEvent.press(screen.getByTestId('search-go'));
     expect(await screen.findByTestId('assistant-understood')).toBeTruthy();
     expect(screen.getByText(filterLabel)).toBeTruthy();
-    expect(screen.getByTestId('assistant-change-search')).toBeTruthy();
+    expect(screen.queryByTestId('assistant-change-search')).toBeNull();
     expect(screen.queryByText(/No results|مفيش نتايج/)).toBeNull();
     view.unmount();
   } finally {
@@ -1032,7 +1059,7 @@ test('voice confirm bar pauses ambiguous unit-code transcripts for edit before s
   clock(2200);
   v.stopRecording.mockResolvedValue({ uri: 'file://a.m4a', type: 'audio/m4a', name: 'a.m4a' });
   mocked.voiceToText.mockResolvedValueOnce({ q: 'A 42' });
-  mocked.search.mockResolvedValueOnce({ status: 'none', source: 'parser', total: 0, items: [] });
+  mocked.assistantQuery.mockResolvedValueOnce(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
 
   await wrap();
   await down();
@@ -1045,7 +1072,7 @@ test('voice confirm bar pauses ambiguous unit-code transcripts for edit before s
 
   await fireEvent.changeText(screen.getByTestId('search-input'), 'villa in Mivida');
   await fireEvent.press(screen.getByTestId('voice-confirm-send'));
-  await waitFor(() => expect(mocked.search).toHaveBeenCalledWith('villa in Mivida', expect.objectContaining({ drop: false, status: 'active' })));
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'villa in Mivida' })));
   expect(screen.queryByTestId('voice-confirm-bar')).toBeNull();
 });
 
@@ -1122,7 +1149,7 @@ test('auto mode routes contextual follow-ups and Wave 2/3 queries to assistant, 
   await fireEvent.changeText(screen.getByTestId('search-input'), 'resale villa in zayed');
   await fireEvent.press(screen.getByTestId('search-go'));
   await fireEvent.press(await screen.findByTestId('assistant-view-all-markets'));
-  await waitFor(() => expect(mocked.search).toHaveBeenCalledWith('villa in zayed', expect.objectContaining({ drop: false, status: 'active' })));
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'villa in zayed' })));
   expect(screen.queryByTestId('mode-lock-chip')).toBeNull();
 });
 
@@ -1191,7 +1218,7 @@ test('owner stays in Search as assignment refreshes queues and a nudge leaves th
   expect(screen.queryByText('Unassigned leads')).toBeNull();
   expect(screen.getByText('Assigned to Nour')).toBeTruthy();
   expect(post).toHaveBeenCalledTimes(1);
-  expect(mocked.assistantQuery).toHaveBeenLastCalledWith({ q: question, mode: 'reports', lang: 'en' });
+  expect(mocked.assistantQuery).toHaveBeenLastCalledWith(expect.objectContaining({ q: question, mode: 'reports', lang: 'en' }));
 
   await fireEvent.press(screen.getByTestId('assistant-nudge-L-0041'));
   const retry = await screen.findByTestId('assistant-queue-retry');

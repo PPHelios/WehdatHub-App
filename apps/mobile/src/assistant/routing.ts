@@ -11,10 +11,44 @@ function normalizeForRoute(raw: string): string {
     .replace(/\s+/g, ' ');
 }
 
+// Lead questions the server's search helper answers; the app must not read them as a command or a local shortcut.
+const HELPER_QUESTION = new RegExp('^(?:' + [
+  '(?:انا )?(?:ايه )?(?:اللي )?(?:ورايا|المطلوب مني|متاخر عندي|متاخر عليا)(?: ايه)?(?: النهارده)?', 'ايه (?:المطلوب مني|اللي ورايا|اللي متاخر عندي)(?: النهارده)?',
+  'what do i have(?: today)?', 'who should i (?:have to )?call(?: today)?', '(?:overdue|late|missed) follow[ -]?ups?',
+  'مين (?:مهتم|في التفاوض|حاجز|ضاع|(?:المفروض|لازم) (?:اكلمه|اتصل بيه)(?: النهارده)?)', 'كام (?:ليد|عميل) جديد(?: (?:النهارده|الشهر ده|الاسبوع ده))?',
+  '(?:interested|contacted|reserved|won|lost) leads', 'leads in negotiation', 'leads? status',
+  // Showings: next, late or without a result, mine, one person's (the text is folded: ة is ه, ى is ي).
+  '(?:امتي )?(?:المعاينه الجايه|معاينتي الجايه|الزياره الجايه)(?: امتي)?', '(?:when is )?(?:my |the )?next (?:viewing|showing)',
+  '(?:ال)?(?:معاينات|زيارات) (?:المتاخره|متاخره|اللي فاتت|اللي عدت|متسجلتش نتيجتها|من غير نتيجه)', '(?:past|overdue|missed) (?:viewings|showings)',
+  '(?:معايناتي|زياراتي)(?: .+)?', '.{1,30} (?:عنده|عندها|وراه|وراها) (?:معاينه|معاينات|زياره)(?: .+)?', '(?:معاينات|زيارات) (?!ال).{1,30}'
+].join('|') + ')$');
+
+export function isHelperQuestion(clean: string): boolean {
+  return HELPER_QUESTION.test(normalizeForRoute(clean).replace(/[؟?!.]+$/, '').trim());
+}
+
+// Writes the server previews itself (services/helperCommands.js RULES); these never open the app's own card.
+const HELPER_COMMAND = new RegExp('^(?:' + [
+  '(?:i )?(?:called|log (?:a )?call (?:to|for|with)) .+(?:no answer|answer|answered)',
+  '(?:كلمت|اتصلت ب) ?.+ (?:و ?)?(?:مردش|ماردش|ما ردش|مفيش رد|رد|ورد|اتكلمنا)',
+  '(?:remind me to (?:call|follow up with)|schedule (?:a )?follow[ -]?up|move (?:the )?follow[ -]?up|mark (?:the )?follow[ -]?up) .+',
+  '(?:schedule|book|set up|cancel) (?:a |the )?(?:viewing|showing) .+', '(?:assign|reassign) .+ to .+', 'nudge .+',
+  '(?:فكرني (?:اكلم|أكلم)|حط متابع[ةه]|خلي المتابع[ةه]|خلصت? متابع[ةه]|(?:حدد|احجز|حجز) معاين[ةه]|(?:الغي|الغى) (?:ال)?معاين[ةه]) .+',
+  '(?:عين|حول) .+ ل.+', '(?:فكر|نبه) .+ تتابع .+',
+  'add (?:a )?(?:new )?(?:lead|client)', '(?:ضيف (?:ليد|عميل)(?: جديد)?|ضيفلي (?:ليد|عميل))'
+].join('|') + ')$', 'i');
+
+export function isHelperCommand(clean: string): boolean {
+  if (/^(?:delete|erase|merge|امسح|احذف|ادمج)(?:\s|$)/.test(normalizeForRoute(clean))) return true;
+  const q = clean.trim().replace(/[ً-ْ,،]/g, '').replace(/\s+/g, ' ').replace(/[.!؟?]+$/, '');
+  return HELPER_COMMAND.test(q);
+}
+
 export function shouldUseAssistantEndpoint(clean: string, mode: AssistantMode, hasContext = false): boolean {
   if (mode !== 'auto') return true;
   const q = normalizeForRoute(clean);
-  if (/\bleads by stage\b|\blead pipeline\b|(?:ال)?ليدز حسب المرحل[هة]|\bexpired leases\b|\bleases (?:have )?expired\b|\bdue cold calls\b|\bcold calls due\b|\bcold[- ]call (?:outputs?|leads|units)\b|\b(?:monthly target|target progress|sales closed|leases signed|money (?:received|paid)|deal commission share|booked commission|overdue viewings)\b|\bhow many (?:sales|leases) did\b/.test(q)) return true;
+  if (isHelperQuestion(clean)) return true;
+  if (/\bleads by stage\b|\blead pipeline\b|(?:ال)?ليدز حسب المرحل[هة]|\bexpired leases\b|\bleases (?:have )?expired\b|\bdue cold calls\b|\bcold calls due\b|\bcold[- ]call (?:outputs?|leads|units)\b|\b(?:monthly target|target progress|sales closed|leases signed|money (?:received|paid)|deal commission share|booked commission|overdue (?:viewings|showings))\b|\bhow many (?:sales|leases) did\b/.test(q)) return true;
   if (hasContext && /^(?:closed deals by broker|الصفقات المقفوله لكل بروكر)$/.test(q)) return true;
   if (/\b(?:profit|earnings|revenue)\b|(?:كسبنا|ربحنا|ارباح|عملنا كام)|(?:عدد\s+)?الصفقات\s+المقفوله|(?:احسن|افضل|التوب)\s+سيلز|ايه اللي محتاج تدخلي|what needs my attention/.test(q) ||
       /(?:عنده\s+كام\s+ليد|(?:ضاف|سجل|دخل|خلص|عمل|كمل)\s+كام\s+(?:ليد|عميل|متابعه)|كام\s+متابعه\s+(?:خلص|عمل|كمل)|(?:كام|كم)\s+(?:ليد|عميل|متابعه).*(?:ضاف|سجل|دخل|خلص|عمل|كمل)|how many follow[ -]?ups did)/.test(q)) return true;

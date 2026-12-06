@@ -16,15 +16,16 @@ import { usage } from '../usage';
 import { TurnView, type TurnHandlers } from './TurnView';
 import type { Turn, TurnSource } from './thread';
 
-const ASSISTANT_NAV_SCREENS = new Set(['LeadsList', 'Team', 'Dashboard', 'Deals', 'Sources', 'Commissions', 'Requests', 'Owners', 'Leases', 'UnitsList', 'WinLoss', 'Prices', 'Plan', 'Projects', 'Calendar', 'ColdCallSheet', 'CashActivity', 'ColdCallOutputs']);
+const ASSISTANT_NAV_SCREENS = new Set(['Lead', 'LeadsList', 'Team', 'Dashboard', 'Deals', 'Sources', 'Commissions', 'Requests', 'Owners', 'Leases', 'UnitsList', 'WinLoss', 'Prices', 'Plan', 'Projects', 'Calendar', 'ColdCallSheet', 'CashActivity', 'ColdCallOutputs', 'Unit', 'NewLead']);
 
 /** The conversation: a "New conversation" header, then every turn, newest at the bottom. */
-export function ThreadView({ turns, lang, mode, onSend, onRetry, onSearchAnyway, onSeeAll, onNewConversation, onChangeMode, onChangeSearch, onOpenQueue, onRate, onOpenReport, onScroll }: {
+export function ThreadView({ turns, lang, mode, onSend, onRetry, onSelect, onSearchAnyway, onSeeAll, onNewConversation, onChangeMode, onChangeSearch, onOpenQueue, onRate, onOpenReport, onScroll }: {
   turns: Turn[];
   lang: Lang;
   mode: AssistantMode;
   onSend: (q: string, source: TurnSource, mode?: AssistantMode, context?: AssistantContext | null) => void;
   onRetry: (id: string) => void;
+  onSelect?: TurnHandlers['onSelect'];
   onSearchAnyway: (id: string) => void;
   onSeeAll: (turn: Turn, status?: UnitStatus) => void;
   onNewConversation: () => void;
@@ -46,6 +47,7 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSearchAnyway,
       ? onSend(q, source, fromAnswer.response?.modeUsed, fromAnswer.response?.nextContext ?? null)
       : onSend(q, source),
     onRetry,
+    onSelect,
     onRate,
     onOpenReport,
     onSearchAnyway,

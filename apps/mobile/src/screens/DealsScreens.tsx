@@ -14,12 +14,14 @@ import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
+import { Chip } from '../components/Chip';
 import { DealForm } from '../components/DealForm';
 import { DealMoneySheet } from '../components/DealMoneySheet';
+import { CommissionCollections, CommissionCurrencies, commissionDisplay, currencyLines, FinanceAmountRow, fmtHomeMoney } from '../components/FinanceHighlights';
 import { BarBreakdown } from '../components/charts/BarBreakdown';
 import { Field } from '../components/Field';
 import { Section } from '../components/Section';
-import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
+import { KpiTile, SectionCard, StatusLine, UrgencyBadge } from '../components/SectionCard';
 import { Sheet } from '../components/Sheet';
 import { SkeletonRow } from '../components/Skeleton';
 import { StatRow } from '../components/StatRow';
@@ -128,13 +130,22 @@ export function DealsScreen() {
     getNextPageParam: (lastPage, _pages, lastPageParam) => (lastPage.more ? lastPageParam + 1 : undefined),
   });
   const setDeal = async (ref: string, next: string, version: unknown) => {
-    try { await api.dealStatus(ref, next, Number(version)); await qc.invalidateQueries({ queryKey: ['deals'] }); } catch (e) { toast(errorText(e, lang), true); }
+    try {
+      await api.dealStatus(ref, next, Number(version));
+      await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+    } catch (e) { toast(errorText(e, lang), true); }
   };
   if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   const firstPage = q.data?.pages[0];
   if (q.isError || !firstPage) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const items = q.data.pages.flatMap((p) => p.items);
   const dealSummary = firstPage.dealSummary;
+  const commission = firstPage.commissionFigure;
+  const commissionValue = commission && commissionDisplay(commission);
+  const commissionLabel = filters.shareOnly || dealSummary?.commissionBasis === 'broker_share' ? 'dlBrokerShare'
+    : commission ? 'dlBookedCommission' : 'dlRecorded';
+  const recordedCommission = dealSummary?.commissionBasis === 'broker_share' && dealSummary.brokerShareTotal != null
+    ? dealSummary.brokerShareTotal : dealSummary?.commissionTotal;
   return (
     <>
     <FlashList
@@ -153,30 +164,43 @@ export function DealsScreen() {
           {hasFilters ? (
             <View style={styles.wrapRow}>
               {(filters.from || filters.to) ? (
-                <Button testID="deals-filter-window" size="sm" variant="secondary" label={`${t(lang, 'dlWindow')}: ${dealFilterDate(filters.from)} → ${dealFilterDate(filters.to, true)} ×`} onPress={() => setFilters((f) => ({ ...f, from: undefined, to: undefined }))} />
+                <Chip appearance="filter" selected={false} testID="deals-filter-window" label={`${t(lang, 'dlWindow')}: ${dealFilterDate(filters.from)} → ${dealFilterDate(filters.to, true)} ×`} onPress={() => setFilters((f) => ({ ...f, from: undefined, to: undefined }))} />
               ) : null}
               {filters.market ? (
-                <Button testID="deals-filter-market" size="sm" variant="secondary" label={`${t(lang, 'dlMarket')}: ${filters.market} ×`} onPress={() => setFilters((f) => ({ ...f, market: undefined }))} />
+                <Chip appearance="filter" selected={false} testID="deals-filter-market" label={`${t(lang, 'dlMarket')}: ${t(lang, filters.market === 'primary' ? 'dlPrimaryMarket' : filters.market === 'resale' ? 'dlResale' : 'dlUnknownMarket')} ×`} onPress={() => setFilters((f) => ({ ...f, market: undefined }))} />
               ) : null}
               {filters.area ? (
-                <Button testID="deals-filter-area" size="sm" variant="secondary" label={`${t(lang, 'dlArea')}: ${filters.area} ×`} onPress={() => setFilters((f) => ({ ...f, area: undefined }))} />
+                <Chip appearance="filter" selected={false} testID="deals-filter-area" label={`${t(lang, 'dlArea')}: ${filters.area} ×`} onPress={() => setFilters((f) => ({ ...f, area: undefined }))} />
               ) : null}
               {filters.closedOnly ? (
-                <Button testID="deals-filter-closed" size="sm" variant="secondary" label={`${t(lang, 'dlSignedOnly')} ×`} onPress={() => setFilters((f) => ({ ...f, closedOnly: undefined }))} />
+                <Chip appearance="filter" selected={false} testID="deals-filter-closed" label={`${t(lang, 'dlSignedOnly')} ×`} onPress={() => setFilters((f) => ({ ...f, closedOnly: undefined }))} />
               ) : null}
               {filters.brokerId ? (
-                <Button testID="deals-filter-broker" size="sm" variant="secondary" label={`${filters.brokerRole === 'participant' ? t(lang, 'dlInvolved') : t(lang, 'dlCloser')} ×`} onPress={() => setFilters((f) => ({ ...f, brokerId: undefined, brokerRole: undefined }))} />
+                <Chip appearance="filter" selected={false} testID="deals-filter-broker" label={`${filters.brokerRole === 'participant' ? t(lang, 'dlInvolved') : t(lang, 'dlCloser')} ×`} onPress={() => setFilters((f) => ({ ...f, brokerId: undefined, brokerRole: undefined }))} />
               ) : null}
             </View>
           ) : null}
           {dealSummary ? (
-            <Card variant="elevated" style={styles.cardGap} testID="deals-summary-banner">
-              <Text variant="body" weight="bold" style={{ color: colors.text }}>
-                {`${num(dealSummary.deals)} ${t(lang, 'dlDeals')} · ${num(dealSummary.commissionBasis === 'broker_share' && dealSummary.brokerShareTotal != null ? dealSummary.brokerShareTotal : dealSummary.commissionTotal)} EGP (${dealSummary.commissionBasis === 'broker_share' ? t(lang, 'dlBrokerShare') : t(lang, 'dlRecorded')})`}
+            <Card style={styles.dealCard} testID="deals-summary-banner">
+              <View style={styles.dealHeading}>
+                <Text accessibilityRole="header" weight="bold" style={{ color: colors.text }}>{t(lang, commissionLabel)}</Text>
+                <UrgencyBadge label={`${num(dealSummary.deals)} ${t(lang, 'dlDeals')}`} />
+              </View>
+              <Text variant="title" weight="bold" style={{ color: colors.text }}>
+                {ltr(commissionValue ?? (recordedCommission == null ? '—' : `${num(recordedCommission)} EGP`))}
               </Text>
-              <Text variant="bodySm" style={{ color: colors.muted }}>
-                {dealSummary.brokerRole === 'participant' ? t(lang, 'dlCloserOrSplit') : t(lang, 'dlClosingOnly')}
-              </Text>
+              {commission?.missing.length ? <Text variant="caption" style={{ color: colors.warnInk }}>{t(lang, 'hxPartialFx')}</Text> : null}
+              {commission ? <CommissionCurrencies figure={commission} lang={lang} color={colors.muted} /> : null}
+              {commission?.collections && Object.values(commission.collections).some((figure) => figure.original.length) ? (
+                <View style={[styles.summaryBreakdown, { borderColor: colors.border }]}>
+                  <CommissionCollections collections={commission.collections} lang={lang} color={colors.text} />
+                </View>
+              ) : null}
+              {filters.brokerId || filters.shareOnly ? (
+                <Text variant="caption" style={{ color: colors.muted }}>
+                  {filters.shareOnly || dealSummary.brokerRole === 'participant' ? t(lang, 'dlCloserOrSplit') : t(lang, 'dlClosingOnly')}
+                </Text>
+              ) : null}
               {dealSummary.unknownMarketCount > 0 || dealSummary.unknownAreaCount > 0 ? (
                 <Text variant="caption" style={{ color: colors.muted }}>
                   {[dealSummary.unknownMarketCount > 0 ? `${dealSummary.unknownMarketCount} ${t(lang, 'dlUnknownMarket')}` : '', dealSummary.unknownAreaCount > 0 ? `${dealSummary.unknownAreaCount} ${t(lang, 'dlUnknownArea')}` : ''].filter(Boolean).join(' · ')}
@@ -184,50 +208,86 @@ export function DealsScreen() {
               ) : null}
             </Card>
           ) : null}
-          <Chips animateFilter testID="deal-status" value={status} onChange={(v) => setStatus(v === status ? '' : v)} options={firstPage.statuses.filter((s) => !filters.closedOnly || s === 'signed' || s === 'paid').map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} />
-          <Card variant="elevated" style={styles.cardGap}>
+          <View style={styles.statusFilters}>
+            <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'dlFilterStatus')}</Text>
+            <Chips animateFilter testID="deal-status" value={status} onChange={(value) => setStatus(status === value ? '' : value)}
+              options={[{ value: '', label: t(lang, 'dlAnyStatus') }, ...firstPage.statuses
+                .filter((s) => !filters.closedOnly || s === 'signed' || s === 'paid')
+                .map((value) => ({ value, label: dealStatusLabel(value, ar) }))]} />
+          </View>
+          {firstPage.totals.length ? <Card variant="elevated" style={styles.cardGap}>
             <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'dlMonthly')}</Text>
             {firstPage.totals.map((m) => <StatRow key={str(m.month)} label={str(m.month)} value={`${num(m.deals)} ${t(lang, 'dlDeals')} · ${num(m.commission ?? m.mine)}`} pct={(Number(m.deals) / Math.max(1, ...firstPage.totals.map((x) => Number(x.deals)))) * 100} />)}
-          </Card>
+          </Card> : null}
         </View>
       )}
-      renderItem={({ item: x, index }) => (
-        <Animated.View style={styles.item} entering={enter(Math.min(index, 8))} layout={layout}>
-          <Card variant="elevated" style={styles.cardGap} testID={`deal-${str(x.ref)}`}>
-            <Text variant="body" weight="bold" style={{ color: colors.text }}>#{str(x.ref)} · {dealStatusLabel(str(x.status), ar)}</Text>
-            <Text style={{ color: colors.text }}>{[str(x.client_name), str(x.unit_code), str(x.price) ? num(x.price) : ''].filter(Boolean).join(' · ')}</Text>
-            {closingScope !== 'team' && !rights.dataEntry && ['signed', 'paid'].includes(str(x.status)) ? (
-              <Button variant="secondary" label={t(lang, 'dealMoneyTitle')}
-                onPress={() => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`)} />
-            ) : null}
-            {closingScope !== 'team' && str(x.deal_type) === 'rent' && x.unit_code ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: str(x.closed_at).slice(0, 10), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
-            {x.finance_draft && str(x.status) === 'pending' ? (
-              <Section title={t(lang, 'dealSaveDraft')}>
-                {x.commission_pending ? (
-                  <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(value) => setFix({ ...fix, [str(x.ref)]: value })} />
-                ) : null}
-                {x.unit_code && str(x.deal_type) === 'sale' ? <Chips options={[
-                  { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, 'dealMarkSold') },
-                ]} value={draftSold[str(x.ref)] ?? '0'} onChange={(value) => setDraftSold({ ...draftSold, [str(x.ref)]: value })} /> : null}
-                <Button label={t(lang, 'dealConfirmSigned')} onPress={async () => {
-                  try {
-                    await api.dealStatus(str(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1' });
-                    await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
-                  } catch (e) { toast(errorText(e, lang), true); }
-                }} />
-                <Button variant="quiet" label={t(lang, 'cancel')} onPress={() => setDeal(str(x.ref), 'cancelled', x.version)} />
-              </Section>
-            ) : null}
-            {!x.finance_draft && (rights.manager || rights.agencyOwner) ? (
-              <Section testID={`sec-fix-${str(x.ref)}`} title={t(lang, 'correctDeal')}>
-                <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(v) => setFix({ ...fix, [str(x.ref)]: v })} />
-                <Button testID={`fix-${str(x.ref)}`} label={t(lang, 'save')} disabled={!(fix[str(x.ref)] ?? '').trim()} onPress={async () => { try { await api.correctDeal(`D-${String(x.ref).padStart(4, '0')}`, { commission: fix[str(x.ref)], version: Number(x.version) }); await qc.invalidateQueries({ queryKey: ['deals'] }); } catch (e) { toast(errorText(e, lang), true); } }} />
-              </Section>
-            ) : null}
-            {!x.finance_draft && firstPage.statuses.length ? <Chips value={str(x.status)} onChange={(s) => { setDeal(str(x.ref), s, x.version); }} options={(Array.isArray(x.allowed) ? (x.allowed as string[]) : firstPage.statuses).map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} /> : null}
-          </Card>
-        </Animated.View>
-      )}
+      renderItem={({ item: x }) => {
+        const figure = x.commissionFigure;
+        const collection = figure?.collections;
+        const collectionTone = collection?.outstanding.original.length ? 'warn' : collection?.untracked.original.length ? 'neutral'
+          : collection?.collected.original.length ? 'ok' : undefined;
+        const label = collectionTone === 'warn' ? 'dlCashOutstanding' : collectionTone === 'ok' ? 'dlCashCollected' : 'dlCashUntracked';
+        const allowed = Array.isArray(x.allowed) ? x.allowed as string[] : firstPage.statuses;
+        return (
+          <View style={styles.dealItem}>
+            <Card tone={collectionTone} style={styles.dealCard} testID={`deal-${str(x.ref)}`}>
+              <View style={styles.dealHeading}>
+                <Text variant="body" weight="bold" style={{ color: colors.text }}>#{str(x.ref)} · {dealStatusLabel(str(x.status), ar)}</Text>
+                {collectionTone ? <StatusLine label={t(lang, label)} tone={collectionTone} /> : null}
+              </View>
+              {x.client_name || x.unit_code ? (
+                <Text style={{ color: colors.text }}>{[str(x.client_name), str(x.unit_code)].filter(Boolean).join(' · ')}</Text>
+              ) : null}
+              {str(x.price) ? <FinanceAmountRow label={t(lang, 'dlPropertyPrice')} value={`${num(x.price)} EGP`} color={colors.muted} /> : null}
+              {figure ? <View style={[styles.dealMoney, { backgroundColor: colors.cardSubtle }]}>
+                <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>
+                  {t(lang, filters.shareOnly || !rights.manager && !rights.agencyOwner ? 'dlBrokerShare' : x.status === 'pending' || x.status === 'cancelled' ? 'dlAgreedCommission' : 'dlBookedCommission')}
+                </Text>
+                <Text variant="title" weight="bold" style={{ color: colors.text }}>
+                  {figure.original.length ? figure.original.map(fmtHomeMoney).map(ltr).join('\n') : '—'}
+                </Text>
+                {currencyLines(figure, lang).filter((_, index) => !figure.original[index]?.endsWith(' EGP')).map((line) => (
+                  <Text key={line} variant="bodySm" style={{ color: colors.muted }}>{ltr(line)}</Text>
+                ))}
+                <CommissionCollections collections={collection} lang={lang} color={colors.muted} originalFirst />
+              </View> : null}
+              {x.closing_broker_name ? <FinanceAmountRow label={t(lang, 'dlCloser')} value={str(x.closing_broker_name)} color={colors.muted} /> : null}
+              {closingScope !== 'team' && !rights.dataEntry && ['signed', 'paid'].includes(str(x.status)) ? (
+                <Button variant="secondary" label={t(lang, 'dealMoneyTitle')}
+                  onPress={() => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`)} />
+              ) : null}
+              {closingScope !== 'team' && str(x.deal_type) === 'rent' && x.unit_code ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: str(x.closed_at).slice(0, 10), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
+              {x.finance_draft && str(x.status) === 'pending' ? (
+                <Section title={t(lang, 'dealSaveDraft')}>
+                  {x.commission_pending ? (
+                    <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(value) => setFix({ ...fix, [str(x.ref)]: value })} />
+                  ) : null}
+                  {x.unit_code && str(x.deal_type) === 'sale' ? <Chips options={[
+                    { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, 'dealMarkSold') },
+                  ]} value={draftSold[str(x.ref)] ?? '0'} onChange={(value) => setDraftSold({ ...draftSold, [str(x.ref)]: value })} /> : null}
+                  <Button label={t(lang, 'dealConfirmSigned')} onPress={async () => {
+                    try {
+                      await api.dealStatus(str(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1' });
+                      await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+                    } catch (e) { toast(errorText(e, lang), true); }
+                  }} />
+                  <Button variant="quiet" label={t(lang, 'cancel')} onPress={() => setDeal(str(x.ref), 'cancelled', x.version)} />
+                </Section>
+              ) : null}
+              {!x.finance_draft && (rights.manager || rights.agencyOwner) ? (
+                <Section testID={`sec-fix-${str(x.ref)}`} title={t(lang, 'correctDeal')}>
+                  <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(v) => setFix({ ...fix, [str(x.ref)]: v })} />
+                  <Button testID={`fix-${str(x.ref)}`} label={t(lang, 'save')} disabled={!(fix[str(x.ref)] ?? '').trim()} onPress={async () => { try { await api.correctDeal(`D-${String(x.ref).padStart(4, '0')}`, { commission: fix[str(x.ref)], version: Number(x.version) }); await qc.invalidateQueries({ queryKey: ['deals'] }); } catch (e) { toast(errorText(e, lang), true); } }} />
+                </Section>
+              ) : null}
+              {!x.finance_draft && allowed.length ? <View style={styles.statusFilters}>
+                <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{t(lang, 'dlChangeStatus')}</Text>
+                <Chips value={str(x.status)} onChange={(s) => { setDeal(str(x.ref), s, x.version); }}
+                  options={allowed.map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} />
+              </View> : null}
+            </Card>
+          </View>
+      ); }}
       ListFooterComponent={q.isFetchingNextPage ? <View style={styles.footer}><SkeletonRow /></View> : null}
     />
     {moneyRef ? <DealMoneySheet dealRef={moneyRef} onClose={() => setMoneyRef(null)} onDeveloperCollections={() => {
@@ -240,6 +300,7 @@ export function DealsScreen() {
 
 function MoneyOverview() {
   const lang = currentLang();
+  const { colors } = useTheme();
   const qc = useQueryClient();
   const [own, setOwn] = useState<{ deals: string; commission: string } | null>(null);
   const [defaults, setDefaults] = useState<Record<string, string> | null>(null);
@@ -285,24 +346,34 @@ function MoneyOverview() {
         <Button variant="quiet" label={t(lang, 'cancel')} disabled={saving} onPress={() => setDefaults(null)} />
       </> : ownTarget && defaultsQuery.data ? <Button variant="secondary" label={t(lang, 'moneyCommissionDefaults')}
         onPress={() => setDefaults({ ...defaultsQuery.data.presets, defaultRate: defaultsQuery.data.defaultRate ?? '' })} /> : null}
-      {[[received, t(lang, 'moneyAgencyCollections')], [paid, label],
-        [with_brokers, t(lang, scope === 'agency' ? 'moneyHeldByBrokers' : 'moneyHeldByYou')]].map(([figure, title]) => {
-        if (!figure || typeof figure === 'string' || typeof title !== 'string' || !figure.original.length) return null;
-        const original = figure.original.join(' + ');
+      {([[received, t(lang, 'moneyAgencyCollections')], [paid, label],
+        [with_brokers, t(lang, scope === 'agency' ? 'moneyHeldByBrokers' : 'moneyHeldByYou')]] as const).map(([figure, title]) => {
+        if (!figure?.original.length) return null;
+        const foreign = figure.original.some((amount) => !amount.endsWith(' EGP'));
         return (
-          <View key={title}>
-            <Text>{title} · {original}</Text>
-            {figure.egp.missing.length ? <Text>{t(lang, 'moneyEstimateIncomplete')}</Text>
-              : original !== figure.egp.display ? <Text>≈ {figure.egp.display}</Text> : null}
-            {[...new Set(figure.weekly.map((row) => row.currency))].map((currency) => (
-              <BarBreakdown key={currency} num={num} card={{
-                kind: 'bar_breakdown', title: `${title} · ${currency}`,
-                rows: figure.weekly.filter((row) => row.currency === currency).map((row) => ({
-                  key: String(row.week), label: `${t(lang, 'ixWeek')} ${row.week + 1}`,
-                  count: Number(row.amount), valueLabel: `${row.amount} ${currency}`,
-                })),
-              }} />
-            ))}
+          <View key={title} style={[styles.summaryBreakdown, styles.dealCard, { borderColor: colors.border }]}>
+            <Text accessibilityRole="header" weight="bold">{title}</Text>
+            {figure.original.map((amount) => {
+              const currency = amount.split(' ').pop() ?? '';
+              const rate = figure.egp.appliedRates?.[currency];
+              const rows = figure.weekly.filter((row) => row.currency === currency);
+              return <View key={currency} style={[styles.dealMoney, { backgroundColor: colors.cardSubtle }]}>
+                <FinanceAmountRow label={currency} value={fmtHomeMoney(amount)} color={colors.text}
+                  detail={rate && currency !== 'EGP' ? `1 ${currency} = ${rate} EGP`
+                    : figure.egp.missing.includes(currency) ? t(lang, 'dlRateUnavailable') : undefined} />
+                {rows.length ? <BarBreakdown num={num} card={{
+                  kind: 'bar_breakdown', title: '',
+                  rows: rows.map((row) => ({
+                    key: String(row.week), label: `${t(lang, 'ixWeek')} ${row.week + 1}`,
+                    count: Number(row.amount), valueLabel: ltr(fmtHomeMoney(`${row.amount} ${currency}`)),
+                  })),
+                }} /> : null}
+              </View>;
+            })}
+            {foreign ? <FinanceAmountRow
+              label={t(lang, figure.egp.missing.length ? 'moneyEstimateIncomplete' : 'dlEgpEstimate')}
+              value={figure.egp.missing.length === figure.original.length ? '—' : fmtHomeMoney(figure.egp.display)}
+              color={colors.muted} /> : null}
           </View>
         );
       })}
@@ -768,6 +839,12 @@ const styles = StyleSheet.create({
   cardGap: { gap: spacing.xs },
   flex1: { flex: 1 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  statusFilters: { gap: spacing.xs },
+  dealItem: { marginBottom: spacing.xl },
+  dealCard: { gap: spacing.md },
+  dealHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  dealMoney: { padding: spacing.md, borderRadius: 8, gap: spacing.xs },
+  summaryBreakdown: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   devRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },

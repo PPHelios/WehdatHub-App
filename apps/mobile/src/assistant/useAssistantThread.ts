@@ -8,16 +8,14 @@ import { parseSearchIntent, type SearchIntent } from '../searchCapabilities';
 import { timed, usage } from '../usage';
 import { track, trackFirstQuestion } from '../analytics';
 import { useAuth } from '../auth';
-import { needsVoiceConfirm } from '../voiceConfirm';
-import { rememberHeard } from '../voiceHeard';
-import { shouldUseAssistantEndpoint } from './routing';
+import { newRequestId } from '../leadCommand';
 import { contextOf, persistableTurns, PERSISTED_TURNS, threadReducer, type ReportSpec, type Turn, type TurnSource } from './thread';
 
 const THREAD_KEY = 'wehdathub.thread.v1';
 const MAX_PERSISTED_CHARS = 400000;
 
 type SearchParams = { drop: boolean; status: UnitStatus; f?: string | null; market?: 'resale' | 'primary' | null; sort?: string | null };
-type Req = { gen: number; q: string; kind: 'assistant' | 'search' | 'primary'; mode: AssistantMode; context: AssistantContext | null; search: SearchParams };
+type Req = { actionId: string; q: string; kind: 'assistant' | 'search'; mode: AssistantMode; context: AssistantContext | null; homeContext?: HomeAssistantContext; search: SearchParams; channel: 'text' | 'voice'; selection?: string };
 
 /** The full list behind "See all": paged results for one query, one status at a time. */
 export interface FullList {
@@ -58,10 +56,17 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
   /** Set once the broker acts, so a slow restore never lands on top of a newer thread. */
   const dirty = useRef(false);
   const moreInFlight = useRef(false);
+  const voiceAction = useRef<string | null>(null);
   const refreshCredits = () => { queries.invalidateQueries({ queryKey: ['search-credits'] }); };
+  const cancelVoice = useCallback(() => {
+    const id = voiceAction.current;
+    voiceAction.current = null;
+    if (id) api.assistantCancel(id).catch(() => undefined);
+  }, []);
 
   /** The one reset: new conversation, the Home tab, back button, and a different signed-in broker. */
   const reset = useCallback(() => {
+    cancelVoice();
     generation.current += 1;
     dirty.current = true;
     moreInFlight.current = false;
@@ -70,7 +75,7 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
     setFull(null);
     setTranscribing(false);
     setVoiceError(null);
-  }, []);
+  }, [cancelVoice]);
 
   useEffect(() => {
     let active = true;
@@ -96,17 +101,15 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
     (kept.length ? AsyncStorage.setItem(key, json) : AsyncStorage.removeItem(key)).catch(() => undefined);
   }, [key, turns]);
 
-  const execute = async (id: string) => {
+  /** Resolves true when the server answered, false when the turn failed (it then shows Retry). */
+  const execute = async (id: string): Promise<boolean> => {
     const req = reqs.current.get(id);
-    if (!req) return;
+    if (!req) return false;
     const alive = () => reqs.current.get(id) === req;
     trackFirstQuestion(useAuth.getState().broker?.id);
     const fail = (e: unknown) => { if (alive()) dispatch({ type: 'fail', id, error: errorText(e, lang) }); };
     try {
-      if (req.kind === 'primary') {
-        const a = await api.ask(req.q);
-        if (alive()) dispatch({ type: 'resolve', id, response: { intent: 'primary_answer', headline: '', cards: [{ kind: 'text_answer', answer: a.answer, dataDates: a.dataDates ?? null, found: a.found, source: a.source ?? 'ai' }], aiUsed: false } });
-      } else if (req.kind === 'search') {
+      if (req.kind === 'search') {
         const { drop, status, f, market, sort } = req.search;
         const started = Date.now();
         track('search_started');
@@ -114,47 +117,35 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
         track('search_run', { outcome: units.status, duration_ms: Date.now() - started });
         if (alive()) dispatch({ type: 'resolve', id, response: asTurnResponse(units) });
       } else {
-        const res = await api.assistantQuery({ q: req.q, mode: req.mode, lang, ...(homeContext ? { homeContext } : {}), ...(req.context ? { previousContext: req.context } : {}) });
-        if (!alive()) return;
+        const res = await api.assistantQuery({ q: req.q, mode: req.mode, lang, actionId: req.actionId, channel: req.channel, ...(req.selection ? { selection: req.selection } : {}), ...(req.homeContext ? { homeContext: req.homeContext } : {}), ...(req.context ? { previousContext: req.context } : {}) });
+        if (!alive()) return false;
         usage('assistant_query_run', true, undefined, { mode: req.mode });
-        if (res.intent === 'unit_search' && res.units && (res.units.items.length > 0 || res.units.status === 'ask')) onRemember(req.q);
+        if (res.intent === 'unit_search' && res.units && (res.units.items.length > 0 || res.units.status === 'ask' || res.units.status === 'none')) onRemember(req.q);
         dispatch({ type: 'resolve', id, response: res });
       }
+      return true;
     } catch (e) {
-      // An older server has no assistant endpoint: fall back to the built-in parser.
-      const missing = req.kind === 'assistant' && (typeof api.assistantQuery !== 'function' || (e instanceof ApiClientError && (e.status === 404 || e.status === 501)));
-      if (!missing) { fail(e); return; }
-      if (!alive()) return;
-      // A newer question was asked while this one waited: do not start an older search behind it.
-      if (req.gen !== generation.current) { fail(e); return; }
-      if (req.mode === 'auto') {
-        const intent = parseSearchIntent(req.q);
-        if (intent.kind !== 'search' && !(intent.kind === 'source' && intent.source === 'primary')) {
-          dispatch({ type: 'discard', id });
-          reqs.current.delete(id);
-          onIntent(intent, req.q);
-          return;
-        }
-        req.kind = intent.kind === 'source' ? 'primary' : 'search';
-      } else req.kind = req.mode === 'primary' ? 'primary' : 'search';
-      if (req.kind === 'search') onRemember(req.q);
-      await execute(id);
+      fail(e);
+      return false;
     } finally {
       refreshCredits();
     }
   };
 
-  const start = (q: string, source: TurnSource, req: Omit<Req, 'q' | 'context' | 'gen'>, context = contextOf(turnsRef.current)) => {
+  const start = (q: string, source: TurnSource, req: Omit<Req, 'q' | 'context' | 'actionId' | 'channel'>, context = contextOf(turnsRef.current)): Promise<boolean> => {
     const id = `${Date.now().toString(36)}-${(seq.current += 1)}`;
-    reqs.current.set(id, { ...req, q, gen: generation.current, context });
+    const actionId = source === 'voice' ? voiceAction.current : null;
+    if (actionId) voiceAction.current = null;
+    else cancelVoice();
+    reqs.current.set(id, { ...req, q, actionId: actionId ?? newRequestId(), channel: source === 'voice' ? 'voice' : 'text', context, homeContext });
     dispatch({ type: 'ask', id, question: q, source });
-    execute(id);
+    return execute(id);
   };
 
-  /** A new question: a chat turn, or a report view through `onIntent`. */
-  const send = (q: string, o: { source: TurnSource; mode: AssistantMode; report?: 'leads' | 'deals'; forceSearch?: boolean; context?: AssistantContext | null }) => {
+  /** A new question: a chat turn, or a report view through `onIntent`. Resolves true when it was sent (or opened as a report). */
+  const send = (q: string, o: { source: TurnSource; mode: AssistantMode; report?: 'leads' | 'deals'; forceSearch?: boolean; context?: AssistantContext | null }): Promise<boolean> => {
     const clean = q.trim();
-    if (!clean) return;
+    if (!clean) return Promise.resolve(false);
     generation.current += 1;
     dirty.current = true;
     setTranscribing(false);
@@ -162,25 +153,28 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
     setFull(null);
     const search: SearchParams = { drop: false, status: 'active' };
     const context = o.context === undefined ? contextOf(turnsRef.current) : o.context;
-    if (!o.forceSearch && shouldUseAssistantEndpoint(clean, o.mode, Boolean(context))) { start(clean, o.source, { kind: 'assistant', mode: o.mode, search }, context); return; }
-    const intent: SearchIntent = o.forceSearch ? { kind: 'search' } : parseSearchIntent(clean, o.report);
-    if (intent.kind === 'search' || intent.kind === 'source') {
-      const primary = intent.kind === 'source' && intent.source === 'primary';
-      if (!primary) onRemember(clean);
-      start(clean, o.source, { kind: primary ? 'primary' : 'search', mode: o.mode, search });
-      return;
+    if (o.report && !o.forceSearch && o.source !== 'voice') {
+      onIntent(parseSearchIntent(clean, o.report), clean);
+      return Promise.resolve(true);
     }
-    onIntent(intent, clean);
+    return start(o.forceSearch ? `وحدات: ${clean}` : clean, o.source, { kind: 'assistant', mode: o.mode, search }, context);
   };
 
   /** Asks the same question again; `change` re-runs a unit search differently (for example without the unknown words). */
-  const retry = (id: string, change?: Partial<SearchParams>) => {
+  const retry = (id: string, change?: Partial<SearchParams>): Promise<boolean> => {
     const req = reqs.current.get(id);
-    if (!req) return;
-    req.gen = generation.current;
-    if (change) { req.search = { ...req.search, ...change }; req.kind = 'search'; }
+    if (!req) return Promise.resolve(false);
+    if (change?.drop && turnsRef.current.find((turn) => turn.id === id)?.response?.choices?.some((choice) => choice.id === 'unit:drop')) req.selection = 'unit:drop';
+    else if (change) { req.search = { ...req.search, ...change }; req.kind = 'search'; }
     dispatch({ type: 'retry', id });
-    execute(id);
+    return execute(id);
+  };
+
+  const select = (id: string, selection: string) => {
+    const req = reqs.current.get(id);
+    if (!req || req.selection || !turnsRef.current.find((turn) => turn.id === id)?.response?.choices?.some((choice) => choice.id === selection)) return;
+    req.selection = selection;
+    retry(id);
   };
 
   /** A report answer: a finished turn with no server call; the thread shows it inline. */
@@ -262,13 +256,15 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
     setTranscribing(true);
     setVoiceError(null);
     try {
-      const { q, voiceToken } = await api.voiceToText(file);
-      if (gen !== generation.current) return null;
+      cancelVoice();
+      const actionId = newRequestId();
+      voiceAction.current = actionId;
+      const { q } = await api.voiceToText(file, actionId);
+      if (gen !== generation.current || voiceAction.current !== actionId) return null;
       const text = (q ?? '').trim();
       usage('voice_transcript_outcome', Boolean(text), Date.now() - started, { stage: 'response', outcome: text ? 'transcribed' : 'empty', mode });
       refreshCredits();
-      rememberHeard(text, voiceToken);
-      return { text, confirm: Boolean(text) && needsVoiceConfirm(text).confirm };
+      return { text, confirm: Boolean(text) };
     } catch (e) {
       usage('voice_transcript_outcome', false, Date.now() - started, { stage: 'response', outcome: e instanceof ApiClientError && e.status === 0 ? 'transport_error' : 'server_error', mode });
       if (gen === generation.current) setVoiceError(errorText(e, lang));
@@ -279,5 +275,5 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
   };
 
   const busy = turns.some((x) => x.status === 'pending') || Boolean(full?.pending || full?.loadingMore);
-  return { turns, full, busy, transcribing, voiceError, setVoiceError, send, retry, reset, addReport, rate, openFull, closeFull: () => setFull(null), setFullStatus, rerunFull, loadMore, transcribe };
+  return { turns, full, busy, transcribing, voiceError, setVoiceError, send, retry, select, reset, addReport, rate, openFull, closeFull: () => setFull(null), setFullStatus, rerunFull, loadMore, transcribe, cancelVoice };
 }

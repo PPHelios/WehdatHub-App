@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { useGrow } from './charts/motion';
 import type { HomeLeadStageCount, Lang, LeadStage, SearchHomeData } from '@wehdathub/shared';
 import { stageLabel, t } from '../i18n';
 import { toast } from './Toast';
@@ -8,17 +10,47 @@ import { AppText as Text } from './AppText';
 import { Card } from './Card';
 import { SegmentedControl } from './Charts';
 
+/** One stacked bar and a tappable line per part. `parts={false}` for counts that overlap: no bar, no percentages. */
+export function StageBars({ rows, parts = true }: {
+  rows: { key: string; label: string; count: number; onPress?: () => void }[];
+  parts?: boolean;
+}) {
+  const { colors } = useTheme();
+  const swatches = [colors.primary, colors.ok, colors.primaryHi, colors.warn, colors.accent, colors.danger];
+  const total = parts ? rows.reduce((sum, item) => sum + item.count, 0) : 0;
+  // The same grow-in as the answer charts, from the reading side.
+  const grow = useGrow();
+  const growing = useAnimatedStyle(() => ({ transform: [{ scaleX: grow.value }] }));
+  return (
+    <View style={styles.body}>
+      {total > 0 ? <Animated.View style={[styles.bar, { transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, growing]}>
+        {rows.map(({ key, label, count, onPress }, index) => count > 0 ? (
+          <Pressable key={key} accessibilityRole="button" accessibilityLabel={label + ' ' + count}
+            onPress={onPress} style={{ flex: count, backgroundColor: swatches[index % swatches.length] }} />
+        ) : null)}
+      </Animated.View> : null}
+      {rows.map(({ key, label, count, onPress }, index) => (
+        <Pressable key={key} testID={`bar-${key}`} accessibilityRole="button" onPress={onPress} style={styles.header}>
+          <View style={styles.legendLabel}>
+            <View style={[styles.dot, { backgroundColor: swatches[index % swatches.length] }]} />
+            <Text>{label}</Text>
+          </View>
+          <Text weight="bold">{count.toLocaleString('en-US')}{total ? ' (' + Math.round(count * 100 / total) + '%)' : ''}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function LeadStageBreakdown({ lang, stages, open }: {
   lang: Lang;
   stages: NonNullable<SearchHomeData['leadStages']>;
   open: (stage: LeadStage, range?: { from: string; to: string }) => void;
 }) {
   const { colors } = useTheme();
-  const swatches = [colors.primary, colors.ok, colors.primaryHi, colors.warn, colors.accent, colors.danger];
   const [mode, setMode] = useState<'pipeline' | 'cohort'>('pipeline');
   const title = t(lang, 'hxLeadsByStage');
   const rows: HomeLeadStageCount[] = stages[mode];
-  const total = rows.reduce((sum, item) => sum + item.count, 0);
   const range = mode === 'cohort' ? { from: stages.from, to: stages.to } : undefined;
   const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   const dates = range ? [format.format(new Date(range.from)), format.format(new Date(range.to))].join(" – ") : undefined;
@@ -39,27 +71,14 @@ export function LeadStageBreakdown({ lang, stages, open }: {
         { value: 'cohort', label: t(lang, 'hxNewLeadsTab') },
       ]} />
       {dates ? <Text variant="caption" style={{ color: colors.muted }}>{dates}</Text> : null}
-      {total > 0 ? <View style={styles.bar}>
-        {rows.map(({ stage, count }, index) => count > 0 ? (
-          <Pressable key={stage} accessibilityRole="button" accessibilityLabel={stageLabel(lang, stage) + ' ' + count}
-            onPress={() => open(stage, range)} style={{ flex: count, backgroundColor: swatches[index % swatches.length] }} />
-        ) : null)}
-      </View> : null}
-      {rows.map(({ stage, count }, index) => (
-        <Pressable key={stage} accessibilityRole="button" onPress={() => open(stage, range)} style={styles.header}>
-          <View style={styles.legendLabel}>
-            <View style={[styles.dot, { backgroundColor: swatches[index % swatches.length] }]} />
-            <Text>{stageLabel(lang, stage)}</Text>
-          </View>
-          <Text weight="bold">{count.toLocaleString('en-US')}{total ? ' (' + Math.round(count * 100 / total) + '%)' : ''}</Text>
-        </Pressable>
-      ))}
+      <StageBars rows={rows.filter((r) => r.count > 0).map(({ stage, count }) => ({ key: stage, label: stageLabel(lang, stage), count, onPress: () => open(stage, range) }))} />
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: { padding: spacing.md, gap: spacing.sm },
+  body: { gap: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   legendLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   dot: { width: 8, height: 8, borderRadius: 4 },

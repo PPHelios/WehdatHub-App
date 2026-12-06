@@ -213,7 +213,7 @@ test('per-lead action lock blocks same-lead double-tap before render, allows con
   expect(screen.queryByTestId('assistant-row-error-L-0041')).toBeNull();
 });
 
-test('renders understood appliedFilters, deliberate view_all_markets action, Change search action, and distinct clarify state without noResults', async () => {
+test('renders understood appliedFilters, deliberate view_all_markets action, and distinct clarify state without noResults or Change search', async () => {
   const onViewAllMarkets = jest.fn();
   const onChangeSearch = jest.fn();
   await render(
@@ -251,14 +251,16 @@ test('renders understood appliedFilters, deliberate view_all_markets action, Cha
   );
 
   expect(screen.getByTestId('assistant-understood')).toBeTruthy();
-  expect(screen.getByText('Area: Zayed')).toBeTruthy();
+  expect(screen.getByText('Area: Zayed · Down payment: 1M')).toBeTruthy();
   expect(screen.queryByText(/No units matched/i)).toBeNull();
 
   await fireEvent.press(screen.getByTestId('assistant-view-all-markets'));
   expect(onViewAllMarkets).toHaveBeenCalledWith('apartments in zayed down payment 1m');
 
-  await fireEvent.press(screen.getByTestId('assistant-change-search'));
-  expect(onChangeSearch).toHaveBeenCalledWith('apartments in zayed down payment 1m');
+  // A clarification has nothing to share or edit: the footer offers no Change search.
+  expect(screen.queryByTestId('assistant-change-search')).toBeNull();
+  expect(screen.queryByTestId('assistant-share-summary')).toBeNull();
+  expect(onChangeSearch).not.toHaveBeenCalled();
 });
 
 test('renders disambiguate card and invokes onSelectOption with chosen option query', async () => {

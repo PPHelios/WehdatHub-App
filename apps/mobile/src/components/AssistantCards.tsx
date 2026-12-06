@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { AR_LOCALE, ApiClientError, ltr, type Lang, type AssistantCard, type AssistantQueryResponse, type BrokerDiscipline, type LeadQueue } from '@wehdathub/shared';
 import { api } from '../api';
+import { currentLang } from '../auth';
 import { looksLikePhone } from './PhoneText';
 import { CopyButton } from './CopyButton';
 import { errorText } from '../errors';
@@ -13,11 +14,11 @@ import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Avatar } from './Avatar';
 import { Button } from './Button';
-import { Chip } from './Chip';
-import { KpiTile, SectionCard, UrgencyBadge, type BadgeTone } from './SectionCard';
+import { Chevron, Icon } from './Icon';
+import { CardBlock, SectionCard, UrgencyBadge, type BadgeTone } from './SectionCard';
 import { BarBreakdown } from './charts/BarBreakdown';
 import { Compare } from './charts/Compare';
-import { MetricRow } from './charts/MetricRow';
+import { MetricGrid, MetricRow } from './charts/MetricRow';
 import { PriceRange } from './charts/PriceRange';
 import { Share as ShareChart } from './charts/Share';
 import { Trend } from './charts/Trend';
@@ -106,36 +107,31 @@ function CardBody({
     const b = card.broker;
     const badge = disciplineMeta(b.discipline, lang);
     return (
-      <SectionCard
-        testID="card-broker-scorecard"
-        title={b.name}
-        action={
-          <View style={styles.badgeRow}>
-            <Avatar name={b.name} uri={b.avatarUrl} size={40} />
-            {badge ? <UrgencyBadge tone={badge.tone} label={badge.label} /> : null}
-            {b.telegramLinked === false ? <UrgencyBadge tone="warn" label={t(lang, 'ac_tgOff')} /> : null}
-          </View>
-        }
-      >
-        <View style={styles.kpiGrid}>
-          <KpiTile keepZero label={t(lang, 'ac_appUpdates')} value={num(b.updates ?? 0)} hint={fill(t(lang, 'ac_updates48'), { n: num(b.updates48h ?? 0) })} tone={b.discipline === 'silent' ? 'critical' : b.discipline === 'lagging' ? 'warn' : 'ok'} />
-          <KpiTile keepZero label={t(lang, 'ac_openLeads')} value={num(b.open ?? 0)} hint={b.noNextStep ? `${num(b.noNextStep)} ${t(lang, 'ac_noStep')}` : undefined} tone={b.noNextStep ? 'warn' : 'neutral'} />
-          <KpiTile keepZero label={t(lang, 'ac_medianReply')} value={b.responseMin != null ? `${num(b.responseMin)} ${t(lang, 'ac_min')}` : '—'} />
-          <KpiTile keepZero label={t(lang, 'ac_dealsMissed')} value={`${num(b.deals)} / ${num(b.missed ?? 0)}`} tone={b.missed ? 'warn' : 'ok'} />
+      <CardBlock testID="card-broker-scorecard" title={b.name}>
+        <View style={styles.badgeRow}>
+          <Avatar name={b.name} uri={b.avatarUrl} size={40} />
+          {badge ? <UrgencyBadge tone={badge.tone} label={badge.label} /> : null}
+          {b.telegramLinked === false ? <UrgencyBadge tone="warn" label={t(lang, 'ac_tgOff')} /> : null}
         </View>
-      </SectionCard>
+        <MetricGrid items={[
+          { key: 'updates', label: t(lang, 'ac_appUpdates'), value: num(b.updates ?? 0), hint: fill(t(lang, 'ac_updates48'), { n: num(b.updates48h ?? 0) }), tone: b.discipline === 'silent' ? 'critical' : b.discipline === 'lagging' ? 'warn' : 'ok' },
+          { key: 'open', label: t(lang, 'ac_openLeads'), value: num(b.open ?? 0), hint: b.noNextStep ? `${num(b.noNextStep)} ${t(lang, 'ac_noStep')}` : undefined, tone: b.noNextStep ? 'warn' : 'neutral' },
+          { key: 'reply', label: t(lang, 'ac_medianReply'), value: b.responseMin != null ? `${num(b.responseMin)} ${t(lang, 'ac_min')}` : '—' },
+          { key: 'missed', label: t(lang, 'ac_dealsMissed'), value: `${num(b.deals)} / ${num(b.missed ?? 0)}`, tone: b.missed ? 'warn' : 'ok' },
+        ]} />
+      </CardBlock>
     );
   }
 
   if (card.kind === 'broker_discipline') {
     const s = card.summary;
     return (
-      <SectionCard testID="card-broker-discipline" title={t(lang, 'ac_discTitle')}>
-        <View style={styles.kpiGrid}>
-          <KpiTile keepZero label={t(lang, 'ac_consistent')} value={num(s.consistent)} tone="ok" />
-          <KpiTile keepZero label={t(lang, 'ac_lagging')} value={num(s.lagging)} tone={s.lagging ? 'warn' : 'neutral'} />
-          <KpiTile keepZero label={t(lang, 'ac_silent48')} value={num(s.silent)} tone={s.silent ? 'critical' : 'ok'} />
-        </View>
+      <CardBlock testID="card-broker-discipline" title={t(lang, 'ac_discTitle')}>
+        <MetricGrid items={[
+          { key: 'consistent', label: t(lang, 'ac_consistent'), value: num(s.consistent), tone: 'ok' },
+          { key: 'lagging', label: t(lang, 'ac_lagging'), value: num(s.lagging), tone: s.lagging ? 'warn' : 'neutral' },
+          { key: 'silent', label: t(lang, 'ac_silent48'), value: num(s.silent), tone: s.silent ? 'critical' : 'ok' },
+        ]} />
         {onNudgeBroker && onNudgeAll && card.rows.filter((b) => b.canNudgeBroker && !nudgedBrokers[b.brokerId ?? b.id]).length > 1 ? (
           <Button testID="assistant-nudge-all" size="sm" variant="secondary" label={t(lang, 'ac_nudgeAll')} onPress={() => onNudgeAll(card.rows.filter((b) => b.canNudgeBroker && !nudgedBrokers[b.brokerId ?? b.id]).map((b) => b.brokerId ?? b.id))} />
         ) : null}
@@ -161,19 +157,19 @@ function CardBody({
               </Text>
               {b.canNudgeBroker && onNudgeBroker ? (
                 <View style={styles.actionsWrap}>
-                  <Chip testID={`assistant-nudge-broker-${bid}`} disabled={didNudge} selected={didNudge} label={t(lang, didNudge ? 'ac_nudged' : 'ac_nudge')} onPress={() => { if (!didNudge) onNudgeBroker(bid); }} />
+                  <Button testID={`assistant-nudge-broker-${bid}`} size="sm" variant="secondary" disabled={didNudge} label={t(lang, didNudge ? 'ac_nudged' : 'ac_nudge')} onPress={() => { if (!didNudge) onNudgeBroker(bid); }} />
                 </View>
               ) : null}
             </View>
           );
         })}
-      </SectionCard>
+      </CardBlock>
     );
   }
 
   if (card.kind === 'stuck_leads') {
     return (
-      <SectionCard testID="card-stuck-leads" title={card.title || t(lang, 'ac_stuckTitle')} subtitle={`${num(card.total)}`}>
+      <CardBlock testID="card-stuck-leads" title={card.title || t(lang, 'ac_stuckTitle')} subtitle={`${num(card.total)}`}>
         {card.split ? (
           <Text testID="viewings-split" variant="bodySm" style={{ color: colors.muted }}>{fill(t(lang, 'ac_splitLine'), { b: num(card.split.booked), c: num(card.split.confirmed), p: num(card.split.planned) })}</Text>
         ) : null}
@@ -210,8 +206,10 @@ function CardBody({
               {rowError ? <Text variant="bodySm" testID={`assistant-row-error-${item.ref}`} style={{ color: colors.danger }}>{rowError}</Text> : null}
               <View style={styles.actionsWrap}>
                 {card.canAssign && !doneTo && recs.map((b) => (
-                  <Chip
+                  <Button
                     key={b.id}
+                    size="sm"
+                    variant="secondary"
                     testID={`assistant-reassign-${item.ref}-${b.id}`}
                     disabled={busy}
                     label={`→ ${b.name} (${num(b.open)})`}
@@ -222,10 +220,11 @@ function CardBody({
                   <Button testID={`assistant-book-${item.ref}`} size="sm" label={t(lang, 'ac_bookIt')} onPress={() => onBook(item.ref, item.action!.at)} />
                 ) : null}
                 {card.canNudge && item.assigneeId ? (
-                  <Chip
+                  <Button
                     testID={`assistant-nudge-${item.ref}`}
+                    size="sm"
+                    variant="secondary"
                     disabled={busy || Boolean(wasNudged)}
-                    selected={Boolean(wasNudged)}
                     label={t(lang, wasNudged ? 'ac_nudged' : 'ac_askUpdate')}
                     onPress={() => { if (!busy && !wasNudged) onNudge(item.ref); }}
                   />
@@ -235,13 +234,13 @@ function CardBody({
             </View>
           );
         })}
-      </SectionCard>
+      </CardBlock>
     );
   }
 
   if (card.kind === 'client_matches') {
     return (
-      <SectionCard testID="card-client-matches" title={card.title || undefined} subtitle={`${num(card.total)}`}>
+      <CardBlock testID="card-client-matches" title={card.title || undefined} subtitle={`${num(card.total)}`}>
         {card.items.map((item, idx) => (
           <Pressable key={item.ref} testID={`client-match-${item.ref}`} accessibilityRole="button" onPress={() => onOpenLead(item.ref)}
             style={[styles.rowItem, idx < card.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
@@ -253,7 +252,7 @@ function CardBody({
             <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{fill(t(lang, 'ac_matchUnits'), { n: num(item.matchCount) })}</Text>
           </Pressable>
         ))}
-      </SectionCard>
+      </CardBlock>
     );
   }
 
@@ -267,42 +266,54 @@ function CardBody({
   if (card.kind === 'disambiguate') {
     const options = card.options ?? [];
     return (
-      <SectionCard
+      <CardBlock
         testID="card-disambiguate"
         title={card.prompt ? fill(t(lang, 'ac_pickFor'), { q: card.prompt }) : t(lang, 'ac_pick')}
       >
-        <View style={styles.actionsWrap}>
-          {options.map((opt) => (
-            <Chip key={opt.id} testID={`disambiguate-opt-${opt.id}`} label={opt.label} onPress={() => onSelectOption?.(opt.query)} />
-          ))}
-        </View>
-      </SectionCard>
+        {options.map((opt) => (
+          <ChoiceRow key={opt.id} testID={`disambiguate-opt-${opt.id}`} label={opt.label} onPress={() => onSelectOption?.(opt.query)} />
+        ))}
+      </CardBlock>
     );
   }
 
   return (
-    <SectionCard testID="card-text-answer">
+    <CardBlock testID="card-text-answer">
       <Text selectable variant="body" style={{ color: colors.text }}>{card.answer ?? (card as { summary?: string }).summary ?? ''}</Text>
       {card.source === 'local' ? <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'ac_localAnswer')}</Text> : null}
       {card.dataDates ? <Text variant="caption" style={{ color: colors.muted }}>{card.dataDates}</Text> : null}
-    </SectionCard>
+    </CardBlock>
   );
 }
 
-/** The server's next-step buttons: search every market, pivot to Primary, change the search. `serverOnly` skips the generic "change search" button when the server sent no such action. */
-export function AssistantActions({ response, query, ar, onViewAllMarkets, onPivotPrimary, onChangeSearch, serverOnly }: {
+/** A chooser row: a full-width tap target with a chevron. Used for choices, disambiguation and follow-up questions. */
+export function ChoiceRow({ testID, label, onPress }: { testID?: string; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [styles.choiceRow, { borderTopColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+      <Text variant="bodySm" weight="bold" style={[styles.choiceLabel, { color: colors.text }]}>{label}</Text>
+      <Chevron rtl={currentLang() === 'ar'} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+/** Replies with nothing to share: confirm previews, clarifications, a form to open, a cancelled change. */
+const nothingToShare = (r: AssistantQueryResponse) => Boolean(
+  r.preview || ('awaitingSelection' in r && r.awaitingSelection) || r.clarifyKind || r.route === 'clarify' || r.intent === 'clarify' || r.intent === 'open_form' || r.units?.status === 'ask',
+);
+
+/** The server's next-step buttons: search every market, pivot to Primary. Outline buttons, one per line. */
+export function AssistantActions({ response, query, ar, onViewAllMarkets, onPivotPrimary }: {
   response: AssistantQueryResponse;
   query: string;
   ar: boolean;
   onViewAllMarkets?: (q: string) => void;
   onPivotPrimary: (q: string) => void;
-  onChangeSearch?: (q: string) => void;
-  serverOnly?: boolean;
 }) {
   const lang = langOf(ar);
   const pivotAction = response.actions?.find((a) => a.kind === 'pivot_mode');
   const viewAllMarketsAction = response.actions?.find((a): a is Extract<typeof a, { kind: 'view_all_markets' }> => a.kind === 'view_all_markets');
-  const changeSearchAction = response.actions?.find((a): a is Extract<typeof a, { kind: 'change_search' }> => a.kind === 'change_search');
   const showPivot = Boolean(response.suggestPrimary || pivotAction);
   return (
     <>
@@ -317,10 +328,50 @@ export function AssistantActions({ response, query, ar, onViewAllMarkets, onPivo
           onPress={() => onPivotPrimary(query)}
         />
       ) : null}
-      {onChangeSearch && (changeSearchAction || (!serverOnly && query.trim())) ? (
-        <Button testID="assistant-change-search" variant="quiet" label={changeSearchAction?.label || t(lang, 'changeSearch')} onPress={() => onChangeSearch(changeSearchAction?.query ?? query)} />
-      ) : null}
     </>
+  );
+}
+
+/** The one icon-and-text row at the bottom of an answer: share, copy, edit search, then the caller's footer (thumbs). Nothing to share hides the first three. */
+export function AnswerFooter({ response, query, lang, onShareSummary, onChangeSearch, unitList, footer }: {
+  response: AssistantQueryResponse;
+  query: string;
+  lang: Lang;
+  onShareSummary?: () => void;
+  onChangeSearch?: (q: string) => void;
+  /** The unit list: no share, and edit search only when the server sent its own action. */
+  unitList?: boolean;
+  footer?: React.ReactNode;
+}) {
+  const { colors } = useTheme();
+  const answerable = !nothingToShare(response);
+  const canShare = answerable && !unitList;
+  const summary = canShare ? buildShareSummary(response, lang) : '';
+  const changeSearchAction = response.actions?.find((a): a is Extract<typeof a, { kind: 'change_search' }> => a.kind === 'change_search');
+  const canEdit = answerable && Boolean(onChangeSearch) && Boolean(changeSearchAction || (!unitList && query.trim()));
+  if (!canShare && !canEdit && !footer) return null;
+  return (
+    <View style={[styles.footer, { borderTopColor: colors.border }]}>
+      {canShare ? (
+        <Pressable testID="assistant-share-summary" accessibilityRole="button" accessibilityLabel={t(lang, 'shareSummary')} style={styles.footAction}
+          onPress={() => {
+            onShareSummary?.();
+            Share.share({ message: summary }).catch(() => undefined);
+          }}>
+          <Icon name="share" size={18} color={colors.primaryInk} />
+          <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'shareSummary')}</Text>
+        </Pressable>
+      ) : null}
+      {canShare ? <CopyButton testID="assistant-copy-summary" text={summary} kind="assistant" /> : null}
+      {canEdit ? (
+        <Pressable testID="assistant-change-search" accessibilityRole="button" style={styles.footAction}
+          onPress={() => onChangeSearch?.(changeSearchAction?.query ?? query)}>
+          <Icon name="edit" size={18} color={colors.primaryInk} />
+          <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{changeSearchAction?.label || t(lang, 'changeSearch')}</Text>
+        </Pressable>
+      ) : null}
+      {footer ? <View style={styles.footEnd}>{footer}</View> : null}
+    </View>
   );
 }
 
@@ -343,6 +394,7 @@ export function AssistantCards({
   onChangeSearch,
   onSelectOption,
   extraFooter,
+  footer,
   embedded,
   leadLine,
 }: {
@@ -362,7 +414,10 @@ export function AssistantCards({
   onViewAllMarkets?: (q: string) => void;
   onChangeSearch?: (q: string) => void;
   onSelectOption?: (query: string) => void;
+  /** Rendered inside the answer card, after the actions (choices, follow-ups, confirm). */
   extraFooter?: React.ReactNode;
+  /** Rendered at the end of the footer row, after share, copy and edit search (the thumbs). */
+  footer?: React.ReactNode;
   /** Inside a chat turn: no own scroll view, and the turn supplies the opening line. */
   embedded?: boolean;
   leadLine?: string;
@@ -506,22 +561,6 @@ export function AssistantCards({
 
   return (
     <Root {...rootProps}>
-      <View style={styles.headerRow}>
-        <View style={styles.headerCopy}>
-          <Text variant="heading" testID="assistant-headline" accessibilityRole="header" style={{ color: colors.text }}>{refresh?.response ? response.headline : leadLine ?? response.headline}</Text>
-          {response.windowLabel ? <Text variant="bodySm" style={{ color: colors.muted }}>{response.windowLabel}</Text> : null}
-        </View>
-        <Chip
-          testID="assistant-share-summary"
-          label={t(lang, 'shareSummary')}
-          onPress={() => {
-            onShareSummary?.();
-            Share.share({ message: buildShareSummary(response, lang) }).catch(() => undefined);
-          }}
-        />
-        <CopyButton testID="assistant-copy-summary" text={buildShareSummary(response, lang)} kind="assistant" />
-      </View>
-
       {confirmation ? <Text testID="assistant-queue-confirmation" accessibilityLiveRegion="polite" variant="bodySm">{confirmation}</Text> : null}
       {refresh?.status === 'loading' ? <Text accessibilityLiveRegion="polite" variant="bodySm">{t(lang, 'ac_queueRefreshing')}</Text> : null}
       {refresh?.status === 'error' ? (
@@ -534,34 +573,57 @@ export function AssistantCards({
       {actionError ? <Text testID="assistant-action-error" variant="bodySm" style={{ color: colors.danger }}>{actionError}</Text> : null}
 
       {appliedFilters.length ? (
-        <View testID="assistant-understood" style={styles.badgeRow}>
-          {appliedFilters.map((f, i) => (
-            <Chip key={`${f}-${i}`} label={f} />
-          ))}
-        </View>
+        <Text testID="assistant-understood" variant="caption" style={{ color: colors.muted }}>{appliedFilters.join(' · ')}</Text>
       ) : null}
 
-      {(response.cards ?? []).map((card, i) => (
-        <CardBody
-          key={`${card.kind}-${i}`}
-          card={card}
-          ar={ar}
-          reassigned={reassigned}
-          nudged={nudged}
-          nudgedBrokers={nudgedBrokers}
-          busyRefs={busyRefs}
-          rowErrors={rowErrors}
-          onAssign={(ref, id, name, version) => { handleAssign(ref, id, name, version); }}
-          onNudge={(ref) => { handleNudge(ref); }}
-          onNudgeBroker={onNudgeBroker ? (id) => { handleNudgeBroker(id); } : undefined}
-          onNudgeAll={onNudgeBroker ? (ids) => { handleNudgeAll(ids); } : undefined}
-          onBook={onBookViewing}
-          onOpenQueue={onOpenQueue}
-          onOpenLead={onOpenLead}
-          onSelectOption={onSelectOption}
-          onNavigate={onNavigateLink}
-        />
-      ))}
+      <SectionCard testID="assistant-answer">
+        <View style={styles.headerCopy}>
+          <Text variant="heading" testID="assistant-headline" accessibilityRole="header" style={{ color: colors.text }}>{refresh?.response ? response.headline : leadLine ?? response.headline}</Text>
+          {response.windowLabel ? <Text variant="bodySm" style={{ color: colors.muted }}>{response.windowLabel}</Text> : null}
+        </View>
+
+        {(response.cards ?? []).map((card, i) => (
+          <CardBody
+            key={`${card.kind}-${i}`}
+            card={card}
+            ar={ar}
+            reassigned={reassigned}
+            nudged={nudged}
+            nudgedBrokers={nudgedBrokers}
+            busyRefs={busyRefs}
+            rowErrors={rowErrors}
+            onAssign={(ref, id, name, version) => { handleAssign(ref, id, name, version); }}
+            onNudge={(ref) => { handleNudge(ref); }}
+            onNudgeBroker={onNudgeBroker ? (id) => { handleNudgeBroker(id); } : undefined}
+            onNudgeAll={onNudgeBroker ? (ids) => { handleNudgeAll(ids); } : undefined}
+            onBook={onBookViewing}
+            onOpenQueue={onOpenQueue}
+            onOpenLead={onOpenLead}
+            onSelectOption={onSelectOption}
+            onNavigate={onNavigateLink}
+          />
+        ))}
+
+        <AssistantActions response={response} query={query} ar={ar} onViewAllMarkets={onViewAllMarkets} onPivotPrimary={onPivotPrimary} />
+
+        {(queueActions.length || response.links?.length) ? (
+          <View style={styles.actions}>
+            {queueActions.map((a, i) => (
+              <Button key={`act-${i}`} variant="secondary" label={a.label} onPress={() => onOpenQueue(a.queue as LeadQueue)} />
+            ))}
+            {response.links?.map((l, i) => (
+              <Button key={`lnk-${i}`} variant="secondary" label={l.label} onPress={() => onNavigateLink(l.screen, l.params)} />
+            ))}
+          </View>
+        ) : null}
+
+        {extraFooter}
+        {response.intent === 'unit_search' && !response.cards.length && !response.units?.items?.length && !extraFooter && !viewAllMarketsAction && !showPivot ? (
+          <Text style={{ color: colors.muted }}>{t(lang, 'noResults')}</Text>
+        ) : null}
+
+        <AnswerFooter response={response} query={query} lang={lang} onShareSummary={onShareSummary} onChangeSearch={onChangeSearch} footer={footer} />
+      </SectionCard>
 
       {response.units?.items?.length ? (
         <View style={styles.unitList}>
@@ -570,24 +632,6 @@ export function AssistantCards({
           ))}
         </View>
       ) : null}
-
-      <AssistantActions response={response} query={query} ar={ar} onViewAllMarkets={onViewAllMarkets} onPivotPrimary={onPivotPrimary} onChangeSearch={onChangeSearch} />
-
-      {(queueActions.length || response.links?.length) ? (
-        <View style={styles.footerLinks}>
-          {queueActions.map((a, i) => (
-            <Button key={`act-${i}`} variant="secondary" label={a.label} onPress={() => onOpenQueue(a.queue as LeadQueue)} />
-          ))}
-          {response.links?.map((l, i) => (
-            <Button key={`lnk-${i}`} variant="quiet" label={l.label} onPress={() => onNavigateLink(l.screen, l.params)} />
-          ))}
-        </View>
-      ) : null}
-
-      {extraFooter}
-      {response.intent === 'unit_search' && !response.cards.length && !response.units?.items?.length && !extraFooter && !viewAllMarketsAction && !showPivot ? (
-        <Text style={{ color: colors.muted }}>{t(lang, 'noResults')}</Text>
-      ) : null}
     </Root>
   );
 }
@@ -595,15 +639,18 @@ export function AssistantCards({
 const styles = StyleSheet.create({
   embedded: { gap: spacing.md },
   container: { padding: spacing.lg, paddingBottom: 110, gap: spacing.md },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
-  headerCopy: { flex: 1, gap: spacing.xs },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  headerCopy: { gap: spacing.xs },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   rowItem: { paddingVertical: spacing.sm, gap: spacing.xs },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   rowWho: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
   rowName: { flexShrink: 1 },
   actionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingTop: spacing.xs },
+  actions: { gap: spacing.sm },
+  choiceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingVertical: spacing.sm, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
+  choiceLabel: { flex: 1 },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
+  footAction: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.xs },
+  footEnd: { marginStart: 'auto' },
   unitList: { gap: spacing.sm },
-  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

@@ -3,19 +3,69 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { AR_LOCALE, formatEgp, type AssistantCard, type AssistantEvidenceFilter, type Lang } from '@wehdathub/shared';
 import { api } from '../../api';
-import { useAuth } from '../../auth';
+import { currentLang, useAuth } from '../../auth';
 import { dealStatusLabel, t } from '../../i18n';
 import { waitDuration } from '../../dates';
 import { Sheet } from '../Sheet';
 import { AppText as Text } from '../AppText';
 import { Button } from '../Button';
-import { spacing } from '../../theme';
-import { KpiTile } from '../SectionCard';
+import { spacing, typeScale, useTheme } from '../../theme';
+import { Chevron } from '../Icon';
+import type { BadgeTone } from '../SectionCard';
 import { ChartFrame } from './ChartFrame';
 
 type Card = Extract<AssistantCard, { kind: 'metric_row' }>;
 
-/** KPI tiles; a tile shows an up or down delta against the previous period when the server sent one. */
+export interface MetricCellItem {
+  key: string;
+  label: string;
+  value: string;
+  /** Shown beside the value: a delta such as "▲ 3" or a short note. */
+  hint?: string;
+  tone?: BadgeTone;
+  onPress?: () => void;
+}
+
+const toneInk = (colors: ReturnType<typeof useTheme>['colors'], tone: BadgeTone | undefined) =>
+  ({ critical: colors.badInk, warn: colors.warnInk, ok: colors.okInk, neutral: colors.muted })[tone ?? 'neutral'];
+
+/** Figures in two columns, split by hairlines; each cell is as tall as its content. Zero figures stay: a zero is the answer. */
+export function MetricGrid({ items }: { items: MetricCellItem[] }) {
+  const { colors } = useTheme();
+  const rtl = currentLang() === 'ar';
+  const line = { borderColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth };
+  return (
+    <View style={styles.grid}>
+      {items.map((it, i) => {
+        const cell = [
+          styles.cell,
+          i >= 2 && line,
+          i % 2 === 1 && { borderStartWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+        ];
+        const body = (
+          <>
+            <View style={styles.cellLabelRow}>
+              <Text numberOfLines={1} style={[styles.cellLabel, { color: colors.muted }]}>{it.label}</Text>
+              {it.onPress ? <Chevron rtl={rtl} color={colors.muted} /> : null}
+            </View>
+            <View style={styles.cellValueRow}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.cellValue, { color: colors.text }]}>{it.value}</Text>
+              {it.hint ? <Text numberOfLines={1} style={[styles.cellHint, { color: toneInk(colors, it.tone) }]}>{it.hint}</Text> : null}
+            </View>
+          </>
+        );
+        return it.onPress ? (
+          <Pressable key={it.key} accessibilityRole="button" accessibilityLabel={`${it.label}: ${it.value}`} onPress={it.onPress}
+            style={({ pressed }) => [...cell, { opacity: pressed ? 0.7 : 1 }]}>
+            {body}
+          </Pressable>
+        ) : <View key={it.key} accessibilityLabel={`${it.label}: ${it.value}`} style={cell}>{body}</View>;
+      })}
+    </View>
+  );
+}
+
+/** Figures for the metric card; a figure shows an up or down delta against the previous period when the server sent one. */
 export function MetricRow({ card, lang, num, onNavigate, onOpenLead }: {
   card: Card;
   lang: Lang;
@@ -27,23 +77,18 @@ export function MetricRow({ card, lang, num, onNavigate, onOpenLead }: {
   const item = selected == null ? undefined : card.items[selected];
   return (
     <ChartFrame testID="card-metric-row" title={card.title} subtitle={card.comparisonLabel} summary={card.summary} link={card.link} onNavigate={onNavigate}>
-      <View style={styles.grid}>
-        {(card.items ?? []).map((item, i) => {
-          const val = typeof item.value === 'number' ? (item.unit === 'EGP' ? formatEgp(item.value) : num(item.value)) : String(item.value);
-          const d = typeof item.delta === 'number' && item.delta !== 0 ? item.delta : null;
-          return (
-            <KpiTile
-              keepZero
-              key={`${item.label}-${i}`}
-              label={item.label}
-              value={val}
-              hint={d == null ? undefined : `${d > 0 ? '▲' : '▼'} ${num(Math.abs(d))}`}
-              onPress={item.evidence ? () => setSelected((current) => current === i ? null : i) : undefined}
-              tone={d != null ? ((item.deltaGood ?? d > 0) ? 'ok' : 'critical') : (item.tone ?? 'neutral')}
-            />
-          );
-        })}
-      </View>
+      <MetricGrid items={(card.items ?? []).map((it, i) => {
+        const val = typeof it.value === 'number' ? (it.unit === 'EGP' ? formatEgp(it.value) : num(it.value)) : String(it.value);
+        const d = typeof it.delta === 'number' && it.delta !== 0 ? it.delta : null;
+        return {
+          key: `${it.label}-${i}`,
+          label: it.label,
+          value: val,
+          hint: d == null ? undefined : `${d > 0 ? '▲' : '▼'} ${num(Math.abs(d))}`,
+          tone: d != null ? ((it.deltaGood ?? d > 0) ? 'ok' : 'critical') : (it.tone ?? 'neutral'),
+          onPress: it.evidence ? () => setSelected((current) => current === i ? null : i) : undefined,
+        };
+      })} />
       {item?.evidence ? <EvidenceRows key={selected} filter={item.evidence} label={item.label} lang={lang} onOpenLead={onOpenLead} /> : null}
     </ChartFrame>
   );
@@ -116,7 +161,13 @@ function EvidenceRows({ filter, label, lang, onOpenLead }: {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { width: '50%', paddingVertical: spacing.sm, paddingHorizontal: spacing.sm, gap: spacing.xs },
+  cellLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  cellLabel: { flex: 1, fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight, fontWeight: '600' },
+  cellValueRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: spacing.xs },
+  cellValue: { flexShrink: 1, fontSize: typeScale.title.fontSize, lineHeight: typeScale.title.lineHeight, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  cellHint: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight, fontWeight: '700', fontVariant: ['tabular-nums'] },
   evidence: { gap: spacing.sm },
   notes: { maxHeight: 160 },
 });

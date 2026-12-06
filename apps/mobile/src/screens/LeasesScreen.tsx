@@ -17,14 +17,17 @@ export function LeasesScreen() {
   const { colors, elev } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const expired = Boolean((useRoute().params as RootStackParams['Leases'])?.expired);
-  const q = useQuery({ queryKey: ['leases', expired], queryFn: () => expired ? api.leases(false, true) : api.leases() });
+  const params = useRoute().params as RootStackParams['Leases'];
+  const expired = Boolean(params?.expired);
+  const soon = Boolean(params?.soon);
+  const q = useQuery({ queryKey: ['leases', expired, soon], queryFn: () => api.leases(soon, expired) });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const items = q.data.items;
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={async () => { await q.refetch(); }} />}>
       {expired ? <Text weight="bold">{lang === 'ar' ? 'عقود إيجار منتهية للمراجعة' : 'Expired leases to review'}</Text> : null}
+      {soon ? <Text weight="bold">{lang === 'ar' ? 'عقود قربت تخلص (خلال 90 يوم)' : 'Leases ending within 90 days'}</Text> : null}
       {items.length === 0 ? <EmptyView title={t(lang, 'leasesEmpty')} icon="key" actionLabel={t(lang, 'openUnits')} onAction={() => nav.navigate('UnitsList')} /> : null}
       {items.map((z) => (
         <Pressable key={z.code} testID={`lease-${z.code}`} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: z.code })} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>

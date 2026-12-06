@@ -1,76 +1,106 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FlatList, I18nManager, Image, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import type { NativeScrollEvent } from 'react-native';
+import { I18nManager, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { cancelAnimation, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { AppText as Text } from './AppText';
 import { MAX_WIDTH } from '../layout';
 import { spacing, useTheme } from '../theme';
 
 interface Photo { id: string; url: string }
 
-function PhotoPager({ photos, index, onChange, renderPhoto, testID, maxWidth }: {
+function wrap(value: number, count: number) {
+  'worklet';
+  return ((value % count) + count) % count;
+}
+
+function Slide({ slot, count, page, width, direction, active, children }: {
+  slot: number; count: number; page: SharedValue<number>; width: number;
+  direction: number; active: boolean; children: React.ReactNode;
+}) {
+  const position = useAnimatedStyle(() => {
+    // A slide changes sides only when it is entirely outside the viewport.
+    const distance = wrap(slot - page.value + count / 2, count) - count / 2;
+    return { transform: [{ translateX: direction * distance * width }] };
+  });
+  return (
+    <Animated.View
+      pointerEvents={active ? 'auto' : 'none'}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+      style={[styles.slide, position]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+function PhotoPager({ photos, index, onChange, renderPhoto, heightForWidth, testID, maxWidth, swipeEnabled = true }: {
   photos: Photo[];
   index: number;
   onChange: (index: number) => void;
-  renderPhoto: (photo: Photo, width: number, index: number, duplicate: boolean) => React.ReactElement;
+  renderPhoto: (photo: Photo, width: number, index: number, active: boolean) => React.ReactElement;
+  heightForWidth: (width: number) => number;
   testID: string;
   maxWidth?: number;
+  swipeEnabled?: boolean;
 }) {
   const dims = useWindowDimensions();
   const initialWidth = maxWidth ? Math.min(dims.width || 390, maxWidth) : (dims.width || 390);
   const [width, setWidth] = useState(initialWidth);
-  const listRef = useRef<FlatList<Photo>>(null);
   const count = photos.length;
-  const loop = count > 1;
-  const data = loop ? [photos[count - 1], ...photos, photos[0]] : photos;
+  const page = useSharedValue(index);
+  const start = useSharedValue(index);
+  const settled = useSharedValue(index);
+  const direction = I18nManager.isRTL ? -1 : 1;
+  // With two photos the same neighbour is needed on both sides of the viewport.
+  const slots = count === 2 ? [...photos, ...photos] : photos;
+  const [activeSlot, setActiveSlot] = useState(index);
 
-  // Warm the two photos either side (wrapping round), so a swipe in either direction, or the jump across a clone page, shows the picture at once.
   useEffect(() => {
-    if (!loop) return;
-    for (const d of [-2, -1, 1, 2]) Promise.resolve(Image.prefetch(photos[(((index + d) % count) + count) % count].url)).catch(() => undefined);
-  }, [index, count, loop, photos]);
+    if (count < 2) return;
+    for (const d of [-1, 1]) Promise.resolve(Image.prefetch(photos[wrap(index + d, count)].url)).catch(() => undefined);
+  }, [index, count, photos]);
 
-  function onEnd({ contentOffset, contentSize, layoutMeasurement }: NativeScrollEvent) {
-    if (!loop) return;
-    const offset = I18nManager.isRTL
-      ? contentSize.width - layoutMeasurement.width - contentOffset.x
-      : contentOffset.x;
-    const page = Math.max(0, Math.min(count + 1, Math.round(offset / width)));
-    const next = page === 0 ? count - 1 : page === count + 1 ? 0 : page - 1;
-    // Both pages show the same photo, so the repositioning needs no animation.
-    if (page === 0 || page === count + 1) {
-      listRef.current?.scrollToIndex({ index: next + 1, animated: false });
-    }
-    onChange(next);
-  }
+  const showSlot = (slot: number) => {
+    setActiveSlot(slot);
+    onChange(wrap(slot, count));
+  };
+  const pan = Gesture.Pan()
+    .withTestId(`${testID}-swipe`)
+    .enabled(count > 1 && swipeEnabled && width > 0)
+    .maxPointers(1)
+    .activeOffsetX([-12, 12])
+    .failOffsetY([-12, 12])
+    .onStart(() => {
+      cancelAnimation(page);
+      start.value = page.value;
+    })
+    .onUpdate(({ translationX }) => {
+      page.value = Math.max(settled.value - 1, Math.min(settled.value + 1, start.value - direction * translationX / width));
+    })
+    .onEnd(({ translationX, velocityX }, success) => {
+      const move = success && (Math.abs(translationX) >= width / 4 || Math.abs(velocityX) >= 600);
+      const swipe = Math.abs(translationX) >= width / 4 ? translationX : velocityX;
+      const next = settled.value + (move ? -direction * Math.sign(swipe) : 0);
+      page.value = withTiming(next, { duration: 220 }, (finished) => {
+        if (!finished) return;
+        settled.value = next;
+        scheduleOnRN(showSlot, wrap(next, slots.length));
+      });
+    });
 
   return (
     <View testID={`${testID}-layout`} style={[styles.pager, { maxWidth }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {width > 0 && count > 0 ? (
-        <FlatList
-          key={`${width}-${count}`}
-          ref={listRef}
-          testID={testID}
-          horizontal
-          pagingEnabled
-          snapToInterval={width}
-          disableIntervalMomentum
-          scrollEnabled={loop}
-          data={data}
-          initialScrollIndex={loop ? Math.min(index, count - 1) + 1 : 0}
-          keyExtractor={(photo, page) => `${photo.id}-${page}`}
-          removeClippedSubviews={false}
-          initialNumToRender={3}
-          windowSize={5}
-          showsHorizontalScrollIndicator={false}
-          getItemLayout={(_, page) => ({ length: width, offset: width * page, index: page })}
-          onMomentumScrollEnd={(e) => onEnd(e.nativeEvent)}
-          renderItem={({ item, index: page }) => {
-            const duplicate = loop && (page === 0 || page === count + 1);
-            const photoIndex = loop ? (page + count - 1) % count : page;
-            return renderPhoto(item, width, photoIndex, duplicate);
-          }}
-        />
-      ) : null}
+      <GestureDetector gesture={pan}>
+        <View testID={testID} style={[styles.viewport, { height: heightForWidth(width) }]}>
+          {slots.map((photo, slot) => (
+            <Slide key={`${photo.id}-${slot}`} slot={slot} count={slots.length} page={page} width={width} direction={direction} active={slot === activeSlot}>
+              {renderPhoto(photo, width, slot % count, slot === activeSlot)}
+            </Slide>
+          ))}
+        </View>
+      </GestureDetector>
     </View>
   );
 }
@@ -88,8 +118,9 @@ export function PhotoGallery({ photos, closeLabel, hero = false }: { photos: Pho
         onChange={setIndex}
         maxWidth={MAX_WIDTH}
         testID="gallery"
-        renderPhoto={(photo, width, photoIndex, duplicate) => (
-          <Pressable accessibilityRole="imagebutton" testID={duplicate ? undefined : `photo-${photoIndex}`} onPress={() => setFull(photoIndex)}>
+        heightForWidth={(width) => Math.round(width * (hero ? 0.76 : 0.72))}
+        renderPhoto={(photo, width, photoIndex, active) => (
+          <Pressable accessibilityRole="imagebutton" testID={active ? `photo-${photoIndex}` : undefined} onPress={() => setFull(photoIndex)}>
             <Image source={{ uri: photo.url }} style={{ width, height: Math.round(width * (hero ? 0.76 : 0.72)) }} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
           </Pressable>
         )}
@@ -101,7 +132,7 @@ export function PhotoGallery({ photos, closeLabel, hero = false }: { photos: Pho
         </View>
       ) : null}
       <Modal visible={full !== null} animationType="fade" onRequestClose={() => setFull(null)} statusBarTranslucent>
-        {full !== null ? <FullScreen photos={photos} start={full} onClose={() => setFull(null)} closeLabel={closeLabel} /> : null}
+        {full !== null ? <GestureHandlerRootView style={styles.full}><FullScreen photos={photos} start={full} onClose={() => setFull(null)} closeLabel={closeLabel} /></GestureHandlerRootView> : null}
       </Modal>
     </View>
   );
@@ -110,6 +141,7 @@ export function PhotoGallery({ photos, closeLabel, hero = false }: { photos: Pho
 function FullScreen({ photos, start, onClose, closeLabel }: { photos: Photo[]; start: number; onClose: () => void; closeLabel: string }) {
   const { height } = useWindowDimensions();
   const [at, setAt] = useState(start);
+  const [zooming, setZooming] = useState(false);
   const { colors } = useTheme();
   return (
     <View style={[styles.full, { backgroundColor: colors.mediaBlack }]}>
@@ -118,7 +150,9 @@ function FullScreen({ photos, start, onClose, closeLabel }: { photos: Photo[]; s
         index={at}
         onChange={setAt}
         testID="gallery-full"
-        renderPhoto={(photo, width) => <ZoomPhoto url={photo.url} width={width} height={height} />}
+        heightForWidth={() => height}
+        swipeEnabled={!zooming}
+        renderPhoto={(photo, width, _, active) => <ZoomPhoto url={photo.url} width={width} height={height} onZoomChange={active ? setZooming : undefined} />}
       />
       <Text variant="body" weight="bold" style={[styles.fullCount, { color: colors.onMedia }]}>{at + 1} / {photos.length}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} testID="photo-close" onPress={onClose} style={styles.close}>
@@ -129,10 +163,11 @@ function FullScreen({ photos, start, onClose, closeLabel }: { photos: Photo[]; s
 }
 
 /** Pinch to zoom on iPhone/iPad; a double tap zooms in and out on both systems. */
-function ZoomPhoto({ url, width, height }: { url: string; width: number; height: number }) {
+function ZoomPhoto({ url, width, height, onZoomChange }: { url: string; width: number; height: number; onZoomChange?: (zooming: boolean) => void }) {
   const [zoomed, setZoomed] = useState(false);
   const [pinched, setPinched] = useState(false);
   const last = useRef(0);
+  useEffect(() => { onZoomChange?.(zoomed || pinched); }, [onZoomChange, zoomed, pinched]);
   const onTap = () => {
     const now = Date.now();
     if (now - last.current < 300) setZoomed((z) => !z);
@@ -140,6 +175,13 @@ function ZoomPhoto({ url, width, height }: { url: string; width: number; height:
   };
   const w = zoomed ? width * 2 : width;
   const h = zoomed ? height * 2 : height;
+  const photo = (
+    <Pressable onPress={onTap}>
+      <Image source={{ uri: url }} style={{ width: w, height: h }} resizeMode="contain" fadeDuration={0} />
+    </Pressable>
+  );
+  // Android's nested scroll views can intercept the pager pan even when disabled.
+  if (Platform.OS === 'android' && !zoomed) return photo;
   return (
     <ScrollView
       style={{ width, height }}
@@ -154,7 +196,7 @@ function ZoomPhoto({ url, width, height }: { url: string; width: number; height:
       showsVerticalScrollIndicator={false}
     >
       <ScrollView horizontal scrollEnabled={zoomed} nestedScrollEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={{ width: w, height: h }}>
-        <Pressable onPress={onTap}><Image source={{ uri: url }} style={{ width: w, height: h }} resizeMode="contain" fadeDuration={0} /></Pressable>
+        {photo}
       </ScrollView>
     </ScrollView>
   );
@@ -162,6 +204,8 @@ function ZoomPhoto({ url, width, height }: { url: string; width: number; height:
 
 const styles = StyleSheet.create({
   pager: { width: '100%' },
+  viewport: { overflow: 'hidden' },
+  slide: StyleSheet.absoluteFill,
   count: { position: 'absolute', top: spacing.md, end: spacing.md, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   heroCount: { top: undefined, bottom: 34 },
   heroDots: { bottom: 34 },

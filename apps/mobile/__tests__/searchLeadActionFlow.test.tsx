@@ -9,7 +9,7 @@ import { readLeadCommand } from '../src/leadCommand';
 import { useAuth } from '../src/auth';
 import { api } from '../src/api';
 
-jest.mock('../src/api', () => ({ api: { me: jest.fn(), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn(), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }), lead: jest.fn(), leadUpdate: jest.fn(), leadCommand: jest.fn(), voiceToText: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { me: jest.fn(), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assistantConfirm: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn(), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }), lead: jest.fn(), leadUpdate: jest.fn(), leadCommand: jest.fn(), voiceToText: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useIsFocused: () => true }));
 jest.mock('../src/voice', () => ({ ensureMic: jest.fn(), startRecording: jest.fn(), stopRecording: jest.fn(), cancelRecording: jest.fn() }));
 
@@ -37,28 +37,31 @@ beforeEach(async () => {
   m.leadUpdate.mockResolvedValue({});
 });
 
-test('typing a command in Home search opens the action; confirm sends exact payload, invalidates, closes', async () => {
+test('typing a command in Home search shows a server preview and confirms by action ID', async () => {
+  m.assistantQuery.mockResolvedValueOnce({ actionId: 'move-1', intent: 'lead_command', headline: 'Mona · Viewing → Lost · price · too high', cards: [], preview: { kind: 'lead_update' }, aiUsed: false });
+  m.assistantConfirm.mockResolvedValueOnce({ ok: true });
   const qc = client();
   const spy = jest.spyOn(qc, 'invalidateQueries');
   await render(<QueryClientProvider client={qc}><SearchScreen /></QueryClientProvider>);
   await fireEvent.changeText(screen.getByTestId('search-input'), 'Move L-2 to lost; reason: price; note: too high');
   await fireEvent.press(screen.getByTestId('search-go'));
-  expect(await screen.findByText('Stage · Viewing → Lost')).toBeTruthy();
+  expect(await screen.findByText('Mona · Viewing → Lost · price · too high')).toBeTruthy();
   expect(m.search).not.toHaveBeenCalled();
   expect(m.leadUpdate).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByText('Confirm update'));
-  await waitFor(() => expect(m.leadUpdate).toHaveBeenCalledWith('L-2', { version: 2, stage: 'lost', note: 'too high', lostReason: 'price', requestId: expect.any(String), text: 'Move L-2 to lost; reason: price; note: too high' }));
+  await waitFor(() => expect(m.assistantConfirm).toHaveBeenCalledWith('move-1'));
+  expect(m.leadUpdate).not.toHaveBeenCalled();
   await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['leads'] }));
   expect(spy).toHaveBeenCalledWith({ queryKey: ['lead'] });
   await waitFor(() => expect(screen.queryByText('Confirm update')).toBeNull());
 });
 
 test('plain text in Home search still searches', async () => {
-  m.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+  m.assistantQuery.mockResolvedValue({ intent: 'unit_search', headline: '', cards: [], units: { status: 'none', source: 'parser', total: 0, items: [] }, aiUsed: false });
   await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
   await fireEvent.changeText(screen.getByTestId('search-input'), 'شقة في التجمع');
   await fireEvent.press(screen.getByTestId('search-go'));
-  await waitFor(() => expect(m.search).toHaveBeenCalled());
+  await waitFor(() => expect(m.assistantQuery).toHaveBeenCalled());
   expect(screen.queryByText('Confirm update')).toBeNull();
 });
 
@@ -70,7 +73,7 @@ test('two leads with the same name: pick the second, only the second is updated;
   expect(await screen.findByTestId('lead-card-L-2')).toBeTruthy();
   expect(screen.getByTestId('lead-card-L-1')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('lead-card-L-2'));
-  expect(await screen.findByText('Stage · Viewing → Interested')).toBeTruthy();
+  expect(await screen.findByText('Stage · Showing → Interested')).toBeTruthy();
   expect(m.leadUpdate).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByText('Confirm update'));
   await waitFor(() => expect(m.leadUpdate).toHaveBeenCalledTimes(1));
@@ -105,7 +108,7 @@ test('a server-read command shows the card, picks among matches, and sends the r
   m.leadCommand.mockResolvedValue({ kind: 'command', change: { stage: 'interested', contacted: true, followUp: { at: '2027-01-02T10:00:00.000Z', kind: 'call' } }, candidates: [{ ref: 'L-1', name: 'Mona' }, { ref: 'L-2', name: 'Mona' }], readToken: 'rt' });
   await show(said);
   await fireEvent.press(await screen.findByTestId('sla-candidate-L-2'));
-  expect(await screen.findByText('Stage · Viewing → Interested')).toBeTruthy();
+  expect(await screen.findByText('Stage · Showing → Interested')).toBeTruthy();
   expect(screen.getByText(`You said: ${said}`)).toBeTruthy();
   expect(m.leadCommand).toHaveBeenCalledWith({ text: said });
   expect(m.leadUpdate).not.toHaveBeenCalled();
@@ -148,22 +151,55 @@ test('two codes: asked to send one at a time, with no server read', async () => 
   expect(screen.queryByTestId('sla-confirm')).toBeNull();
 });
 
-test('Home search: price by the send action, command examples, search instead, and mark as client update', async () => {
-  m.search.mockResolvedValue({ status: 'none', source: 'parser', total: 0, items: [] });
+test('Home search shows fixed prices, command examples, and manual client update', async () => {
+  m.assistantQuery.mockResolvedValue({ intent: 'unit_search', headline: '', cards: [], units: { status: 'none', source: 'parser', total: 0, items: [] }, aiUsed: false });
   m.leadCommand.mockResolvedValue({ kind: 'command', change: {}, candidates: [] });
   await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
   expect(screen.getByText('Voice costs 3 credits')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('search-tools'));
   await fireEvent.press(screen.getByTestId('search-commands'));
-  await fireEvent.press(screen.getByText('Move L-0002 to viewing'));
-  expect(screen.getByTestId('search-input').props.value).toBe('Move L-0002 to viewing');
+  await fireEvent.press(screen.getByText('Move Mona to showing'));
+  expect(screen.getByTestId('search-input').props.value).toBe('Move Mona to showing');
   expect(screen.getByText('Sending costs 1 credit')).toBeTruthy();
   await fireEvent.changeText(screen.getByTestId('search-input'), 'my client wants a villa');
   await fireEvent.press(screen.getByTestId('search-go'));
   await fireEvent.press(await screen.findByTestId('sla-search'));
-  await waitFor(() => expect(m.search).toHaveBeenCalledWith('my client wants a villa', { drop: false, status: 'active' }));
+  await waitFor(() => expect(m.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: expect.stringContaining('my client wants a villa') })));
   await fireEvent.press(await screen.findByTestId('mark-client-update'));
   expect(await screen.findByTestId('lead-picker-input')).toBeTruthy();
+});
+
+test.each(['I called Ahmed, no answer', 'remind me to call Ahmed tomorrow', 'assign L-1 to Mona'])('the command "%s" is previewed by the server, not the card', async (words) => {
+  await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
+  await fireEvent.changeText(screen.getByTestId('search-input'), words);
+  await fireEvent.press(screen.getByTestId('search-go'));
+  await waitFor(() => expect(m.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: words })));
+  expect(m.leadCommand).not.toHaveBeenCalled();
+});
+
+test.each(['Ahmed wants to view a villa'])('"%s" opens the client card and never reaches the server', async (words) => {
+  m.leadCommand.mockResolvedValue({ kind: 'command', change: {}, candidates: [] });
+  await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
+  await fireEvent.changeText(screen.getByTestId('search-input'), words);
+  await fireEvent.press(screen.getByTestId('search-go'));
+  await waitFor(() => expect(m.leadCommand).toHaveBeenCalledWith({ text: words }));
+  expect(m.assistantQuery).not.toHaveBeenCalled();
+});
+
+test('an explicit note goes to the server, not the card', async () => {
+  await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
+  await fireEvent.changeText(screen.getByTestId('search-input'), 'Add note to Mona: call her Sunday');
+  await fireEvent.press(screen.getByTestId('search-go'));
+  await waitFor(() => expect(m.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'Add note to Mona: call her Sunday' })));
+  expect(m.leadCommand).not.toHaveBeenCalled();
+});
+
+test.each(['مين عندي مهتم؟', 'what do I have today?'])('the question "%s" is answered by the server, not the card', async (question) => {
+  await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
+  await fireEvent.changeText(screen.getByTestId('search-input'), question);
+  await fireEvent.press(screen.getByTestId('search-go'));
+  await waitFor(() => expect(m.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: question })));
+  expect(m.leadCommand).not.toHaveBeenCalled();
 });
 
 test.each([['follow_up_past', 'That time has passed. Pick a new one.'], ['unit_not_found', 'That unit was not found.']])(
@@ -183,7 +219,38 @@ test('the price line follows where the words will go', async () => {
   await type('villa in Rehab');
   expect(screen.getByText('Sending costs 1 credit')).toBeTruthy();
   await type('Primary apartments in New Cairo');
-  expect(screen.getByText('Sending costs up to 2 credits')).toBeTruthy();
+  expect(screen.getByText('Sending costs 1 credit')).toBeTruthy();
   await type('agency dashboard');
-  expect(screen.getByText('Sending costs up to 2 credits')).toBeTruthy();
+  expect(screen.getByText('Sending costs 1 credit')).toBeTruthy();
+  await type('I called Ahmed, no answer');
+  expect(screen.getByText('Sending costs 1 credit')).toBeTruthy();
+});
+
+test('a confirm card says what will happen and hides share, copy and edit search', async () => {
+  m.assistantQuery.mockResolvedValueOnce({ actionId: 'call-1', intent: 'lead_command', headline: 'Client Five · Sunday 6 December 3:00 pm', cards: [], preview: { kind: 'helper_viewing_set' }, aiUsed: false });
+  await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
+  await fireEvent.changeText(screen.getByTestId('search-input'), 'schedule viewing for Client Five tomorrow at 3 pm');
+  await fireEvent.press(screen.getByTestId('search-go'));
+  expect(await screen.findByText('Client Five · Sunday 6 December 3:00 pm')).toBeTruthy();
+  expect(screen.getByText('New showing')).toBeTruthy();
+  expect(screen.queryByTestId('assistant-share-summary')).toBeNull();
+  expect(screen.queryByTestId('assistant-copy-summary')).toBeNull();
+  expect(screen.queryByTestId('assistant-change-search')).toBeNull();
+});
+
+test('the composer clears after a sent question, and keeps the words when the send fails until a retry works', async () => {
+  const answer = { intent: 'unit_search', headline: '', cards: [], units: { status: 'none', source: 'parser', total: 0, items: [] }, aiUsed: false };
+  m.assistantQuery.mockRejectedValueOnce(new Error('network down')).mockResolvedValueOnce(answer).mockResolvedValueOnce(answer);
+  await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
+  const input = () => screen.getByTestId('search-input');
+  await fireEvent.changeText(input(), 'شقة في التجمع');
+  await fireEvent.press(screen.getByTestId('search-go'));
+  expect(await screen.findByTestId('turn-error')).toBeTruthy();
+  expect(input().props.value).toBe('شقة في التجمع');
+  await fireEvent.press(screen.getByTestId('turn-retry'));
+  await waitFor(() => expect(input().props.value).toBe(''));
+
+  await fireEvent.changeText(input(), 'شقة تانية');
+  await fireEvent.press(screen.getByTestId('search-go'));
+  await waitFor(() => expect(input().props.value).toBe(''));
 });

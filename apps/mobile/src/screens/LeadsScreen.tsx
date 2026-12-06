@@ -55,7 +55,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const params = (useRoute().params ?? {}) as { tab?: LeadTab; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice; window?: HomeWindow };
+  const params = (useRoute().params ?? {}) as { tab?: LeadTab; performer?: string; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice; window?: HomeWindow; label?: string };
   // The dashboard's period, shown as a removable pill so the list matches the number tapped.
   const [period, setPeriod] = useState<PeriodChoice | undefined>(params.period);
   const created = period ? (period.days === 'custom' ? { from: period.from, to: period.to } : { days: period.days }) : {};
@@ -96,13 +96,14 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
     queryFn: () => (api.leadFilters ? api.leadFilters() : Promise.resolve({ sources: [], creators: [] })),
   });
   const list = useInfiniteQuery({
-    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period, homeWindow],
+    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period, homeWindow, params.performer],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       api.leads({
         tab,
         q,
         offset: pageParam,
+        performer: params.performer,
         broker: unassigned ? 'none' : brokerFilter,
         team: teamFilter,
         queue: queueFilter,
@@ -219,6 +220,12 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       </View>
       <View style={styles.pickersBox}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {/* What was tapped to get here (card title, broker name), so the list says what it holds. */}
+          {params.label ? (
+            <View testID="lead-filter-label" style={[styles.periodPill, { backgroundColor: colors.primarySoft }]}>
+              <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{params.label}</Text>
+            </View>
+          ) : null}
           {period ? (
             <Pressable testID="lead-filter-period" accessibilityRole="button" accessibilityLabel={`${periodLabel(period, lang)} · ${t(lang, 'clear')}`}
               onPress={() => setPeriod(undefined)} style={[styles.periodPill, { backgroundColor: colors.primarySoft }]}>

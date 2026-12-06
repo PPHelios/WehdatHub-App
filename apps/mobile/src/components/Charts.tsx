@@ -176,16 +176,18 @@ export function HeroMetricCard({
   chartLabel,
   headerRight,
   footer,
+  children,
   onPress,
   testID,
 }: {
   title: string;
-  value: string;
+  value?: string;
   subtitle?: string;
   values?: number[];
   chartLabel?: string;
   headerRight?: React.ReactNode;
   footer?: React.ReactNode;
+  children?: React.ReactNode;
   onPress?: () => void;
   testID?: string;
 }) {
@@ -196,20 +198,21 @@ export function HeroMetricCard({
         <Text variant="bodySm" weight="bold" style={styles.heroTitle}>{title}</Text>
         {headerRight}
       </View>
-      <View style={styles.heroValueRow}>
+      {value !== undefined ? <View style={styles.heroValueRow}>
         <Text style={[styles.heroValue, { color: colors.onPrimary }]}>{value}</Text>
         {subtitle ? (
           <View style={styles.heroPill}>
             <Text variant="caption" weight="bold" style={[styles.heroPillText, { color: colors.onPrimary }]}>{subtitle}</Text>
           </View>
         ) : null}
-      </View>
+      </View> : null}
       {values.length > 1 ? (
         <View style={styles.sparkWrap}>
           {chartLabel ? <Text variant="caption" style={styles.heroTitle}>{chartLabel}</Text> : null}
-          <Sparkline values={values} height={48} stroke={colors.onPrimary} />
+          <Sparkline values={values} height={48} stroke={colors.onPrimary} fillId={testID} />
         </View>
       ) : null}
+      {children}
       {footer}
     </View>
   );

@@ -20,7 +20,7 @@ import { sx } from '../sharedStyles';
 
 /** Viewings grouped by day, soonest first. */
 export function groupByDay(items: ApiViewing[], lang: 'ar' | 'en'): { title: string; data: ApiViewing[] }[] {
-  const fmt = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const fmt = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' });
   const out: { title: string; data: ApiViewing[] }[] = [];
   for (const v of items) {
     const title = fmt.format(new Date(v.startsAt));
@@ -36,12 +36,15 @@ export function CalendarScreen() {
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const rights = useRights();
-  const tomorrow = useRoute<RouteProp<RootStackParams, 'Calendar'>>().params?.tomorrow;
-  const q = useQuery({ queryKey: ['viewings', Boolean(tomorrow)], placeholderData: keepPreviousData, queryFn: () => tomorrow ? api.viewings({ tomorrow: true }) : api.viewings() });
+  const { tomorrow, from, to, broker, label, homeQueue, scope } = useRoute<RouteProp<RootStackParams, 'Calendar'>>().params ?? {};
+  // From an answer (from/to): the very rows it counted. Otherwise the caller's own calendar.
+  const q = useQuery({ queryKey: ['viewings', Boolean(tomorrow), from, to, broker, homeQueue, scope], placeholderData: keepPreviousData,
+    queryFn: () => homeQueue ? api.viewings({ homeQueue, scope }) : from ? api.viewings({ all: true, from, to, broker }) : tomorrow ? api.viewings({ tomorrow: true }) : api.viewings() });
+  const heading = label ?? (tomorrow ? (lang === 'ar' ? 'معاينات بكرة' : 'Tomorrow’s showings') : undefined);
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const sections = groupByDay(q.data.items, lang);
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? AR_LOCALE : 'en-GB', { hour: 'numeric', minute: '2-digit' });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? AR_LOCALE : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   return (
     <SectionList
       style={{ backgroundColor: colors.bg }}
@@ -50,7 +53,10 @@ export function CalendarScreen() {
       refreshing={q.isRefetching}
       onRefresh={() => { q.refetch(); }}
       stickySectionHeadersEnabled={false}
-      ListHeaderComponent={tomorrow ? <Text style={[styles.day, { color: colors.text }]}>{lang === 'ar' ? 'معاينات بكرة' : 'Tomorrow’s viewings'}</Text> : undefined}
+      ListHeaderComponent={heading ? <View>
+        <Text testID="calendar-heading" style={[styles.day, { color: colors.text }]}>{heading} · {q.data.items.length}</Text>
+        {homeQueue === 'overdue' ? <Text variant="bodySm" style={[styles.hint, { color: colors.muted }]}>{t(lang, 'shShowingOverdueHint')}</Text> : null}
+      </View> : undefined}
       ListEmptyComponent={<EmptyView title={t(lang, 'noViewings')} icon="calendar" actionLabel={t(lang, rights.leads ? 'leadsTab' : 'askAssistant')} onAction={() => (rights.leads ? nav.navigate('LeadsList') : openAssistant(nav))} />}
       renderSectionHeader={({ section }) => <Text style={[styles.day, { color: colors.muted }]}>{section.title}</Text>}
       renderItem={({ item }) => (
@@ -58,9 +64,9 @@ export function CalendarScreen() {
           <View style={styles.row}>
             <Text variant="body" weight="bold" style={{ color: colors.primaryInk }}>{time(item.startsAt)}</Text>
             <Text style={[styles.flex, [{ color: colors.text }, sx.fontWeight700]]}>{item.leadName || item.leadRef}</Text>
-            <Text style={{ color: colors.muted }}>{labelOf(VIEWING_STATUS, item.status, lang)}</Text>
+            {item.status ? <Text style={{ color: colors.muted }}>{labelOf(VIEWING_STATUS, item.status, lang)}</Text> : null}
           </View>
-          {item.unitCode || item.place ? <Text style={{ color: colors.muted }}>{[item.unitCode, item.place].filter(Boolean).join(' · ')}</Text> : null}
+          {item.unitCode || item.place || item.brokerName ? <Text style={{ color: colors.muted }}>{[item.brokerName, item.unitCode, item.place].filter(Boolean).join(' · ')}</Text> : null}
         </Pressable>
       )}
     />
@@ -69,6 +75,7 @@ export function CalendarScreen() {
 
 const styles = StyleSheet.create({
   day: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm, fontWeight: '700' },
+  hint: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   card: { marginHorizontal: spacing.lg, marginBottom: spacing.sm, borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1 },

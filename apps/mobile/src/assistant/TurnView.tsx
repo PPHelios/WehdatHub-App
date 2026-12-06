@@ -1,22 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { api } from '../api';
+import { errorText } from '../errors';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import type { AssistantFeedbackReason, AssistantSuggestion, Lang, UnitStatus } from '@wehdathub/shared';
 import { AskResults } from '../components/AskResults';
-import { AssistantActions, AssistantCards } from '../components/AssistantCards';
+import { AnswerFooter, AssistantActions, AssistantCards, ChoiceRow } from '../components/AssistantCards';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
-import { Chip } from '../components/Chip';
 import { ChoiceSheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Icon } from '../components/Icon';
+import { CardBlock } from '../components/SectionCard';
 import { SaveSearchButton } from '../components/SaveSearchButton';
 import { SkeletonCard } from '../components/Skeleton';
 import { UnitHeroCard, HERO_CARD_WIDTH } from '../components/UnitHeroCard';
 import { filtersFromUnderstood, matchReasons, type MatchFilters } from '../matchReasons';
 import { track } from '../analytics';
 import { enter } from '../motion';
-import { t } from '../i18n';
+import { t, type StringKey } from '../i18n';
 import { radius, spacing, useTheme } from '../theme';
 import { UnitNotes } from './FullResults';
 import { ReportInline } from './ReportInline';
@@ -30,6 +33,7 @@ export interface TurnHandlers {
   cards: CardProps;
   onSend: (q: string, source: TurnSource, fromAnswer?: Turn) => void;
   onRetry: (id: string) => void;
+  onSelect?: (id: string, selection: string) => void;
   /** Search the same words again, e.g. without the ones the server did not know. */
   onSearchAnyway: (id: string) => void;
   onSeeAll: (turn: Turn, status?: UnitStatus) => void;
@@ -108,25 +112,25 @@ function UnitResults({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandler
       {units.f && units.total > 0 ? <SaveSearchButton f={units.f} /> : null}
       <Button testID="see-all" variant="secondary" label={t(lang, 'seeAllN').replace('{n}', String(units.total))} onPress={() => h.onSeeAll(turn)} />
       {extra > 0 ? (
-        <Pressable testID="more-statuses" accessibilityRole="button" onPress={() => h.onSeeAll(turn, (counts?.sold ?? 0) > 0 ? 'sold' : 'archived')}>
-          <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'moreStatuses').replace('{sold}', String(counts?.sold ?? 0)).replace('{archived}', String(counts?.archived ?? 0))}</Text>
-        </Pressable>
+        <Button testID="more-statuses" size="sm" variant="secondary" label={t(lang, 'moreStatuses').replace('{sold}', String(counts?.sold ?? 0)).replace('{archived}', String(counts?.archived ?? 0))}
+          onPress={() => h.onSeeAll(turn, (counts?.sold ?? 0) > 0 ? 'sold' : 'archived')} />
       ) : null}
       {units.total > TOO_MANY && !hasSuggestions ? (
-        <View testID="narrowing-chips" style={styles.chips}>
-          {NARROWING.map((k) => <Chip key={k} label={t(lang, k)} onPress={() => h.onSend(`${turn.question} ${t(lang, k)}`, 'chip')} />)}
+        <View testID="narrowing-chips">
+          {NARROWING.map((k) => <ChoiceRow key={k} label={t(lang, k)} onPress={() => h.onSend(`${turn.question} ${t(lang, k)}`, 'chip')} />)}
         </View>
       ) : null}
-      <AssistantActions serverOnly response={r} query={turn.question} ar={lang === 'ar'} onViewAllMarkets={h.cards.onViewAllMarkets} onPivotPrimary={h.cards.onPivotPrimary} onChangeSearch={h.cards.onChangeSearch} />
+      <AssistantActions response={r} query={turn.question} ar={lang === 'ar'} onViewAllMarkets={h.cards.onViewAllMarkets} onPivotPrimary={h.cards.onPivotPrimary} />
     </View>
   );
 }
 
-function Suggestions({ items, onSend, intent }: { items: AssistantSuggestion[]; onSend: TurnHandlers['onSend']; intent: string }) {
+/** Follow-up questions under a small heading, as a list of rows. */
+function Suggestions({ items, onSend, intent, lang }: { items: AssistantSuggestion[]; onSend: TurnHandlers['onSend']; intent: string; lang: Lang }) {
   return (
-    <View testID="suggestions" style={styles.chips}>
-      {items.map((s, i) => <Chip key={`${s.q}-${i}`} label={s.label} onPress={() => { track('suggestion_tapped', { intent }); onSend(s.q, 'chip'); }} />)}
-    </View>
+    <CardBlock testID="suggestions" title={t(lang, 'askNext')}>
+      {items.map((s, i) => <ChoiceRow key={`${s.q}-${i}`} label={s.label} onPress={() => { track('suggestion_tapped', { intent }); onSend(s.q, 'chip'); }} />)}
+    </CardBlock>
   );
 }
 
@@ -164,6 +168,45 @@ function FeedbackButton({ turn, lang, onRate }: { turn: Turn; lang: Lang; onRate
   );
 }
 
+/** What the confirm card will do, named by the preview kind; the headline already says who and when. */
+function CommandConfirmation({ actionId, kind, lang }: { actionId: string; kind: string; lang: Lang }) {
+  const queries = useQueryClient();
+  const inFlight = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [done, setDone] = useState<'saved' | 'cancelled' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const finish = async (confirm: boolean) => {
+    if (inFlight.current || done) return;
+    inFlight.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await (confirm ? api.assistantConfirm(actionId) : api.assistantCancel(actionId));
+      if (!result.ok) throw new Error(lang === 'ar' ? 'التغيير لسه ما اتأكدش. جرب تاني.' : 'The change is still unconfirmed. Try again.');
+      if (!confirm && 'confirmStatus' in result && result.confirmStatus !== 'cancelled') {
+        throw new Error(lang === 'ar' ? 'مقدرناش نلغي الطلب. راجع حالة التعديل.' : 'The request could not be cancelled. Check the current status.');
+      }
+      setDone(confirm ? 'saved' : 'cancelled');
+      if (confirm) {
+        for (const key of ['leads', 'lead', 'today', 'dashboard']) queries.invalidateQueries({ queryKey: [key] });
+      }
+    } catch (err) {
+      setError(errorText(err, lang));
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  };
+  return done ? <Text>{done === 'saved' ? t(lang, 'rulesSaved') : (lang === 'ar' ? 'اتلغى التعديل.' : 'Change cancelled.')}</Text> : (
+    <View style={styles.block}>
+      <Text testID="helper-action" weight="bold">{t(lang, `hp_${kind}` as StringKey)}</Text>
+      <Button testID="helper-confirm" disabled={pending} label={t(lang, 'slaConfirm')} onPress={() => { finish(true); }} />
+      <Button testID="helper-cancel" disabled={pending} variant="secondary" label={t(lang, 'cancel')} onPress={() => { finish(false); }} />
+      {error ? <Text accessibilityRole="alert">{error}</Text> : null}
+    </View>
+  );
+}
+
 function Answer({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandlers }) {
   const { colors } = useTheme();
   const r = turn.response!;
@@ -172,34 +215,50 @@ function Answer({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandlers }) 
   const quickReader = r.units?.source === 'fallback' && /QUOTA|AI_OFF/.test(r.units.aiError ?? '');
   const primary = r.intent === 'primary_answer';
   const projects = r.projects && r.projects.total_projects > 0 ? r.projects : undefined;
+  const feedback = <FeedbackButton turn={turn} lang={lang} onRate={h.onRate} />;
+  const choices = r.choices?.length && !unitView ? (
+    <View testID="answer-choices">
+      {r.choices.map((choice) => <ChoiceRow key={choice.id} label={choice.label} onPress={() => h.onSelect?.(turn.id, choice.id)} />)}
+    </View>
+  ) : null;
+  const followUps = (
+    <>
+      {choices}
+      {r.preview && r.actionId ? <CommandConfirmation actionId={r.actionId} kind={r.preview.kind} lang={lang} /> : null}
+      {r.clarifyKind === 'units_or_clients' && r.suggestions?.length === 2
+        ? <ClarifyChoice items={r.suggestions} onSend={h.onSend} />
+        : r.suggestions?.length ? <Suggestions items={r.suggestions} onSend={(q, source) => h.onSend(q, source, turn)} intent={r.intent} lang={lang} /> : null}
+    </>
+  );
+  const askResults = primary || projects ? <AskResults showStatus hideAnswerLine={Boolean(projects)} q={turn.question} initial={projects} onOpenProject={(id, name) => h.onOpenProject(id, name)} /> : null;
+  const hasFollowUps = Boolean(choices || (r.preview && r.actionId) || r.suggestions?.length);
   return (
     <View style={styles.answer}>
       {quickReader ? (
         <View testID="quick-reader-note" style={styles.block}>
           <Text variant="bodySm" style={{ color: colors.muted }}>⚡ {t(lang, 'quickReaderNote')}</Text>
-          <Pressable testID="quick-reader-units" accessibilityRole="button" onPress={h.onUseFilters}><Text weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'useUnitFilters')}</Text></Pressable>
+          <Button testID="quick-reader-units" size="sm" variant="secondary" label={t(lang, 'useUnitFilters')} onPress={() => unitView ? h.onSeeAll(turn) : h.onUseFilters()} />
         </View>
       ) : null}
       {unitView ? (
         <>
           <Text testID="assistant-headline" accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{line}</Text>
           <UnitResults turn={turn} lang={lang} h={h} />
+          {followUps}
+          <AnswerFooter response={r} query={turn.question} lang={lang} unitList onChangeSearch={h.cards.onChangeSearch} footer={feedback} />
         </>
       ) : (
         <AssistantCards
           {...h.cards}
           embedded
           leadLine={line}
-          response={r.intent === 'unit_search' ? { ...r, units: undefined } : r}
+          response={r.intent === 'unit_search' ? { ...r, units: undefined } : r.choices?.length ? { ...r, cards: r.cards.filter((card) => card.kind !== 'disambiguate') } : r}
           query={turn.question}
           ar={lang === 'ar'}
-          extraFooter={primary || projects ? <AskResults showStatus hideAnswerLine={Boolean(projects)} q={turn.question} initial={projects} onOpenProject={(id, name) => h.onOpenProject(id, name)} /> : undefined}
+          extraFooter={askResults || hasFollowUps ? <>{askResults}{followUps}</> : undefined}
+          footer={feedback}
         />
       )}
-      {r.clarifyKind === 'units_or_clients' && r.suggestions?.length === 2
-        ? <ClarifyChoice items={r.suggestions} onSend={h.onSend} />
-        : r.suggestions?.length ? <Suggestions items={r.suggestions} onSend={(q, source) => h.onSend(q, source, turn)} intent={r.intent} /> : null}
-      <FeedbackButton turn={turn} lang={lang} onRate={h.onRate} />
     </View>
   );
 }
@@ -233,10 +292,9 @@ const styles = StyleSheet.create({
   bubble: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, maxWidth: '85%', borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   bubbleText: { flexShrink: 1 },
   answer: { gap: spacing.md },
-  thumb: { alignSelf: 'flex-end', padding: spacing.xs, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  thumb: { padding: spacing.xs, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   block: { gap: spacing.md },
   carousel: { gap: spacing.md, paddingEnd: spacing.lg },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   thinking: { alignSelf: 'flex-start', flexDirection: 'row', gap: spacing.xs, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   dot: { width: 8, height: 8, borderRadius: 4 },
   error: { gap: spacing.sm, borderRadius: radius.lg, padding: spacing.lg, alignItems: 'flex-start' },

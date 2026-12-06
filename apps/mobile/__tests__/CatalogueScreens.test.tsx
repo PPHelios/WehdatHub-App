@@ -123,7 +123,7 @@ test('the project page has the photo carousel, the facts, the other facts and th
   await wrap(<ProjectScreen />);
   await waitFor(() => expect(screen.getByTestId('project-facts')).toBeTruthy());
   expect(screen.getByTestId('gallery')).toBeTruthy(); // the same carousel as the unit page
-  expect(screen.getByTestId('photo-1')).toBeTruthy();
+  expect(screen.getByTestId('photo-0')).toBeTruthy();
   const facts = screen.getByTestId('project-facts');
   for (const t of [/3.*مليون/, /20/, /2 · 3/, /5%/, /8/, /10%/, /Archrete/, /بعد سنة/]) expect(facts).toHaveTextContent(t);
   expect(screen.getByText('Emaar')).toBeTruthy();

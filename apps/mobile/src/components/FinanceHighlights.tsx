@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { HomeMoneyFigure, Lang, SearchHomeData } from '@wehdathub/shared';
+import type { CommissionFigure, MoneyFigure, Lang, SearchHomeData } from '@wehdathub/shared';
+import { ltr } from '@wehdathub/shared';
 import type { RootStackParams } from '../navigation';
 import { t } from '../i18n';
 import { toast } from './Toast';
@@ -11,7 +12,7 @@ import { AppText as Text } from './AppText';
 import { HomeRow } from './HomeRow';
 
 export function fmtHomeMoney(raw: string): string {
-  return raw.replace(/(\d+(?:\.\d+)?)\s*(EGP|USD|EUR)/g, (_, numStr, cur) => {
+  return raw.replace(/(\d+(?:\.\d+)?)\s*([A-Z]{3})\b/g, (_, numStr, cur) => {
     const n = Number(numStr);
     if (!Number.isFinite(n)) return `${numStr} ${cur}`;
     const formatted = Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -19,7 +20,7 @@ export function fmtHomeMoney(raw: string): string {
   });
 }
 
-export function currencyLines(figure: HomeMoneyFigure, lang: Lang) {
+export function currencyLines(figure: MoneyFigure, lang: Lang) {
   const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   return figure.currencies?.map(({ amount, currency, rate, rateSavedAt, egp }) => {
     const original = fmtHomeMoney(`${amount} ${currency}`);
@@ -28,6 +29,61 @@ export function currencyLines(figure: HomeMoneyFigure, lang: Lang) {
     return [original + ' × ' + rate + ' = ' + fmtHomeMoney(`${egp} EGP`), rateSavedAt ? format.format(new Date(rateSavedAt)) : ''].filter(Boolean).join(' · ');
   }) ?? figure.original.map(fmtHomeMoney);
 }
+
+export function commissionDisplay(figure: MoneyFigure) {
+  return figure.missing.length && figure.missing.length === figure.original.length ? '—' : fmtHomeMoney(figure.display);
+}
+
+export function FinanceAmountRow({ label, value, detail, color }: {
+  label: string; value: string; detail?: string; color: string;
+}) {
+  return <View style={amountStyles.row}>
+    <Text variant="bodySm" style={[amountStyles.label, { color }]}>{label}</Text>
+    <View style={amountStyles.amount}>
+      <Text variant="bodySm" weight="bold" style={[amountStyles.number, { color }]}>{ltr(value)}</Text>
+      {detail ? <Text variant="caption" style={[amountStyles.number, { color }]}>{ltr(detail)}</Text> : null}
+    </View>
+  </View>;
+}
+
+export function CommissionCurrencies({ figure, lang, color }: { figure: MoneyFigure; lang: Lang; color: string }) {
+  if (!figure.original.some((amount) => !amount.endsWith(' EGP'))) return null;
+  return <View style={amountStyles.group}>
+    <Text variant="caption" weight="bold" style={{ color }}>{t(lang, 'dlOriginalCurrencies')}</Text>
+    {figure.original.map((amount, index) => {
+      const currency = figure.currencies?.[index];
+      return <FinanceAmountRow key={amount} label={currency?.currency ?? amount.split(' ').pop() ?? ''}
+        value={fmtHomeMoney(amount)} color={color}
+        detail={currency?.rate && currency.egp ? `× ${currency.rate} = ${fmtHomeMoney(currency.egp + ' EGP')}`
+          : currency && currency.currency !== 'EGP' ? t(lang, 'dlRateUnavailable') : undefined} />;
+    })}
+  </View>;
+}
+
+export function CommissionCollections({ collections, lang, color, originalFirst = false }: {
+  collections: CommissionFigure['collections']; lang: Lang; color: string; originalFirst?: boolean;
+}) {
+  if (!collections) return null;
+  const labels = { collected: 'dlCashCollected', outstanding: 'dlCashOutstanding', untracked: 'dlCashUntracked' } as const;
+  const rows = (['collected', 'outstanding', 'untracked'] as const).filter((key) => collections[key].original.length);
+  if (!rows.length) return null;
+  return <View style={amountStyles.group}>{rows.map((key) => {
+    const figure = collections[key];
+    const original = figure.original.map(fmtHomeMoney).join('\n');
+    const estimate = commissionDisplay(figure);
+    const detail = !originalFirst && original !== estimate
+      ? [original, figure.missing.length ? t(lang, 'hxPartialFx') : ''].filter(Boolean).join('\n') : undefined;
+    return <FinanceAmountRow key={key} label={t(lang, labels[key])} value={originalFirst ? original : estimate} detail={detail} color={color} />;
+  })}</View>;
+}
+
+const amountStyles = StyleSheet.create({
+  group: { gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  label: { flex: 1 },
+  amount: { alignItems: 'flex-end', maxWidth: '54%' },
+  number: { fontVariant: ['tabular-nums'] },
+});
 
 export function FinanceHighlights({ lang, cash, developer, booked }: {
   lang: Lang;

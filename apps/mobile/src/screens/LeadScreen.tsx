@@ -141,7 +141,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     onSuccess: async () => {
       tick();
       setMessage(null);
-      await Promise.all([qc.invalidateQueries({ queryKey: ['lead', ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['inbox'] })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['lead', ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['inbox'] }), qc.invalidateQueries({ queryKey: ['viewings'] })]);
     },
     onError: async (e) => {
       setMessage(e instanceof ApiClientError && e.status === 409 ? t(lang, 'leadChanged') : e instanceof ApiClientError && e.code === 'past' ? t(lang, 'pastTime') : e instanceof ApiClientError && e.code === 'note_empty' ? t(lang, 'noteEmpty') : errorText(e, lang));
@@ -194,6 +194,14 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         </View>
         {lead.phones.map((phone) => <ContactRow key={phone} phone={phone} kind="lead" lang={lang} />)}
       </View>
+      {q.data.showingAt ? <View testID="lead-showing-time" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'shShowingTime')}</Text>
+        <Text style={{ color: colors.primaryInk }}>{new Date(q.data.showingAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text>
+        {canCollaborate && lead.followUpKind === 'viewing' && Date.parse(q.data.showingAt) <= Date.now() ? (
+          <Button variant="secondary" label={t(lang, 'shCompleteShowing')} loading={act.isPending}
+            onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version))} />
+        ) : null}
+      </View> : null}
       {message ? <Text testID="lead-message" style={{ color: colors.danger }}>{message}</Text> : null}
 
       {q.data.canClaim ? <Button testID="lead-claim" label={lang === 'ar' ? 'استلم الليد' : 'Take lead'} loading={act.isPending} onPress={() => run((l) => api.claimLead(l.ref, l.version))} /> : null}

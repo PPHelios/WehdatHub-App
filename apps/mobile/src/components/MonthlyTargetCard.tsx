@@ -1,10 +1,11 @@
 import React from 'react';
-import { Pressable, View, type DimensionValue } from 'react-native';
+import { Pressable, View } from 'react-native';
 import type { Lang, SearchHomeData } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { toast } from './Toast';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
+import { GrowBar } from './charts/BarBreakdown';
 import { Card } from './Card';
 
 export function MonthlyTargetCard({ lang, target, open }: {
@@ -33,7 +34,7 @@ export function MonthlyTargetCard({ lang, target, open }: {
         <Pressable key={key} accessibilityRole="button" onPress={() => open(key)} style={{ gap: spacing.xs }}>
           <Text>{label} · {actual.toLocaleString('en-US')} / {goal.toLocaleString('en-US')} · {Math.round(actual * 100 / goal)}%</Text>
           <View style={{ height: 5, borderRadius: 4, backgroundColor: colors.border }}>
-            <View style={{ width: (Math.min(100, Math.max(0, actual / goal * 100)) + '%') as DimensionValue, height: 5, borderRadius: 4, backgroundColor: colors.accent }} />
+            <GrowBar pct={actual / goal * 100} color={colors.accent} />
           </View>
         </Pressable>
       ) : null)}
