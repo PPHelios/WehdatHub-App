@@ -15,7 +15,6 @@ import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ContactRow } from '../components/ContactRow';
 import { looksLikePhone, PhoneText } from '../components/PhoneText';
-import { InitialAvatar } from '../components/InitialAvatar';
 import { TimelineEntry } from '../components/TimelineEntry';
 import { Pill } from '../components/Pill';
 import { stageTone } from '../components/LeadCard';
@@ -26,6 +25,8 @@ import { LeadRequestFields } from '../components/LeadRequestFields';
 import { ViewingForm, viewingInstant } from '../components/ViewingForm';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
+import { useAuth } from '../auth';
+import { Avatar, hidesAvatar } from '../components/Avatar';
 import { stageLabel, t } from '../i18n';
 import { lastCallLine } from '../lastCall';
 import { shareServerFile } from '../shareFile';
@@ -121,6 +122,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const [askLost, setAskLost] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const rights = useRights();
+  const meId = useAuth((s) => s.broker?.id);
   /** Asks the server for a file (client data zip, calendar entry) and opens the phone's share sheet with it. */
   const shareFile = async (get: () => Promise<Parameters<typeof shareServerFile>[0]>, failKey: 'exportFail' | 'noOpenViewing') => {
     try {
@@ -148,10 +150,10 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       await qc.invalidateQueries({ queryKey: ['lead', ref] });
     },
   });
-  const run = (fn: (l: ApiLead) => Promise<{ lead: ApiLead }>) => act.mutateAsync(fn).catch(() => undefined);
+  const run = (fn: (l: ApiLead) => Promise<{ lead: ApiLead }>) => act.mutateAsync(fn).then(() => true, () => false);
 
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
-  if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const { lead, timeline } = q.data;
   const canWork = q.data.canWork ?? true;
   const canCollaborate = canWork || q.data.canCollaborate;
@@ -167,14 +169,13 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           {askLost ? (
             <View style={styles.box}>
               <Field label={t(lang, 'lostReason')} value={lostReason} onChangeText={setLostReason} />
-              <Button label={t(lang, 'confirmLost')} onPress={async () => { await run((l) => api.leadStage(l.ref, l.version, 'lost', lostReason.trim())); setAskLost(false); setLostReason(''); }} />
+              <Button label={t(lang, 'confirmLost')} onPress={async () => { if (await run((l) => api.leadStage(l.ref, l.version, 'lost', lostReason.trim()))) { setAskLost(false); setLostReason(''); } }} />
             </View>
           ) : null}
         </View>
       ) : null}
       <View testID="lead-profile" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.identity}>
-          <InitialAvatar name={lead.name} />
           <View style={styles.flex}>
             {looksLikePhone(lead.name)
               ? <PhoneText accessibilityRole="header" value={lead.name!} variant="title" style={{ color: colors.text }} />
@@ -188,7 +189,10 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
                 {[lead.createdByName ? `${t(lang, 'addedBy')} ${lead.createdByName}` : null, lead.source].filter(Boolean).join(' · ')}
               </Text>
             ) : null}
-            {lead.assignee ? <Text variant="caption" style={[styles.caption, { color: colors.muted }]}>{lead.assignee}</Text> : null}
+            <View style={styles.assignee}>
+              {lead.assignee ? <Avatar name={lead.assignee} uri={lead.assigneeAvatarUrl} size={28} hidden={hidesAvatar(lead.assigneeRole)} /> : null}
+              <Text testID="lead-assignee" variant="caption" style={[styles.caption, { color: colors.muted }]}>{t(lang, 'assignedTo')}: {lead.assigneeId && lead.assigneeId === meId ? t(lang, 'you') : lead.assignee ?? t(lang, 'unassigned')}</Text>
+            </View>
             {lastCallLine(lead, lang) ? <Text testID="lead-last-call" variant="caption" style={[styles.caption, { color: lead.lastCallOutcome === 'no_answer' ? colors.danger : colors.muted }]}>{lastCallLine(lead, lang)}</Text> : null}
           </View>
         </View>
@@ -213,7 +217,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
 
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Field label={t(lang, 'addNote')} value={note} onChangeText={setNote} multiline />
-          <Button testID="lead-note" size="sm" variant="secondary" label={t(lang, 'save')} onPress={async () => { await run((l) => api.leadNote(l.ref, l.version, note)); setNote(''); }} />
+          <Button testID="lead-note" size="sm" variant="secondary" label={t(lang, 'save')} onPress={async () => { if (await run((l) => api.leadNote(l.ref, l.version, note))) setNote(''); }} />
         </View>
 
         <FollowUpPicker onSave={followUp}>
@@ -231,7 +235,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       {(q.data.canAssign ?? rights.team) ? (
         <Section testID="sec-assign" title={t(lang, 'reassign')}>
           <Chips<string>
-            options={[...(team.data?.items ?? []).map((m) => ({ value: m.id, label: m.name })), { value: '', label: rights.teamLead ? 'ابعته للمدير / Send to manager' : t(lang, 'noOne') }]}
+            options={[...(team.data?.items ?? []).map((m) => ({ value: m.id, label: m.name })), { value: '', label: rights.teamLead ? t(lang, 'sendToManager') : t(lang, 'noOne') }]}
             value={lead.assigneeId ?? ''}
             onChange={(id) => run((l) => api.assignLead(l.ref, l.version, id || null))}
           />
@@ -260,6 +264,7 @@ const styles = StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.xs, gap: spacing.xs },
   caption: { marginTop: spacing.xs },
+  assignee: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   content: { padding: spacing.lg, gap: spacing.md },
   panel: { padding: spacing.md, gap: spacing.sm, borderWidth: 1, borderRadius: radius.card },
   flex: { flex: 1 },

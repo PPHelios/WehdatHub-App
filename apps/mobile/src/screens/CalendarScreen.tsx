@@ -42,7 +42,7 @@ export function CalendarScreen() {
     queryFn: () => homeQueue ? api.viewings({ homeQueue, scope }) : from ? api.viewings({ all: true, from, to, broker }) : tomorrow ? api.viewings({ tomorrow: true }) : api.viewings() });
   const heading = label ?? (tomorrow ? (lang === 'ar' ? 'معاينات بكرة' : 'Tomorrow’s showings') : undefined);
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
-  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const sections = groupByDay(q.data.items, lang);
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? AR_LOCALE : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   return (

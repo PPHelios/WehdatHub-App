@@ -91,7 +91,6 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
     },
     onSuccess: async () => {
       await Promise.all(['leads', 'lead', 'dashboard', 'today', 'search-credits'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
-      onClose();
     },
     onError: async (e) => {
       if (e instanceof ApiClientError && (e.code === 'follow_up_past' || e.code === 'unit_not_found')) { setRefused(e.code); setFollow(undefined); }
@@ -103,12 +102,18 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
   const ready = Boolean(stage || note || followUp || contacted) && !(stage === 'lost' && !lostReason);
   const row = (value: string) => <Text style={{ color: colors.text }}>{value}</Text>;
 
+  // Saved: say so here, like the reminder and booking confirms; the broker leaves with Done, nothing navigates on its own.
+  if (submit.isSuccess) return <View style={styles.content}>
+    <Text testID="sla-saved" accessibilityRole="alert" style={{ color: colors.text }}>{t(lang, 'rulesSaved')}</Text>
+    <Button testID="sla-done" label={t(lang, 'doneSelect')} onPress={onClose} />
+  </View>;
+
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
     <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{t(lang, 'slaTitle')}</Text>
     <Text testID="sla-heard" style={{ color: colors.muted }}>{t(lang, 'slaHeard')}: {text}</Text>
     {reading ? <Loading label={t(lang, 'loading')} /> : null}
     {read.isError ? <Text testID="sla-read-error" style={{ color: colors.danger }}>{errorText(read.error, lang)}</Text> : null}
-    {problem ? <Text style={{ color: colors.danger }}>{t(lang, problem === 'multiple_clients' ? 'slaOne' : problem === 'follow_up_past' ? 'slaPast' : 'slaNoUnit')}</Text> : null}
+    {problem ? <Text style={{ color: colors.danger }}>{t(lang, problem === 'multiple_clients' ? 'slaOne' : problem === 'follow_up_past' ? 'slaPast' : problem === 'time_missing' ? 'slaTime' : 'slaNoUnit')}</Text> : null}
     {!reading && problem !== 'multiple_clients' ? <>
       {byTaps ? <><Text style={{ color: colors.muted }}>{t(lang, 'slaHelp')}</Text><CommandExamples lang={lang} /></> : null}
       {!ref ? (!rejected && candidates.length > 1

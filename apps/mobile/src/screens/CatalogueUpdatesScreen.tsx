@@ -85,7 +85,7 @@ export function PriceSheetScreen() {
   const apply = useMutation({ mutationFn: () => api.applyPriceSheet(projectId, sheetId, sold), onSuccess: (r) => finish(t(lang, 'psApplied').replace('{c}', String(r.created)).replace('{u}', String(r.updated)).replace('{s}', String(r.sold))), onError: (e) => toast(errorText(e, lang), true) });
   const discard = useMutation({ mutationFn: () => api.discardPriceSheet(projectId, sheetId), onSuccess: () => finish(t(lang, 'psDiscarded')), onError: (e) => toast(errorText(e, lang), true) });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
-  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { q.refetch(); }} />;
+  if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { q.refetch(); }} />;
   const sheet = q.data.sheet;
   const live = sheet.status === 'preview';
   const s = sheet.summary;

@@ -25,24 +25,15 @@ function Mark({ height }: { height: number }) {
   );
 }
 
-/** The name in one language: "Wehdat" + a green "Hub" pill, or "وحدات" + "هب". */
+/** The name in one language: "Wehdat" + "Hub" with Hub in the logo gold, or "وحدات" + "هب" in the text colour. */
 function Word({ lang, fontSize }: { lang: Lang; fontSize: number }) {
-  const { colors, scheme } = useTheme();
-  const s = fontSize / 34;
+  const { colors } = useTheme();
   const text = [styles.word, { fontSize }];
-  // The English word always reads left to right, so "Wehdat" comes before the "Hub" pill even in an RTL layout.
+  // The English word always reads left to right, so "Wehdat" comes before "Hub" even in an RTL layout.
   return (
     <View style={[styles.wordRow, lang === 'en' && styles.ltr]}>
       <Text style={[...text, { color: colors.text }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
-      <View
-        style={[
-          styles.pill,
-          { backgroundColor: colors.primary, borderRadius: 8 * s, paddingHorizontal: 6 * s },
-          scheme === 'dark' && styles.pillDark,
-        ]}
-      >
-        <Text style={[...text, { color: colors.onPrimary }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
-      </View>
+      <Text style={[...text, { color: lang === 'en' ? colors.logoGold : colors.text }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
     </View>
   );
 }
@@ -94,8 +85,6 @@ const styles = StyleSheet.create({
   ltr: { direction: 'ltr' },
   compact: { flexDirection: 'row', gap: 8 },
   tile: { alignItems: 'center', justifyContent: 'center' },
-  pill: { borderWidth: 0 },
-  pillDark: { borderWidth: 1, borderColor: COLORS.dark['brand-line'] },
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   word: { fontWeight: '800', textAlign: 'center' },
   names: { alignItems: 'center', gap: spacing.sm },

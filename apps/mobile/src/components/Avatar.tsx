@@ -1,15 +1,30 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GREEN_PALETTE, useTheme } from '../theme';
 import { InitialAvatar } from './InitialAvatar';
 import { SmartImage } from './SmartImage';
 
 export type AvatarSize = 28 | 40 | 96;
 
-/** A person's photo in a circle, or their initials when they have none. */
-export function Avatar({ name, uri, size = 40 }: { name: string | null; uri?: string | null; size?: AvatarSize }) {
+/** Owners show no photo or initials circle; everyone else shows theirs. */
+export function hidesAvatar(role: string | null | undefined): boolean {
+  return role === 'owner';
+}
+
+/** Ring colour per agency role: manager emerald, data entry faint, broker muted. */
+export function useRoleRing(role: string | null | undefined): string {
+  const { colors } = useTheme();
+  if (role === 'manager' || role === 'admin') return GREEN_PALETTE.emerald;
+  if (role === 'data_entry') return colors.border;
+  return colors.muted;
+}
+
+/** A person's photo in a circle, or their initials when they have none. `ring` draws the role border; `hidden` draws nothing. */
+export function Avatar({ name, uri, size = 40, ring, hidden }: { name: string | null; uri?: string | null; size?: AvatarSize; ring?: string; hidden?: boolean }) {
+  if (hidden) return null;
   const box = { width: size, height: size, borderRadius: size / 2 };
   return (
-    <View testID="avatar" style={[box, styles.clip]}>
+    <View testID="avatar" style={[box, styles.clip, ring ? { borderWidth: 2, borderColor: ring } : null]}>
       {uri ? <SmartImage testID="avatar-photo" uri={uri} style={box} /> : <InitialAvatar name={name} size={size} />}
     </View>
   );

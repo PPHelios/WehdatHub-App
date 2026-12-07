@@ -78,7 +78,10 @@ test('two leads with the same name: pick the second, only the second is updated;
   await fireEvent.press(screen.getByText('Confirm update'));
   await waitFor(() => expect(m.leadUpdate).toHaveBeenCalledTimes(1));
   expect(m.leadUpdate).toHaveBeenCalledWith('L-2', expect.objectContaining({ version: 2, stage: 'interested' }));
-  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(await screen.findByTestId('sla-saved')).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('sla-done'));
+  expect(onClose).toHaveBeenCalled();
 });
 
 test('409 shows the changed message and refetches the lead', async () => {
@@ -138,7 +141,10 @@ test('AI unavailable: the same card by taps, text kept; a retry reuses the reque
   await screen.findByText(/internet|connection|offline/i);
   await waitFor(() => expect(screen.getByTestId('sla-confirm').props.accessibilityState.disabled).toBe(false));
   await fireEvent.press(screen.getByTestId('sla-confirm'));
-  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(await screen.findByTestId('sla-saved')).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('sla-done'));
+  expect(onClose).toHaveBeenCalled();
   const [first, second] = m.leadUpdate.mock.calls.map((c) => c[1]);
   expect(second.requestId).toBe(first.requestId);
   expect(second).toMatchObject({ stage: 'lost', lostReason: 'price' });

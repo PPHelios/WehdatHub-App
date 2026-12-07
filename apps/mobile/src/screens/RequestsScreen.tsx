@@ -95,7 +95,7 @@ export function ActivityLogScreen() {
     getNextPageParam: (last, all) => (last.more ? all.length : undefined),
   });
   if (list.isPending) return <Loading label={t(lang, 'loading')} />;
-  if (list.isError) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
+  if (list.isError && !list.data) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
   const items = list.data.pages.flatMap((p) => p.items);
   return (
     <FlashList

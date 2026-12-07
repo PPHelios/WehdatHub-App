@@ -267,8 +267,8 @@ test('LeadsScreen filter state sends source & createdBy to api.leads and api.lea
   wrap(React.createElement(LeadsScreen));
   await waitFor(() => expect(screen.getByTestId('lead-filter-source')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('lead-filter-source'));
-  await waitFor(() => expect(screen.getByText('Cold Call')).toBeTruthy());
-  await fireEvent.press(screen.getByText('Cold Call'));
+  await waitFor(() => expect(screen.getAllByText('Cold Call').length).toBeGreaterThan(0));
+  await fireEvent.press(screen.getAllByText('Cold Call')[0]);
 
   await waitFor(() =>
     expect(m.leads).toHaveBeenCalledWith(expect.objectContaining({ source: 'Cold Call' })),
@@ -289,7 +289,8 @@ test('LeadsScreen filter state sends source & createdBy to api.leads and api.lea
   );
 
   await waitFor(() => expect(screen.getByTestId('lead-attr-L-10')).toBeTruthy());
-  expect(screen.getByTestId('lead-attr-L-10')).toHaveTextContent('Added by Mona · Cold Call');
+  expect(screen.getByTestId('lead-attr-L-10')).toHaveTextContent('Cold Call');
+  expect(screen.getByTestId('lead-attr-L-10')).not.toHaveTextContent('Added by');
 
   mockRouteParams = { ref: 'L-10' };
   m.lead.mockResolvedValue({

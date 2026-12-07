@@ -146,12 +146,21 @@ describe('See all paging', () => {
 
 describe('saved thread', () => {
   const textAnswer = (text: string) => answer({ units: undefined, cards: [{ kind: 'text_answer', answer: text } as never] });
-  const saved = JSON.stringify([{ id: 'old', question: 'saved q', source: 'text', status: 'done', response: textAnswer('a') }]);
+  const freshId = `${Date.now().toString(36)}-1`;
+  const saved = JSON.stringify([{ id: freshId, question: 'saved q', source: 'text', status: 'done', response: textAnswer('a') }]);
 
   test('restores what was saved', async () => {
     await AsyncStorage.setItem(KEY, saved);
     const h = await setup();
-    await waitFor(() => expect(h.result.current.turns.map((x) => x.id)).toEqual(['old']));
+    await waitFor(() => expect(h.result.current.turns.map((x) => x.id)).toEqual([freshId]));
+  });
+
+  test('answers saved more than 12 hours ago are not restored', async () => {
+    const staleId = `${(Date.now() - 13 * 3_600_000).toString(36)}-1`;
+    await AsyncStorage.setItem(KEY, JSON.stringify([{ id: staleId, question: 'old q', source: 'text', status: 'done', response: textAnswer('a') }]));
+    const h = await setup();
+    await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalled());
+    expect(h.result.current.turns).toEqual([]);
   });
 
   test('a restore that lands late does not overwrite a newer question', async () => {
@@ -198,4 +207,25 @@ test('a thumbs-down is sent once with the reason and marks the turn rated', asyn
   expect(h.result.current.turns[0].rated).toBe(true);
   expect(mocked.assistantFeedback).toHaveBeenCalledTimes(1);
   expect(mocked.assistantFeedback).toHaveBeenCalledWith({ q: 'villa', lang: 'en', intent: 'unit_search', route: 'resale', verdict: 'down', reason: 'wrong' });
+});
+
+test('a client chooser answer that leads to a broker chooser: the broker tap is sent on the same turn', async () => {
+  const clientChoices = [{ id: 'lead-1', label: 'هبة سالم · جديد · L-0101' }, { id: 'lead-2', label: 'هبة سالم · مهتم · L-0102' }];
+  const brokerChoices = [{ id: 'lead-1|helper-broker:sara', label: 'Sara · Dina', role: 'broker', avatarUrl: null }];
+  mocked.assistantQuery
+    .mockResolvedValueOnce(answer({ intent: 'lead_command', choices: clientChoices, awaitingSelection: true } as never))
+    .mockResolvedValueOnce(answer({ intent: 'helper_broker_choice', choices: brokerChoices, awaitingSelection: true } as never))
+    .mockResolvedValueOnce(answer({ intent: 'lead_command', preview: { kind: 'helper_assign' }, confirmPayload: { kind: 'helper_assign' } } as never));
+  const h = await setup();
+  await ask(h, 'انقل هبه ل هانا');
+  await waitFor(() => expect(h.result.current.turns[0].response?.choices).toHaveLength(2));
+  const turnId = h.result.current.turns[0].id;
+
+  await act(async () => { h.result.current.select(turnId, 'lead-1'); });
+  await waitFor(() => expect(h.result.current.turns[0].response?.choices?.[0]?.id).toBe('lead-1|helper-broker:sara'));
+
+  await act(async () => { h.result.current.select(turnId, 'lead-1|helper-broker:sara'); });
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledTimes(3));
+  expect(mocked.assistantQuery.mock.calls.map((c) => c[0].selection)).toEqual([undefined, 'lead-1', 'lead-1|helper-broker:sara']);
+  expect(new Set(mocked.assistantQuery.mock.calls.map((c) => c[0].actionId)).size).toBe(1);
 });

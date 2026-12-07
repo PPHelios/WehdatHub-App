@@ -45,6 +45,14 @@ test('a rent deal offers the lease, prefilled from the deal', async () => {
   expect(mockNavigate).toHaveBeenCalledWith('Unit', { code: 'R-1', lease: { tenantName: 'L-0042', startDate: '2026-11-10', rent: '20000' } });
 });
 
+test('counted-only shows the counted date, otherwise the closed date', async () => {
+  const row = { ref: 9, status: 'paid', market: 'resale', client_name: 'Omar', closed_at: '2026-11-01T10:00:00Z', counted_at: '2026-11-20T10:00:00Z', version: 1 };
+  mockRouteParams = { closedOnly: true };
+  m.deals.mockResolvedValue({ items: [row], more: false, totals: [], statuses: ['signed', 'paid'] });
+  await wrap(<DealsScreen />);
+  await waitFor(() => expect(screen.getByTestId('deal-date-9')).toHaveTextContent('2026-11-20'));
+});
+
 test('sources show a row per source, month switcher, signed toggle, cohort note, and silent ad-burn alerts', async () => {
   m.sources.mockResolvedValue({
     month: '2026-11',

@@ -35,38 +35,6 @@ export function withImpliedFeatures(f: UnitFields): UnitFields {
   return implied.length ? { ...f, feature: [...keys, ...implied] } : f;
 }
 
-/**
- * The fitted kitchen and ACs features and the Furnishing field are one fact (web: unitBox.js): a change in either shows in the other.
- * kitchen + AC = "kitchen and AC", AC only, kitchen only. "Furnished" and "semi-furnished" mean more, so they stay as they are.
- * `prev` is the fields before a change, `next` after it; the returned fields have the other side brought into line.
- */
-const KITCHEN = 'kitchen_installed';
-const AC = 'ac_installed';
-const HALF: Record<string, [boolean, boolean]> = { kitchen_and_ac: [true, true], ac_only: [false, true], kitchen_only: [true, false] };
-export function withFurnishingSync(prev: UnitFields, next: UnitFields): UnitFields {
-  const keysOf = (f: UnitFields) => (Array.isArray(f.feature) ? (f.feature as string[]) : []);
-  const pk = keysOf(prev);
-  const nk = keysOf(next);
-  const pf = String(prev.furnishing ?? '');
-  const nf = String(next.furnishing ?? '');
-  if (pf !== nf) {
-    const want = HALF[nf];
-    let keys = nk;
-    if (want || nf === 'unfurnished' || (nf === '' && HALF[pf])) {
-      keys = keys.filter((k) => k !== KITCHEN && k !== AC);
-      if (want?.[0]) keys = [...keys, KITCHEN];
-      if (want?.[1]) keys = [...keys, AC];
-    }
-    return keys.length === nk.length && keys.every((k, i) => k === nk[i]) ? next : { ...next, feature: keys };
-  }
-  if (pk.includes(KITCHEN) === nk.includes(KITCHEN) && pk.includes(AC) === nk.includes(AC)) return next;
-  if (nf === 'furnished' || nf === 'semi_furnished') return next;
-  const k = nk.includes(KITCHEN);
-  const a = nk.includes(AC);
-  const furnishing = k && a ? 'kitchen_and_ac' : a ? 'ac_only' : k ? 'kitchen_only' : HALF[nf] ? '' : nf;
-  return furnishing === nf ? next : { ...next, furnishing };
-}
-
 const filled = (v: UnitFields[string]) => v !== undefined && v !== null && v !== '' && v !== false && !(Array.isArray(v) && v.length === 0);
 
 /** Whether a size field shows for this unit type (or already has a value). */

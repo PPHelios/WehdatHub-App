@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { AppText as Text } from './AppText';
-import { Avatar } from './Avatar';
+import { Avatar, hidesAvatar } from './Avatar';
 import { Logo } from './Logo';
 import { currentLang, useAuth } from '../auth';
 import { FONT_BOLD } from '../fonts';
@@ -44,7 +44,7 @@ export function SideNav({ state, descriptors, navigation }: BottomTabBarProps) {
       </ScrollView>
       <Pressable testID="side-profile" accessibilityRole="button" accessibilityLabel={broker?.name ?? t(lang, 'sideSettings')} onPress={() => navigation.navigate('Settings' as never)}
         style={({ pressed }) => [styles.profile, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
-        <Avatar name={broker?.name ?? null} uri={broker?.avatarUrl} size={40} />
+        <Avatar name={broker?.name ?? null} uri={broker?.avatarUrl} size={40} hidden={hidesAvatar(broker?.role)} />
         <View style={styles.flex}>
           <Text numberOfLines={1} weight="bold" style={{ color: colors.text }}>{broker?.name ?? ''}</Text>
           <Text numberOfLines={1} variant="caption" style={{ color: colors.muted }}>{role}</Text>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DashboardScreen, PricesScreen, ReportScreen, WinLossScreen } from '../src/screens/InsightsScreens';
+import { DashboardScreen, PricesScreen, ReportScreen, WinLossScreen, reasonLabel } from '../src/screens/InsightsScreens';
 import { api } from '../src/api';
 
 const mockNavigate = jest.fn();
@@ -29,13 +29,15 @@ test('the dashboard shows the leaderboard with response time and open workload',
     teamLeads: [{ id: 't1', name: 'Omar' }],
     board: [{ id: 'b1', name: 'Sara', leads: 3, contacted: 2, forward: 1, deals: 1, commission: 100, open: 4, responseMin: 18 }],
   });
-  wrap(<DashboardScreen />);
+  await wrap(<DashboardScreen />);
+  await fireEvent.press(await screen.findByTestId('dash-tab-team'));
   await waitFor(() => expect(screen.getByTestId('board-b1')).toBeTruthy());
   expect(screen.getByTestId('dash-scope')).toBeTruthy();
-  expect(screen.getByTestId('dash-weekly')).toBeTruthy();
   expect(screen.getByText(/^(open|مفتوح)$/)).toBeTruthy();
   expect(screen.getAllByText('4').length).toBeGreaterThan(0);
   expect(screen.getByText(/18 min|18 د/)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('dash-tab-pipeline'));
+  expect(screen.getByTestId('dash-weekly')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('dash-scope'));
   await fireEvent.press(await screen.findByTestId('dash-scope-opt-broker:b1'));
   await waitFor(() => expect(m.dashboard).toHaveBeenCalledWith(30, { broker: 'b1' }));
@@ -63,7 +65,8 @@ test('formats response times across hours/days and handles empty board', async (
       { id: 'b3', name: 'Nour', leads: 1, contacted: 0, forward: 0, deals: 0, commission: 0, open: 1, responseMin: null },
     ],
   });
-  wrap(<DashboardScreen />);
+  await wrap(<DashboardScreen />);
+  await fireEvent.press(await screen.findByTestId('dash-tab-team'));
   await waitFor(() => expect(screen.getByTestId('board-b1')).toBeTruthy());
   expect(screen.getByText(/2 h|2 س/)).toBeTruthy();
   expect(screen.getByText(/3 d|3 يوم/)).toBeTruthy();
@@ -81,7 +84,8 @@ test('formats response times across hours/days and handles empty board', async (
     leads: 0,
     board: [],
   });
-  wrap(<DashboardScreen />);
+  await wrap(<DashboardScreen />);
+  await fireEvent.press(await screen.findByTestId('dash-tab-team'));
   await waitFor(() => expect(screen.getByText(/No activity in this period|مفيش نشاط في الفترة دي/)).toBeTruthy());
 });
 
@@ -127,8 +131,9 @@ test('shows waitingOver1h KPI, disciplineSummary, updates sort chip, and handles
   };
   m.dashboard.mockResolvedValueOnce(dashPayload);
   await wrap(<DashboardScreen />);
+  expect(await screen.findByTestId('kpi-waiting-over-1h')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('dash-tab-team'));
   await waitFor(() => expect(screen.getByTestId('board-b1')).toBeTruthy());
-  expect(screen.getByTestId('kpi-waiting-over-1h')).toBeTruthy();
   expect(screen.getByTestId('dash-discipline-summary')).toBeTruthy();
   expect(screen.getByTestId('discipline-badge-b2')).toBeTruthy();
   expect(screen.getByTestId('board-b3')).toBeTruthy();
@@ -166,6 +171,7 @@ test('dashboard KPIs drill into preserved broker/team queues, agency-wide unassi
   });
 
   await wrap(<DashboardScreen />);
+  await fireEvent.press(await screen.findByTestId('dash-tab-pipeline'));
   await waitFor(() => expect(screen.getByTestId('dash-weekly')).toBeTruthy());
   expect(screen.getByText('11/02–11/09')).toBeTruthy();
   expect(screen.queryByText('Week 1')).toBeNull();
@@ -176,6 +182,7 @@ test('dashboard KPIs drill into preserved broker/team queues, agency-wide unassi
 
   // Agency-wide unassigned is hidden while scoped to a broker, so the scoped numbers are not mixed with it.
   await waitFor(() => expect(screen.queryByTestId('kpi-unassigned')).toBeNull());
+  await fireEvent.press(screen.getByTestId('dash-tab-overview'));
 
   await fireEvent.press(screen.getByTestId('kpi-waiting-over-1h'));
   expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { queue: 'waiting-over-1h', broker: 'b1' });
@@ -184,7 +191,7 @@ test('dashboard KPIs drill into preserved broker/team queues, agency-wide unassi
   expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { queue: 'uncontacted', broker: 'b1' });
 
   await fireEvent.press(screen.getByTestId('kpi-overdue'));
-  expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { tab: 'overdue', broker: 'b1' });
+  expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { tab: 'overdue_calls', broker: 'b1' });
 
   await fireEvent.press(screen.getByTestId('dash-scope'));
   await fireEvent.press(await screen.findByTestId('dash-scope-opt-team:t1'));
@@ -227,13 +234,16 @@ test('period taps carry the period, discipline tiles filter the leaderboard in p
     ],
   });
   await wrap(<DashboardScreen />);
+  await fireEvent.press(await screen.findByTestId('dash-tab-team'));
   await waitFor(() => expect(screen.getByTestId('board-b1')).toBeTruthy());
 
+  await fireEvent.press(screen.getByTestId('dash-tab-overview'));
   await fireEvent.press(screen.getByTestId('kpi-leads'));
   expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { tab: 'all', period: { days: '30' } });
   await fireEvent.press(screen.getByTestId('kpi-deals'));
-  expect(mockNavigate).toHaveBeenLastCalledWith('Deals', expect.objectContaining({ from: expect.any(String), to: expect.any(String) }));
+  expect(mockNavigate).toHaveBeenLastCalledWith('Deals', expect.objectContaining({ from: expect.any(String), to: expect.any(String), closedOnly: true }));
 
+  await fireEvent.press(screen.getByTestId('dash-tab-team'));
   await fireEvent.press(screen.getByTestId('disc-silent'));
   expect(mockNavigate).not.toHaveBeenLastCalledWith('Team');
   await waitFor(() => expect(screen.queryByTestId('board-b1')).toBeNull());
@@ -242,4 +252,30 @@ test('period taps carry the period, discipline tiles filter the leaderboard in p
   expect(screen.queryByText(/no update in the last 48 hours|ما حدّثش ولا واحد/)).toBeNull();
   await fireEvent.press(screen.getByTestId('board-legend-toggle'));
   expect(screen.getByText(/no update in the last 48 hours|ما حدّثش ولا واحد/)).toBeTruthy();
+});
+
+test('a broker scope opens that broker deals; a team scope opens no deals list', async () => {
+  m.dashboard.mockResolvedValue({
+    days: 30, weekly: [], sources: [], pipeline: { new: 0 }, unassigned: 0, uncontacted: 0, overdue: 0,
+    units: { active: 5, stale: 0 }, deals: { n: 3, commission: 50000, value: 1000 }, leads: 1,
+    team: [{ id: 'b1', name: 'Sara' }], teamLeads: [{ id: 't1', name: 'Omar' }], board: [],
+  });
+  await wrap(<DashboardScreen />);
+  await fireEvent.press(await screen.findByTestId('dash-scope'));
+  await fireEvent.press(await screen.findByTestId('dash-scope-opt-broker:b1'));
+  await waitFor(() => expect(m.dashboard).toHaveBeenCalledWith(30, { broker: 'b1' }));
+  await fireEvent.press(await screen.findByTestId('kpi-deals'));
+  expect(mockNavigate).toHaveBeenCalledWith('Deals', expect.objectContaining({ brokerId: 'b1', brokerRole: 'closer' }));
+  await fireEvent.press(screen.getByTestId('dash-scope'));
+  await fireEvent.press(await screen.findByTestId('dash-scope-opt-team:t1'));
+  await waitFor(() => expect(m.dashboard).toHaveBeenCalledWith(30, { team: 't1' }));
+  mockNavigate.mockClear();
+  await fireEvent.press(await screen.findByTestId('kpi-deals'));
+  expect(mockNavigate).not.toHaveBeenCalled();
+});
+
+test('win/loss reason codes are shown in the broker language', () => {
+  expect(reasonLabel('ar', 'not_serious')).toBe('مش جاد');
+  expect(reasonLabel('en', 'not_serious')).toBe('Not serious');
+  expect(reasonLabel('en', 'new_code')).toBe('new code');
 });

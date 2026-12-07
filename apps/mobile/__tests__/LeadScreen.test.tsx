@@ -88,7 +88,7 @@ test('a team lead sends the lead back to the managers from the assign picker', a
   try {
     await render(<QueryClientProvider client={client}><LeadScreen /></QueryClientProvider>);
     await fireEvent.press(await screen.findByTestId('sec-assign'));
-    await fireEvent.press(screen.getByText('ابعته للمدير / Send to manager'));
+    await fireEvent.press(screen.getByText(t(currentLang(), 'sendToManager')));
     await waitFor(() => expect(m.assignLead).toHaveBeenCalledWith('L-0001', 3, null));
   } finally {
     useAuth.setState({ status: prevStatus });
@@ -127,4 +127,14 @@ test('the lead shows requests and saves additional criteria against that lead', 
   await fireEvent.changeText(screen.getByLabelText(t(lang, 'requestMaxPurchase')), '5000000');
   await fireEvent.press(screen.getAllByText(t(lang, 'save')).at(-1)!);
   await waitFor(() => expect(m.addLeadRequest).toHaveBeenCalledWith('L-0001', { place: 'Hyde Park', budget: '5000000' }));
+});
+
+test('a failed note save keeps what the broker typed', async () => {
+  m.leadNote.mockRejectedValue(new ApiClientError(409, 'conflict'));
+  await wrap();
+  const field = (await screen.findByText(t(currentLang(), 'addNote'))) && screen.getByDisplayValue('');
+  await fireEvent.changeText(field, 'long note');
+  await fireEvent.press(screen.getByTestId('lead-note'));
+  await waitFor(() => expect(screen.getByTestId('lead-message')).toBeTruthy());
+  expect(screen.getByDisplayValue('long note')).toBeTruthy();
 });

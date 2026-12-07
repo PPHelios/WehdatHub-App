@@ -33,8 +33,9 @@ export const buttonHeight = { sm: SHAPE['btn-sm'], md: SHAPE['btn-md'], lg: SHAP
 export const buttonRadius = SHAPE['radius-btn'];
 
 export const emeraldSurfaces = {
-  light: { bg: '#EEF3F1', card: '#FFFFFF', cardSubtle: '#F5F8F6', border: '#DCE5E1', logoGold: '#C89B3C', headerWash: 'rgba(15, 82, 62, 0.14)', headerBlob: 'rgba(15, 82, 62, 0.12)' },
-  dark: { bg: '#060908', card: '#131A16', cardSubtle: '#1A241F', border: '#28342F', logoGold: '#D9AD4B', headerWash: 'rgba(15, 82, 62, 0.42)', headerBlob: 'rgba(15, 82, 62, 0.28)' },
+  // One logo gold in both themes: 3.2:1 on white, 6:1 on the dark background.
+  light: { bg: '#EEF3F1', card: '#FFFFFF', cardSubtle: '#F5F8F6', border: '#DCE5E1', logoGold: '#B8862E', headerWash: 'rgba(15, 82, 62, 0.14)', headerBlob: 'rgba(15, 82, 62, 0.12)' },
+  dark: { bg: '#060908', card: '#131A16', cardSubtle: '#1A241F', border: '#28342F', logoGold: '#B8862E', headerWash: 'rgba(15, 82, 62, 0.42)', headerBlob: 'rgba(15, 82, 62, 0.28)' },
 } as const;
 
 /** Emerald brand colors. */

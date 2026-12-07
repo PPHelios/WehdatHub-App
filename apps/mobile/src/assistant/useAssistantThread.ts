@@ -9,7 +9,7 @@ import { timed, usage } from '../usage';
 import { track, trackFirstQuestion } from '../analytics';
 import { useAuth } from '../auth';
 import { newRequestId } from '../leadCommand';
-import { contextOf, persistableTurns, PERSISTED_TURNS, threadReducer, type ReportSpec, type Turn, type TurnSource } from './thread';
+import { contextOf, isFreshTurn, persistableTurns, PERSISTED_TURNS, threadReducer, type ReportSpec, type Turn, type TurnSource } from './thread';
 
 const THREAD_KEY = 'wehdathub.thread.v1';
 const MAX_PERSISTED_CHARS = 400000;
@@ -88,7 +88,7 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
       hydrated.current = key;
       if (dirty.current) return;
       const saved: unknown = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(saved)) dispatch({ type: 'restore', turns: saved.filter((x): x is Turn => Boolean(x) && typeof x.id === 'string' && x.status === 'done' && Boolean(x.response)) });
+      if (Array.isArray(saved)) dispatch({ type: 'restore', turns: saved.filter((x): x is Turn => Boolean(x) && typeof x.id === 'string' && x.status === 'done' && Boolean(x.response) && isFreshTurn(x)) });
     }).catch(() => { if (active) hydrated.current = key; });
     return () => { active = false; hydrated.current = null; };
   }, [key, reset]);
@@ -172,7 +172,9 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
 
   const select = (id: string, selection: string) => {
     const req = reqs.current.get(id);
-    if (!req || req.selection || !turnsRef.current.find((turn) => turn.id === id)?.response?.choices?.some((choice) => choice.id === selection)) return;
+    const turn = turnsRef.current.find((x) => x.id === id);
+    // A chooser can follow another (client, then broker): only a pending turn blocks a tap.
+    if (!req || turn?.status === 'pending' || !turn?.response?.choices?.some((choice) => choice.id === selection)) return;
     req.selection = selection;
     retry(id);
   };
@@ -267,7 +269,7 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
       return { text, confirm: Boolean(text) };
     } catch (e) {
       usage('voice_transcript_outcome', false, Date.now() - started, { stage: 'response', outcome: e instanceof ApiClientError && e.status === 0 ? 'transport_error' : 'server_error', mode });
-      if (gen === generation.current) setVoiceError(errorText(e, lang));
+      if (gen === generation.current) setVoiceError(errorText(e, lang, 'voice'));
       return null;
     } finally {
       if (gen === generation.current) setTranscribing(false);

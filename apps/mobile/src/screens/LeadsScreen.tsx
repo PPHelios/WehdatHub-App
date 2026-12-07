@@ -1,12 +1,12 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { AppTextInput as TextInput } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { ApiLead, HomeWindow, Lang, LeadQueue, LeadTab, LeadsPage } from '@wehdathub/shared';
+import type { ApiLead, Lang, LeadQueue, LeadTab, LeadsPage } from '@wehdathub/shared';
 import { PlanLockedError } from '@wehdathub/shared';
 import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
@@ -14,6 +14,8 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
+import { FilterChip } from '../components/FilterChip';
+import { Tag } from '../components/Tag';
 import { FilterPicker, periodLabel, type PeriodChoice } from '../components/FilterPicker';
 import { LeadCard } from '../components/LeadCard';
 import { BulkAssign } from '../components/BulkAssign';
@@ -23,7 +25,7 @@ import { CoachMark } from '../components/CoachMark';
 import { tick } from '../haptics';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
-import { stageLabel, t, type StringKey } from '../i18n';
+import { queueLabel as queueName, stageLabel, t, type StringKey } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { Split, useColumns, useWide } from '../layout';
 import { LeadScreen } from './LeadScreen';
@@ -55,24 +57,25 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const params = (useRoute().params ?? {}) as { tab?: LeadTab; performer?: string; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice; window?: HomeWindow; label?: string };
+  const params = (useRoute().params ?? {}) as { tab?: LeadTab; performer?: string; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice; label?: string };
   // The dashboard's period, shown as a removable pill so the list matches the number tapped.
   const [period, setPeriod] = useState<PeriodChoice | undefined>(params.period);
   const created = period ? (period.days === 'custom' ? { from: period.from, to: period.to } : { days: period.days }) : {};
-  // The home's window (today, week, month) the tapped number was counted in: the same leads, shown as a removable pill.
-  const [homeWindow, setHomeWindow] = useState<HomeWindow | undefined>(params.window);
   const [tab, setTab] = useState<LeadTab>(params.tab ?? 'all');
-  const explicitFilter = Boolean(params.tab || params.queue || params.period || params.window || params.broker || params.team);
+  const explicitFilter = Boolean(params.tab || params.queue || params.period || params.broker || params.team);
   // null until the saved choice is read, so the list does not flash before the cockpit.
   const [viewMode, setViewMode] = useState<'grid' | 'list' | null>(explicitFilter ? 'list' : null);
   useEffect(() => {
     if (explicitFilter) return;
     AsyncStorage.getItem(VIEW_MODE_KEY).then((v) => setViewMode(v === 'grid' ? 'grid' : 'list')).catch(() => setViewMode('list'));
   }, [explicitFilter]);
-  const selection = useSelectionHighlight(tab, greenGradient);
+  // A queue tile (unassigned, waiting, ...) is its own filter: no tab is selected while it is on, and its pill clears it.
+  const [queue, setQueue] = useState<LeadQueue | undefined>(params.queue);
+  const queueLabel = params.label ?? (queue ? queueName(lang, queue) : '');
+  const selection = useSelectionHighlight(queue ? undefined : tab, greenGradient);
   const brokerFilter = params.broker;
   const teamFilter = params.team;
-  const queueFilter = params.queue;
+  const queueFilter = queue;
   const [text, setText] = useState('');
   const manager = useRights().manager;
   const [unassigned, setUnassigned] = useState(false);
@@ -89,14 +92,14 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
     setViewMode(mode);
     AsyncStorage.setItem(VIEW_MODE_KEY, mode).catch(() => undefined);
     // The cockpit has no filter controls: drop hidden filters so its counts match what a tile opens.
-    if (mode === 'grid') { setText(''); setUnassigned(false); setSourceFilter(''); setCreatorFilter(''); setPeriod(undefined); setHomeWindow(undefined); }
+    if (mode === 'grid') { setText(''); setUnassigned(false); setSourceFilter(''); setCreatorFilter(''); setPeriod(undefined); }
   }, []);
   const filterMeta = useQuery({
     queryKey: ['leads', 'filters'],
     queryFn: () => (api.leadFilters ? api.leadFilters() : Promise.resolve({ sources: [], creators: [] })),
   });
   const list = useInfiniteQuery({
-    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period, homeWindow, params.performer],
+    queryKey: ['leads', tab, q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period, params.performer],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       api.leads({
@@ -110,13 +113,12 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         source: sourceFilter || undefined,
         createdBy: creatorFilter || undefined,
         ...created,
-        window: homeWindow,
       }),
     getNextPageParam: (last: LeadsPage) => (last.more ? last.offset + last.limit : undefined),
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const tabCounts = useQuery({
-    queryKey: ['leads', 'counts', { q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period, homeWindow }],
+    queryKey: ['leads', 'counts', { q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period }],
     queryFn: () =>
       api.leadCounts(
         q || undefined,
@@ -125,7 +127,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         queueFilter,
         sourceFilter || undefined,
         creatorFilter || undefined,
-        { team: teamFilter, ...created, window: homeWindow },
+        { team: teamFilter, ...created },
       ),
     select: (d) => d.counts,
     placeholderData: (previous) => previous,
@@ -203,42 +205,23 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       <View style={styles.chipsBox}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {manager ? (
-            <Pressable testID="chip-unassigned" accessibilityRole="button" accessibilityState={{ selected: unassigned }} onPress={() => setUnassigned((u) => !u)} style={[styles.chip, { borderColor: unassigned ? colors.primaryLine : colors.border, backgroundColor: unassigned ? colors.primarySoft : 'transparent' }]}>
-              <Text variant="caption" weight="bold" style={{ color: unassigned ? colors.primaryInk : colors.text }}>{t(lang, 'unassigned')}</Text>
-            </Pressable>
+            <FilterChip testID="chip-unassigned" label={t(lang, 'unassigned')} selected={unassigned} onPress={() => setUnassigned((u) => !u)} />
           ) : null}
           {selection.highlight}
           {(params.tab && HOME_TABS.some(([value]) => value === params.tab) ? [...TABS, ...HOME_TABS] : TABS).map(([v, k]) => (
-            <Pressable key={v} testID={`lead-filter-${v}`} onLayout={selection.measure(v)} accessibilityRole="button" accessibilityState={{ selected: v === tab }} onPress={() => setTab(v)} style={[styles.chip, styles.countedChip, { borderColor: v === tab ? colors.primary : colors.border }, v === tab && !selection.highlight && greenGradient]}>
-              <Text variant="caption" weight="bold" style={{ color: v === tab ? colors.onPrimary : colors.muted }}>{k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : t(lang, k)}</Text>
-              <Text testID={`lead-filter-count-${v}`} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} variant="caption" weight="bold" style={[styles.chipCount, { color: v === tab ? colors.onPrimary : colors.muted }]}>
-                {tabCounts?.[v] === undefined ? '' : `(${tabCounts[v]})`}
-              </Text>
-            </Pressable>
+            <FilterChip key={v} testID={`lead-filter-${v}`} onLayout={selection.measure(v)} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : t(lang, k)}
+              count={tabCounts?.[v] === undefined ? undefined : `(${tabCounts[v]})`} selected={!queue && v === tab} highlightBehind={!queue && v === tab && Boolean(selection.highlight)} onPress={() => { setQueue(undefined); setTab(v); }} />
           ))}
         </ScrollView>
       </View>
       <View style={styles.pickersBox}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {/* What was tapped to get here (card title, broker name), so the list says what it holds. */}
-          {params.label ? (
-            <View testID="lead-filter-label" style={[styles.periodPill, { backgroundColor: colors.primarySoft }]}>
-              <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{params.label}</Text>
-            </View>
-          ) : null}
+          {queue ? <FilterChip removable testID="lead-filter-queue" selected label={queueLabel} accessibilityLabel={`${queueLabel} · ${t(lang, 'clear')}`} onPress={() => setQueue(undefined)} />
+            : params.label ? <Tag testID="lead-filter-label" tone="brand" label={params.label} /> : null}
           {period ? (
-            <Pressable testID="lead-filter-period" accessibilityRole="button" accessibilityLabel={`${periodLabel(period, lang)} · ${t(lang, 'clear')}`}
-              onPress={() => setPeriod(undefined)} style={[styles.periodPill, { backgroundColor: colors.primarySoft }]}>
-              <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{periodLabel(period, lang)}</Text>
-              <Icon name="cross" size={12} color={colors.primaryInk} />
-            </Pressable>
-          ) : null}
-          {homeWindow ? (
-            <Pressable testID="lead-filter-window" accessibilityRole="button" accessibilityLabel={`${t(lang, homeWindow === 'today' ? 'todayShort' : homeWindow === 'week' ? 'weekShort' : 'monthShort')} · ${t(lang, 'clear')}`}
-              onPress={() => setHomeWindow(undefined)} style={[styles.periodPill, { backgroundColor: colors.primarySoft }]}>
-              <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, homeWindow === 'today' ? 'todayShort' : homeWindow === 'week' ? 'weekShort' : 'monthShort')}</Text>
-              <Icon name="cross" size={12} color={colors.primaryInk} />
-            </Pressable>
+            <FilterChip removable testID="lead-filter-period" selected label={periodLabel(period, lang)} accessibilityLabel={`${periodLabel(period, lang)} · ${t(lang, 'clear')}`}
+              onPress={() => setPeriod(undefined)} />
           ) : null}
           <FilterPicker
             testID="lead-filter-source"
@@ -314,17 +297,12 @@ const LeadItem = memo(function LeadItemView({ coach, lead, lang, picked, onPress
 
 const styles = StyleSheet.create({
   viewToggleRow: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
-  periodPill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
   flex: { flex: 1 },
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.sm, minHeight: 46, borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md },
   searchInput: { flex: 1, minHeight: 44, paddingVertical: spacing.xs, fontSize: typeScale.bodySm.fontSize },
   chipsBox: { height: 48 },
-  pickersBox: { height: 44, marginBottom: spacing.xs },
+  pickersBox: { height: 44, marginTop: spacing.sm, marginBottom: spacing.xs },
   chips: { gap: spacing.xs, paddingHorizontal: spacing.lg },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md, height: 40, justifyContent: 'center' },
-  countedChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  // Counts can change digit width as a search updates without moving the filter pills.
-  chipCount: { width: 32, textAlign: 'center', fontVariant: ['tabular-nums'] },
   cardSlot: { marginHorizontal: spacing.lg, marginBottom: spacing.sm, borderRadius: radius.card, overflow: 'hidden' },
   footer: { padding: spacing.lg },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },

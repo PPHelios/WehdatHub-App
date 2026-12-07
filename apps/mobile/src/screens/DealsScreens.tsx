@@ -173,7 +173,7 @@ export function DealsScreen() {
                 <Chip appearance="filter" selected={false} testID="deals-filter-area" label={`${t(lang, 'dlArea')}: ${filters.area} ×`} onPress={() => setFilters((f) => ({ ...f, area: undefined }))} />
               ) : null}
               {filters.closedOnly ? (
-                <Chip appearance="filter" selected={false} testID="deals-filter-closed" label={`${t(lang, 'dlSignedOnly')} ×`} onPress={() => setFilters((f) => ({ ...f, closedOnly: undefined }))} />
+                <Chip appearance="filter" selected={false} testID="deals-filter-closed" label={`${t(lang, 'dlCountedOnly')} ×`} onPress={() => setFilters((f) => ({ ...f, closedOnly: undefined }))} />
               ) : null}
               {filters.brokerId ? (
                 <Chip appearance="filter" selected={false} testID="deals-filter-broker" label={`${filters.brokerRole === 'participant' ? t(lang, 'dlInvolved') : t(lang, 'dlCloser')} ×`} onPress={() => setFilters((f) => ({ ...f, brokerId: undefined, brokerRole: undefined }))} />
@@ -212,7 +212,7 @@ export function DealsScreen() {
             <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'dlFilterStatus')}</Text>
             <Chips animateFilter testID="deal-status" value={status} onChange={(value) => setStatus(status === value ? '' : value)}
               options={[{ value: '', label: t(lang, 'dlAnyStatus') }, ...firstPage.statuses
-                .filter((s) => !filters.closedOnly || s === 'signed' || s === 'paid')
+                .filter((s) => !filters.closedOnly || s === 'signed' || s === 'paid') // only these can be counted
                 .map((value) => ({ value, label: dealStatusLabel(value, ar) }))]} />
           </View>
           {firstPage.totals.length ? <Card variant="elevated" style={styles.cardGap}>
@@ -227,23 +227,27 @@ export function DealsScreen() {
         const collectionTone = collection?.outstanding.original.length ? 'warn' : collection?.untracked.original.length ? 'neutral'
           : collection?.collected.original.length ? 'ok' : undefined;
         const label = collectionTone === 'warn' ? 'dlCashOutstanding' : collectionTone === 'ok' ? 'dlCashCollected' : 'dlCashUntracked';
+        const rowDate = str(filters.closedOnly ? x.counted_at : x.closed_at);
+        // Signed resale/rent not yet collected: the commission is expected, not received.
+        const expectedOnly = x.status === 'signed' && !x.counted_at;
         const allowed = Array.isArray(x.allowed) ? x.allowed as string[] : firstPage.statuses;
         return (
           <View style={styles.dealItem}>
             <Card tone={collectionTone} style={styles.dealCard} testID={`deal-${str(x.ref)}`}>
               <View style={styles.dealHeading}>
-                <Text variant="body" weight="bold" style={{ color: colors.text }}>#{str(x.ref)} · {dealStatusLabel(str(x.status), ar)}</Text>
+                <Text variant="body" weight="bold" style={{ color: colors.text }}>#{str(x.ref)} · {dealStatusLabel(str(x.status), ar, x.market !== 'primary')}</Text>
                 {collectionTone ? <StatusLine label={t(lang, label)} tone={collectionTone} /> : null}
               </View>
               {x.client_name || x.unit_code ? (
                 <Text style={{ color: colors.text }}>{[str(x.client_name), str(x.unit_code)].filter(Boolean).join(' · ')}</Text>
               ) : null}
+              {rowDate ? <Text variant="caption" testID={`deal-date-${str(x.ref)}`} style={{ color: colors.muted }}>{dealFilterDate(rowDate)}</Text> : null}
               {str(x.price) ? <FinanceAmountRow label={t(lang, 'dlPropertyPrice')} value={`${num(x.price)} EGP`} color={colors.muted} /> : null}
               {figure ? <View style={[styles.dealMoney, { backgroundColor: colors.cardSubtle }]}>
                 <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>
-                  {t(lang, filters.shareOnly || !rights.manager && !rights.agencyOwner ? 'dlBrokerShare' : x.status === 'pending' || x.status === 'cancelled' ? 'dlAgreedCommission' : 'dlBookedCommission')}
+                  {t(lang, expectedOnly ? 'dlExpectedComm' : filters.shareOnly || !rights.manager && !rights.agencyOwner ? 'dlBrokerShare' : x.status === 'pending' || x.status === 'cancelled' ? 'dlAgreedCommission' : 'dlBookedCommission')}
                 </Text>
-                <Text variant="title" weight="bold" style={{ color: colors.text }}>
+                <Text variant={expectedOnly ? 'bodySm' : 'title'} weight="bold" style={{ color: expectedOnly ? colors.muted : colors.text }}>
                   {figure.original.length ? figure.original.map(fmtHomeMoney).map(ltr).join('\n') : '—'}
                 </Text>
                 {currencyLines(figure, lang).filter((_, index) => !figure.original[index]?.endsWith(' EGP')).map((line) => (
@@ -308,7 +312,7 @@ function MoneyOverview() {
   const q = useQuery({ queryKey: ['deal-money-summary'], queryFn: () => api.dealMoneySummary() });
   const defaultsQuery = useQuery({ queryKey: ['deal-finance-defaults'], queryFn: () => api.dealFinanceDefaults() });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
-  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
+  if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
   const { target, received, paid, scope, ownTarget, with_brokers } = q.data;
   const goal = (current: number, targetValue: number | null) => targetValue ? `${num(current)} / ${num(targetValue)}` : num(current);
   const label = scope === 'agency' ? t(lang, 'moneyAgencyPayouts') : t(lang, 'moneyPaidToYou');

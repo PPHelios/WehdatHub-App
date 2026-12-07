@@ -15,6 +15,9 @@ import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { Button } from '../components/Button';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { Chips } from '../components/Chips';
+import { FilterChip } from '../components/FilterChip';
+import { SegmentedControl } from '../components/Charts';
+import { MapScreen } from './MapScreen';
 import { FINISHING, FURNISHING, PROPERTY_TYPES, options } from '../unitOptions';
 import { TodayCards } from '../components/TodayCards';
 import { HomeRow } from '../components/HomeRow';
@@ -30,7 +33,6 @@ import { UnitScreen } from './UnitScreen';
 import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { useRights } from '../rights';
-import { sx } from '../sharedStyles';
 
 const PAGE = 20;
 const STATUSES = ['active', 'sold', 'archived'] as const;
@@ -65,6 +67,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   const columns = single ? 1 : wideColumns;
   const q = useDebounced(text.trim());
   const [showFilters, setShowFilters] = useState(false);
+  const [view, setView] = useState<'list' | 'map'>('list');
   const [compound, setCompound] = useState('');
   const [compoundText, setCompoundText] = useState('');
   const [staleDays, setStaleDays] = useState(0);
@@ -103,27 +106,33 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
     [lang, onOpen],
   );
 
+  // Owners and managers also see the units on the map (the same map as the Map tab, with its filters).
+  const mapAllowed = rights.manager || rights.agencyOwner;
+  const viewToggle = mapAllowed ? (
+    <View style={styles.viewToggle}>
+      <SegmentedControl<'list' | 'map'> testID="units-view-switch" value={view} onChange={setView} options={[{ value: 'list', label: t(lang, 'leadsViewList') }, { value: 'map', label: t(lang, 'mapTab') }]} />
+    </View>
+  ) : null;
+  if (view === 'map' && mapAllowed) return <View style={[styles.flex, { backgroundColor: colors.bg }]}>{viewToggle}<MapScreen embedded /></View>;
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
+      {viewToggle}
       <TextInput testID="units-search" style={[styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]} value={text} onChangeText={setText} placeholder={t(lang, 'search')} placeholderTextColor={colors.muted} autoCapitalize="characters" autoCorrect={false} returnKeyType="search" />
       {!list.isPending && (text.trim() !== q || (list.isFetching && !list.isFetchingNextPage && !list.isRefetching)) ? <ActivityIndicator style={styles.searching} color={colors.primaryInk} /> : null}
       <View style={styles.chips}>
-        <Pressable testID="units-filters" accessibilityRole="button" accessibilityState={{ expanded: showFilters }} onPress={() => setShowFilters((v) => !v)} style={[styles.chip, { borderColor: filtered ? colors.primary : colors.border }]}>
-          <Text style={[{ color: colors.text }, sx.fontWeight600]}>{t(lang, 'filters')}{filtered ? ' •' : ''}</Text>
-        </Pressable>
+        <FilterChip testID="units-filters" icon="funnel" label={t(lang, 'filters')} selected={filtered} onPress={() => setShowFilters((v) => !v)} />
         {statusSelection.highlight}
         {STATUSES.map((s) => (
-          <Pressable key={s} onLayout={statusSelection.measure(s)} accessibilityRole="button" accessibilityState={{ selected: s === status }} onPress={() => setStatus(s)} style={[styles.chip, { borderColor: s === status ? colors.primary : colors.border }, s === status && !statusSelection.highlight && greenGradient]}>
-            <Text style={{ color: s === status ? colors.onPrimary : colors.text, fontWeight: '600' }}>{t(lang, s)}{counts ? ` (${counts[s]})` : ''}</Text>
-          </Pressable>
+          <FilterChip key={s} onLayout={statusSelection.measure(s)} label={t(lang, s)} count={counts ? `(${counts[s]})` : undefined} selected={s === status}
+            highlightBehind={s === status && Boolean(statusSelection.highlight)} onPress={() => setStatus(s)} />
         ))}
-        <Pressable testID="units-old" accessibilityRole="button" accessibilityState={{ selected: oldOnly }} onPress={() => { setStatus('active'); setOldOnly((v) => !v); }} style={[styles.chip, { borderColor: oldOnly ? colors.primary : colors.border, }, oldOnly && greenGradient]}>
-          <Text style={{ color: oldOnly ? colors.onPrimary : colors.text, fontWeight: '600' }}>{t(lang, 'tcOldUnits')}</Text>
-        </Pressable>
+        <FilterChip testID="units-old" label={t(lang, 'tcOldUnits')} selected={oldOnly} onPress={() => { setStatus('active'); setOldOnly((v) => !v); }} />
       </View>
-      {missingPhotos ? <Pressable accessibilityRole="button" accessibilityState={{ selected: true }} onPress={() => setMissingPhotos(false)} style={styles.chip}>
-        <Text style={{ color: colors.text }}>{lang === 'ar' ? 'من غير صور · إلغاء' : 'Missing photos · Clear'}</Text>
-      </Pressable> : null}
+      {missingPhotos ? (
+        <View style={styles.chips}>
+          <FilterChip removable selected label={lang === 'ar' ? 'من غير صور' : 'Missing photos'} accessibilityLabel={lang === 'ar' ? 'من غير صور · إلغاء' : 'Missing photos · Clear'} onPress={() => setMissingPhotos(false)} />
+        </View>
+      ) : null}
       {rights.dataEntry && status === 'active' && old.data?.cards?.oldUnits ? <View style={styles.oldStrip}><TodayCards cards={old.data.cards} only="oldUnits" onShowAll={() => { setStatus('active'); setOldOnly(true); }} /></View> : null}
       {rights.dataEntry && status === 'active' && (old.data?.coldCallCallbacks?.length ?? 0) > 0 ? (
         <View testID="units-cc-callbacks" style={styles.oldStrip}>
@@ -155,9 +164,9 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
           <Chips animateFilter testID="f-furnishing" options={options(FURNISHING, lang)} value={furnishing} onChange={toggle(setFurnishing, furnishing)} />
           <Chips animateFilter testID="f-mine" options={[{ value: 'mine', label: t(lang, 'mineOnly') }]} value={mine ? 'mine' : ''} onChange={() => setMine((v) => !v)} />
           {compound ? (
-            <Pressable testID="compound-clear" accessibilityRole="button" onPress={() => { setCompound(''); setCompoundText(''); }} style={[styles.chip, { borderColor: colors.primary }]}>
-              <Text style={[{ color: colors.text }, sx.fontWeight600]}>{compound} ✕</Text>
-            </Pressable>
+            <View style={styles.chipsRow}>
+              <FilterChip testID="compound-clear" removable selected label={compound} onPress={() => { setCompound(''); setCompoundText(''); }} />
+            </View>
           ) : (
             <>
               <TextInput testID="compound-input" style={[styles.search2, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]} value={compoundText} onChangeText={setCompoundText} placeholder={t(lang, 'typeCompound')} placeholderTextColor={colors.muted} autoCorrect={false} />
@@ -172,9 +181,8 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
           <View style={styles.chipsRow}>
             {staleSelection.highlight}
             {[0, 30, 60, 90].map((d) => (
-              <Pressable key={d} onLayout={staleSelection.measure(String(d))} testID={`stale-${d}`} accessibilityRole="button" accessibilityState={{ selected: d === staleDays }} onPress={() => setStaleDays(d)} style={[styles.chip, { borderColor: d === staleDays ? colors.primary : colors.border }, d === staleDays && !staleSelection.highlight && greenGradient]}>
-                <Text style={{ color: d === staleDays ? colors.onPrimary : colors.text, fontWeight: '600' }}>{d === 0 ? '—' : d}</Text>
-              </Pressable>
+              <FilterChip key={d} onLayout={staleSelection.measure(String(d))} testID={`stale-${d}`} label={d === 0 ? '—' : String(d)} accessibilityLabel={d === 0 ? t(lang, 'clear') : `${d}`}
+                selected={d === staleDays} highlightBehind={d === staleDays && Boolean(staleSelection.highlight)} onPress={() => setStaleDays(d)} />
             ))}
           </View>
           {filtered ? <Button testID="f-clear" variant="secondary" label={t(lang, 'clearFilters')} onPress={clearAll} /> : null}
@@ -203,7 +211,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
         <View style={styles.add}>
           <Button
             testID="add-unit"
-            label={`＋ ${t(lang, 'addUnit')}`}
+            label={t(lang, 'addUnit')}
             onPress={() => {
               if (planState.phase === 'readonly') {
                 usePlanLock.getState().show(new PlanLockedError('plan_readonly'));
@@ -219,12 +227,12 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
 }
 
 const styles = StyleSheet.create({
+  viewToggle: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   oldStrip: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   flex: { flex: 1 },
   searching: { position: 'absolute', top: spacing.lg + 14, end: spacing.lg + 14 },
   search: { margin: spacing.lg, minHeight: 48, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, fontSize: typeScale.body.fontSize },
-  chips: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   panelBox: { maxHeight: 420, flexGrow: 0 },
   panel: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.md },
   chipsRow: { flexDirection: 'row', gap: spacing.sm },

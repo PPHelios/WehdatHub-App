@@ -52,7 +52,7 @@ export function ColdCallOutputsScreen() {
     getNextPageParam: (page, pages) => page.more ? pages.length * 30 : undefined,
   });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
-  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
+  if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
   const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   return <FlatList
     contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}

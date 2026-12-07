@@ -1,6 +1,6 @@
 import { cancel, isPasswordProtected, listContents, subscribe, unzip } from 'react-native-zip-archive';
 import * as RNFS from '@dr.pogodin/react-native-fs';
-import { ChatFingerprint, ChatMatch } from '@wehdathub/shared';
+import { ChatFingerprint, ChatMatch, ChatParse } from '@wehdathub/shared';
 import { MAX_ZIP_BYTES, photoEntriesFor, stagePct } from './whatsappImport';
 import type { ZipEntryLite } from './whatsappImport';
 import type { ChatPost } from '@wehdathub/shared';
@@ -103,17 +103,17 @@ export function scanChat(text: string, chatName: string): ChatInfo {
   let total = 0;
   let firstHeader = '';
   const perDay: Record<string, number> = {};
+  const heads: { m: RegExpMatchArray; at: string }[] = [];
   for (const raw of text.split(/\r?\n/)) {
     if (raw.length < 8) continue;
     const m = latin(raw.replace(BIDI, '')).trim().match(MSG);
-    if (!m) continue;
-    const ap = (m[7] || '').toLowerCase().replace(/\./g, '');
-    let hour = Number(m[4]);
-    if ((ap === 'pm' || ap === 'م') && hour < 12) hour += 12;
-    if ((ap === 'am' || ap === 'ص') && hour === 12) hour = 0;
-    const year = Number(m[3]) < 100 ? 2000 + Number(m[3]) : Number(m[3]);
-    const at = Date.UTC(year, Number(m[2]) - 1, Number(m[1]), hour, Number(m[5]), Number(m[6] || 0));
-    if (!Number.isFinite(at)) continue;
+    if (m) heads.push({ m, at: `${m[1]}/${m[2]}/${m[3]} ${m[4]}:${m[5]}:${m[6] || 0} ${m[7] || ''}` });
+  }
+  // The date order (day first, month first) is decided once from the whole file, as the shared reader does.
+  const order = ChatParse.detectDateOrder(heads.map((h) => h.at));
+  for (const { m, at: header } of heads) {
+    const at = ChatParse.atMs(header, order);
+    if (at === null) continue;
     if (!total) firstHeader = `${m[1]}/${m[2]}/${m[3]} ${m[4]}:${m[5]}`;
     total += 1;
     if (firstAt === null || at < firstAt) firstAt = at;

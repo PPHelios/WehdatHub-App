@@ -1,4 +1,5 @@
 import type { AssistantMode } from '@wehdathub/shared';
+import { normalizeSearchWords } from '../searchCapabilities';
 
 function normalizeForRoute(raw: string): string {
   return raw
@@ -29,10 +30,12 @@ export function isHelperQuestion(clean: string): boolean {
 
 // Writes the server previews itself (services/helperCommands.js RULES); these never open the app's own card.
 const HELPER_COMMAND = new RegExp('^(?:' + [
-  '(?:i )?(?:called|log (?:a )?call (?:to|for|with)) .+(?:no answer|answer|answered)',
-  '(?:كلمت|اتصلت ب) ?.+ (?:و ?)?(?:مردش|ماردش|ما ردش|مفيش رد|رد|ورد|اتكلمنا)',
+  '(?:i )?(?:called|call|log (?:a )?call (?:to|for|with)) .+(?:no answer|answer|answered)',
+  '(?:كلمت|اتصلت ب) ?.+ (?:بس )?(?:و ?)?(?:مردش|مردتش|ماردش|ما ردش|مرضيش(?: يرد)?|(?:مفيش|محدش)(?: حد)? رد(?: عليا)?|رد|ورد|اتكلمنا)',
   '(?:remind me to (?:call|follow up with)|schedule (?:a )?follow[ -]?up|move (?:the )?follow[ -]?up|mark (?:the )?follow[ -]?up) .+',
-  '(?:schedule|book|set up|cancel) (?:a |the )?(?:viewing|showing) .+', '(?:assign|reassign) .+ to .+', 'nudge .+',
+  '(?:schedule|book|set up|cancel) (?:a |the )?(?:viewing|showing) .+', '(?:خلي|خلّي|سجل|حط) معاين[ةه] .+', '(?:assign|reassign) .+ to .+', 'nudge .+',
+  // "move <client> to <stage or broker>": the server decides which (services/helperCommands.js, services/leadCommand.js); the app keeps no stage list.
+  'move .+ to .+',
   '(?:فكرني (?:اكلم|أكلم)|حط متابع[ةه]|خلي المتابع[ةه]|خلصت? متابع[ةه]|(?:حدد|احجز|حجز) معاين[ةه]|(?:الغي|الغى) (?:ال)?معاين[ةه]) .+',
   '(?:عين|حول) .+ ل.+', '(?:فكر|نبه) .+ تتابع .+',
   'add (?:a )?(?:new )?(?:lead|client)', '(?:ضيف (?:ليد|عميل)(?: جديد)?|ضيفلي (?:ليد|عميل))'
@@ -40,7 +43,8 @@ const HELPER_COMMAND = new RegExp('^(?:' + [
 
 export function isHelperCommand(clean: string): boolean {
   if (/^(?:delete|erase|merge|امسح|احذف|ادمج)(?:\s|$)/.test(normalizeForRoute(clean))) return true;
-  const q = clean.trim().replace(/[ً-ْ,،]/g, '').replace(/\s+/g, ' ').replace(/[.!؟?]+$/, '');
+  // The shared fold (NFKC, digits, أ/ا, ة/ه, ى/ي, diacritics), so a spelling the patterns do not list still matches.
+  const q = normalizeSearchWords(clean).replace(/[,،]/g, '').replace(/[.!؟?]+$/, '');
   return HELPER_COMMAND.test(q);
 }
 

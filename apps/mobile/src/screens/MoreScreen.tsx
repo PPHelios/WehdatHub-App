@@ -11,7 +11,7 @@ import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { AppSettings } from '../components/AppSettings';
 import { Chevron, Icon, type IconName } from '../components/Icon';
-import { Avatar } from '../components/Avatar';
+import { Avatar, hidesAvatar } from '../components/Avatar';
 import { listsStore } from '../lists';
 import { clearDraft } from '../draft';
 import { t } from '../i18n';
@@ -169,7 +169,7 @@ export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreSc
             pressed && styles.pressed,
           ]}
         >
-          <Avatar name={broker?.name ?? null} uri={broker?.avatarUrl} />
+          <Avatar name={broker?.name ?? null} uri={broker?.avatarUrl} hidden={hidesAvatar(broker?.role)} />
           <View style={styles.profileCopy}>
             <Text variant="body" weight="bold" style={{ color: colors.text }}>{broker?.name}</Text>
             <View style={styles.inline}>

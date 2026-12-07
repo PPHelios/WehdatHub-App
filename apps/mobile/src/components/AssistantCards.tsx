@@ -10,9 +10,9 @@ import { waitDuration } from '../dates';
 import { t } from '../i18n';
 import { sent, failed } from '../haptics';
 import { reminderLine } from '../reminderLine';
-import { spacing, useTheme } from '../theme';
+import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
-import { Avatar } from './Avatar';
+import { Avatar, hidesAvatar, useRoleRing } from './Avatar';
 import { Button } from './Button';
 import { Chevron, Icon } from './Icon';
 import { CardBlock, SectionCard, UrgencyBadge, type BadgeTone } from './SectionCard';
@@ -109,7 +109,7 @@ function CardBody({
     return (
       <CardBlock testID="card-broker-scorecard" title={b.name}>
         <View style={styles.badgeRow}>
-          <Avatar name={b.name} uri={b.avatarUrl} size={40} />
+          <Avatar name={b.name} uri={b.avatarUrl} size={40} hidden={b.avatarHidden} />
           {badge ? <UrgencyBadge tone={badge.tone} label={badge.label} /> : null}
           {b.telegramLinked === false ? <UrgencyBadge tone="warn" label={t(lang, 'ac_tgOff')} /> : null}
         </View>
@@ -191,7 +191,7 @@ function CardBody({
             <View key={item.ref} style={[styles.rowItem, idx < card.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
               <Pressable accessibilityRole="button" onPress={() => onOpenLead(item.ref)} style={styles.rowTop}>
                 <View style={styles.rowWho}>
-                  {item.assigneeId ? <Avatar name={item.assignee} uri={item.avatarUrl} size={28} /> : null}
+                  {item.assigneeId ? <Avatar name={item.assignee} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} /> : null}
                   <Text variant="bodySm" weight="bold" style={[styles.rowName, { color: colors.text }]}>{item.ref}{item.name ? ` · ${looksLikePhone(item.name) ? ltr(item.name) : item.name}` : ''}</Text>
                 </View>
                 <UrgencyBadge tone="warn" label={doneTo ? `→ ${doneTo}` : (item.assignee || t(lang, 'ac_noBroker'))} />
@@ -246,7 +246,7 @@ function CardBody({
             style={[styles.rowItem, idx < card.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
             <View style={styles.rowTop}>
               <Text variant="bodySm" weight="bold" style={[styles.rowName, { color: colors.text }]}>{item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : item.ref}</Text>
-              {item.brokerName ? <View style={styles.rowWho}><Avatar name={item.brokerName} uri={item.avatarUrl} size={28} /><Text variant="caption" style={{ color: colors.muted }}>{item.brokerName}</Text></View> : null}
+              {item.brokerName ? <View style={styles.rowWho}><Avatar name={item.brokerName} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} /><Text variant="caption" style={{ color: colors.muted }}>{item.brokerName}</Text></View> : null}
             </View>
             <Text variant="bodySm" style={{ color: colors.text }}>{item.wants}</Text>
             <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{fill(t(lang, 'ac_matchUnits'), { n: num(item.matchCount) })}</Text>
@@ -271,7 +271,7 @@ function CardBody({
         title={card.prompt ? fill(t(lang, 'ac_pickFor'), { q: card.prompt }) : t(lang, 'ac_pick')}
       >
         {options.map((opt) => (
-          <ChoiceRow key={opt.id} testID={`disambiguate-opt-${opt.id}`} label={opt.label} onPress={() => onSelectOption?.(opt.query)} />
+          <ChoiceButton key={opt.id} testID={`disambiguate-opt-${opt.id}`} label={opt.label} onPress={() => onSelectOption?.(opt.query)} />
         ))}
       </CardBlock>
     );
@@ -283,6 +283,21 @@ function CardBody({
       {card.source === 'local' ? <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'ac_localAnswer')}</Text> : null}
       {card.dataDates ? <Text variant="caption" style={{ color: colors.muted }}>{card.dataDates}</Text> : null}
     </CardBlock>
+  );
+}
+
+/** A choice that does something when tapped: a bordered button, with the person's photo and role ring when it names a broker. */
+export function ChoiceButton({ testID, label, role, avatarUrl, onPress }: { testID?: string; label: string; role?: string | null; avatarUrl?: string | null; onPress: () => void }) {
+  const { colors } = useTheme();
+  const ring = useRoleRing(role);
+  const person = role !== undefined && role !== null;
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [styles.choiceButton, { borderColor: colors.border, backgroundColor: colors.card, opacity: pressed ? 0.7 : 1 }]}>
+      {person ? <Avatar name={label.split(' · ')[0]} uri={avatarUrl} size={28} ring={ring} hidden={hidesAvatar(role)} /> : null}
+      <Text variant="bodySm" weight="bold" style={[styles.choiceLabel, { color: colors.text }]}>{label}</Text>
+      <Chevron rtl={currentLang() === 'ar'} color={colors.muted} />
+    </Pressable>
   );
 }
 
@@ -649,6 +664,7 @@ const styles = StyleSheet.create({
   actions: { gap: spacing.sm },
   choiceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingVertical: spacing.sm, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   choiceLabel: { flex: 1 },
+  choiceButton: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm, borderWidth: 1, borderRadius: radius.md },
   footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   footAction: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.xs },
   footEnd: { marginStart: 'auto' },

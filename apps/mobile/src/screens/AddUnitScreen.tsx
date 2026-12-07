@@ -39,7 +39,7 @@ import { VoiceBar } from '../components/VoiceBar';
 import { featureChip } from '../featureLabels';
 import { draftText, isAutoDraft } from '../unitDraft';
 import { uf } from '../unitFormText';
-import { sendable, stepOf, stepsFor, withFurnishingSync, withImpliedFeatures } from '../unitRules';
+import { sendable, stepOf, stepsFor, withImpliedFeatures } from '../unitRules';
 import type { Step } from '../unitRules';
 import { toastError } from '../components/Toast';
 import { sx } from '../sharedStyles';
@@ -130,7 +130,7 @@ export function AddUnitScreen() {
 
   const patch = (p: UnitFields) => {
     dirty.current = true;
-    setFields((f) => withImpliedFeatures(withFurnishingSync(f, { ...f, ...p })));
+    setFields((f) => withImpliedFeatures({ ...f, ...p }));
   };
   const set = (k: string, v: UnitFields[string]) => {
     if (k === 'clean_summary') descAuto.current = isAutoDraft(String(v ?? ''));

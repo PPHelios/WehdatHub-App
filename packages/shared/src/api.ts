@@ -240,7 +240,7 @@ export interface LeadChange { stage?: LeadStage; note?: string; lostReason?: str
 /** `/leads/command`: what the server read in the words. Nothing is saved by it. */
 export type LeadCommandResponse =
   | { kind: 'search' }
-  | { kind: 'command'; change: LeadChange; name?: string; candidates: { ref: string; name: string }[]; problem?: 'follow_up_past' | 'unit_not_found' | 'multiple_clients'; readToken?: string };
+  | { kind: 'command'; change: LeadChange; name?: string; candidates: { ref: string; name: string }[]; problem?: 'follow_up_past' | 'time_missing' | 'unit_not_found' | 'multiple_clients'; readToken?: string };
 /** `requestId` is one per save: a retry with the same id is not written twice. */
 export interface LeadUpdateInput extends LeadChange { version: number; requestId?: string; text?: string; readToken?: string }
 export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negotiation' | 'reservation' | 'won' | 'lost' | 'future_opportunity' | 'junk';
@@ -267,6 +267,7 @@ export interface ApiLead {
   assignee: string | null;
   assigneeId?: string | null;
   assigneeAvatarUrl?: string | null;
+  assigneeRole?: string | null;
   createdById?: string | null;
   createdByName?: string | null;
   version: number;
@@ -410,6 +411,7 @@ export interface DashboardBoardRow {
   id: string;
   name: string;
   avatarUrl?: string | null;
+  avatarHidden?: boolean;
   active?: boolean;
   role?: string;
   telegramLinked?: boolean;
@@ -466,9 +468,12 @@ export interface DashboardData {
   unassigned: number;
   waitingOver1h?: number;
   uncontacted: number;
+  /** Overdue calls (follow-up kind call). */
   overdue: number;
+  /** Overdue viewings: their own tile, same count as the leads list's overdue-viewings tab. */
+  overdueViewings?: number;
   units: { active: number; stale: number };
-  deals: { n: number; commission: number; value: number };
+  deals: { n: number; commission: number; expected?: number; value: number };
   leads: number;
   disciplineSummary?: DashboardDisciplineSummary;
   board: DashboardBoardRow[];
@@ -486,7 +491,7 @@ export interface AssistantSuggestion { label: string; q: string }
 export interface AssistantCardLink { screen: string; params?: Record<string, unknown> }
 export type ViewingState = 'booked' | 'confirmed' | 'planned';
 export type AssistantEvidenceFilter = {
-  kind: 'deals' | 'created' | 'assigned' | 'open' | 'followed_up' | 'followed_up_leads' | 'response' | 'response_activity';
+  kind: 'deals' | 'created' | 'assigned' | 'open' | 'followed_up' | 'followed_up_leads' | 'response' | 'response_activity' | 'calls_made' | 'showings_done';
   ids: string[] | null;
   from?: string;
   to?: string;
@@ -507,9 +512,9 @@ export type AssistantCard =
       recommendedBrokers: { id: string; name: string; open: number; avatarUrl?: string | null }[];
       canAssign: boolean;
       canNudge: boolean;
-      items: { ref: string; name: string | null; stage: string; version?: number; assignee: string | null; assigneeId: string | null; avatarUrl?: string | null; createdAt: string | null; attentionSince?: string | null; viewingState?: ViewingState; at?: string | null; action?: { kind: 'book_viewing'; ref: string; at: string }; lastAutoReminderAt?: string | null }[];
+      items: { ref: string; name: string | null; stage: string; version?: number; assignee: string | null; assigneeId: string | null; avatarUrl?: string | null; avatarHidden?: boolean; createdAt: string | null; attentionSince?: string | null; viewingState?: ViewingState; at?: string | null; action?: { kind: 'book_viewing'; ref: string; at: string }; lastAutoReminderAt?: string | null }[];
     }
-  | { kind: 'client_matches'; title?: string; total: number; queue: null; items: { ref: string; name: string | null; brokerName: string | null; brokerId?: string | null; avatarUrl?: string | null; wants: string; matchCount: number }[] }
+  | { kind: 'client_matches'; title?: string; total: number; queue: null; items: { ref: string; name: string | null; brokerName: string | null; brokerId?: string | null; avatarUrl?: string | null; avatarHidden?: boolean; wants: string; matchCount: number }[] }
   | { kind: 'broker_scorecard'; broker: DashboardBoardRow }
   | { kind: 'broker_discipline'; summary: DashboardDisciplineSummary; rows: DashboardBoardRow[] }
   | { kind: 'metric_row'; title?: string; comparisonLabel?: string; items: { label: string; value: number | string; tone?: 'neutral' | 'ok' | 'warn' | 'critical'; unit?: string; evidence?: AssistantEvidenceFilter; /** Change (now minus the previous equal-length period), when the server has it. */ delta?: number | null; /** Whether that change is good news (a lower response time is). */ deltaGood?: boolean }[]; summary?: string; link?: AssistantCardLink }
@@ -554,7 +559,7 @@ export interface AssistantContext {
 export interface AssistantQueryResponse {
   intent: string;
   actionId?: string;
-  choices?: { id: string; label: string }[];
+  choices?: { id: string; label: string; role?: string | null; avatarUrl?: string | null }[];
   /** A confirm card: the server previews one write (lead update, or a helper command such as helper_call). */
   preview?: { kind: string };
   route?: string;
@@ -608,7 +613,7 @@ export interface DealSummary {
   byMarket?: { market: string; deals: number; commissionTotal: number; volume: number }[];
   byArea?: { areaKey: string; areaLabel: string; deals: number; commissionTotal: number; volume: number }[];
 }
-export interface DealsData { summary?: { from: string; to: string; weeks: number[] }; dealSummary?: DealSummary; commissionFigure?: HomeMoneyFigure; items: (Row & { commissionFigure?: CommissionFigure })[]; more: boolean; totals: Row[]; statuses: string[] }
+export interface DealsData { summary?: { from: string; to: string; weeks: number[] }; dealSummary?: DealSummary; commissionFigure?: HomeMoneyFigure; items: (Row & { commissionFigure?: CommissionFigure; signed_at?: string | null; collected_at?: string | null; counted_at?: string | null })[]; more: boolean; totals: Row[]; statuses: string[] }
 export interface CommissionDeveloperSummary {
   developerId: string;
   developerName: string;
@@ -625,7 +630,7 @@ export interface CommissionsData {
   period: string;
   items: Row[];
   total: number;
-  totals: (Row & { claimable?: number; claimableCount?: number; overdue?: number; overdueAmount?: number; paid?: number; outstanding?: number }) | null;
+  totals: (Row & { claimable?: number; claimableCount?: number; overdue?: number; overdueAmount?: number; amount?: number; expected?: number; paid?: number; outstanding?: number }) | null;
   byDeveloper?: CommissionDeveloperSummary[];
   statuses: string[];
 }

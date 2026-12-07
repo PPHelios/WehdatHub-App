@@ -95,7 +95,7 @@ export function PrepareAdScreen() {
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
 
   if (!ad) {
-    if (q.isError) return <View style={[styles.flex, { backgroundColor: colors.bg }]}><ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /></View>;
+    if (q.isError && !q.data) return <View style={[styles.flex, { backgroundColor: colors.bg }]}><ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /></View>;
     return <View style={[styles.flex, { backgroundColor: colors.bg }]}><Loading kind="rows" label={t(lang, 'loading')} /></View>;
   }
 

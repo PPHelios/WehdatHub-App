@@ -46,6 +46,10 @@ export interface ChatMatcher {
 export type ChatRangeKind = 'last' | '7' | '30' | '90' | 'all' | 'custom';
 export interface ChatParser {
   defaultSince(): string;
+  /** "24/10/2026 10:15:32 PM" as a comparable number of ms (the clock as written), or null when the date cannot be read. */
+  atMs(at: string, order?: 'dmy' | 'mdy' | 'ymd'): number | null;
+  /** The date order of a whole file, decided once from all its header times. */
+  detectDateOrder(ats: string[]): 'dmy' | 'mdy' | 'ymd';
   MAX_PHOTOS: number;
   /** The date bounds of an import range choice; `until` is exclusive, a custom until date is inclusive as typed. */
   rangeBounds(kind: ChatRangeKind | string, o?: { now?: Date; lastImportAt?: string | null; since?: string | null; until?: string | null }): { since: string | null; until: string | null };

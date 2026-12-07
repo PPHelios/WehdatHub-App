@@ -79,7 +79,7 @@ function ColleagueUnitEdit({ unit, edit }: { unit: ApiUnitDetail; edit: NonNulla
       setOpen(false);
       await Promise.all(['unit', 'units'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
     } catch (e) {
-      toast(errorText(e, lang), true);
+      toast(errorText(e, lang, 'unit'), true);
       if (e instanceof ApiClientError && e.status === 409) {
         setOpen(false);
         await qc.invalidateQueries({ queryKey: ['unit', unit.code] });
@@ -221,7 +221,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         {back ? <View style={styles.loadingBack}>{back}</View> : null}
         {unit.isPending
           ? <Loading label={t(lang, 'loading')} />
-          : <ErrorView message={errorText(unit.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => unit.refetch()} />}
+          : <ErrorView message={errorText(unit.error, lang, 'unit')} retryLabel={t(lang, 'retry')} onRetry={() => unit.refetch()} />}
       </View>
     );
   }

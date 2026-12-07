@@ -122,8 +122,8 @@ export const commandExamples = (lang: Lang): string[] => lang === 'ar'
   ? ['انقل منى إلى معاينة', 'خلي العميل أحمد مهتم', 'انقل منى للتفاوض وضيف ملاحظة: عايز خصم', 'ضيف ملاحظة لـ منى: كلمها الأحد']
   : ['Move Mona to showing', 'Set Mona as negotiation and add note: wants a discount', 'Mark Mona lost because of price', 'Add note to Mona: call her Sunday'];
 
-/** A random id for one save, so a retry after a lost answer never saves twice. */
-export const newRequestId = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+/** A random id for one save, so a retry after a lost answer never saves twice. Uses the platform's random UUID when it has one. */
+export const newRequestId = () => (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() ?? 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
   const n = Math.floor(Math.random() * 16);
   return (c === 'x' ? n : (n % 4) + 8).toString(16);
 });

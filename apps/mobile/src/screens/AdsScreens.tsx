@@ -147,7 +147,7 @@ export function AdsCompoundScreen() {
 
   const d = q.data;
   if (!d || !form) {
-    if (q.isError) return <View style={[styles.flex, { backgroundColor: colors.bg }]}><ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /></View>;
+    if (q.isError && !q.data) return <View style={[styles.flex, { backgroundColor: colors.bg }]}><ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /></View>;
     return <View style={[styles.flex, { backgroundColor: colors.bg }]}><Loading kind="rows" label={t(lang, 'loading')} /></View>;
   }
   const lib = d.library;
@@ -242,7 +242,7 @@ function StyleTab() {
   }, [q.data, blocks]);
 
   if (!q.data || !blocks) {
-    if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
+    if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
     return <Loading kind="rows" label={t(lang, 'loading')} />;
   }
   const fixed = q.data.fixedBlocks;
@@ -323,7 +323,7 @@ function LogoTab() {
   }, [q.data, logo]);
 
   if (!q.data || !logo) {
-    if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
+    if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
     return <Loading kind="rows" label={t(lang, 'loading')} />;
   }
   if (!q.data.hasLogo) return <EmptyView icon="settings" title={s.noLogoTitle} hint={s.noLogoHint} actionLabel={s.settings} onAction={() => nav.navigate('Settings')} />;

@@ -31,3 +31,10 @@ test('a paid deal offers only paid to a broker (the server lists the allowed sta
   expect(card).toContain('اتدفع');
   expect(card).not.toContain('مستني');
 });
+
+test('voice lines only show for voice calls and the daily cap has its own line', () => {
+  expect(errorText(new ApiClientError(422, 'bad'), 'en')).not.toBe(errorText(new ApiClientError(422, 'bad'), 'en', 'voice'));
+  expect(errorText(new ApiClientError(503, 'down'), 'en')).not.toBe(errorText(new ApiClientError(503, 'down'), 'en', 'voice'));
+  expect(errorText(new ApiClientError(404, 'x'), 'en')).not.toBe(errorText(new ApiClientError(404, 'x'), 'en', 'unit'));
+  expect(errorText(new ApiClientError(429, 'daily_cap'), 'en')).not.toBe(errorText(new ApiClientError(429, 'other'), 'en'));
+});

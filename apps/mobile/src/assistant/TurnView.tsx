@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import type { AssistantFeedbackReason, AssistantSuggestion, Lang, UnitStatus } from '@wehdathub/shared';
 import { AskResults } from '../components/AskResults';
-import { AnswerFooter, AssistantActions, AssistantCards, ChoiceRow } from '../components/AssistantCards';
+import { AnswerFooter, AssistantActions, AssistantCards, ChoiceButton, ChoiceRow } from '../components/AssistantCards';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
 import { ChoiceSheet } from '../components/Sheet';
@@ -218,7 +218,7 @@ function Answer({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandlers }) 
   const feedback = <FeedbackButton turn={turn} lang={lang} onRate={h.onRate} />;
   const choices = r.choices?.length && !unitView ? (
     <View testID="answer-choices">
-      {r.choices.map((choice) => <ChoiceRow key={choice.id} label={choice.label} onPress={() => h.onSelect?.(turn.id, choice.id)} />)}
+      {r.choices.map((choice) => <ChoiceButton key={choice.id} testID={`answer-choice-${choice.id}`} label={choice.label} role={choice.role} avatarUrl={choice.avatarUrl} onPress={() => h.onSelect?.(turn.id, choice.id)} />)}
     </View>
   ) : null;
   const followUps = (

@@ -1,9 +1,9 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { COLORS } from '@wehdathub/shared';
 import type { ApiUnitListItem } from '@wehdathub/shared';
-import { UnitCard, UNIT_PHOTO_WIDTH } from '../src/components/UnitCard';
+import { UnitCard, UNIT_PHOTO_WIDTH, cardChips } from '../src/components/UnitCard';
 import { Pill } from '../src/components/Pill';
 import { usePrefs } from '../src/prefs';
 import { GREEN_PALETTE, radius } from '../src/theme';
@@ -44,20 +44,12 @@ test('the your-unit chip shows only on the viewer own unit', async () => {
   expect(screen.getByTestId('code-HP-301')).toBeTruthy();
 });
 
-test('feature chips show the features that fit in two rows and a +N chip for the rest', async () => {
-  const features = ['balcony', 'parking', 'elevator', 'terrace', 'view_garden'];
-  // No type/finishing here: those lead the chips and are covered below.
-  await render(<UnitCard unit={{ ...unit({ propertyType: null, finishing: null }), features } as ApiUnitListItem} lang="en" onPress={() => undefined} />);
-  // Every chip measures 100px and the feature row is 210px: two per row. The "+N" chip needs a slot too, so 3 features show and "+2" closes the row.
-  for (const label of ['Balcony', 'Parking', 'Elevator', 'Terrace', 'Garden view', '+5']) {
-    // The measuring row is hidden from assistive tech, hence includeHiddenElements.
-    await fireEvent(screen.getByTestId(`feat-measure-${label}`, { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { width: 100 } } });
-  }
-  await fireEvent(screen.getByTestId('feats-HP-301'), 'layout', { nativeEvent: { layout: { width: 210 } } });
-  expect(screen.getByText('+2')).toBeTruthy();
-  expect(screen.getByText('Elevator')).toBeTruthy();
-  expect(screen.queryByText('Terrace')).toBeNull();
-  expect(screen.queryByText('Garden view')).toBeNull();
+test('card chips are only finishing, furnishing, and a private garden on apartments and chalets', () => {
+  const base = { finishing: 'fully_finished', furnishing: 'ac_kitchen', propertyType: 'apartment', features: ['private_garden', 'balcony', 'elevator'] };
+  expect(cardChips(base, 'en')).toEqual(['Fully finished', 'ACs & kitchen', 'Private garden']);
+  expect(cardChips({ ...base, propertyType: 'chalet' }, 'en')).toHaveLength(3);
+  expect(cardChips({ ...base, propertyType: 'villa' }, 'en')).toEqual(['Fully finished', 'ACs & kitchen']);
+  expect(cardChips({ ...base, furnishing: null, features: ['balcony'] }, 'en')).toEqual(['Fully finished']);
 });
 
 test('type pill sits beside the sale pill on the photo', async () => {
@@ -70,7 +62,7 @@ test('with no photo the card keeps a full-height branded photo area with a note'
   await render(<UnitCard unit={unit({ photo: null })} lang="en" onPress={() => undefined} />);
   const box = screen.getByTestId('no-photo-HP-301');
   expect(StyleSheet.flatten(box.props.style).width).toBe(UNIT_PHOTO_WIDTH);
-  expect(screen.getByText('No photo yet')).toBeTruthy();
+  expect(screen.queryByText('No photo yet')).toBeNull();
 });
 
 test('price shows the currency as its own label, Sale and Mine pills both show, title allows 2 lines', async () => {

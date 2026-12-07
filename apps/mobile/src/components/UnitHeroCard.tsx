@@ -41,7 +41,6 @@ export function UnitHeroCard({ unit, lang, onPress, onShare, onSave, reasons, ph
           {unit.photo ? <SmartImage key={unit.photo} uri={unit.photo} style={styles.photo} /> : (
             <View style={styles.none}>
               <Icon name="units" color={colors.primaryInk} size={32} />
-              <Text variant="caption" style={{ color: colors.primaryInk }}>{t(lang, 'noPhotoYet')}</Text>
             </View>
           )}
           {unit.dealType === 'sale' || unit.dealType === 'rent' ? <View style={styles.overTop}><Pill solid tone="primary" testID={`deal-${unit.code}`} label={t(lang, unit.dealType)} /></View> : null}

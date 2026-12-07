@@ -114,6 +114,11 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
         ...(initialQueue === 'waiting-over-1h' ? [{ value: 'waiting-over-1h' as const, label: t(lang, 'sl_qWaiting') }] : []),
         ...(initialQueue === 'new-under-1h' ? [{ value: 'new-under-1h' as const, label: t(lang, 'sl_qNewUnder1h') }] : []),
         ...(initialQueue === 'delayed-first-contact' ? [{ value: 'delayed-first-contact' as const, label: t(lang, 'pq_uncontactedOld') }] : []),
+        // Queues opened from a Home card: shown as the selected chip so the broker sees why the list is short.
+        ...(initialQueue === 'stuck' ? [{ value: 'stuck' as const, label: t(lang, 'sl_qStuck') }] : []),
+        ...(initialQueue === 'viewings' ? [{ value: 'viewings' as const, label: t(lang, 'sl_qViewings') }] : []),
+        ...(initialQueue === 'approaching-sla' ? [{ value: 'approaching-sla' as const, label: t(lang, 'sl_qApproaching') }] : []),
+        ...(initialQueue === 'opened-no-followup' ? [{ value: 'opened-no-followup' as const, label: t(lang, 'sl_qOpenedNoFollow') }] : []),
         { value: 'late-response', label: t(lang, 'sl_qLate') },
         { value: 'overdue', label: t(lang, 'tabOverdue') },
         { value: 'viewings-tomorrow', label: t(lang, 'fuViewing') + ' · ' + t(lang, 'sl_tomorrow') },

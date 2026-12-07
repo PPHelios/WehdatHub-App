@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import NetInfo from '@react-native-community/netinfo';
@@ -20,6 +20,7 @@ import { LeadStageBreakdown } from '../components/LeadStageBreakdown';
 import { Chips } from '../components/Chips';
 import { CopyButton } from '../components/CopyButton';
 import { Field } from '../components/Field';
+import { HubTabs, type HubTabItem } from '../components/HubTabs';
 import { FilterPicker, PeriodPicker, type PeriodChoice } from '../components/FilterPicker';
 import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -34,6 +35,8 @@ import { spacing, useTheme } from '../theme';
 import { toastError } from '../components/Toast';
 
 const num = (n: number) => Number(n).toLocaleString('en-US');
+/** Big money fits a tile: 1,077,500 -> "1.08M" / "1.08 مليون". Under a million stays exact. */
+const shortNum = (n: number, lang: Lang) => Math.abs(n) < 1e6 ? num(n) : `${+(n / 1e6).toFixed(2)}${lang === 'ar' ? ' ' : ''}${t(lang, 'ixMillion')}`;
 const cairoYmd = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
 function formatMinutes(m: number | null | undefined, lang: Lang): string {
@@ -43,20 +46,36 @@ function formatMinutes(m: number | null | undefined, lang: Lang): string {
   return `${num(Math.round(m / 1440))} ${t(lang, 'ixDay')}`;
 }
 
-/** The agency dashboard for managers: pipeline, the period's totals and the leaderboard. */
+const REASON_KEYS = { price: 'wlrPrice', location: 'wlrLocation', elsewhere: 'wlrElsewhere', financing: 'wlrFinancing', not_serious: 'wlrNotSerious', no_answer: 'wlrNoAnswer', other: 'wlrOther' } as const;
+/** The server sends a code ("not_serious"); show its words, or the code itself when it is a new one. */
+export const reasonLabel = (lang: Lang, key: string) => (key in REASON_KEYS ? t(lang, REASON_KEYS[key as keyof typeof REASON_KEYS]) : key.replace(/_/g, ' '));
+
+export type DashboardTab = 'overview' | 'pipeline' | 'team';
+
+/** The agency dashboard for managers, in three tabs: overview (now and this period), pipeline (stages, money, weekly), team (discipline and leaderboard). */
 export function DashboardScreen({ embedded = false, ranking = false }: { embedded?: boolean; ranking?: boolean } = {}) {
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const initialRange = useRoute().params as RootStackParams['Dashboard'];
-  const [period, setPeriod] = useState<PeriodChoice>(initialRange?.from && initialRange.to ? { days: 'custom', ...initialRange } : { days: '30' });
+  const [period, setPeriod] = useState<PeriodChoice>(initialRange?.from && initialRange.to ? { days: 'custom', from: initialRange.from, to: initialRange.to } : { days: '30' });
+  const [tab, setTab] = useState<DashboardTab>(initialRange?.tab ?? 'overview');
+  // The screen can stay mounted: a new link (new route params) must still pick its tab.
+  useEffect(() => { if (initialRange?.tab) setTab(initialRange.tab); }, [initialRange]);
   const [metric, setMetric] = useState<'deals' | 'commission' | 'responseMin' | 'updates'>('deals');
-  const [scope, setScope] = useState('');
+  const [scope, setScope] = useState(initialRange?.scope ?? '');
   // Leaderboard filter: a discipline status or 'telegram-off' (set from the update-discipline tiles too).
   const [show, setShow] = useState('');
   const scroller = useRef<ScrollViewInstance>(null);
   const boardY = useRef(0);
-  const showOnBoard = (value: string) => { setShow(value); scroller.current?.scrollTo({ y: boardY.current, animated: true }); };
+  const pendingBoardScroll = useRef(false);
+  // A discipline tile opens the team tab; the scroll to the leaderboard waits for its layout when the tab was not open.
+  const showOnBoard = (value: string) => {
+    setShow(value);
+    if (tab === 'team') { scroller.current?.scrollTo({ y: boardY.current, animated: true }); return; }
+    pendingBoardScroll.current = true;
+    setTab('team');
+  };
   const [kind, id] = scope.split(':');
   const rangeParams = period.days === 'custom' && period.from && period.to ? { from: period.from, to: period.to } : undefined;
   const daysNum = period.days === 'custom' ? 30 : Number(period.days);
@@ -68,13 +87,15 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   const dealsWindow = rangeParams ?? (period.days === '1'
     ? { from: cairoYmd(new Date()) }
     : { from: new Date(Date.now() - daysNum * 86_400_000).toISOString(), to: new Date().toISOString() });
+  // Deals and units lists know a broker but not a team: a team scope has no honest list to open.
+  const openDeals = kind === 'team' ? undefined : () => nav.navigate('Deals', kind === 'broker' ? { ...dealsWindow, closedOnly: true, brokerId: id, brokerRole: 'closer' } : { ...dealsWindow, closedOnly: true });
   const q = useQuery({
     queryKey: ['dashboard', period.days, period.from ?? '', period.to ?? '', scope], placeholderData: keepPreviousData,
     refetchInterval: 60_000, refetchOnMount: 'always',
     queryFn: () => filter ? api.dashboard(daysNum, filter) : api.dashboard(daysNum),
   });
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
-  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} altLabel={scope ? t(lang, 'clear') : undefined} onAlt={scope ? () => setScope('') : undefined} />;
+  if (q.isError && (!q.data || q.isPlaceholderData)) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} altLabel={scope ? t(lang, 'clear') : undefined} onAlt={scope ? () => setScope('') : undefined} />;
   const d = q.data;
   const ar = lang === 'ar';
   const personal = d.mode === 'solo';
@@ -95,6 +116,13 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   })).filter((b) => !show || (show === 'telegram-off' ? b.telegramLinked === false : b.discipline === show));
   const maximum = Math.max(1, ...ranked.map((row) => Number(metricVal(row) ?? 0)));
   const title = ranking ? t(lang, 'ixRank') : personal ? t(lang, 'ixMine') : d.mode === 'team' ? t(lang, 'ixTeamDash') : t(lang, 'ixAgencyDash');
+  const tabItems: HubTabItem<DashboardTab>[] = [
+    { id: 'overview', label: t(lang, 'dashTabOverview'), testID: 'dash-tab-overview' },
+    { id: 'pipeline', label: t(lang, 'ixPipeline'), testID: 'dash-tab-pipeline' },
+    ...(personal ? [] : [{ id: 'team' as const, label: t(lang, 'dashTabTeam'), testID: 'dash-tab-team' }]),
+  ];
+  // A personal (solo) dashboard has no team tab, so a team link lands on the overview.
+  const shown: DashboardTab = tabItems.some((x) => x.id === tab) ? tab : 'overview';
   return (
     <ScrollView ref={scroller} style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.pad, embedded && styles.embeddedPad]}>
       <View style={styles.headerBlock}>
@@ -117,6 +145,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         ) : null}
         {q.isFetching ? <ActivityIndicator size="small" color={colors.primaryInk} /> : null}
       </View>
+      {ranking ? null : <HubTabs tabs={tabItems} active={shown} onSelect={setTab} testID="dash-tabs" />}
       {ranking ? <SectionCard title={t(lang, 'ixRankBy')}>
         <Chips animateFilter value={metric} onChange={setMetric} options={[
           { value: 'deals', label: t(lang, 'ixDealsClosed') },
@@ -136,14 +165,15 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           );
         })}
       </SectionCard> : <>
+      {shown === 'overview' ? <>
       <HeroMetricCard
         testID="dash-hero"
         title={t(lang, d.deals.commission ? 'ixRecordedComm' : 'ixNewLeads')}
         value={d.deals.commission ? `${num(d.deals.commission)} ${t(lang, 'egp')}` : num(d.leads)}
-        subtitle={[d.deals.n ? `${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')}` : '', d.deals.commission && d.leads ? `${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}` : ''].filter(Boolean).join(' · ')}
+        subtitle={[d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${num(d.deals.expected)} ${t(lang, 'egp')}` : '', d.deals.n ? `${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')}` : '', d.deals.commission && d.leads ? `${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}` : ''].filter(Boolean).join(' · ')}
         chartLabel={t(lang, 'ixWeekly')}
         values={[...d.weekly].reverse()}
-        onPress={() => (d.deals.commission ? nav.navigate('Deals', dealsWindow) : nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period }))}
+        onPress={d.deals.commission ? openDeals : () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period })}
       />
       <SectionCard title={t(lang, 'ixNow')}>
         <View style={styles.kpiGrid}>
@@ -181,29 +211,29 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
             label={t(lang, 'ixOverdueFu')}
             value={num(d.overdue)}
             tone={d.overdue ? 'critical' : 'ok'}
-            onPress={() => nav.navigate('LeadsList', { tab: 'overdue', ...scopeNav })}
+            onPress={() => nav.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav })}
           />
-          <KpiTile testID="kpi-units" icon="units" label={t(lang, 'ixActiveUnits')} value={num(d.units.active)} hint={d.units.stale ? `${t(lang, 'ixStale')} ${num(d.units.stale)}` : undefined} tone={d.units.stale ? 'warn' : 'neutral'} onPress={() => nav.navigate('UnitsList', {})} />
+          <KpiTile
+            testID="kpi-overdue-viewings"
+            icon="bell"
+            label={t(lang, 'ixOverdueViewings')}
+            value={num(d.overdueViewings ?? 0)}
+            tone={d.overdueViewings ? 'critical' : 'ok'}
+            onPress={() => nav.navigate('LeadsList', { tab: 'overdue_viewings', ...scopeNav })}
+          />
+          <KpiTile testID="kpi-units" icon="units" label={t(lang, 'ixActiveUnits')} note={t(lang, 'ixUnitsHint')} value={num(d.units.active)} hint={d.units.stale ? `${t(lang, 'ixStale')} ${num(d.units.stale)}` : undefined} tone={d.units.stale ? 'warn' : 'neutral'} onPress={scope ? undefined : () => nav.navigate('UnitsList', {})} />
         </View>
       </SectionCard>
-      {d.disciplineSummary ? (
-        <SectionCard testID="dash-discipline-summary" title={t(lang, 'ixDiscipline')}>
-          <View style={styles.kpiGrid}>
-            <KpiTile testID="disc-consistent" icon="check" label={t(lang, 'ixConsistent')} value={num(d.disciplineSummary.consistent)} tone="ok" onPress={() => showOnBoard('consistent')} />
-            <KpiTile testID="disc-lagging" icon="calendar" label={t(lang, 'ixLagging')} value={num(d.disciplineSummary.lagging)} tone={d.disciplineSummary.lagging ? 'warn' : 'neutral'} onPress={() => showOnBoard('lagging')} />
-            <KpiTile testID="disc-silent" icon="alert" label={t(lang, 'ixSilent48')} value={num(d.disciplineSummary.silent)} tone={d.disciplineSummary.silent ? 'critical' : 'ok'} onPress={() => showOnBoard('silent')} />
-            <KpiTile testID="disc-no-next" icon="leads" label={t(lang, 'ixNoNext')} value={num(d.disciplineSummary.totalNoNextStep)} tone={d.disciplineSummary.totalNoNextStep ? 'warn' : 'ok'} onPress={() => nav.navigate('LeadsList', { tab: 'no_next_step', ...scopeNav })} />
-          </View>
-        </SectionCard>
-      ) : null}
       <SectionCard title={t(lang, 'ixThisPeriod')}>
         <View style={styles.kpiGrid}>
-          <KpiTile testID="kpi-leads" compact icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period })} />
-          <KpiTile testID="kpi-deals" compact icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} hint={`${num(d.deals.value)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={() => nav.navigate('Deals', dealsWindow)} />
-          <KpiTile testID="kpi-commission" compact icon="chart" label={t(lang, 'ixRecordedComm')} value={`${num(d.deals.commission)} ${t(lang, 'egp')}`} onPress={() => nav.navigate('Deals', dealsWindow)} />
+          <KpiTile testID="kpi-leads" icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period })} />
+          <KpiTile testID="kpi-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} fullValue={num(d.deals.n)} hint={`${shortNum(d.deals.value, lang)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={openDeals} />
+          <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
         </View>
         {d.reports?.sources !== false && d.sources.length ? <Text style={{ color: colors.muted }}>{d.sources.map((s) => `${s.source} ${s.n}`).join(' · ')}</Text> : null}
       </SectionCard>
+      </> : null}
+      {shown === 'pipeline' ? <>
       <SectionCard title={t(lang, 'ixPipeline')}>
         {d.closings && d.leadStages ? (() => {
           const { from, to, cohort } = d.leadStages;
@@ -254,7 +284,21 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           />
         </SectionCard>
       ) : null}
-      {!personal ? <View onLayout={(e) => { boardY.current = e.nativeEvent.layout.y; }}><SectionCard testID="dash-board" title={d.mode === 'team' ? t(lang, 'ixTeamWorkload') : t(lang, 'ixLeaderboard')}>
+      </> : null}
+      {shown === 'team' && d.disciplineSummary ? (
+        <SectionCard testID="dash-discipline-summary" title={t(lang, 'ixDiscipline')}>
+          <View style={styles.kpiGrid}>
+            <KpiTile testID="disc-consistent" icon="check" label={t(lang, 'ixConsistent')} value={num(d.disciplineSummary.consistent)} tone="ok" onPress={() => showOnBoard('consistent')} />
+            <KpiTile testID="disc-lagging" icon="calendar" label={t(lang, 'ixLagging')} value={num(d.disciplineSummary.lagging)} tone={d.disciplineSummary.lagging ? 'warn' : 'neutral'} onPress={() => showOnBoard('lagging')} />
+            <KpiTile testID="disc-silent" icon="alert" label={t(lang, 'ixSilent48')} value={num(d.disciplineSummary.silent)} tone={d.disciplineSummary.silent ? 'critical' : 'ok'} onPress={() => showOnBoard('silent')} />
+            <KpiTile testID="disc-no-next" icon="leads" label={t(lang, 'ixNoNext')} value={num(d.disciplineSummary.totalNoNextStep)} tone={d.disciplineSummary.totalNoNextStep ? 'warn' : 'ok'} onPress={() => nav.navigate('LeadsList', { tab: 'no_next_step', ...scopeNav })} />
+          </View>
+        </SectionCard>
+      ) : null}
+      {shown === 'team' && !personal ? <View onLayout={(e) => {
+        boardY.current = e.nativeEvent.layout.y;
+        if (pendingBoardScroll.current) { pendingBoardScroll.current = false; scroller.current?.scrollTo({ y: boardY.current, animated: true }); }
+      }}><SectionCard testID="dash-board" title={d.mode === 'team' ? t(lang, 'ixTeamWorkload') : t(lang, 'ixLeaderboard')}>
         <View style={styles.filterBar}>
           <FilterPicker testID="board-sort" label={t(lang, 'ixRankBy')} value={metric} onChange={setMetric} options={[
             { value: 'deals', label: t(lang, 'ixDealsClosed'), hint: t(lang, 'ixSortDealsHint') },
@@ -321,7 +365,7 @@ export function PricesScreen() {
   const lang = currentLang();
   const q = useQuery({ queryKey: ['prices'], queryFn: () => api.pricePerM2() });
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
-  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const kinds: ('sale' | 'rent')[] = ['sale', 'rent'];
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
@@ -352,7 +396,7 @@ export function WinLossScreen() {
     queryFn: () => api.winLoss(daysNum, rangeParams),
   });
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
-  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const d = q.data;
   const rate = (r: number | null) => (r === null ? '—' : ltr(`${r}%`));
   return (
@@ -369,7 +413,7 @@ export function WinLossScreen() {
         <Text variant="bodySm" testID="wl-summary" style={{ color: colors.muted }}>{t(lang, 'ixWon')} {d.won} · {t(lang, 'ixLost')} {d.lost} · {rate(d.rate)}</Text>
       </SectionCard>
       <SectionCard title={t(lang, 'ixWhyLost')}>
-        {d.reasons.length ? d.reasons.map((r) => <StatRow key={r.key} label={r.key.replace(/_/g, ' ')} value={ltr(`${r.n} (${r.pct}%)`)} pct={r.pct} />) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoneShort')}</Text>}
+        {d.reasons.length ? d.reasons.map((r) => <StatRow key={r.key} label={reasonLabel(lang, r.key)} value={ltr(`${r.n} (${r.pct}%)`)} pct={r.pct} />) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoneShort')}</Text>}
       </SectionCard>
       <SectionCard title={t(lang, 'ixPerBroker')}>
         {d.brokers.map((g) => <StatRow key={g.key} label={g.name || '—'} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}

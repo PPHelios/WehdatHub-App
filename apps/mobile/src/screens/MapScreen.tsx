@@ -10,6 +10,7 @@ import { api } from '../api';
 import { API_BASE_URL } from '../config';
 import { currentLang } from '../auth';
 import { Chips } from '../components/Chips';
+import { FilterChip } from '../components/FilterChip';
 import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { Pill } from '../components/Pill';
@@ -29,7 +30,8 @@ type Deal = 'sale' | 'rent';
 const MAP_GUTTER = 6;
 const MAP_INSET = 10;
 
-export function MapScreen() {
+/** `embedded`: inside the Units screen (owners and managers' Map view), which already has its own title. */
+export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const { colors, elev, scheme } = useTheme();
   const lang = currentLang();
   const ar = lang === 'ar';
@@ -125,21 +127,16 @@ export function MapScreen() {
   const showFilters = () => { setPanel(true); setSearching(false); Keyboard.dismiss(); };
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
-      <View style={styles.intro}>
-        <Text variant="heading" accessibilityRole="header" style={{ color: colors.text }}>{t(lang, 'mapTitle')}</Text>
-        <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'mapCaption')}</Text>
-      </View>
+      {embedded ? null : (
+        <View style={styles.intro}>
+          <Text variant="heading" accessibilityRole="header" style={{ color: colors.text }}>{t(lang, 'mapTitle')}</Text>
+          <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'mapCaption')}</Text>
+        </View>
+      )}
       <View style={styles.filters}>
         <Chips<Deal | ''> animateFilter soft testID="map-deal" value={deal} options={[{ value: '', label: t(lang, 'mapAllDeals') }, { value: 'sale', label: t(lang, 'sale') }, { value: 'rent', label: t(lang, 'rent') }]} onChange={(v) => setDeal(v === deal ? '' : v)} />
-        <Pressable testID="map-rooms-toggle" accessibilityRole="button" accessibilityState={{ expanded: panel }} onPress={showFilters}
-          style={[styles.filterButton, { borderColor: rooms ? colors.primaryLine : colors.border, backgroundColor: rooms ? colors.primarySoft : colors.cardSubtle }]}>
-          <Text variant="caption" style={{ color: colors.primaryInk }}>{rooms ? roomOptions.find((o) => o.value === rooms)?.label ?? rooms : t(lang, 'fBedrooms')}</Text>
-        </Pressable>
-        <Pressable testID="map-filters-toggle" accessibilityRole="button" accessibilityState={{ expanded: panel }} onPress={panel ? () => setPanel(false) : showFilters}
-          style={[styles.filterButton, { borderColor: active ? colors.primaryLine : colors.border, backgroundColor: active ? colors.primarySoft : colors.cardSubtle }]}>
-          <Icon name="funnel" color={colors.primaryInk} size={15} />
-          <Text variant="caption" style={{ color: colors.primaryInk }}>{t(lang, 'mapFilters')}{active ? ` (${active})` : ''}</Text>
-        </Pressable>
+        <FilterChip testID="map-rooms-toggle" label={rooms ? roomOptions.find((o) => o.value === rooms)?.label ?? rooms : t(lang, 'fBedrooms')} selected={Boolean(rooms)} onPress={showFilters} />
+        <FilterChip testID="map-filters-toggle" icon="funnel" label={`${t(lang, 'mapFilters')}${active ? ` (${active})` : ''}`} selected={active > 0} onPress={panel ? () => setPanel(false) : showFilters} />
       </View>
       <View style={[styles.frame, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
         <WebView<unknown> ref={web} testID="map-web" style={[styles.flex, { backgroundColor: colors.cardSubtle }]} originWhitelist={['*']} source={{ html, baseUrl: API_BASE_URL }} javaScriptEnabled onMessage={onMessage} onLoadStart={() => setReady(false)} />
@@ -248,7 +245,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: MAP_GUTTER, paddingBottom: MAP_GUTTER, gap: spacing.sm },
   intro: { gap: 2 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
-  filterButton: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1 },
   frame: { flex: 1, borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   search: { position: 'absolute', top: MAP_INSET, start: MAP_INSET, end: MAP_INSET, gap: spacing.xs, zIndex: 2 },
   searchBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radius.md, borderWidth: 1 },

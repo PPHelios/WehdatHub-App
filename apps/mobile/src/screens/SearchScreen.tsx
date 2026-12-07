@@ -10,7 +10,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AssistantMode, LeadQueue } from '@wehdathub/shared';
 import { SearchCreditRings, useSearchCredits } from '../components/SearchCreditRings';
 import { currentLang, useAuth } from '../auth';
-import { Chip } from '../components/Chip';
+import { FilterChip } from '../components/FilterChip';
 import { ComposerPopover } from '../components/ComposerPopover';
 import { Icon } from '../components/Icon';
 import { useKeyboardVisible } from '../components/KeyboardLift';
@@ -23,8 +23,8 @@ import { isHelperCommand, isHelperQuestion, shouldUseAssistantEndpoint } from '.
 import { useRightsState } from '../rights';
 import type { SearchIntent } from '../searchCapabilities';
 import { SearchPractice } from '../components/SearchPractice';
-import type { HomeAssistantContext } from '@wehdathub/shared';
-import { SearchHome } from '../components/SearchHome';
+import type { HomeAssistantContext, HomeScope, HomeWindow } from '@wehdathub/shared';
+import { SearchHome, defaultHomeScope } from '../components/SearchHome';
 import { HomeRow } from '../components/HomeRow';
 import { Button } from '../components/Button';
 import { t } from '../i18n';
@@ -147,6 +147,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     return clarify(t(lang, 'clarifySearch'));
   };
   const [homeContext, setHomeContext] = useState<HomeAssistantContext>();
+  const [homeWindow, setHomeWindow] = useState<HomeWindow>('week');
+  const [homeScope, setHomeScope] = useState<HomeScope>(() => defaultHomeScope(broker?.role));
   const thread = useAssistantThread({ homeContext, brokerId: broker?.id, lang, onIntent: showIntent, onRemember: rememberRecent });
   const { turns, full, busy, transcribing } = thread;
   const wide = useWide();
@@ -258,7 +260,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   useEffect(() => {
     const addListener = (nav as unknown as { addListener?: (event: string, cb: () => void) => () => void }).addListener;
     if (typeof addListener !== 'function') return undefined;
-    return addListener('tabPress', resetToHome);
+    // The tab fires tabPress on every press: only a press while already here resets (coming back from another tab keeps the chat).
+    return addListener('tabPress', () => { if ((nav as unknown as { isFocused?: () => boolean }).isFocused?.() !== false) resetToHome(); });
   }, [nav, resetToHome]);
   useEffect(() => {
     if (!focused || (!practicing && atHome)) return undefined;
@@ -292,7 +295,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   if (practicing) return <SearchPractice onClose={() => { Keyboard.dismiss(); setPracticing(false); }} />;
 
   const home = (
-    <SearchHome onHomeContext={setHomeContext} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); submit(prompt); }}
+    <SearchHome onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); sendFrom(prompt, 'chip', 'auto'); }}
       invitation={showInvitation ? <View style={styles.invitation}>
         <Button label={t(lang, 'tryPractice')} onPress={startPractice} variant="secondary" size="sm" testID="practice-start" />
         <Button label={t(lang, 'skipPractice')} onPress={dismissInvitation} variant="quiet" size="sm" testID="practice-skip" />
@@ -377,9 +380,10 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
         ) : null}
         {mode !== 'auto' ? (
           <View testID="mode-lock-chip" style={styles.modeChipRow}>
-            <Chip
+            <FilterChip
               selected
-              label={`${t(lang, mode === 'resale' ? 'sr_resale' : mode === 'primary' ? 'sr_primary' : 'sr_reports')} ×`}
+              removable
+              label={t(lang, mode === 'resale' ? 'sr_resale' : mode === 'primary' ? 'sr_primary' : 'sr_reports')}
               testID="mode-lock-clear"
               onPress={() => setMode('auto')}
             />
@@ -387,7 +391,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
         ) : null}
         {canMarkUpdate ? (
           <View style={styles.modeChipRow}>
-            <Chip testID="mark-client-update" label={t(lang, 'slaIsUpdate')} onPress={() => openAction(last.question, { command: readLeadCommand(last.question), forced: true })} />
+            <Button testID="mark-client-update" size="sm" variant="secondary" label={t(lang, 'slaIsUpdate')} onPress={() => openAction(last.question, { command: readLeadCommand(last.question), forced: true })} />
           </View>
         ) : null}
         {costKey ? <Text testID="send-cost" variant="caption" style={[styles.cost, { color: colors.muted, backgroundColor: colors.bg }]}>{t(lang, costKey)}</Text> : null}
@@ -407,7 +411,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
                 onPress={() => setPopoverOpen((v) => !v)}
                 style={styles.modeButton}
               >
-                <Text variant="body">✨</Text>
+                <Icon name="star" size={20} color={colors.primaryInk} />
               </Pressable>
             }
             accessory={<Pressable testID="search-clear-chat" accessibilityRole="button" accessibilityLabel={t(lang, 'sr_clearChat')}
@@ -432,7 +436,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
         {voiceErr}
         {turns.length ? threadEl : (
           <View testID="chat-empty" style={styles.chatEmpty}>
-            {chips.map((q, i) => <Chip key={q} testID={`chat-chip-${i + 1}`} label={q} onPress={() => { setText(q); submit(q); }} />)}
+            {chips.map((q, i) => <Button key={q} testID={`chat-chip-${i + 1}`} size="sm" variant="secondary" label={q} onPress={() => { setText(q); submit(q); }} />)}
           </View>
         )}
         {composer}

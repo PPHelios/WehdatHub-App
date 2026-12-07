@@ -11,7 +11,7 @@ import { pickPhotos } from '../photos';
 import { useRights } from '../rights';
 import { t } from '../i18n';
 import { radius, spacing, typeScale, useTheme } from '../theme';
-import { Avatar } from './Avatar';
+import { Avatar, hidesAvatar } from './Avatar';
 import { OwnerAlertsBox } from './OwnerAlertsBox';
 import { Chips } from './Chips';
 import { meOptions } from '../queries';
@@ -95,7 +95,7 @@ export function AppSettings() {
     <View style={styles.box}>
       <View style={styles.avatarBox}>
         <View>
-          <Avatar name={me?.name ?? null} uri={me?.avatarUrl} size={96} />
+          <Avatar name={me?.name ?? null} uri={me?.avatarUrl} size={96} hidden={hidesAvatar(me?.role)} />
           <Pressable testID="avatar-pick" accessibilityRole="button" accessibilityLabel={t(lang, 'avatarChange')} onPress={changeAvatar} style={[styles.camera, { backgroundColor: colors.primary, borderColor: colors.bg }]}>
             <Icon name="edit" color={colors.onPrimary} size={16} />
           </Pressable>

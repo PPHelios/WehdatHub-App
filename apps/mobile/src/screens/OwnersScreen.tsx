@@ -69,7 +69,7 @@ export function OwnersScreen() {
     getNextPageParam: (last, all) => (last.more ? all.length : undefined),
   });
   const renames = useQuery({ queryKey: ['ownerRenames'], queryFn: () => api.ownerRenames(), enabled: rights.manager || rights.agencyOwner });
-  if (list.isError) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
+  if (list.isError && !list.data) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
@@ -197,7 +197,7 @@ export function OwnerScreen() {
   const [form, setForm] = useState({ name: '', phone: '', flag: '', notes: '' });
   const [msg, setMsg] = useState<string | null>(null);
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
-  if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const { owner, events, lead } = q.data;
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setMsg(null);

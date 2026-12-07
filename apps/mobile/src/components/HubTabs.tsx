@@ -1,7 +1,6 @@
 import React, { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { useSelectionHighlight } from './SelectionHighlight';
 import { greenGradient, spacing, typeScale, useTheme } from '../theme';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
@@ -21,47 +20,36 @@ interface HubTabsProps<T extends string> {
   testID?: string;
 }
 
+/**
+ * Section tabs for a hub or a long screen. Not a filter: no outline, text with a green underline on the open tab.
+ * Filters are <FilterChip>; actions are <Button>.
+ */
 export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: HubTabsProps<T>) {
   const { colors } = useTheme();
-  const selection = useSelectionHighlight(active, greenGradient, 999, 0, 'hub-tab-highlight');
   const box = useRef<React.ComponentRef<typeof View>>(null);
 
   return (
     <View ref={box} collapsable={false} style={[styles.box, { backgroundColor: colors.bg, borderBottomColor: colors.border }]} testID={testID}>
       <CoachMark id="hubTabs" targetRef={box} text={t(currentLang(), 'coachTabs')} />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.row}
-      >
-        {selection.highlight}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {tabs.map((tab) => {
           const selected = tab.id === active;
           return (
             <Pressable
               key={tab.id}
               testID={tab.testID ?? `hub-tab-${tab.id}`}
-              accessibilityRole="button"
+              accessibilityRole="tab"
               accessibilityState={{ selected }}
-              onLayout={selection.measure(tab.id)}
               onPress={() => onSelect(tab.id)}
-              style={[
-                styles.tab,
-                { borderColor: selected ? colors.primary : colors.border },
-                selected && !selection.highlight && greenGradient,
-              ]}
+              style={styles.tab}
             >
-              <Text style={[styles.label, { color: selected ? colors.onPrimary : colors.muted }]}>
-                {tab.label}
-              </Text>
+              <Text style={[styles.label, { color: selected ? colors.primaryInk : colors.muted }]}>{tab.label}</Text>
               {tab.count !== undefined ? (
-                <Text
-                  testID={`hub-tab-count-${tab.id}`}
-                  style={[styles.count, { color: selected ? colors.onPrimary : colors.muted }]}
-                >
+                <Text testID={`hub-tab-count-${tab.id}`} style={[styles.count, { color: selected ? colors.primaryInk : colors.muted }]}>
                   ({tab.count})
                 </Text>
               ) : null}
+              <View style={[styles.underline, selected ? greenGradient : null]} />
             </Pressable>
           );
         })}
@@ -72,24 +60,21 @@ export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: Hu
 
 const styles = StyleSheet.create({
   box: {
-    height: 52,
     borderBottomWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
   },
   row: {
     paddingHorizontal: spacing.md,
-    alignItems: 'center',
-    gap: spacing.xs,
+    alignItems: 'stretch',
+    gap: spacing.lg,
   },
   tab: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: spacing.md,
-    height: 38,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
+    paddingTop: spacing.sm,
   },
   label: {
     fontSize: typeScale.bodySm.fontSize,
@@ -99,5 +84,14 @@ const styles = StyleSheet.create({
     fontSize: typeScale.caption.fontSize,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
+  },
+  // The open tab's underline; closed tabs keep the bar empty so the row height does not change.
+  underline: {
+    position: 'absolute',
+    start: spacing.xs,
+    end: spacing.xs,
+    bottom: 0,
+    height: 3,
+    borderRadius: 2,
   },
 });

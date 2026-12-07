@@ -17,6 +17,7 @@ import { useRightsState } from '../rights';
 import { useColumns, useWide } from '../layout';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
+import { Button } from './Button';
 import { Chevron, Icon, type IconName } from './Icon';
 import { Card } from './Card';
 import { ColdCallOutputCards } from './ColdCallOutputs';
@@ -88,7 +89,13 @@ function tipsForRole(
   ];
 }
 
-export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext }: {
+/** Whose numbers Home starts with: owner/manager Agency, team lead Team, broker Me (the server clamps to what the role may see). */
+export const defaultHomeScope = (role?: string): HomeScope => (role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(role ?? '') ? 'agency' : 'me');
+
+export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope }: {
+  // Held by the parent: Home is unmounted while a chat shows and must come back with the same window and scope.
+  leadWindow: HomeWindow; setLeadWindow: (value: HomeWindow) => void;
+  scope: HomeScope; setScope: (value: HomeScope) => void;
   onHomeContext?: (context: HomeAssistantContext) => void;
   openQueue: (queue: LeadQueue) => void;
   onTryPrompt?: (prompt: string) => void;
@@ -138,9 +145,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   };
 
   // One window for the three tiles and the chart: a tap on a tile opens the list with this same window.
-  const [leadWindow, setLeadWindow] = useState<HomeWindow>('week');
-  // Whose numbers: owner Agency or Me, team lead Team or Me, manager Agency, broker Me (the server clamps to what the role may see).
-  const [scope, setScope] = useState<HomeScope>(broker?.role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(broker?.role ?? '') ? 'agency' : 'me');
   const financeKey = broker?.id ? `home-commission-expanded:${broker.id}` : null;
   const [financePreference, setFinancePreference] = useState<{ key: string; expanded: boolean }>();
   const financeExpanded = Boolean(financePreference?.key === financeKey && financePreference.expanded);
@@ -343,6 +347,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     if (from && to) onHomeContext?.({ scope: effectiveScope, from, to });
   }, [effectiveScope, from, to, onHomeContext]);
   const scopeNav = !broker?.id ? {} : effectiveScope === 'me' ? { broker: broker.id } : effectiveScope === 'team' ? { team: "members" } : {};
+  // Financials present: the commission card is the one green hero and leads moves to a tile. None: leads is the hero, no leads tile.
+  const hasFinancials = Boolean(data?.commissionTrends && (data.commissionTrends.resale.original.length || data.commissionTrends.primary.original.length));
   const metrics = entry || !data ? [] : [
     ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
     ...(effectiveScope === 'agency' ? [{ key: 'unassigned', label: t(lang, 'kpiUnassigned'), hint: t(lang, 'kpiUnassignedHint'), value: data.unassigned ?? 0, open: () => nav.navigate('LeadsList', { queue: 'unassigned' }) }] : []),
@@ -381,7 +387,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   if (data?.developer?.claimable) categories.add('developer-claims');
   const priorityCount = categories.size;
   const priorityWord = priorityCount === 1 ? 'أولوية' : priorityCount === 2 ? 'أولويتين' : priorityCount <= 10 ? 'أولويات' : 'أولوية';
-  const priorityLabel = n(priorityCount) + (lang === 'ar' ? ` ${priorityWord}` : priorityCount === 1 ? ' priority' : ' priorities');
+  // Arabic one and two are words by themselves ("أولوية", "أولويتين"): the number would repeat them.
+  const priorityLabel = lang === 'ar' ? (priorityCount === 1 || priorityCount === 2 ? priorityWord : `${n(priorityCount)} ${priorityWord}`) : n(priorityCount) + (priorityCount === 1 ? ' priority' : ' priorities');
   const refresh = all ? overdue : home;
   const loading = all ? overdue.isPending : home.isPending && Boolean(broker?.id);
   const failed = refresh.isError && !refresh.data;
@@ -522,22 +529,23 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
             ? [{ value: 'agency', label: t(lang, 'scopeAgency') }, { value: 'me', label: t(lang, 'scopeMe') }]
             : [{ value: 'team', label: t(lang, 'scopeTeam') }, { value: 'me', label: t(lang, 'scopeMe') }]} />
       ) : null}
-      {!all && data?.closings && data.newLeadsSeries ? (() => {
+      {!all && (data?.closings || hasFinancials) && data?.newLeadsSeries ? (() => {
         const series = data.newLeadsSeries[leadWindow];
         const range = { from: series.from, to: series.to };
         const ar = lang === 'ar';
         const explanation = t(lang, 'hxDealsExplain');
         const keys = ['primary', 'resale', 'leases'] as const;
         const names = ar ? ['مبيعات برايمري', 'مبيعات ريسيل', 'عقود إيجار'] : ['Primary sales', 'Resale sales', 'Leases signed'];
+        const closings = data.closings;
         return <PerformanceGrid lang={lang} cards={[
-          { key: 'leads', title: t(lang, 'newLeadsChart'), ...series,
+          ...(hasFinancials ? [{ key: 'leads', title: t(lang, 'newLeadsChart'), ...series,
             explanation: t(lang, 'hxLeadsExplain'),
-            open: () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', ...range } }) },
-          ...keys.map((key, index) => ({
-            key, title: names[index], total: data.closings![key].total, previous: data.closings![key].previous, explanation,
+            open: () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', ...range } }) }] : []),
+          ...(closings ? keys.map((key, index) => ({
+            key, title: names[index], total: closings[key].total, previous: closings[key].previous, explanation,
             open: () => nav.navigate('Deals', { ...range, closedOnly: true, closingScope: effectiveScope,
               dealType: key === 'leases' ? 'rent' : 'sale', market: key === 'leases' ? undefined : key }),
-          })),
+          })) : []),
         ]} />;
       })() : null}
       {!all && data?.targetProgress ? <MonthlyTargetCard lang={lang} target={data.targetProgress} open={(kind) => {
@@ -549,11 +557,9 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         });
       }} /> : null}
       {!all && data?.leadStages ? (
-        <Pressable accessibilityRole="button" onPress={() => {
-          if (data.leadStages) nav.navigate('Dashboard', { from: data.leadStages.from, to: data.leadStages.to });
-        }}>
-          <Text style={{ color: colors.primary }}>{t(lang, 'dashboard')}</Text>
-        </Pressable>
+        <Button testID="home-open-dashboard" size="sm" variant="quiet" label={t(lang, 'dashboard')} onPress={() => {
+          if (data.leadStages) nav.navigate('Dashboard', { from: data.leadStages.from, to: data.leadStages.to, tab: 'pipeline', scope: data.scope === 'me' && broker?.id ? 'broker:' + broker.id : undefined });
+        }} />
       ) : null}
       {!all && !loading && !failed && metrics.length ? (
         <View testID="home-metrics" style={styles.metrics}>

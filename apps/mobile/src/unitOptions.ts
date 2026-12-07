@@ -13,7 +13,7 @@ export const FINISHING: Opt[] = [
 ];
 export const FURNISHING: Opt[] = [
   { value: 'furnished', ar: 'مفروشة', en: 'Furnished' }, { value: 'semi_furnished', ar: 'نصف مفروشة', en: 'Semi-furnished' }, { value: 'unfurnished', ar: 'غير مفروشة', en: 'Unfurnished' },
-  { value: 'kitchen_and_ac', ar: 'مطبخ وتكييف', en: 'Kitchen & AC' }, { value: 'ac_only', ar: 'تكييف فقط', en: 'AC only' }, { value: 'kitchen_only', ar: 'مطبخ فقط', en: 'Kitchen only' },
+  { value: 'ac_kitchen', ar: 'تكييفات ومطبخ', en: 'ACs & kitchen' }, { value: 'ac', ar: 'تكييفات', en: 'ACs' }, { value: 'kitchen', ar: 'مطبخ', en: 'Kitchen' },
 ];
 /** Types the server also stores (domain/describe.js TYPE_LABELS) that the add form does not offer as chips: labels only. */
 const MORE_TYPES: Opt[] = [

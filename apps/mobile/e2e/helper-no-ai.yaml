@@ -1,0 +1,10 @@
+# Helper bar on the emulator, no AI: "ضيف ليد" opens the new client form without a write.
+appId: com.wehdathub
+---
+- launchApp:
+    clearState: false
+- tapOn: "ابحث أو اسأل"
+- inputText: "ضيف ليد"
+- pressKey: Enter
+- assertVisible: "افتح فورم الليد الجديد."
+- takeScreenshot: scratch-add-lead

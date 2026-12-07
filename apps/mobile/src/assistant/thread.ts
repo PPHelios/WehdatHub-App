@@ -23,12 +23,15 @@ export type ThreadAction =
   | { type: 'report'; id: string; question: string; report: ReportSpec }
   | { type: 'rate'; id: string }
   | { type: 'retry'; id: string }
-  | { type: 'discard'; id: string }
   | { type: 'restore'; turns: Turn[] }
   | { type: 'reset' };
 
 export const MAX_TURNS = 20;
 export const PERSISTED_TURNS = 10;
+/** Saved answers older than this are dropped on restore: units sell and prices change. */
+export const RESTORE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+/** A turn id starts with its creation time in base 36. */
+export const isFreshTurn = (t: Turn, now = Date.now()) => now - parseInt(t.id.split('-')[0], 36) < RESTORE_MAX_AGE_MS;
 
 const patch = (turns: Turn[], id: string, change: Partial<Turn>) => turns.map((t) => (t.id === id ? { ...t, ...change } : t));
 
@@ -46,8 +49,6 @@ export function threadReducer(turns: Turn[], action: ThreadAction): Turn[] {
       return patch(turns, action.id, { status: 'error', error: action.error });
     case 'retry':
       return patch(turns, action.id, { status: 'pending', error: undefined });
-    case 'discard':
-      return turns.filter((t) => t.id !== action.id);
     case 'restore':
       // Never clobber a thread the broker has already started.
       return turns.length ? turns : action.turns.slice(-MAX_TURNS);

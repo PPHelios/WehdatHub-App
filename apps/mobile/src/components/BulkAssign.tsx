@@ -56,7 +56,7 @@ export function BulkAssign({ leads, onDone, onCancel }: { leads: ApiLead[]; onDo
             ))}
           </ScrollView>
           {rights.teamLead ? <Pressable testID="assign-manager" accessibilityRole="button" disabled={busy} onPress={() => run(null)} style={[styles.row, { borderColor: colors.border }]}>
-            <Text style={[{ color: colors.text }, sx.fontWeight600]}>ابعته للمدير / Send to manager</Text>
+            <Text style={[{ color: colors.text }, sx.fontWeight600]}>{t(lang, 'sendToManager')}</Text>
           </Pressable> : null}
           {message ?<Text testID="assign-message" style={{ color: colors.danger }}>{message}</Text> : null}
           <Button variant="secondary" label={t(lang, 'cancel')} onPress={onCancel} disabled={busy} />

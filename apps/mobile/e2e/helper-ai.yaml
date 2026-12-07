@@ -1,0 +1,11 @@
+# Helper bar with AI on (eval key, local QA fixture). One sample per run; screenshot after the answer.
+appId: com.wehdathub
+---
+- launchApp:
+    clearState: false
+- tapOn: "ابحث أو اسأل"
+- inputText: "call Omar Fathy no answer"
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: ai-call-1

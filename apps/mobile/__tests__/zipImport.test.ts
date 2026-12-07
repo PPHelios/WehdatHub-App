@@ -169,3 +169,13 @@ describe('sweepWaImportCache', () => {
     expect(fs.unlink).toHaveBeenCalledWith('/cache/wa-import');
   });
 });
+
+describe('scanChat date order', () => {
+  it('reads a US month-first export by its dates, not as day 10 of month 24', () => {
+    const us = '[10/24/26, 3:15:32 PM] Sara: hi\n[10/25/26, 9:00:00 AM] Sara: yo';
+    const info = scanChat(us, '_chat.txt');
+    expect(info.firstAt).toBe(Date.UTC(2026, 9, 24, 15, 15, 32));
+    expect(info.lastAt).toBe(Date.UTC(2026, 9, 25, 9, 0, 0));
+    expect(Object.keys(info.perDay)).toEqual(['2026-10-24', '2026-10-25']);
+  });
+});

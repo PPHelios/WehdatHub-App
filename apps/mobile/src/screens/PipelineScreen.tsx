@@ -27,7 +27,7 @@ export function PipelineScreen() {
   const team = useQuery(teamOptions());
   const counts = useQuery({ queryKey: ['leads', 'counts', { broker }], queryFn: () => api.leadCounts(undefined, broker || undefined) });
   if (counts.isPending) return <Loading label={t(lang, 'loading')} />;
-  if (counts.isError) return <ErrorView message={errorText(counts.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await counts.refetch(); }} />;
+  if (counts.isError && !counts.data) return <ErrorView message={errorText(counts.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await counts.refetch(); }} />;
   const n = counts.data.counts;
   const open = (tab: LeadTab) => nav.navigate('LeadsList', { tab, broker: broker || undefined });
   const row = (tab: LeadTab, label: string, warn = false) => (
