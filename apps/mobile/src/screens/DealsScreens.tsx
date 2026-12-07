@@ -562,13 +562,11 @@ export function SourcesScreen({ onDirtyChange }: { onDirtyChange?: (dirty: boole
   const lang = currentLang();
   const qc = useQueryClient();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const initialSigned = Boolean(useRoute<RouteProp<RootStackParams, 'Sources'>>().params?.signedOnly);
-  const [signedOnly, setSignedOnly] = useState(initialSigned);
   const maxMonth = currentCairoMonth();
   const [month, setMonth] = useState<string | undefined>(undefined);
   const q = useQuery({
-    queryKey: ['sources', month ?? 'current', signedOnly], placeholderData: keepPreviousData,
-    queryFn: () => month || signedOnly ? api.sources(month, signedOnly) : api.sources(),
+    queryKey: ['sources', month ?? 'current'], placeholderData: keepPreviousData,
+    queryFn: () => month ? api.sources(month) : api.sources(),
   });
   const [draftsByMonth, setDraftsByMonth] = useState<Record<string, Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -659,17 +657,8 @@ export function SourcesScreen({ onDirtyChange }: { onDirtyChange?: (dirty: boole
               <Text testID="sources-month-label" variant="body" weight="bold" style={{ color: colors.text }}>{activeMonth}</Text>
               <Button testID="sources-next-month" size="sm" variant="secondary" label={t(lang, 'dlNext')} disabled={!canNext} onPress={() => changeMonth(shiftMonth(activeMonth, 1), activeMonth)} />
             </View>
-            <Chips<'all' | 'signed'>
-              testID="sources-signed-toggle"
-              value={signedOnly ? 'signed' : 'all'}
-              onChange={(v) => setSignedOnly(v === 'signed')}
-              options={[
-                { value: 'all', label: t(lang, 'dlAllActive') },
-                { value: 'signed', label: t(lang, 'dlSignedOnly') },
-              ]}
-            />
             <Text testID="sources-cohort-note" style={{ color: colors.muted }}>
-              {signedOnly ? t(lang, 'dlNoteSigned') : t(lang, 'dlNoteAll')}
+              {t(lang, 'dlNoteSigned')}
             </Text>
             {d.rows.map((r) => {
               const burn = Boolean(r.adBurn ?? (r.spend && r.spend > 0 && (r.leads === 0 || (r.leads >= 5 && r.deals === 0))));

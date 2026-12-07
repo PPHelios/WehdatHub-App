@@ -53,7 +53,7 @@ test('counted-only shows the counted date, otherwise the closed date', async () 
   await waitFor(() => expect(screen.getByTestId('deal-date-9')).toHaveTextContent('2026-11-20'));
 });
 
-test('sources show a row per source, month switcher, signed toggle, cohort note, and silent ad-burn alerts', async () => {
+test('sources show a row per source, month switcher, cohort note, and silent ad-burn alerts', async () => {
   m.sources.mockResolvedValue({
     month: '2026-11',
     rows: [
@@ -68,9 +68,8 @@ test('sources show a row per source, month switcher, signed toggle, cohort note,
   expect(screen.getByTestId('source-burn-tiktok')).toBeTruthy();
 
   await fireEvent.press(screen.getByTestId('sources-prev-month'));
-  await waitFor(() => expect(m.sources).toHaveBeenCalledWith('2026-10', false));
-  await fireEvent.press(await screen.findByText(/Signed \/ paid only|الموقّعة/));
-  await waitFor(() => expect(m.sources).toHaveBeenLastCalledWith('2026-10', true));
+  await waitFor(() => expect(m.sources).toHaveBeenCalledWith('2026-10'));
+  expect(screen.queryByTestId('sources-signed-toggle')).toBeNull();
 });
 
 test('commissions show Claimable vs Overdue split and drill into developer', async () => {

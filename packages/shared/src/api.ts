@@ -1393,7 +1393,7 @@ export function createApiClient(opts: ApiClientOptions) {
       request<CommissionsData>('GET', '/commissions', undefined, { kind, status, page, developer: o.developer, overdue: o.overdue ? '1' : undefined, period: o.period, from: o.from, to: o.to, tracked: o.tracked ? "1" : undefined }),
     commission: (id: string) => request<{ commission: Row }>('GET', `/commissions/${id}`),
     commissionMove: (id: string, body: Row) => request<{ ok: true }>('POST', `/commissions/${id}`, body),
-    sources: (month?: string, signed?: boolean) => request<SourcesData>('GET', '/sources', undefined, { month, signed: signed ? '1' : undefined }),
+    sources: (month?: string) => request<SourcesData>('GET', '/sources', undefined, { month }),
     saveSpend: (month: string, spend: Record<string, string>) => request<{ ok: true }>('POST', '/sources/spend', { month, spend }),
     /** Reads a pasted portal message (managers and the owner): nothing is saved. 422 when it is not a portal enquiry. */
     readPortalEnquiry: (message: string) => request<{ ok: true } & PortalEnquiryRead>('POST', '/portal-enquiries/read', { message }),
