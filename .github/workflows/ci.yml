@@ -88,6 +88,8 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - run: pnpm install --frozen-lockfile --reporter=silent
+      - name: Install the pinned CMake (android/app/build.gradle asks for 3.31.6)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.6" > /dev/null
       - name: Build debug APK (one ABI; gradle also bundles the JS)
         working-directory: apps/mobile/android
         run: ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --quiet

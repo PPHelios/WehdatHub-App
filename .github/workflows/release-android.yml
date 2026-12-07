@@ -55,6 +55,8 @@ jobs:
           VERSION_CODE: ${{ inputs.version_code || github.run_number }}
         run: |
           sed -i "s/^export const APP_VERSION = .*/export const APP_VERSION = '${VERSION_NAME}';/; s/^export const APP_BUILD = .*/export const APP_BUILD = '${VERSION_CODE}';/" apps/mobile/src/config.ts
+      - name: Install the pinned CMake (android/app/build.gradle asks for 3.31.6)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.6" > /dev/null
       - name: Build bundle
         working-directory: apps/mobile/android
         env:
