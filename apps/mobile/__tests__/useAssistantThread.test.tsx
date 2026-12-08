@@ -49,6 +49,15 @@ test('retry of a failed turn asks the same question again on the same turn', asy
   expect(mocked.assistantQuery.mock.calls[1][0].actionId).toBe(mocked.assistantQuery.mock.calls[0][0].actionId);
 });
 
+test('a released text reservation retries once with a new action ID', async () => {
+  mocked.assistantQuery.mockRejectedValueOnce(new ApiClientError(408, 'action_released')).mockResolvedValueOnce(answer());
+  const h = await setup();
+  await ask(h, 'villa');
+  await waitFor(() => expect(h.result.current.turns[0]?.status).toBe('done'));
+  expect(mocked.assistantQuery).toHaveBeenCalledTimes(2);
+  expect(mocked.assistantQuery.mock.calls[1][0].actionId).not.toBe(mocked.assistantQuery.mock.calls[0][0].actionId);
+});
+
 test('a server 404 never reroutes a question to separately billed unit search', async () => {
   const first = deferred<AssistantQueryResponse>();
   mocked.assistantQuery.mockReturnValueOnce(first.promise).mockResolvedValueOnce(answer());
@@ -151,6 +160,17 @@ describe('See all paging', () => {
     await act(async () => { h.result.current.reset(); });
     await act(async () => { page.resolve(units(['u3'])); });
     expect(h.result.current.full).toBeNull();
+  });
+
+  test('a slow status response cannot replace a newer status page', async () => {
+    const h = await openList();
+    const sold = deferred<unknown>();
+    mocked.search.mockReturnValueOnce(sold.promise).mockResolvedValueOnce(units(['archived']));
+    await act(async () => { h.result.current.setFullStatus('sold'); });
+    await act(async () => { h.result.current.setFullStatus('archived'); });
+    await act(async () => { sold.resolve(units(['sold'])); });
+    expect(h.result.current.full?.params.status).toBe('archived');
+    expect(h.result.current.full?.data?.items.map((u) => u.id)).toEqual(['archived']);
   });
 });
 

@@ -60,10 +60,14 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   const initialRange = useRoute().params as RootStackParams['Dashboard'];
   const [period, setPeriod] = useState<PeriodChoice>(initialRange?.from && initialRange.to ? { days: 'custom', from: initialRange.from, to: initialRange.to } : { days: '30' });
   const [tab, setTab] = useState<DashboardTab>(initialRange?.tab ?? 'overview');
-  // The screen can stay mounted: a new link (new route params) must still pick its tab.
-  useEffect(() => { if (initialRange?.tab) setTab(initialRange.tab); }, [initialRange]);
   const [metric, setMetric] = useState<'deals' | 'commission' | 'responseMin' | 'updates'>('deals');
   const [scope, setScope] = useState(initialRange?.scope ?? '');
+  const { from: linkedFrom, to: linkedTo, tab: linkedTab, scope: linkedScope } = initialRange ?? {};
+  useEffect(() => {
+    if (linkedFrom && linkedTo) setPeriod({ days: 'custom', from: linkedFrom, to: linkedTo });
+    if (linkedTab) setTab(linkedTab);
+    setScope(linkedScope ?? '');
+  }, [linkedFrom, linkedTo, linkedTab, linkedScope]);
   // Leaderboard filter: a discipline status or 'telegram-off' (set from the update-discipline tiles too).
   const [show, setShow] = useState('');
   const scroller = useRef<ScrollViewInstance>(null);
@@ -84,19 +88,20 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
     : undefined;
   const scopeNav = kind === 'broker' ? { broker: id } : kind === 'team' ? { team: id } : {};
   // A tap on a period number opens the list for the same period (the server reads the same window).
-  const dealsWindow = rangeParams ?? (period.days === '1'
+  const fallbackWindow = rangeParams ?? (period.days === '1'
     ? { from: cairoYmd(new Date()) }
     : { from: new Date(Date.now() - daysNum * 86_400_000).toISOString(), to: new Date().toISOString() });
-  // Deals and units lists know a broker but not a team: a team scope has no honest list to open.
-  const openDeals = kind === 'team' ? undefined : () => nav.navigate('Deals', kind === 'broker' ? { ...dealsWindow, closedOnly: true, brokerId: id, brokerRole: 'closer' } : { ...dealsWindow, closedOnly: true });
   const q = useQuery({
-    queryKey: ['dashboard', period.days, period.from ?? '', period.to ?? '', scope], placeholderData: keepPreviousData,
+    queryKey: ['dashboard', period.days, period.from ?? '', period.to ?? '', scope],
     refetchInterval: 60_000, refetchOnMount: 'always',
     queryFn: () => filter ? api.dashboard(daysNum, filter) : api.dashboard(daysNum),
   });
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
-  if (q.isError && (!q.data || q.isPlaceholderData)) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} altLabel={scope ? t(lang, 'clear') : undefined} onAlt={scope ? () => setScope('') : undefined} />;
+  if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} altLabel={scope ? t(lang, 'clear') : undefined} onAlt={scope ? () => setScope('') : undefined} />;
   const d = q.data;
+  const dealsWindow = d.window ?? fallbackWindow;
+  const leadsPeriod: PeriodChoice = d.window ? { days: 'custom', ...d.window } : period;
+  const openDeals = kind === 'team' ? undefined : () => nav.navigate('Deals', kind === 'broker' ? { ...dealsWindow, closedOnly: true, brokerId: id, brokerRole: 'closer' } : { ...dealsWindow, closedOnly: true });
   const ar = lang === 'ar';
   const personal = d.mode === 'solo';
   const metricVal = (row: (typeof d.board)[number]): number | null =>
@@ -173,7 +178,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         subtitle={[d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${num(d.deals.expected)} ${t(lang, 'egp')}` : '', d.deals.n ? `${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')}` : '', d.deals.commission && d.leads ? `${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}` : ''].filter(Boolean).join(' · ')}
         chartLabel={t(lang, 'ixWeekly')}
         values={[...d.weekly].reverse()}
-        onPress={d.deals.commission ? openDeals : () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period })}
+        onPress={d.deals.commission ? openDeals : () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: leadsPeriod })}
       />
       <SectionCard title={t(lang, 'ixNow')}>
         <View style={styles.kpiGrid}>
@@ -226,7 +231,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
       </SectionCard>
       <SectionCard title={t(lang, 'ixThisPeriod')}>
         <View style={styles.kpiGrid}>
-          <KpiTile testID="kpi-leads" icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period })} />
+          <KpiTile testID="kpi-leads" icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: leadsPeriod })} />
           <KpiTile testID="kpi-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} fullValue={num(d.deals.n)} hint={`${shortNum(d.deals.value, lang)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={openDeals} />
           <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
         </View>
@@ -240,7 +245,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           const keys = ['primary', 'resale', 'leases'] as const;
           const names = ar ? ['مبيعات برايمري', 'مبيعات ريسيل', 'عقود إيجار'] : ['Primary sales', 'Resale sales', 'Leases signed'];
           return <PerformanceGrid lang={lang} cards={[
-            { key: 'leads', title: t(lang, 'newLeadsChart'), total: cohort.reduce((sum, row) => sum + row.count, 0), values: d.weekly,
+            { key: 'leads', title: t(lang, 'newLeadsChart'), total: cohort.reduce((sum, row) => sum + row.count, 0),
               explanation: t(lang, 'hxAgencyLeadsExplain'),
               open: () => nav.navigate('LeadsList', { tab: 'all', period: { days: 'custom', from, to } }) },
             ...keys.map((key, index) => ({

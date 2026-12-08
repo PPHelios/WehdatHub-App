@@ -18,10 +18,16 @@ test('confirms an office handover with the exact original currency amount', asyn
   });
   command.mockResolvedValue({ ok: true });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const cashKey = ['cashActivity', 'received'];
+  const summaryKey = ['deal-money-summary'];
+  client.setQueryData(cashKey, {});
+  client.setQueryData(summaryKey, {});
   await render(<QueryClientProvider client={client}><DealMoneySheet dealRef="D-0001" onClose={jest.fn()} /></QueryClientProvider>);
   await fireEvent.press(await screen.findByText('Confirm handover · Sam · 75.25 USD'));
   await fireEvent.press(screen.getByText('Save'));
   await waitFor(() => expect(command).toHaveBeenCalledWith('D-0001', {
     action: 'confirm', entryId: 'entry-1', amount: '75.25', idem: expect.any(String),
   }));
+  await waitFor(() => expect(client.getQueryState(cashKey)?.isInvalidated).toBe(true));
+  expect(client.getQueryState(summaryKey)?.isInvalidated).toBe(true);
 });

@@ -104,7 +104,7 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
   }, [key, turns]);
 
   /** Resolves true when the server answered, false when the turn failed (it then shows Retry). */
-  const execute = async (id: string): Promise<boolean> => {
+  const execute = async (id: string, renewed = false): Promise<boolean> => {
     const req = reqs.current.get(id);
     if (!req) return false;
     const alive = () => reqs.current.get(id) === req;
@@ -127,6 +127,10 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
       }
       return true;
     } catch (e) {
+      if (alive() && !renewed && req.kind === 'assistant' && req.channel === 'text' && !req.selection && e instanceof ApiClientError && e.code === 'action_released') {
+        req.actionId = newRequestId();
+        return execute(id, true);
+      }
       fail(e);
       return false;
     } finally {
@@ -207,9 +211,9 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
     const gen = generation.current;
     try {
       const data = await timed('search', () => fetchFull(next));
-      if (gen === generation.current) setFull((cur) => (cur && cur.turnId === next.turnId ? { ...cur, data, pending: false, error: null, done: data.items.length >= data.total } : cur));
+      if (gen === generation.current) setFull((cur) => (cur === next ? { ...cur, data, pending: false, error: null, done: data.items.length >= data.total } : cur));
     } catch (e) {
-      if (gen === generation.current) setFull((cur) => (cur ? { ...cur, pending: false, error: errorText(e, lang) } : cur));
+      if (gen === generation.current) setFull((cur) => (cur === next ? { ...cur, pending: false, error: errorText(e, lang) } : cur));
     } finally { refreshCredits(); }
   };
 
@@ -227,29 +231,30 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
   };
   const setFullStatus = (status: UnitStatus) => {
     if (!full) return;
-    const next: FullList = { ...full, params: { ...full.params, status }, extra: [], pending: true, error: null, moreError: null, done: false };
+    const next: FullList = { ...full, params: { ...full.params, status }, extra: [], pending: true, loadingMore: false, error: null, moreError: null, done: false };
     setFull(next);
     loadFull(next);
   };
-  const rerunFull = () => { if (full) { const next = { ...full, pending: true, error: null, moreError: null }; setFull(next); loadFull(next); } };
+  const rerunFull = () => { if (full) { const next = { ...full, extra: [], pending: true, loadingMore: false, error: null, moreError: null }; setFull(next); loadFull(next); } };
   const loadMore = async () => {
-    if (!full || !full.data || full.loadingMore || full.done || moreInFlight.current) return;
+    if (!full || !full.data || full.pending || full.error || full.loadingMore || full.done || moreInFlight.current) return;
     moreInFlight.current = true;
     const gen = generation.current;
     const cur = full;
-    setFull({ ...cur, loadingMore: true, moreError: null });
+    const loading = { ...cur, loadingMore: true, moreError: null };
+    setFull(loading);
     try {
       const r = await fetchFull(cur, cur.data!.items.length + cur.extra.length);
       if (gen === generation.current) {
         setFull((f) => {
-          if (!f || f.turnId !== cur.turnId || f.params.status !== cur.params.status) return f;
+          if (f !== loading) return f;
           const seen = new Set([...(f.data?.items ?? []), ...f.extra].map((u) => u.id));
           const fresh = r.items.filter((u) => !seen.has(u.id));
           return { ...f, loadingMore: false, done: !fresh.length, extra: [...f.extra, ...fresh] };
         });
       }
     } catch (e) {
-      if (gen === generation.current) { setFull((f) => (f && f.turnId === cur.turnId && f.params.status === cur.params.status ? { ...f, loadingMore: false, moreError: errorText(e, lang) } : f)); }
+      if (gen === generation.current) { setFull((f) => (f === loading ? { ...f, loadingMore: false, moreError: errorText(e, lang) } : f)); }
     } finally { moreInFlight.current = false; }
   };
 

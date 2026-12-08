@@ -21,11 +21,14 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
   const defaults = useQuery({ queryKey: ['deal-finance-defaults'], queryFn: () => api.dealFinanceDefaults() });
   const presets = defaults.data?.presets ?? {};
   const idem = useRef(hex());
+  const saving = useRef(false);
   const empty = { lead: lead ?? '', unit: unit ?? '', price: '', commission: '', deal_type: 'sale', mark_sold: '0' };
   const [f, setF] = useState(empty);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const save = async (draft: boolean) => {
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     setMsg(null);
     try {
@@ -42,6 +45,7 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
     } catch (e) {
       setMsg(toastError(errorText(e, lang)));
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };

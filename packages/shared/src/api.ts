@@ -448,6 +448,7 @@ export interface DashboardDisciplineSummary {
   totalMissed: number;
 }
 export interface DashboardData {
+  window?: { from: string; to: string };
   leadStages?: SearchHomeData['leadStages'];
   targetProgress?: SearchHomeData['targetProgress'];
   closings?: SearchHomeData['closings'];
@@ -1507,7 +1508,7 @@ export function createApiClient(opts: ApiClientOptions) {
     },
     deleteAvatar: () => request<{ avatarUrl: null }>('DELETE', '/me/avatar'),
     removeLogo: () => request<{ ok: true }>('POST', '/settings/logo/remove', {}),
-    leases: (soon = false, expired = false) => request<{ items: LeaseRow[] }>('GET', '/leases', undefined, { soon: soon ? '1' : undefined, expired: expired ? '1' : undefined }),
+    leases: (soon = false, expired = false, offset?: number) => request<{ items: LeaseRow[]; nextOffset?: number | null }>('GET', '/leases', undefined, { soon: soon ? '1' : undefined, expired: expired ? '1' : undefined, offset }),
     unitLeaseDone: (code: string, kind: 'renewed' | 'leaving' | 'relist') => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/done`, { kind }),
     unitLeaseContacts: (code: string) => request<{ tenant: { name: string | null; ref: string; phone: string } | null; owner: { name: string | null; phone: string } | null }>('GET', `/units/${encodeURIComponent(code)}/lease/contacts`),
     saveUnitLease: (code: string, l: { startDate: string; months: string; rent: string; increasePct: string; tenantName: string } | { remove: true }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease`, l),

@@ -224,7 +224,9 @@ test('the ranking shows each broker\'s deal count and EGP value', async () => {
 });
 
 test('period taps carry the period, discipline tiles filter the leaderboard in place, and the legend explains the marks', async () => {
+  const window = { from: '2026-11-08T10:15:00Z', to: '2026-12-08T10:15:00Z' };
   m.dashboard.mockResolvedValue({
+    window,
     days: 30, weekly: [], sources: [], pipeline: { new: 1 }, unassigned: 0, uncontacted: 0, overdue: 0,
     units: { active: 1, stale: 0 }, deals: { n: 1, commission: 100, value: 5000 }, leads: 2,
     disciplineSummary: { consistent: 1, lagging: 0, silent: 1, totalNoNextStep: 0, totalMissed: 0 },
@@ -239,9 +241,9 @@ test('period taps carry the period, discipline tiles filter the leaderboard in p
 
   await fireEvent.press(screen.getByTestId('dash-tab-overview'));
   await fireEvent.press(screen.getByTestId('kpi-leads'));
-  expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { tab: 'all', period: { days: '30' } });
+  expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { tab: 'all', period: { days: 'custom', ...window } });
   await fireEvent.press(screen.getByTestId('kpi-deals'));
-  expect(mockNavigate).toHaveBeenLastCalledWith('Deals', expect.objectContaining({ from: expect.any(String), to: expect.any(String), closedOnly: true }));
+  expect(mockNavigate).toHaveBeenLastCalledWith('Deals', { ...window, closedOnly: true });
 
   await fireEvent.press(screen.getByTestId('dash-tab-team'));
   await fireEvent.press(screen.getByTestId('disc-silent'));

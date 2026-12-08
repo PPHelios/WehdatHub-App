@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
@@ -30,6 +30,7 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
   const q = useQuery({ queryKey, queryFn: () => api.dealMoney(dealRef) });
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const [error, setError] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const start = (action: string, fields: Record<string, string> = {}) => {
@@ -42,17 +43,25 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
       onChangeText={(value) => setForm((prev) => prev ? { ...prev, [name]: value } : prev)} />
   );
   const save = async () => {
-    if (!form || busy) return;
+    if (!form || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError('');
     try {
       await api.dealMoneyCommand(dealRef, form.action === 'add_balance'
         ? { ...form, currency: form.currency.trim().toUpperCase() } : form);
       setForm(null);
-      await Promise.all([qc.invalidateQueries({ queryKey }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['deals'] })]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey }),
+        qc.invalidateQueries({ queryKey: ['today'] }),
+        qc.invalidateQueries({ queryKey: ['deals'] }),
+        qc.invalidateQueries({ queryKey: ['deal-money-summary'] }),
+        qc.invalidateQueries({ queryKey: ['cashActivity'] }),
+      ]);
     } catch (e) {
       setError(errorText(e, lang));
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
