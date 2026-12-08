@@ -337,7 +337,8 @@ test('a post that changes the price is ticked, saved as an edit of that unit wit
   m.reviewUnit.mockResolvedValue({ ok: true, blockers: [], warnings: [], duplicate: null });
   m.photoUploadLinks.mockImplementation(async () => ({ uploads: Array.from({ length: 15 }, (_, k) => ({ key: `k${k}`, upload_url: 'u', thumb_key: 't', thumb_upload_url: null })) }));
   m.saveUnitEdit.mockResolvedValue({ code: 'HP-1', version: 8 });
-  m.unitPhotos.mockResolvedValue({ images: [], failed: 0 });
+  // The first answer is lost: the same request is sent again under the same key, so the server adds the photos once.
+  m.unitPhotos.mockRejectedValueOnce(new TypeError('Network request failed')).mockResolvedValue({ images: [], failed: 0 });
   m.createUnit.mockResolvedValue({ code: 'HP-3', photos: 1, photosFailed: 0 });
   await open();
   expect(ticked('1')).toBe(true);
@@ -346,13 +347,15 @@ test('a post that changes the price is ticked, saved as an edit of that unit wit
   await act(async () => { fireEvent.press(screen.getByTestId('wa-add')); });
   expect(screen.getByTestId('wa-ask-body').props.children).toMatch(/overwritten|هتتغطى/);
   await act(async () => { fireEvent.press(screen.getByTestId('wa-ask-go')); });
-  await waitFor(() => expect(screen.getByTestId('wa-result')).toBeTruthy());
+  await waitFor(() => expect(screen.getByTestId('wa-result')).toBeTruthy(), { timeout: 4000 });
   expect(m.saveUnitEdit).toHaveBeenCalledTimes(1);
   expect(m.saveUnitEdit.mock.calls[0][0]).toBe('HP-1');
   expect(m.saveUnitEdit.mock.calls[0][1]).toBe(7);
   expect(m.saveUnitEdit.mock.calls[0][2]).toMatchObject({ price_value: '9500000', notes: 'old note\nWhatsApp' });
   expect(m.saveUnitEdit.mock.calls[0][2].clean_summary).toBeUndefined();
-  expect(m.unitPhotos).toHaveBeenCalledWith('HP-1', { photoKeys: expect.any(Array) });
+  expect(m.unitPhotos).toHaveBeenCalledTimes(2);
+  expect(m.unitPhotos).toHaveBeenCalledWith('HP-1', { photoKeys: expect.any(Array), saveKey: expect.any(String) });
+  expect(m.unitPhotos.mock.calls[1][1].saveKey).toBe(m.unitPhotos.mock.calls[0][1].saveKey);
   expect(screen.queryByTestId('wa-post-1')).toBeNull();
 });
 

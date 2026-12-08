@@ -91,7 +91,7 @@ const open = async () => {
   await showUnchanged();
 };
 const ticked = (id: string) => screen.getByTestId(`wa-pick-${id}`).props.accessibilityState.checked as boolean;
-const saveAll = async () => { await act(async () => { fireEvent.press(screen.getByTestId('wa-add')); }); await act(async () => { fireEvent.press(screen.getByTestId('wa-ask-go')); }); await waitFor(() => expect(screen.getByTestId('wa-result')).toBeTruthy()); };
+const saveAll = async () => { await act(async () => { fireEvent.press(screen.getByTestId('wa-add')); }); await act(async () => { fireEvent.press(screen.getByTestId('wa-ask-go')); }); await waitFor(() => expect(screen.getByTestId('wa-result')).toBeTruthy(), { timeout: 8000 }); };
 
 describe('the range step', () => {
   test('a zip that arrives is only opened: nothing is read until a range is chosen; the chat span and counts show; 30 days is the default with no watermark', async () => {
@@ -184,7 +184,7 @@ describe('saving an update', () => {
     await open();
     await saveAll();
     expect(screen.getByTestId('wa-result-photos').props.children).toMatch(/HP-1/);
-  });
+  }, 15000);
 
   test('a 409 asks the server for the plan again and saves once more on the new version', async () => {
     m.saveUnitEdit.mockRejectedValueOnce(new ApiClientError(409, 'version_conflict')).mockResolvedValue({ code: 'HP-1', version: 9 });

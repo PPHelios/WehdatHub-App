@@ -133,6 +133,16 @@ describe('See all paging', () => {
     expect(mocked.search).toHaveBeenCalledTimes(2);
   });
 
+  test('a failed next page keeps the list open and can be tried again', async () => {
+    const h = await openList();
+    mocked.search.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(units(['u3']));
+    await act(async () => { await h.result.current.loadMore(); });
+    expect(h.result.current.full).toMatchObject({ done: false, loadingMore: false, moreError: expect.any(String) });
+    await act(async () => { await h.result.current.loadMore(); });
+    expect(h.result.current.full?.moreError).toBeNull();
+    expect(h.result.current.full?.extra.map((u) => u.id)).toEqual(['u3']);
+  });
+
   test('a page that lands after a reset is dropped', async () => {
     const h = await openList();
     const page = deferred<unknown>();

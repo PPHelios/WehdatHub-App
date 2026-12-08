@@ -27,6 +27,8 @@ export interface FullList {
   pending: boolean;
   error: string | null;
   loadingMore: boolean;
+  /** The next page failed: the footer offers a retry and scrolling does not ask again by itself. */
+  moreError?: string | null;
   done: boolean;
 }
 
@@ -225,17 +227,17 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
   };
   const setFullStatus = (status: UnitStatus) => {
     if (!full) return;
-    const next: FullList = { ...full, params: { ...full.params, status }, extra: [], pending: true, error: null, done: false };
+    const next: FullList = { ...full, params: { ...full.params, status }, extra: [], pending: true, error: null, moreError: null, done: false };
     setFull(next);
     loadFull(next);
   };
-  const rerunFull = () => { if (full) { const next = { ...full, pending: true, error: null }; setFull(next); loadFull(next); } };
+  const rerunFull = () => { if (full) { const next = { ...full, pending: true, error: null, moreError: null }; setFull(next); loadFull(next); } };
   const loadMore = async () => {
     if (!full || !full.data || full.loadingMore || full.done || moreInFlight.current) return;
     moreInFlight.current = true;
     const gen = generation.current;
     const cur = full;
-    setFull({ ...cur, loadingMore: true });
+    setFull({ ...cur, loadingMore: true, moreError: null });
     try {
       const r = await fetchFull(cur, cur.data!.items.length + cur.extra.length);
       if (gen === generation.current) {
@@ -247,7 +249,7 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
         });
       }
     } catch (e) {
-      if (gen === generation.current) { setFull((f) => (f && f.turnId === cur.turnId && f.params.status === cur.params.status ? { ...f, loadingMore: false, done: true } : f)); setVoiceError(errorText(e, lang)); }
+      if (gen === generation.current) { setFull((f) => (f && f.turnId === cur.turnId && f.params.status === cur.params.status ? { ...f, loadingMore: false, moreError: errorText(e, lang) } : f)); }
     } finally { moreInFlight.current = false; }
   };
 

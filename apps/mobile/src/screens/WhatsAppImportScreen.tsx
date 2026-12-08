@@ -539,7 +539,8 @@ export function WhatsAppImportScreen() {
     if (kept.length) {
       try {
         const keys = await uploadAll(kept);
-        await api.unitPhotos(code, { photoKeys: keys });
+        const photoKey = newSaveKey();
+        await withRetries(() => api.unitPhotos(code, { photoKeys: keys, saveKey: photoKey }));
         await saveAttached(brokerId, info?.fingerprint ?? '', code, kept.map((f) => f.name));
       } catch {
         // The unit is saved; its photos can be added from the unit. The result says so (never silent).

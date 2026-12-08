@@ -71,9 +71,9 @@ export function FullResults({ full, lang, onStatus, onRetry, onMore, onOpen, onS
           onScroll={onScroll}
           scrollEventThrottle={16}
           contentContainerStyle={styles.list}
-          onEndReached={() => { if (data.items.length + full.extra.length < data.total) onMore(); }}
+          onEndReached={() => { if (!full.moreError && data.items.length + full.extra.length < data.total) onMore(); }}
           onEndReachedThreshold={0.6}
-          ListFooterComponent={full.loadingMore ? <ActivityIndicator style={styles.note} color={colors.spinner} /> : null}
+          ListFooterComponent={full.loadingMore ? <ActivityIndicator style={styles.note} color={colors.spinner} /> : full.moreError ? <ErrorView message={full.moreError} retryLabel={t(lang, 'retry')} onRetry={onMore} /> : null}
         />
       )}
     </View>
