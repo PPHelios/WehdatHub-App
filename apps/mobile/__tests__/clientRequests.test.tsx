@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ClientRequestsScreen } from '../src/screens/ClientRequestsScreen';
 import { api } from '../src/api';
+import { currentLang } from '../src/auth';
+import { t } from '../src/i18n';
 
 const mockNavigate = jest.fn();
 jest.mock('../src/api', () => ({ api: { clientRequests: jest.fn(), clientRequestDelete: jest.fn(), clientRequestFulfil: jest.fn(), search: jest.fn(), addClientRequest: jest.fn() } }));
@@ -41,4 +43,28 @@ test('adding a request sends the description with the lead', async () => {
   await fireEvent.changeText(screen.getByTestId('request-lead'), 'L-0007');
   await fireEvent.press(screen.getByTestId('request-save'));
   await waitFor(() => expect(m.addClientRequest).toHaveBeenCalledWith('3 beds Obour', 'L-0007', true));
+});
+
+test('switching to Fulfilled hides pending rows while the new filter loads', async () => {
+  m.clientRequests.mockResolvedValueOnce({ items: [row], page: 1, more: false })
+    .mockReturnValueOnce(new Promise(() => {}));
+  await wrap();
+  await screen.findByTestId('request-r1');
+  await fireEvent.press(screen.getByText(t(currentLang(), 'tabFulfilled')));
+  expect(screen.queryByTestId('request-r1')).toBeNull();
+  expect(m.clientRequests).toHaveBeenLastCalledWith('fulfilled', 1);
+});
+
+test('a failed next page can be retried without losing the first page', async () => {
+  m.clientRequests.mockResolvedValueOnce({ items: [row], page: 1, more: true })
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ items: [{ ...row, id: 'r2' }], page: 2, more: false });
+  await wrap();
+  await screen.findByTestId('request-r1');
+  await fireEvent(screen.getByTestId('client-requests-list'), 'onEndReached');
+  const retry = await screen.findByRole('button', { name: t(currentLang(), 'retry') });
+  expect(screen.getByTestId('request-r1')).toBeTruthy();
+  await fireEvent.press(retry);
+  await screen.findByTestId('request-r2');
+  expect(m.clientRequests.mock.calls).toEqual([['pending', 1], ['pending', 2], ['pending', 2]]);
 });

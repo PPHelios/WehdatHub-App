@@ -1149,7 +1149,7 @@ export function createApiClient(opts: ApiClientOptions) {
     if (res.status === 401 && token && opts.getToken() === token) opts.onUnauthorized?.();
     if (res.status === 402 && (code === 'plan_readonly' || code === 'plan_blocked')) {
       const locked = new PlanLockedError(code, extra);
-      opts.onPlanLocked?.(locked);
+      if (opts.getToken() === token) opts.onPlanLocked?.(locked);
       throw locked;
     }
     const retry = Number(res.headers.get('retry-after'));
@@ -1250,6 +1250,7 @@ export function createApiClient(opts: ApiClientOptions) {
     clientRequestDelete: (id: string) => request<{ ok: boolean }>('POST', `/client-requests/${encodeURIComponent(id)}/delete`, {}),
     clientRequestFulfil: (id: string) => request<{ ok: boolean }>('POST', `/client-requests/${encodeURIComponent(id)}/fulfil`, {}),
     notificationsInbox: (page = 1) => request<InboxPage>('GET', '/notifications', undefined, { page }),
+    notificationsUnread: () => request<{ unread: number }>('GET', '/notifications/unread-count'),
     notificationRead: (id: string) => request<{ ok: boolean; unread: number }>('POST', `/notifications/${encodeURIComponent(id)}/read`, {}),
     notificationDelete: (id: string) => request<{ ok: boolean; unread: number }>('POST', `/notifications/${encodeURIComponent(id)}/delete`, {}),
     notificationsReadAll: () => request<{ ok: boolean; unread: number }>('POST', '/notifications/read-all', {}),

@@ -39,6 +39,13 @@ const asMember = (manager: boolean, lang: 'ar' | 'en' = 'en') => {
 beforeEach(() => { jest.clearAllMocks(); usePlanLock.getState().clear(); });
 afterEach(() => useAuth.setState({ status: 'signedOut', token: null, broker: null, agencyName: null }));
 
+test('signing out clears the previous workspace plan notice', async () => {
+  asMember(true);
+  usePlanLock.getState().show(new PlanLockedError('plan_readonly', {}));
+  await useAuth.getState().signOut();
+  expect(usePlanLock.getState().error).toBeNull();
+});
+
 describe('plan state rules', () => {
   test('phase and days left along the ladder', () => {
     expect(planPhase(grace, NOW)).toEqual({ phase: 'grace', daysLeft: 1 });

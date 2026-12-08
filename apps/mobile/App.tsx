@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, focusManager } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { DAY, listsStore, shouldKeep } from './src/lists';
+import { DAY, listsBuster, listsStore, shouldKeep } from './src/lists';
 import { OfflineBanner } from './src/offline';
 import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
@@ -47,6 +47,7 @@ export default function App() {
   useEffect(() => startUsage(), []);
   const restore = useAuth((s) => s.restore);
   const status = useAuth((s) => s.status);
+  const brokerId = useAuth((s) => s.broker?.id);
   const locked = useLock((s) => s.locked);
   const systemScheme = useColorScheme();
   const appearance = usePrefs((s) => s.appearance);
@@ -153,8 +154,10 @@ export default function App() {
       <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
       {tooOld ? (
         <UpdateScreen config={tooOld} />
+      ) : status === 'loading' ? (
+        <RootNavigation />
       ) : (
-        <PersistQueryClientProvider client={queries} persistOptions={{ persister: listsStore, maxAge: DAY, buster: 'v2', dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === 'success' && shouldKeep(q.queryKey) } }}>
+        <PersistQueryClientProvider key={listsBuster(brokerId)} client={queries} persistOptions={{ persister: listsStore, maxAge: DAY, buster: listsBuster(brokerId), dehydrateOptions: { shouldDehydrateQuery: (q) => !!brokerId && q.state.status === 'success' && shouldKeep(q.queryKey) } }}>
           <BusyProvider>
             <KeyboardLift>
               <RootNavigation />

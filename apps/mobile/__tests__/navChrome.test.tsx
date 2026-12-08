@@ -5,12 +5,12 @@ import { NotificationBell } from '../src/components/NotificationBell';
 import { UnitCard } from '../src/components/UnitCard';
 import { api } from '../src/api';
 
-jest.mock('../src/api', () => ({ api: { notificationsInbox: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { notificationsUnread: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
 test('the bell shows the unread number and opens the inbox', async () => {
-  m.notificationsInbox.mockResolvedValue({ items: [], page: 1, more: false, unread: 4 });
+  m.notificationsUnread.mockResolvedValue({ unread: 4 });
   const open = jest.fn();
   await wrap(<NotificationBell onPress={open} />);
   await waitFor(() => expect(screen.getByTestId('bell-badge')).toHaveTextContent('4'));
@@ -19,9 +19,9 @@ test('the bell shows the unread number and opens the inbox', async () => {
 });
 
 test('no unread, no badge', async () => {
-  m.notificationsInbox.mockResolvedValue({ items: [], page: 1, more: false, unread: 0 });
+  m.notificationsUnread.mockResolvedValue({ unread: 0 });
   await wrap(<NotificationBell onPress={jest.fn()} />);
-  await waitFor(() => expect(m.notificationsInbox).toHaveBeenCalled());
+  await waitFor(() => expect(m.notificationsUnread).toHaveBeenCalled());
   expect(screen.queryByTestId('bell-badge')).toBeNull();
 });
 

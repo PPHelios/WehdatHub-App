@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { BusySwitch } from '../components/BusySwitch';
-import { useInfiniteQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiClientError } from '@wehdathub/shared';
@@ -78,7 +78,7 @@ export function ClientRequestsScreen() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<'pending' | 'fulfilled'>('pending');
   const list = useInfiniteQuery({
-    queryKey: ['clientRequests', tab], placeholderData: keepPreviousData,
+    queryKey: ['clientRequests', tab],
     initialPageParam: 1,
     queryFn: ({ pageParam }) => api.clientRequests(tab, pageParam),
     getNextPageParam: (last) => (last.more || (last.pages !== undefined && last.page < last.pages) ? last.page + 1 : undefined),
@@ -92,13 +92,14 @@ export function ClientRequestsScreen() {
   const renderItem = useCallback(({ item }: { item: ClientRequest }) => <RequestCard r={item} tab={tab} lang={lang} onOpenLead={openLead} onFulfil={fulfil} onDelete={remove} />, [tab, lang, openLead, fulfil, remove]);
   return (
     <FlashList
+      testID="client-requests-list"
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.pad}
       keyboardShouldPersistTaps="handled"
       data={items}
       keyExtractor={(r) => r.id}
       renderItem={renderItem}
-      onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
+      onEndReached={() => list.hasNextPage && !list.isFetching && !list.isFetchNextPageError && list.fetchNextPage()}
       onEndReachedThreshold={0.6}
       ListHeaderComponent={(
         <View style={styles.head}>
@@ -107,7 +108,9 @@ export function ClientRequestsScreen() {
         </View>
       )}
       ListEmptyComponent={list.isPending ? <Loading label={t(lang, 'loading')} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /> : <Text testID="requests-empty" style={{ color: colors.muted }}>{t(lang, 'noRequests')}</Text>}
-      ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : null}
+      ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : list.isFetchNextPageError ? (
+        <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.fetchNextPage(); }} />
+      ) : null}
     />
   );
 }

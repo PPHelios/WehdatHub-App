@@ -4,15 +4,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ViewingForm, viewingInstant } from '../src/components/ViewingForm';
 import { CalendarScreen, groupByDay } from '../src/screens/CalendarScreen';
 import { api } from '../src/api';
+import type { RootStackParams } from '../src/navigation';
 
+let mockCalendarParams: RootStackParams['Calendar'];
 jest.mock('../src/api', () => ({ api: { setViewing: jest.fn(), viewings: jest.fn() } }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useRoute: () => ({ params: undefined }) }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useRoute: () => ({ params: mockCalendarParams }) }));
 const m = api as unknown as { setViewing: jest.Mock; viewings: jest.Mock };
 
 const lead = { ref: 'L-0001', name: 'Sara', phones: ['201011112222'], kind: 'buyer', stage: 'new', lostReason: null, source: null, notes: null, nextFollowUpAt: null, followUpKind: null, followUpNote: null, lastContactAt: null, assignee: null, version: 3 } as const;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockCalendarParams = undefined;
+});
 
 test('the instant is the chosen local day and hour', () => {
   const now = new Date(2026, 10, 9, 8, 30);
@@ -53,4 +58,19 @@ test('the calendar groups viewings by day', async () => {
   await wrap(<CalendarScreen />);
   await waitFor(() => expect(screen.getByTestId('viewing-a')).toBeTruthy());
   expect(screen.getByText('Omar')).toBeTruthy();
+});
+
+test('switching calendar scope never shows the previous scope under the new heading', async () => {
+  const viewing = { id: 'agency', startsAt: '2026-12-08T09:00:00Z', leadRef: 'L-0001', leadName: 'Agency viewing' };
+  m.viewings.mockResolvedValueOnce({ items: [viewing] }).mockResolvedValueOnce({ items: [] });
+  mockCalendarParams = { homeQueue: 'today', scope: 'agency', label: 'Agency showings' };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const calendar = () => <QueryClientProvider client={client}><CalendarScreen /></QueryClientProvider>;
+  const { rerender } = await render(calendar());
+  await screen.findByText('Agency viewing');
+
+  mockCalendarParams = { homeQueue: 'today', scope: 'me', label: 'My showings' };
+  await rerender(calendar());
+  expect(screen.queryByText('Agency viewing')).toBeNull();
+  expect(await screen.findByTestId('calendar-heading')).toHaveTextContent('My showings · 0');
 });

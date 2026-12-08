@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { InboxScreen } from '../src/screens/InboxScreen';
 import notifee from '@notifee/react-native';
 import { api } from '../src/api';
+import { currentLang } from '../src/auth';
+import { t } from '../src/i18n';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../src/api', () => ({ api: { notificationsInbox: jest.fn(), notificationRead: jest.fn(), notificationDelete: jest.fn(), notificationsReadAll: jest.fn(), notificationsDeleteAll: jest.fn() } }));
@@ -30,4 +32,18 @@ test('an empty inbox says so', async () => {
   await waitFor(() => expect(screen.getByTestId('inbox-empty')).toBeTruthy());
   await waitFor(() => expect(notifee.cancelAllNotifications).toHaveBeenCalled());
   expect(notifee.setBadgeCount).toHaveBeenCalledWith(0);
+});
+
+test('a failed next page keeps the first page and can retry the same page', async () => {
+  m.notificationsInbox.mockResolvedValueOnce({ items: [item], page: 1, more: true, unread: 1 })
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ items: [{ ...item, id: 'n2', title: 'Older match' }], page: 2, more: false, unread: 1 });
+  await wrap();
+  await screen.findByText('New match');
+  await fireEvent(screen.getByTestId('inbox-list'), 'onEndReached');
+  const retry = await screen.findByRole('button', { name: t(currentLang(), 'retry') });
+  expect(screen.getByText('New match')).toBeTruthy();
+  await fireEvent.press(retry);
+  await screen.findByText('Older match');
+  expect(m.notificationsInbox.mock.calls).toEqual([[1], [2], [2]]);
 });

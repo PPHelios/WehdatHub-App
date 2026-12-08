@@ -9,7 +9,7 @@ import { typeScale, useTheme } from '../theme';
 import { Icon } from './Icon';
 
 /** The unread count. The tabs screen adds the one-minute refetch; the bell only reads it. The key sits under ['inbox'], so refreshing the inbox refreshes the badge. */
-export const inboxUnreadOptions = { queryKey: ['inbox', 'unread'], queryFn: () => api.notificationsInbox(1), staleTime: 30_000 } as const;
+export const inboxUnreadOptions = { queryKey: ['inbox', 'unread'], queryFn: () => api.notificationsUnread(), staleTime: 30_000 } as const;
 
 /** The bell in the top bar: opens the inbox, with the number of unread notifications on it. */
 export function NotificationBell({ onPress }: { onPress: () => void }) {

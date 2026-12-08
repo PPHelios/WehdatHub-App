@@ -82,12 +82,13 @@ export function InboxScreen() {
   return (
     <>
     <FlashList
+      testID="inbox-list"
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.pad}
       data={rows}
       keyExtractor={(r) => (r.kind === 'head' ? r.id : r.item.id)}
       renderItem={renderItem}
-      onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
+      onEndReached={() => list.hasNextPage && !list.isFetching && !list.isFetchNextPageError && list.fetchNextPage()}
       onEndReachedThreshold={0.6}
       ListHeaderComponent={items.length ? (
         <View style={[styles.row, styles.gap]}>
@@ -95,7 +96,9 @@ export function InboxScreen() {
           <View style={styles.flex}><Button testID="inbox-delete-all" variant="secondary" label={t(lang, 'deleteAll')} onPress={async () => askDeleteAll()} /></View>
         </View>
       ) : <Text testID="inbox-empty" style={{ color: colors.muted }}>{t(lang, 'inboxEmpty')}</Text>}
-      ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : null}
+      ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : list.isFetchNextPageError ? (
+        <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.fetchNextPage(); }} />
+      ) : null}
     />
     <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="inbox-delete-sheet" />
     </>
