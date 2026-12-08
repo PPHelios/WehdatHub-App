@@ -27,6 +27,13 @@ type Range = (typeof RANGES)[number];
 
 /** A chip's value as one line: a plain value, or the numbers of the filter it stands for. */
 export const chipText = (v: unknown): string => (v && typeof v === 'object' ? Object.values(v as Record<string, unknown>).flat().filter((x) => x !== null && x !== '').join(' · ') : String(v ?? ''));
+/** A bare number does not say what it is: installment years and a down payment percent carry their words. */
+const chipLabel = (c: { key: string; value: unknown }, lang: 'ar' | 'en'): string => {
+  const v = (c.value ?? {}) as Record<string, unknown>;
+  if (c.key === 'years') return `${pt(lang).longestTermChip} ${v.payment_years}+ ${pt(lang).years}`;
+  if (c.key === 'down' && v.payment_down_pct != null) return chipText({ ...v, payment_down_pct: `${v.payment_down_pct}%` });
+  return chipText(c.value);
+};
 
 /**
  * Ask's results, grouped by project: a count, a chip per filter read from the question (each can be dropped), sort pills, a filter row
@@ -85,8 +92,8 @@ export function AskResults({ q, onOpenProject, showStatus = false, initial, hide
       {d.chips.length ? (
         <View style={styles.chips}>
           {d.chips.map((c) => (
-            <Pressable key={c.key} testID={`ask-chip-${c.key}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: chipText(c.value) })} onPress={() => { log('chip_drop', c.key); setDrop([...drop, c.key]); reset(); }} style={[styles.chip, { borderColor: colors.border, backgroundColor: colors.card }]}>
-              <Text style={{ color: colors.text }}>{chipText(c.value)}  ×</Text>
+            <Pressable key={c.key} testID={`ask-chip-${c.key}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: chipLabel(c, lang) })} onPress={() => { log('chip_drop', c.key); setDrop([...drop, c.key]); reset(); }} style={[styles.chip, { borderColor: colors.border, backgroundColor: colors.card }]}>
+              <Text style={{ color: colors.text }}>{chipLabel(c, lang)}  ×</Text>
             </Pressable>
           ))}
         </View>

@@ -1,4 +1,6 @@
 import React from 'react';
+import { Linking } from 'react-native';
+import { ProjectFiles } from '../src/components/ProjectFiles';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { BoxPlace } from '@wehdathub/shared';
@@ -162,4 +164,19 @@ test('gallery errors: OFF, SORT_PDF and the pages left and needed', () => {
   expect(galleryError(new ApiClientError(422, 'OFF', null, {}), 'en')).toMatch(/Reading is off/);
   expect(galleryError(new ApiClientError(422, 'SORT_PDF', null, {}), 'en')).toMatch(/PDF needs/);
   expect(galleryError(new ApiClientError(402, 'ALLOWANCE', null, { left: 2, needed: 9 }), 'en')).toBe('Not enough pages: 2 left, 9 needed.');
+});
+
+test('project files: a tap opens the link, only client files can be ticked, ticked ones are sent', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  const materials = [
+    { id: 'm1', label: 'Brochure', url: 'https://x.test/b.pdf', kind: 'brochure', client_visible: true },
+    { id: 'm2', label: 'Prices', url: 'https://x.test/p.xlsx', kind: 'price_sheet', client_visible: true },
+  ];
+  await render(<ProjectFiles materials={materials} projectName="Mivida" lang="en" />);
+  expect(screen.queryByTestId('file-tick-m2')).toBeNull();
+  await fireEvent.press(screen.getByTestId('file-open-m1'));
+  expect(open).toHaveBeenLastCalledWith('https://x.test/b.pdf');
+  await fireEvent.press(screen.getByTestId('file-tick-m1'));
+  await fireEvent.press(screen.getByTestId('files-send'));
+  expect(open).toHaveBeenLastCalledWith(`https://wa.me/?text=${encodeURIComponent('Mivida\nBrochure: https://x.test/b.pdf')}`);
 });

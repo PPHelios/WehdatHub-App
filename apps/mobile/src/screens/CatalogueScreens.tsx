@@ -13,6 +13,7 @@ import { CatalogueForms } from '../components/CatalogueForms';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
 import { PhotoGallery } from '../components/PhotoGallery';
+import { ProjectFiles } from '../components/ProjectFiles';
 import { ProjectGallery } from '../components/ProjectGallery';
 import { ProjectPlansEditor } from '../components/ProjectPlansEditor';
 import { PriceSheetsCard } from '../components/PriceSheetsCard';
@@ -156,7 +157,7 @@ export function ProjectScreen() {
             {!d.canEdit && d.plans.length ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.payPlans}</Text>{d.plans.map((pl) => <Text key={str(pl.id)} style={{ color: colors.text }}>{str(pl.name)} · {str(pl.down_payment_pct)}% · {str(pl.years)} {T.years}</Text>)}</Card> : null}
             {d.canEdit ? <ProjectPlansEditor projectId={id} phases={d.phases} plans={d.plans} lang={lang} onChanged={() => { qc.invalidateQueries({ queryKey: ['project', id] }); }} /> : null}
             {d.canEdit ? <PriceSheetsCard projectId={id} lang={lang} /> : null}
-            {d.materials.length ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.files}</Text>{d.materials.map((m) => <Text key={str(m.id)} style={{ color: colors.text }}>{str(m.title ?? m.name)}</Text>)}</Card> : null}
+            {d.materials.length ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.files}</Text><ProjectFiles materials={d.materials} projectName={lang === 'en' ? str(p.name_en) || str(p.name) : str(p.name)} lang={lang} /></Card> : null}
             <Card><Text style={[styles.h, { color: colors.text }]}>{T.projectUnits} ({d.units.length})</Text>{d.units.map((u) => (
               <Pressable key={str(u.id)} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: str(u.code) })}><Text style={{ color: colors.primaryInk }}>{str(u.code)} · {num(u.price_value)} · {str(u.status)}</Text></Pressable>
             ))}</Card>
