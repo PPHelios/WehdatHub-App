@@ -360,7 +360,7 @@ export function ColdCallSheetScreen() {
   openCreateUnitRef.current = openCreateUnit;
 
   const removalMut = useMutation({
-    mutationFn: (row: ColdCallRow) => api.requestColdCallRemoval(row.id, { phoneSlot: row.call_slot === 2 ? 2 : 1 }),
+    mutationFn: (row: ColdCallRow) => api.requestColdCallRemoval(row.id, { phoneSlot: row.call_slot === 2 ? 2 : 1, version: row.version }),
     onSuccess: async (res) => {
       tick();
       applyRowUpdate(res.row);

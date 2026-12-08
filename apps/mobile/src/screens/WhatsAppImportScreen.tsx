@@ -500,7 +500,9 @@ export function WhatsAppImportScreen() {
         else { patchPost(p.id, { state: 'needs_edit', note: W.noteUploadFailed }); return 'needs_edit'; }
       }
     }
-    const res = await withSaveCheck(api.createUnit(body, legacy, key, keys), () => api.unitSaveStatus(key));
+    const chatPost = info?.fingerprint && p.pfp ? { chatFp: info.fingerprint, postFp: p.pfp } : undefined;
+    const res = await withSaveCheck(api.createUnit(body, legacy, key, keys, undefined, chatPost), () => api.unitSaveStatus(key));
+    if ('photosFailed' in res && res.photosFailed > 0) photoFails.current.push(res.code);
     patchPost(p.id, { state: 'saved', savedCode: (res as { code: string }).code, note: undefined, missing: undefined });
     return 'saved';
   };

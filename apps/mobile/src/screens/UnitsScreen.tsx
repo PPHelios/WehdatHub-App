@@ -93,7 +93,10 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
     queryKey: ['units', status, q, compound, staleDays, oldOnly, missingPhotos, deal, type, beds, finishing, furnishing, mine, pmin, pmax, route.params?.addedFrom, route.params?.addedTo], placeholderData: keepPreviousData,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.units({ status, q, addedFrom: route.params?.addedFrom, addedTo: route.params?.addedTo, compound: compound || undefined, staleDays: staleDays || undefined, deal: deal || undefined, type: type || undefined, bedrooms: beds ? Number(beds) : undefined, finishing: finishing || undefined, furnishing: furnishing || undefined, mine: mine || undefined, missingPhotos: missingPhotos || undefined, pmin: pmin || undefined, pmax: pmax || undefined, old: oldOnly && status === 'active' ? true : undefined, limit: PAGE, offset: pageParam }),
-    getNextPageParam: (last: UnitsPage) => (last.offset + last.items.length < last.total ? last.offset + last.items.length : undefined),
+    getNextPageParam: (last: UnitsPage) => {
+      const nextOffset = last.offset + last.items.length;
+      return nextOffset > last.offset && nextOffset < last.total ? nextOffset : undefined;
+    },
   });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const counts = list.data?.pages[0]?.counts;
@@ -194,6 +197,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
         <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => list.refetch()} />
       ) : (
         <FlashList
+          testID="inventory-list"
           key={`cols-${columns}`}
           numColumns={columns}
           data={items}

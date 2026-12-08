@@ -1219,7 +1219,7 @@ export function createApiClient(opts: ApiClientOptions) {
     /** Manager only: lifts do-not-contact from the row's numbers. */
     unblockColdCallRow: (rowId: string) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/unblock`, {}),
     /** A caller flags one number of a row for owner/manager review; it pauses in the queue meanwhile. */
-    requestColdCallRemoval: (rowId: string, body: { phoneSlot: 1 | 2; reason?: string }) => request<{ ok: true; duplicate: boolean; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/removal`, body),
+    requestColdCallRemoval: (rowId: string, body: { phoneSlot: 1 | 2; reason?: string; version?: number }) => request<{ ok: true; duplicate: boolean; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/removal`, body),
     /** Owner/manager Review: pending first, then history; optionally one campaign run. */
     /** Owner/manager Results for a sheet, or one run with runId; from/to are YYYY-MM-DD (Cairo days, inclusive). */
     coldCallResults: (sheetId: string, q: { runId?: string; from?: string; to?: string } = {}) => request<ColdCallResults>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/results`, undefined, { runId: q.runId, from: q.from, to: q.to }),
@@ -1296,9 +1296,13 @@ export function createApiClient(opts: ApiClientOptions) {
     /** An error caught inside the app (a screen crash); the server keeps it with the failures and alerts the owner. */
     reportClientError: (body: { message: string; screen?: string; stack?: string; platform: string; appVersion: string }) => request<unknown>('POST', '/client-error', body),
     /** Saves the unit; photos are sent in the broker's order. */
-    createUnit: (fields: UnitFields, photos: UploadFile[], saveKey?: string, photoKeys?: string[], coldCallRowId?: string) => {
+    createUnit: (fields: UnitFields, photos: UploadFile[], saveKey?: string, photoKeys?: string[], coldCallRowId?: string, chatPost?: { chatFp: string; postFp: string }) => {
       const form = new FormData();
       if (coldCallRowId) form.append('cc_row', coldCallRowId);
+      if (chatPost) {
+        form.append('chat_fp', chatPost.chatFp);
+        form.append('post_fp', chatPost.postFp);
+      }
       form.append('fields', JSON.stringify(fields));
       if (saveKey) form.append('save_key', saveKey);
       if (photoKeys?.length) form.append('photo_keys', JSON.stringify(photoKeys));
@@ -1512,8 +1516,9 @@ export function createApiClient(opts: ApiClientOptions) {
     /** Photos of an existing unit: new files to add, ids to remove, and the order of the kept ones (first is the cover). */
     /** One-time links so each photo goes straight to storage; then send the returned keys as photoKeys. */
     photoUploadLinks: (count: number) => request<{ uploads: PhotoUploadLink[]; expires_in: number }>('POST', '/units/photo-upload', { count }),
-    unitPhotos: (code: string, o: { add?: UploadFile[]; remove?: string[]; order?: string[]; photoKeys?: string[] }) => {
+    unitPhotos: (code: string, o: { add?: UploadFile[]; remove?: string[]; order?: string[]; photoKeys?: string[]; saveKey?: string }) => {
       const form = new FormData();
+      if (o.saveKey) form.append('save_key', o.saveKey);
       if (o.photoKeys?.length) form.append('photo_keys', JSON.stringify(o.photoKeys));
       for (const p of o.add ?? []) form.append('photos', p as unknown as Blob);
       if (o.remove?.length) form.append('remove', JSON.stringify(o.remove));

@@ -141,6 +141,7 @@ test('adding the selected posts saves only the ones that can be added, with thei
   // HP-1 (an update), HP-2 (taken) and the incomplete post are not added in bulk; only HP-3 is, with the reader's fields.
   expect(m.createUnit).toHaveBeenCalledTimes(1);
   expect(m.createUnit.mock.calls[0][3]).toEqual(['k1']);
+  expect(m.createUnit.mock.calls[0][5]).toEqual({ chatFp: opened.info.fingerprint, postFp: expect.any(String) });
   expect(m.createUnit.mock.calls[0][0]).toMatchObject({ property_type: 'apartment', compound: 'Hyde Park', owner_phone: '01012345678' });
   expect(m.extractUnit).not.toHaveBeenCalled();
 });

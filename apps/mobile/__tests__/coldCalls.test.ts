@@ -497,5 +497,5 @@ test('calling: Call opens Log outcome, owner Save and next asks about the unit, 
   await fireEvent.press(screen.getByTestId('cc-removal-r1'));
   expect(m.requestColdCallRemoval).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('cc-removal-confirm'));
-  await waitFor(() => expect(m.requestColdCallRemoval).toHaveBeenCalledWith('r1', { phoneSlot: 1 }));
+  await waitFor(() => expect(m.requestColdCallRemoval).toHaveBeenCalledWith('r1', { phoneSlot: 1, version: 1 }));
 });

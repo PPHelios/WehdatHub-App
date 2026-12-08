@@ -35,3 +35,16 @@ test('the units list has the website filters: deal, type, bedrooms, finishing, p
   await fireEvent.press(screen.getByText(/Fully finished|تشطيب كامل/));
   await waitFor(() => expect(m.units).toHaveBeenLastCalledWith(expect.objectContaining({ deal: 'rent', finishing: 'fully_finished' })));
 });
+
+test('an empty page with a stale total stops pagination at that offset', async () => {
+  const counts = { active: 3, sold: 0, archived: 0 };
+  m.units.mockResolvedValueOnce({ total: 3, counts, limit: 20, offset: 0, items: [{ id: 'u1', code: 'U-1' }] })
+    .mockResolvedValue({ total: 3, counts, limit: 20, offset: 1, items: [] });
+  await wrap();
+  const list = () => screen.getByTestId('inventory-list');
+  await screen.findByTestId('inventory-list');
+  await fireEvent(list(), 'onEndReached');
+  await waitFor(() => expect(m.units).toHaveBeenCalledTimes(2));
+  await fireEvent(list(), 'onEndReached');
+  expect(m.units.mock.calls.map(([args]) => args.offset)).toEqual([0, 1]);
+});

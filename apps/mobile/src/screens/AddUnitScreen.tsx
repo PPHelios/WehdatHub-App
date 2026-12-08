@@ -120,7 +120,8 @@ export function AddUnitScreen() {
   const fresh = Boolean(route.params?.fresh);
   const [version, setVersion] = useState(0);
   const [leaveAsk, setLeaveAsk] = useState<(() => void) | null>(null);
-  const savedDetails = useRef<string | null>(null);
+  const savedDetails = useRef<{ body: string; code: string } | null>(null);
+  const photoSave = useRef<{ signature: string; key: string } | null>(null);
   const originalIds = useRef<string[]>([]);
   // Section positions let us scroll to a blocker returned during save.
   const scroll = useRef<ScrollViewInstance>(null);
@@ -251,7 +252,7 @@ export function AddUnitScreen() {
     setAck(false);
     let live = true;
     const h = setTimeout(() => {
-      api.reviewUnit(sendable(fields), kept.length, editCode).then((r) => {
+      api.reviewUnit(sendable(fields), kept.length, savedDetails.current?.code ?? editCode).then((r) => {
         if (!live) return;
         setReview(r);
         setBlockers([]);
@@ -360,10 +361,13 @@ export function AddUnitScreen() {
         // The details and the photos are two calls. If the photos fail, the details are already saved: a second Save then only
         // retries the photos, so it never meets "changed elsewhere" from its own first save.
         const key = JSON.stringify(body);
-        if (savedDetails.current !== key) {
-          const edited = await api.saveUnitEdit(editCode, version, body, saveKey.current);
+        let code = savedDetails.current?.code ?? editCode;
+        if (savedDetails.current?.body !== key) {
+          const edited = await api.saveUnitEdit(code, version, body, saveKey.current);
           setVersion(edited.version);
-          savedDetails.current = key;
+          code = edited.code;
+          savedDetails.current = { body: key, code };
+          saveKey.current = newSaveKey();
         }
         const sent = await sendPhotos();
         if (!sent) { dirty.current = true; return setError(t(lang, 'photosRetry')); }
@@ -371,16 +375,24 @@ export function AddUnitScreen() {
         if (ph.changed) {
           try {
             const keyed = ph.add.length > 0 && ph.add.every((p) => p.key);
-            await api.unitPhotos(editCode, keyed ? { photoKeys: ph.add.map((p) => p.key as string), remove: ph.remove, order: ph.order } : { add: await compressPhotos(ph.add), remove: ph.remove, order: ph.order });
+            const signature = JSON.stringify([ph.add.map((p) => p.key ?? p.uri), ph.remove, ph.order]);
+            if (photoSave.current?.signature !== signature) photoSave.current = { signature, key: newSaveKey() };
+            const changes = { remove: ph.remove, order: ph.order, saveKey: photoSave.current.key };
+            await api.unitPhotos(code, keyed ? { ...changes, photoKeys: ph.add.map((p) => p.key as string) } : { ...changes, add: await compressPhotos(ph.add) });
           } catch {
             return setError(t(lang, 'photosRetry'));
           }
         }
         tick();
         saved.current = true;
-        await Promise.all([qc.invalidateQueries({ queryKey: ['units'] }), qc.invalidateQueries({ queryKey: ['unit', editCode] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ['units'] }),
+          ...[...new Set([editCode, code])].map((unitCode) => qc.invalidateQueries({ queryKey: ['unit', unitCode] })),
+          qc.invalidateQueries({ queryKey: ['today'] }),
+        ]);
         if (importId) // React Navigation 7: navigate() would push a second, empty import screen (the other posts would be lost); popTo returns to the one that is open.
-        return nav.popTo('WhatsAppImport', { saved: { id: importId, code: editCode } });
+        return nav.popTo('WhatsAppImport', { saved: { id: importId, code } });
+        if (code !== editCode) return nav.popTo('Unit', { code });
         return nav.goBack();
       }
       const sent = { ...body, ...(force ? { force: '1' } : {}) };
