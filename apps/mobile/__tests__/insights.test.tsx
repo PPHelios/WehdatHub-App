@@ -180,9 +180,9 @@ test('dashboard KPIs drill into preserved broker/team queues, agency-wide unassi
   await fireEvent.press(await screen.findByTestId('dash-scope-opt-broker:b1'));
   await waitFor(() => expect(m.dashboard).toHaveBeenCalledWith(30, { broker: 'b1' }));
 
-  // Agency-wide unassigned is hidden while scoped to a broker, so the scoped numbers are not mixed with it.
-  await waitFor(() => expect(screen.queryByTestId('kpi-unassigned')).toBeNull());
-  await fireEvent.press(screen.getByTestId('dash-tab-overview'));
+  await fireEvent.press(await screen.findByTestId('dash-tab-overview'));
+  // Check the loaded, broker-scoped Overview so a loading or Pipeline view cannot satisfy this assertion.
+  expect(screen.queryByTestId('kpi-unassigned')).toBeNull();
 
   await fireEvent.press(screen.getByTestId('kpi-waiting-over-1h'));
   expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { queue: 'waiting-over-1h', broker: 'b1' });
