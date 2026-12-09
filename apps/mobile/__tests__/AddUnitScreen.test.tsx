@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiClientError, COLORS } from '@wehdathub/shared';
 import { AddUnitScreen } from '../src/screens/AddUnitScreen';
@@ -225,4 +225,17 @@ test('the agency\'s first unit opens with the client link ready, only once', asy
   mockReplace.mockClear();
   await save('NH-F2');
   expect(mockReplace).toHaveBeenLastCalledWith('Unit', { code: 'NH-F2' });
+});
+
+test('a delayed paste adds its features without replacing a place chosen while it loads', async () => {
+  let resolve!: (response: unknown) => void;
+  (api.placeBoxResolve as jest.Mock).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  m.placeBox.mockResolvedValue({ items: [{ kind: 'compound', id: 'chosen', name_en: 'Mivida', name_ar: 'Mivida', path: 'Cairo' }] });
+  await wrap();
+  await fireEvent.changeText(screen.getByTestId('describe'), 'An apartment for sale in Hyde Park with a roof and lots of space');
+  await fireEvent.changeText(screen.getByTestId('unit-box-input'), 'Mivida');
+  await fireEvent.press(await screen.findByTestId('ubox-opt-chosen'));
+  await act(async () => { resolve({ place: { kind: 'compound', id: 'pasted', name_en: 'Hyde Park', name_ar: 'Hyde Park', path: 'Cairo' }, features: [{ key: 'roof', label: 'Roof' }] }); });
+  expect(screen.getByTestId('ubox-place').props.accessibilityLabel).toContain('Mivida');
+  expect(screen.getByTestId('ubox-feature-roof')).toBeTruthy();
 });

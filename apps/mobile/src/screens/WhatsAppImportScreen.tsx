@@ -510,31 +510,38 @@ export function WhatsAppImportScreen() {
   // One post for an existing unit that really changes: the stored unit with ONLY the fields the post changed on top (the post's note
   // appended to the stored notes), checked by the form rules, saved as an edit on the version read at the review, then the photos added.
   const addUpdate = async (p: ImportPost, code: string, existingPhotos: number): Promise<'saved' | 'needs_edit'> => {
-    let plan = p.plan;
+    const plan = p.plan;
     if (!plan || plan.kind !== 'update' || !plan.existing) return 'needs_edit';
     const done = await loadAttached(brokerId, info?.fingerprint ?? '', code);
     const kept = keptOf(p).filter((f) => !done.includes(f.name)).slice(0, updatePhotoRoom(existingPhotos));
     // The stored unit's form fields with only the plan's patch on top (and the post's note appended to the stored notes).
     const build = async (pl: ChatPlanPost) => sendable(withImpliedFeatures(withImpliedOwner(applyPlanPatch((await api.unitEditFields(code)).fields, pl))));
-    let body = await build(plan);
+    const body = await build(plan);
     const rv = await api.reviewUnit(body, kept.length, code);
     if (rv.blockers.length) { patchPost(p.id, { state: 'needs_edit', note: rv.blockers.map((b) => b.label).join(' · ') }); return 'needs_edit'; }
-    let key = keyFor(p);
+    const key = keyFor(p);
     try {
       await withSaveCheck(api.saveUnitEdit(code, plan.existing.version, body, key), () => api.unitSaveStatus(key));
     } catch (e) {
       if (!(e instanceof ApiClientError && e.status === 409)) throw e;
-      // The unit changed since the plan: ask the server for the plan again before saving once more.
+      // A new plan may have different changes from the ones the broker reviewed.
       const [again] = await planPosts((b) => api.chatPlan(b), [p]);
-      if (!again || again.kind !== 'update' || !again.existing) {
-        patchPost(p.id, { ...withPlan(p, again ?? p.plan ?? null), state: 'idle', picked: false, saveKey: undefined, note: W.noteConflict });
+      const changes = (entry: ChatPlanPost) => JSON.stringify([entry.code, entry.patch, entry.notes_append, entry.changes]);
+      if (!again || again.kind !== 'update' || !again.existing || changes(again) !== changes(plan)) {
+        const reviewed = withPlan(p, again ?? null);
+        patchPost(p.id, { ...reviewed, blocker: again ? reviewed.blocker : 'compare_failed',
+          state: 'idle', picked: false, saveKey: undefined, note: W.noteConflict });
         return 'needs_edit';
       }
-      key = newSaveKey();
-      plan = again;
-      patchPost(p.id, { plan: again, saveKey: key });
-      body = await build(again);
-      await withSaveCheck(api.saveUnitEdit(code, again.existing.version, body, key), () => api.unitSaveStatus(key));
+      const retryBody = await build(again);
+      const retryReview = await api.reviewUnit(retryBody, kept.length, code);
+      const retryKey = newSaveKey();
+      patchPost(p.id, { plan: again, saveKey: retryKey });
+      if (retryReview.blockers.length) {
+        patchPost(p.id, { state: 'needs_edit', note: retryReview.blockers.map((b) => b.label).join(' · ') });
+        return 'needs_edit';
+      }
+      await withSaveCheck(api.saveUnitEdit(code, again.existing.version, retryBody, retryKey), () => api.unitSaveStatus(retryKey));
     }
     if (kept.length) {
       try {

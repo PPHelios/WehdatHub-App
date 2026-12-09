@@ -107,15 +107,13 @@ test('no more than 20 other features: a 21st is not added', async () => {
   expect(patch).not.toHaveBeenCalled();
 });
 
-test('a paste is read into the place and the features, free, and keeps a place already set', async () => {
-  m.placeBoxResolve.mockResolvedValue({ place: hyde, features: [{ key: 'north_facing', label: 'North facing' }] });
-  const patch = jest.fn();
-  await wrap(<UnitBox fields={{}} patch={patch} lang="en" />);
+test('a long paste is sent to the form reader instead of the place search', async () => {
+  const onPaste = jest.fn();
+  await wrap(<UnitBox fields={{}} patch={jest.fn()} onPaste={onPaste} lang="en" />);
   const text = 'شقة للبيع في هايد بارك 150 متر 3 غرف بحري روف';
   expect(text.length).toBeGreaterThanOrEqual(PASTE_MIN);
   await fireEvent.changeText(screen.getByTestId('unit-box-input'), text);
-  await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.objectContaining({ compound: 'Hyde Park', feature: ['north_facing'] })));
-  expect(m.placeBoxResolve).toHaveBeenCalledWith(text);
+  expect(onPaste).toHaveBeenCalledWith(text);
   expect(resolvePatch({ place: hyde, features: [] }, { compound: 'Mivida' })).toEqual({});
   expect(resolvePatch({ place: null, features: [{ key: 'roof', label: 'Roof' }] }, { feature: ['roof'] })).toEqual({});
 });

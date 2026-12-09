@@ -1,5 +1,5 @@
 import { track } from '../analytics';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { timed } from '../usage';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
@@ -55,14 +55,17 @@ export function NewLeadScreen() {
   }, [planState.phase, nav]);
   const [name, setName] = useState(picked?.name ?? '');
   const [phone, setPhone] = useState(picked?.phone ?? '');
+  const [extraPhones, setExtraPhones] = useState<string[]>([]);
+  const pastedPhone = useRef<string | undefined>(undefined);
   // Coming back from the contact picker re-uses this mounted screen with new params.
   useEffect(() => {
     if (picked?.phone) {
       setName(picked.name ?? '');
       setPhone(picked.phone);
+      setExtraPhones([]);
+      pastedPhone.current = undefined;
     }
   }, [picked]);
-  const [extraPhones, setExtraPhones] = useState<string[]>([]);
   const [kind, setKind] = useState<ApiLead['kind']>('buyer');
   const [notes, setNotes] = useState('');
   const [requestCriteria, setRequestCriteria] = useState<LeadRequestCriteria>({});
@@ -81,9 +84,11 @@ export function NewLeadScreen() {
       // A portal enquiry (managers and the owner): its own screen, not this form.
       if (r.portal) return nav.replace('PortalEnquiry', { message: paste.trim(), enquiry: r.enquiry });
       if (r.name) setName(r.name);
-      if (r.phones[0]) setPhone(r.phones[0]);
+      const previousPastedPhone = pastedPhone.current;
+      pastedPhone.current = r.phones[0];
+      setPhone((current) => r.phones[0] || (current === previousPastedPhone ? '' : current));
       if (r.kind) setKind(r.kind);
-      if (r.phones.length > 1) setExtraPhones(r.phones.slice(1, 3));
+      setExtraPhones(r.phones.slice(1, 3));
       const criteria = r.requestCriteria;
       if (criteria) setRequestCriteria((cur) => cur.place || cur.type || cur.budget ? cur : criteria);
       if (r.note) setNotes((cur) => (cur ? `${cur}\n${r.note}` : r.note));

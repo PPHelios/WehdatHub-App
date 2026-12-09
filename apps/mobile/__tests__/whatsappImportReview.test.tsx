@@ -192,8 +192,18 @@ describe('saving an update', () => {
     await open();
     await saveAll();
     expect(m.saveUnitEdit).toHaveBeenCalledTimes(2);
+    expect(m.reviewUnit.mock.calls.filter(([, , code]) => code === 'HP-1')).toHaveLength(2);
     expect(m.saveUnitEdit.mock.calls[1][1]).toBe(8);
     expect(m.saveUnitEdit.mock.calls[1][3]).not.toBe(m.saveUnitEdit.mock.calls[0][3]);
+  });
+
+  test('a 409 with a different patch leaves the updated comparison unticked', async () => {
+    m.saveUnitEdit.mockRejectedValueOnce(new ApiClientError(409, 'version_conflict'));
+    m.chatPlan.mockImplementationOnce(planFor).mockResolvedValueOnce(replan('1', { ...updatePlan(8), patch: { price_value: '9600000' } }));
+    await open();
+    await saveAll();
+    expect(m.saveUnitEdit).toHaveBeenCalledTimes(1);
+    expect(ticked('1')).toBe(false);
   });
 
   test('a 409 after which nothing differs is left unticked with a note, not saved again', async () => {

@@ -18,7 +18,8 @@ import { Sheet } from '../components/Sheet';
 import { useRights } from '../rights';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
-import { UnitBox, readMessage, PASTE_MIN } from '../components/UnitBox';
+import { UnitBox, PASTE_MIN } from '../components/UnitBox';
+import { resolvePatch } from '../unitBoxRules';
 import { featureKeys, placeLabel } from '../unitBoxRules';
 import { DeliverySection, OwnerSection, SectionHead, SizeSection, SwitchRow } from '../components/UnitSections';
 import { addPendingPlace } from '../placeList';
@@ -133,6 +134,20 @@ export function AddUnitScreen() {
     dirty.current = true;
     setFields((f) => withImpliedFeatures({ ...f, ...p }));
   };
+  const pasteRead = useRef(0);
+  const latestFields = useRef(fields);
+  latestFields.current = fields;
+  const fillFromPaste = async (text: string) => {
+    const request = ++pasteRead.current;
+    try {
+      const result = await api.placeBoxResolve(text.slice(0, 4000));
+      if (request !== pasteRead.current || !Object.keys(resolvePatch(result, latestFields.current)).length) return;
+      dirty.current = true;
+      setFields((current) => request === pasteRead.current
+        ? withImpliedFeatures({ ...current, ...resolvePatch(result, current) }) : current);
+      setNotice(L.boxFromText);
+    } catch { /* Manual entry remains available. */ }
+  };
   const set = (k: string, v: UnitFields[string]) => {
     if (k === 'clean_summary') descAuto.current = isAutoDraft(String(v ?? ''));
     patch({ [k]: v });
@@ -232,7 +247,7 @@ export function AddUnitScreen() {
       setReady(true);
       if (s?.fields) { const sf = unphoneName(s.fields as UnitFields); patch(Object.fromEntries(Object.entries(sf).filter(([, v]) => v !== '' && v !== undefined && v !== null))); setNotice(L.boxFromText); }
       if (s?.code && !s.fields?.code && !s.edit) patch({ code: s.code });
-      else if (s?.noAi && s.text) readMessage(s.text, {}).then((p) => { if (Object.keys(p).length) { patch(p); setNotice(L.boxFromText); } }).catch(() => undefined);
+      else if (s?.noAi && s.text) void fillFromPaste(s.text);
       else if (s?.text || s?.voice) await runFill({ describe: s.text, voice: s.voice });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -283,7 +298,8 @@ export function AddUnitScreen() {
   const onDescribe = (v: string) => {
     const pasted = v.length - describe.length >= PASTE_MIN;
     setDescribe(v);
-    if (pasted) readMessage(v, fields).then((p) => { if (Object.keys(p).length) { patch(p); setNotice(L.boxFromText); } }).catch(() => undefined);
+    if (pasted) void fillFromPaste(v);
+    else pasteRead.current++;
   };
 
   const addPhotos = async (fn: () => Promise<UploadFile[]>) => {
@@ -449,6 +465,7 @@ export function AddUnitScreen() {
 
   const discard = async () => {
     await clearDraft();
+    pasteRead.current++;
     setFields({ listing_type: 'sale' });
     descAuto.current = true;
     setDescribe('');
@@ -499,7 +516,7 @@ export function AddUnitScreen() {
               ? <View testID="unit-notice" style={[styles.box, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}><Text style={[{ color: colors.text }, sx.fontWeight700]}>↩ {notice}</Text></View>
               : <Text testID="unit-notice" style={{ color: colors.accentInk }}>{notice}</Text>
           ) : null}
-          <UnitBox fields={fields} patch={patch} lang={lang} invalid={failedCheck && missing('location')} />
+          <UnitBox fields={fields} patch={patch} onPaste={fillFromPaste} lang={lang} invalid={failedCheck && missing('location')} />
           {field('code', lang === 'en' ? 'Unit code (optional)' : 'كود الوحدة (اختياري)', { autoCapitalize: 'characters', autoCorrect: false })}
           {/* The server's pre-save check: a code another unit already uses is shown here, before Save. */}
           {allBlockers.find((b) => b.field === 'code') ? <Text testID="code-taken" style={{ color: colors.danger }}>{allBlockers.find((b) => b.field === 'code')?.label}</Text> : null}

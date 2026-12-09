@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from './AppText';
 import type { BoxFeature, BoxPhase, BoxPlace, Lang, UnitFields } from '@wehdathub/shared';
-import { api } from '../api';
 import { featureChip } from '../featureLabels';
 import { syncPlaces, usePlaces } from '../placeList';
 import { fill, uf } from '../unitFormText';
@@ -10,7 +9,7 @@ import { useBoxItems } from '../useBoxItems';
 import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
 import { Chip } from './Chip';
 import { Field } from './Field';
-import { NO_PLACE, chipLabel, featureKeys, nameOf, otherFeatures, phasesOf, placePatch, resolvePatch, str } from '../unitBoxRules';
+import { NO_PLACE, chipLabel, featureKeys, nameOf, otherFeatures, phasesOf, placePatch, str } from '../unitBoxRules';
 import { sx } from '../sharedStyles';
 
 
@@ -24,21 +23,17 @@ const OTHER_MAX = 20;
 const OTHER_LEN = 60;
 const pathOf = (p: BoxPlace) => [p.path, ...(p.zones ?? [])].filter(Boolean).join(' · ');
 
-/** Reads a pasted message into the box's fields (no AI, no credits). */
-export async function readMessage(text: string, f: UnitFields): Promise<UnitFields> {
-  return resolvePatch(await api.placeBoxResolve(text.slice(0, 4000)), f);
-}
-
 interface Props {
   fields: UnitFields;
   patch: (p: UnitFields) => void;
+  onPaste?: (text: string) => void;
   lang: Lang;
   testID?: string;
   /** The place is missing after a failed check: the box is outlined red. */
   invalid?: boolean;
 }
 
-export function UnitBox({ fields, patch, lang, testID = 'unit-box', invalid = false }: Props) {
+export function UnitBox({ fields, patch, onPaste, lang, testID = 'unit-box', invalid = false }: Props) {
   const { colors, elev } = useTheme();
   const L = uf(lang);
   const [input, setInput] = useState('');
@@ -87,12 +82,7 @@ export function UnitBox({ fields, patch, lang, testID = 'unit-box', invalid = fa
     // Many characters at once is a paste: read the message into the box and keep it out of the search.
     if (v.length - input.length >= PASTE_MIN) {
       setInput('');
-      readMessage(v, fields).then((p) => {
-        if (Object.keys(p).length) {
-          patch(p);
-          setNote(L.boxFromText);
-        }
-      }).catch(() => undefined);
+      onPaste?.(v);
       return;
     }
     setInput(v);
