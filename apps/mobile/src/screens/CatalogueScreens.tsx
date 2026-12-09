@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { currencyLabel } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
@@ -17,6 +18,8 @@ import { ProjectFiles } from '../components/ProjectFiles';
 import { ProjectGallery } from '../components/ProjectGallery';
 import { ProjectPlansEditor } from '../components/ProjectPlansEditor';
 import { PriceSheetsCard } from '../components/PriceSheetsCard';
+import { ChoiceSheet } from '../components/Sheet';
+import type { ChoiceAsk } from '../components/Sheet';
 import { Count, Pager, ProjectCardView } from '../components/ProjectList';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
@@ -33,6 +36,7 @@ import { toast } from '../components/Toast';
 import { sx } from '../sharedStyles';
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+const unitStatusText = (s: string, lang: 'ar' | 'en') => (s === 'active' || s === 'sold' || s === 'archived' ? t(lang, s === 'active' ? 'stActive' : s === 'sold' ? 'stSold' : 'stArchived') : s);
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('en-US'));
 const has = (v: unknown) => v !== null && v !== undefined && v !== '' && Number(v) !== 0;
 
@@ -56,11 +60,12 @@ export function ProjectsScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const [search, setSearchState] = useState<CatalogueSearch>(EMPTY_SEARCH);
   const [page, setPage] = useState(1);
+  const [archived, setArchived] = useState(false);
   const setSearch = (s: CatalogueSearch) => { setSearchState(s); setPage(1); };
   const max = useDebounced(numberOf(search.max ?? ''), 500);
   const query = useQuery({
-    queryKey: ['catalogue', search.q, search.place?.id, search.features.map((f) => f.key).join(), search.developer?.id, search.bed, max, page], placeholderData: keepPreviousData,
-    queryFn: () => api.catalogue({ q: search.q || undefined, page, place: search.place?.id, features: search.features.map((f) => f.key), developer: search.developer?.id, bed: search.bed, max }),
+    queryKey: ['catalogue', search.q, search.place?.id, search.features.map((f) => f.key).join(), search.developer?.id, search.bed, max, page, archived], placeholderData: keepPreviousData,
+    queryFn: () => api.catalogue({ q: search.q || undefined, page, archived, place: search.place?.id, features: search.features.map((f) => f.key), developer: search.developer?.id, bed: search.bed, max }),
   });
   const filtered = isFiltered(search);
   return (
@@ -81,7 +86,8 @@ export function ProjectsScreen() {
         {(d) => (
           <View style={styles.gap}>
             {d.canEdit ? <Button testID="catalogue-updates" variant="secondary" label={t(lang, 'cuTitle')} onPress={() => nav.navigate('CatalogueUpdates')} /> : null}
-            {d.canEdit ? <Button testID="new-project" label={T.newProject} onPress={() => nav.navigate('ProjectForm', {})} /> : null}
+            {d.canEdit ? <Button testID="catalogue-archived" variant="secondary" label={t(lang, archived ? 'stActive' : 'stArchived')} onPress={() => { setArchived(!archived); setPage(1); }} /> : null}
+            {d.canEdit && !archived ? <Button testID="new-project" label={T.newProject} onPress={() => nav.navigate('ProjectForm', {})} /> : null}
             <Count projects={d.projects.total} lang={lang} />
             {d.projects.items.length ? d.projects.items.map((p, i) => (
               <ProjectCardView key={p.id ?? i} p={p} lang={lang} onOpen={p.id ? () => nav.navigate('Project', { id: p.id as string, name: p.name }) : undefined} />
@@ -109,6 +115,7 @@ export function ProjectScreen() {
   const qc = useQueryClient();
   const id = useRoute<RouteProp<RootStackParams, 'Project'>>().params.id;
   const query = useQuery({ queryKey: ['project', id], queryFn: () => api.project(id) });
+  const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const archive = async (on: boolean) => {
     try { await api.archiveProject(id, on); await qc.invalidateQueries({ queryKey: ['catalogue'] }); nav.goBack(); } catch (e) { toast(errorText(e, lang), true); }
   };
@@ -159,10 +166,12 @@ export function ProjectScreen() {
             {d.canEdit ? <PriceSheetsCard projectId={id} lang={lang} /> : null}
             {d.materials.length ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.files}</Text><ProjectFiles materials={d.materials} projectName={lang === 'en' ? str(p.name_en) || str(p.name) : str(p.name)} lang={lang} /></Card> : null}
             <Card><Text style={[styles.h, { color: colors.text }]}>{T.projectUnits} ({d.units.length})</Text>{d.units.map((u) => (
-              <Pressable key={str(u.id)} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: str(u.code) })}><Text style={{ color: colors.primaryInk }}>{str(u.code)} · {num(u.price_value)} · {str(u.status)}</Text></Pressable>
+              <Pressable key={str(u.id)} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: str(u.code) })}><Text style={{ color: colors.primaryInk }}>{str(u.code)} · {num(u.price_value)} {currencyLabel((u.details as { currency?: string } | null)?.currency, lang)} · {unitStatusText(str(u.status), lang)}</Text></Pressable>
             ))}</Card>
             {d.canEdit ? <Button testID="project-edit" label={T.editProject} onPress={() => nav.navigate('ProjectForm', { id })} /> : null}
-            {d.canEdit ? <Button testID="project-archive" variant="secondary" label={T.archive} onPress={() => archive(true)} /> : null}
+            {d.canEdit && d.project.archived_at ? <Button testID="project-restore" variant="secondary" label={lang === 'ar' ? 'رجّعه من الأرشيف' : 'Restore'} onPress={() => { archive(false); }} /> : null}
+            {d.canEdit && !d.project.archived_at ? <Button testID="project-archive" variant="secondary" label={T.archive} onPress={() => setAsk({ title: T.archiveAsk, actions: [{ label: T.archive, variant: 'danger', testID: 'project-archive-yes', onPress: () => { archive(true); } }] })} /> : null}
+            <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={T.cancelAsk} testID="project-archive-confirm" />
           </ScrollView>
         );
       }}

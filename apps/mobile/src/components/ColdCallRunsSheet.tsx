@@ -16,7 +16,7 @@ import { ErrorView, Loading } from './StateViews';
 const outcomeLabels: Record<string, StringKey> = {
   no_answer: 'cc_no_answer', call_back: 'cc_call_back', not_interested: 'cc_not_interested',
   wrong_number: 'cc_wrong_number', lead_created: 'cc_leadCreated', lead_linked: 'cc_existing_lead',
-  owner_created: 'cc_ownerCreated', owner_linked: 'cc_alreadyOwner', unit_created: 'cc_unit_collected',
+  owner_created: 'cc_ownerCreated', owner_linked: 'cc_alreadyOwner', unit_created: 'cc_unit_collected', do_not_contact: 'cc_do_not_contact',
 };
 
 function RunOutcomes({ run, lang }: { run: ColdCallRun; lang: Lang }) {

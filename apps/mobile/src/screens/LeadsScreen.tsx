@@ -77,7 +77,9 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const teamFilter = params.team;
   const queueFilter = queue;
   const [text, setText] = useState('');
-  const manager = useRights().manager;
+  const rights = useRights();
+  // Managers and team leads both distribute leads (the website allows the same).
+  const manager = rights.manager || rights.teamLead;
   const [unassigned, setUnassigned] = useState(false);
   const [sourceFilter, setSourceFilter] = useState('');
   const [creatorFilter, setCreatorFilter] = useState('');
@@ -88,6 +90,8 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const wideColumns = useColumns();
   const columns = single ? 1 : wideColumns;
   const q = useDebounced(text.trim());
+  // A picked lead that is no longer on screen must not ride along into "Assign".
+  useEffect(() => { setSel({}); }, [tab, queue, unassigned, sourceFilter, creatorFilter, period, q, brokerFilter, teamFilter, params.performer]);
   const changeViewMode = useCallback((mode: 'grid' | 'list') => {
     setViewMode(mode);
     AsyncStorage.setItem(VIEW_MODE_KEY, mode).catch(() => undefined);
@@ -277,7 +281,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       </>
       )}
       <ChoiceSheet ask={quickAsk} onClose={() => setQuickAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lead-quick-sheet" />
-      {assigning ? <BulkAssign leads={Object.values(sel)} onCancel={() => setAssigning(false)} onDone={() => { setAssigning(false); setSelecting(false); setSel({}); tick(); invalidateLeadWork(queries); }} /> : null}
+      {assigning ? <BulkAssign leads={Object.values(sel)} onCancel={() => { setAssigning(false); tick(); invalidateLeadWork(queries); }} onPartial={(failedRefs) => { setSel((c) => Object.fromEntries(Object.entries(c).filter(([ref]) => failedRefs.includes(ref)))); tick(); invalidateLeadWork(queries); }} onDone={() => { setAssigning(false); setSelecting(false); setSel({}); tick(); invalidateLeadWork(queries); }} /> : null}
     </View>
   );
 }

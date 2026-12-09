@@ -7,6 +7,9 @@ jest.mock('../src/api', () => ({ api: { registerDevice: jest.fn().mockResolvedVa
 test('an alert opens the lead or the unit it names, and nothing else', () => {
   expect(screenFor('/app/leads/L-0042')).toEqual({ name: 'Lead', params: { ref: 'L-0042' } });
   expect(screenFor('/app/units/NH-V12')).toEqual({ name: 'Unit', params: { code: 'NH-V12' } });
+  expect(screenFor('/app/leads?tab=overdue')).toEqual({ name: 'LeadsList', params: { tab: 'overdue' } });
+  expect(screenFor('/app/cold-calls/abc-1')).toEqual({ name: 'ColdCallSheet', params: { id: 'abc-1' } });
+  expect(screenFor('/app/deals/D-0007')).toEqual({ name: 'Deals', params: {} });
   expect(screenFor('/app/notifications')).toBeNull();
   expect(screenFor(undefined)).toBeNull();
 });

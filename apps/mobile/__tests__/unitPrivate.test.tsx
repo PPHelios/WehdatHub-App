@@ -4,9 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UnitPrivateForms } from '../src/components/UnitPrivateForms';
 import { api } from '../src/api';
 
-jest.mock('../src/api', () => ({ api: { unitLease: jest.fn(), saveUnitLease: jest.fn(), saveUnitPrivate: jest.fn(), unitLeaseContacts: jest.fn(), unitLeaseDone: jest.fn() } }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('../src/api', () => ({ api: { unitLease: jest.fn(), saveUnitLease: jest.fn(), saveUnitPrivate: jest.fn(), unitPrivate: jest.fn(), unitLeaseContacts: jest.fn(), unitLeaseDone: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UnitPrivateForms code="R-1" /></QueryClientProvider>);
+
+beforeEach(() => { m.unitPrivate.mockResolvedValue({ pin: '30.01, 31.4', unitNo: 'B5', address: '12 Street 9' }); });
 
 test('a rented unit shows the lease form and saves it', async () => {
   m.unitLease.mockResolvedValue({ rent: true, lease: null });
@@ -27,6 +30,9 @@ test('a unit for sale has no lease form, only the private details', async () => 
   await fireEvent.press(screen.getByText('تفاصيل للشركة بس'));
   await waitFor(() => expect(screen.getByTestId('private-save')).toBeTruthy());
   expect(screen.queryByText('عقد الإيجار')).toBeNull();
+  // The form starts with what is saved, so saving one field does not erase the others.
+  await waitFor(() => expect(screen.getByDisplayValue('B5')).toBeTruthy());
+  expect(screen.getByDisplayValue('12 Street 9')).toBeTruthy();
 });
 
 test('an existing lease offers WhatsApp to the tenant and owner and can be marked handled', async () => {

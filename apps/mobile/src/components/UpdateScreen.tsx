@@ -17,7 +17,7 @@ export function UpdateScreen({ config }: { config: AppConfig }) {
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID="update-screen">
       <Text style={[styles.title, { color: colors.text }]}>{t(lang, 'updateTitle')}</Text>
       <Text style={[{ color: colors.muted }, sx.textAlignCenter]}>{t(lang, 'updateHint')}</Text>
-      {url ? <View style={styles.btn}><Button label={t(lang, 'updateBtn')} onPress={() => Linking.openURL(url)} /></View> : null}
+      {url ? <View style={styles.btn}><Button label={t(lang, 'updateBtn')} onPress={() => Linking.openURL(url)} /></View> : <Text style={[{ color: colors.text }, sx.textAlignCenter]}>{t(lang, 'updateNoLink')}</Text>}
     </View>
   );
 }

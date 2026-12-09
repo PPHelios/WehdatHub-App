@@ -45,6 +45,20 @@ test('a rent deal offers the lease, prefilled from the deal', async () => {
   expect(mockNavigate).toHaveBeenCalledWith('Unit', { code: 'R-1', lease: { tenantName: 'L-0042', startDate: '2026-11-10', rent: '20000' } });
 });
 
+test('a status change sends the padded deal ref; cancelling and moving back ask first and send the yes', async () => {
+  m.deals.mockResolvedValue({ items: [{ ref: 7, status: 'signed', client_name: 'Omar', unit_code: 'A-1', price: 5000000, version: 3, allowed: ['pending', 'signed', 'paid', 'cancelled'] }], more: false, totals: [], statuses: ['pending', 'signed', 'paid', 'cancelled'] });
+  m.dealStatus.mockResolvedValue({ ok: true });
+  await wrap(<DealsScreen />);
+  await waitFor(() => expect(screen.getByTestId('deal-7')).toBeTruthy());
+  await fireEvent.press(screen.getAllByText('اتدفع').at(-1)!);
+  await waitFor(() => expect(m.dealStatus).toHaveBeenCalledWith('D-0007', 'paid', 3, { confirm: true }));
+  m.dealStatus.mockClear();
+  await fireEvent.press(screen.getAllByText('مستني').at(-1)!);
+  expect(m.dealStatus).not.toHaveBeenCalled(); // moving back waits for the sheet
+  await fireEvent.press(screen.getAllByText('مستني').at(-1)!); // the sheet's own button comes last
+  await waitFor(() => expect(m.dealStatus).toHaveBeenCalledWith('D-0007', 'pending', 3, { confirm: true }));
+});
+
 test('counted-only shows the counted date, otherwise the closed date', async () => {
   const row = { ref: 9, status: 'paid', market: 'resale', client_name: 'Omar', closed_at: '2026-11-01T10:00:00Z', counted_at: '2026-11-20T10:00:00Z', version: 1 };
   mockRouteParams = { closedOnly: true };

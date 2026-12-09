@@ -21,6 +21,7 @@ import { t } from '../i18n';
 import { mapHtml } from '../mapHtml';
 import { FINISHING, FURNISHING, ALL_TYPES, PROPERTY_TYPES, labelOf, options } from '../unitOptions';
 import { usePlaceSuggestions } from '../usePlaceSuggestions';
+import { useDebounced } from '../useDebounced';
 import type { RootStackParams } from '../navigation';
 import { wantsRtl } from '../direction';
 import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
@@ -53,6 +54,9 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const [searching, setSearching] = useState(false);
   const suggestions = usePlaceSuggestions(searching ? query : '').filter((p) => p.lat != null && p.lng != null);
 
+  // A price typed digit by digit asks the server once, after a short pause.
+  const slowMin = useDebounced(pmin, 500);
+  const slowMax = useDebounced(pmax, 500);
   const filters: MapFilters = useMemo(
     () => ({
       type: deal || undefined,
@@ -60,10 +64,10 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
       ptype: ptype || undefined,
       fin: fin || undefined,
       furn: furn || undefined,
-      pmin: parseMoney(pmin) ?? undefined,
-      pmax: parseMoney(pmax) ?? undefined,
+      pmin: parseMoney(slowMin) ?? undefined,
+      pmax: parseMoney(slowMax) ?? undefined,
     }),
-    [deal, rooms, ptype, fin, furn, pmin, pmax],
+    [deal, rooms, ptype, fin, furn, slowMin, slowMax],
   );
   const active = [ptype, fin, furn, pmin, pmax].filter(Boolean).length;
   const reset = () => { setPtype(''); setFin(''); setFurn(''); setPmin(''); setPmax(''); };
@@ -211,6 +215,12 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
                 data={units.data.items}
                 keyExtractor={(u) => u.code}
                 ListEmptyComponent={<Text style={{ color: colors.muted }}>{t(lang, 'noUnitsHere')}</Text>}
+                ListFooterComponent={count != null && count > units.data.items.length ? (
+                  <View testID="map-more" style={{ paddingVertical: spacing.sm, gap: spacing.xs }}>
+                    <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'mapShowing').replace('{n}', String(units.data.items.length)).replace('{total}', String(count))}</Text>
+                    <Button size="sm" variant="secondary" label={t(lang, 'openUnits')} onPress={() => nav.navigate('UnitsList')} />
+                  </View>
+                ) : undefined}
                 renderItem={({ item }) => {
                   const type = labelOf(ALL_TYPES, item.propertyType, lang);
                   const price = priceOf(item);

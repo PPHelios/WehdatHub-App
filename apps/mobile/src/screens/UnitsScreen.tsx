@@ -207,7 +207,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
           onEndReachedThreshold={0.6}
           refreshing={list.isRefetching && !list.isFetchingNextPage}
           onRefresh={() => list.refetch()}
-          ListEmptyComponent={<EmptyView title={t(lang, 'noUnits')} hint={t(lang, 'noUnitsHint')} icon="units" actionLabel={t(lang, q ? 'clearSearch' : rights.addUnits ? 'addUnit' : 'askAssistant')} onAction={() => (q ? setText('') : rights.addUnits ? nav.navigate('AddUnit') : openAssistant(nav))} />}
+          ListEmptyComponent={<EmptyView title={t(lang, 'noUnits')} hint={t(lang, 'noUnitsHint')} icon="units" actionLabel={t(lang, filtered ? 'clearFilters' : q ? 'clearSearch' : rights.addUnits ? 'addUnit' : 'askAssistant')} onAction={() => (filtered ? clearAll() : q ? setText('') : rights.addUnits ? nav.navigate('AddUnit') : openAssistant(nav))} />}
           ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => list.fetchNextPage()} /> : null}
         />
       )}

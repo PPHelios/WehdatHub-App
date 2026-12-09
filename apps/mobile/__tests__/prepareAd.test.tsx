@@ -142,8 +142,10 @@ test('unit screen: no Prepare ad button on a sold unit', async () => {
   mocked.unitContact.mockRejectedValue(new Error('hidden'));
   mocked.me.mockResolvedValue(me(false));
   await wrap(<UnitScreen code="A-1" />);
-  await waitFor(() => expect(screen.getByTestId('share-link')).toBeTruthy());
+  await waitFor(() => expect(mocked.unit).toHaveBeenCalled());
   expect(screen.queryByTestId('unit-prepare-ad')).toBeNull();
+  // A sold unit has no client link either (the server refuses one).
+  expect(screen.queryByTestId('share-link')).toBeNull();
 });
 
 test('share message: the logo switch shows only with an agency logo, is remembered, and goes to onSend', async () => {

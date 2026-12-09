@@ -133,6 +133,19 @@ test('the project page has the photo carousel, the facts, the other facts and th
   expect(mockNav.navigate).toHaveBeenCalledWith('ProjectForm', { id: 'p1' });
 });
 
+test('unit rows say the status in words and the price with its currency; Archive asks first', async () => {
+  m.project.mockResolvedValue(detail({ units: [{ id: 'u1', code: 'A-1', price_value: 5000000, status: 'sold', details: { currency: 'USD' } }, { id: 'u2', code: 'A-2', price_value: 4000000, status: 'active', details: {} }] }));
+  m.archiveProject.mockResolvedValue({ ok: true });
+  await wrap(<ProjectScreen />);
+  await waitFor(() => expect(screen.getByText(/A-1/)).toBeTruthy());
+  expect(screen.getByText(/A-1 · 5,000,000 دولار · اتباعت/)).toBeTruthy();
+  expect(screen.getByText(/A-2 · 4,000,000 جنيه · متاحة/)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('project-archive'));
+  expect(m.archiveProject).not.toHaveBeenCalled(); // one tap only opens the question
+  await fireEvent.press(screen.getByTestId('project-archive-yes'));
+  await waitFor(() => expect(m.archiveProject).toHaveBeenCalledWith('p1', true));
+});
+
 test('a broker sees no Edit; a project without photos says so', async () => {
   m.project.mockResolvedValue(detail({ canEdit: false, images: [] }));
   await wrap(<ProjectScreen />);

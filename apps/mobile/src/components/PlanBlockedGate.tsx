@@ -9,6 +9,15 @@ import { spacing, typeScale, useTheme } from '../theme';
 import { Button } from './Button';
 import { usePlanLock } from '../planLock';
 import { sx } from '../sharedStyles';
+import { api } from '../api';
+import { stopPush } from '../push';
+
+/** Ends the server session and this phone's alerts, then clears the local sign-in (the same steps as More > Sign out). */
+async function signOutEverywhere() {
+  await stopPush();
+  await api.logout().catch(() => undefined);
+  await useAuth.getState().signOut();
+}
 
 /**
  * A stopped account (blocked) can only reach the Plan page. This covers the app: a manager gets the Plan page (payment details),
@@ -26,11 +35,16 @@ export function PlanBlockedGate() {
       <Text style={[styles.title, { color: colors.text }]}>{planT(lang, 'titleBlocked')}</Text>
       <Text style={{ color: colors.muted, paddingHorizontal: spacing.lg }}>{planT(lang, 'bodyBlocked')}</Text>
       {manager ? (
-        <View style={styles.plan}><PlanScreen /></View>
+        <>
+          <View style={styles.plan}><PlanScreen /></View>
+          <View style={styles.ask}>
+            <Button testID="plan-blocked-signout" variant="secondary" label={lang === 'ar' ? 'خروج' : 'Sign out'} onPress={signOutEverywhere} />
+          </View>
+        </>
       ) : (
         <View style={styles.ask}>
           <Text testID="plan-blocked-ask" style={[{ color: colors.text }, sx.fontWeight700_textAlignCenter]}>{planT(lang, 'askManager')}</Text>
-          <Button variant="secondary" label={lang === 'ar' ? 'خروج' : 'Sign out'} onPress={() => useAuth.getState().signOut()} />
+          <Button variant="secondary" label={lang === 'ar' ? 'خروج' : 'Sign out'} onPress={signOutEverywhere} />
         </View>
       )}
     </View>

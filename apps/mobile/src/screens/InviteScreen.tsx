@@ -25,6 +25,7 @@ export function InviteScreen() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<Role>('broker');
+  const [botLang, setBotLang] = useState<'ar' | 'en'>('ar');
   const [msg, setMsg] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const allRoles: { value: Role; label: string }[] = [
@@ -45,7 +46,7 @@ export function InviteScreen() {
     setMsg(null);
     setUrl(null);
     try {
-      const r = await api.invite({ name: name.trim(), phone: phone.trim(), role });
+      const r = await api.invite({ name: name.trim(), phone: phone.trim(), role, lang: botLang });
       await qc.invalidateQueries({ queryKey: ['team'] });
       setMsg(r.url ? `${ot(lang, 'linkReady')} ${r.url}` : ot(lang, 'done'));
       setUrl(r.url || null);
@@ -58,6 +59,8 @@ export function InviteScreen() {
       <Field label={ot(lang, 'inviteName')} value={name} onChangeText={setName} testID="invite-name" />
       <Field label={ot(lang, 'invitePhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="invite-phone" />
       <Chips<Role> testID="invite-role" options={roles} value={role} onChange={setRole} />
+      <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'لغة رسايل البوت' : 'Bot message language'}</Text>
+      <Chips<'ar' | 'en'> testID="invite-lang" options={[{ value: 'ar', label: 'عربي' }, { value: 'en', label: 'English' }]} value={botLang} onChange={setBotLang} />
       {msg ? <View style={styles.row}><Text testID="invite-msg" selectable style={[styles.flex, { color: colors.text }]}>{msg}</Text>{url ? <CopyButton testID="invite-copy" text={url} kind="invite" /> : null}</View> : null}
       <Button testID="invite-send" label={ot(lang, 'send')} onPress={send} />
     </ScrollView>

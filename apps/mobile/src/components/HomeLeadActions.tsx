@@ -61,7 +61,7 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
     <View style={styles.row}>
       {isUnassigned && p.canAssign && p.count > 1 && !distributed && batch !== undefined ? (
         <Chip testID={`${p.id}-distribute`} disabled={busy} label={t(lang, 'distributeAll')}
-          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, batch ?? 0))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); toast(r.assigned ? t(lang, 'distributedN').replace('{n}', String(r.assigned)) : t(lang, 'distributedNone')); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
+          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, batch ?? 0))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); const assigned = r.assigned ? t(lang, 'distributedN').replace('{n}', String(r.assigned)) : ''; const refused = r.refused ? (lang === 'ar' ? `ما اتوزعش ${r.refused} ليد.` : `${r.refused} leads could not be assigned.`) : ''; toast([assigned, refused].filter(Boolean).join(' ') || t(lang, 'distributedNone')); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
       ) : null}
       {isUnassigned && p.canAssign && p.count === 1 && rec && !assignedTo ? (
         <Chip testID={`${p.id}-assign`} disabled={busy} label={`→ ${rec.name}`}

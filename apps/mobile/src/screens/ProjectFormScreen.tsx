@@ -252,7 +252,7 @@ export function ProjectFormScreen() {
           <View style={styles.stack} testID="pf-section-3">
             <SectionHead n={3} title={T.pStep3} hint={T.devHint} />
             <DeveloperBox fields={fields} patch={patch} lang={lang} />
-            <Field testID="pf-notes" label={`${T.notesF} ${T.optional}`} hint={T.notesHint} value={str(fields.notes)} onChangeText={(v) => set('notes', v)} multiline maxLength={1000} />
+            <Field testID="pf-notes" label={`${T.notesF} ${T.optional}`} hint={T.notesHint} value={str(fields.notes)} onChangeText={(v) => set('notes', v)} multiline maxLength={4000} />
             <Field testID="pf-pin" label={`${T.pinF} ${T.optional}`} value={str(fields.pin)} onChangeText={(v) => set('pin', v)} autoCapitalize="none" autoCorrect={false} />
             {!editing ? (
               <>

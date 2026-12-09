@@ -14,6 +14,8 @@ import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ErrorView, Loading } from '../components/StateViews';
+import { ChoiceSheet } from '../components/Sheet';
+import type { ChoiceAsk } from '../components/Sheet';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
@@ -36,7 +38,7 @@ function AddRequest({ onDone }: { onDone: () => void }) {
       onDone();
     } catch (e) {
       const c = e instanceof ApiClientError ? e.code : '';
-      setMsg(toastError(c === 'no_filters' ? t(lang, 'requestNoFilters') : c === 'lead_not_found' ? t(lang, 'leadNotFound') : c === 'too_many_requests' ? t(lang, 'tooManyRequests') : c === 'too_many_requests_broker' ? t(lang, 'limitAlerts') : errorText(e, lang)));
+      setMsg(toastError(c === 'invalid' || c === 'no_filters' ? t(lang, 'requestNoFilters') : c === 'lead_not_found' || c === 'forbidden' ? t(lang, 'leadNotFound') : c === 'too_many_requests' ? t(lang, 'tooManyRequests') : c === 'too_many_requests_broker' ? t(lang, 'limitAlerts') : errorText(e, lang)));
     }
   };
   if (!open) return <Button testID="request-add" label={`➕ ${t(lang, 'addRequest')}`} onPress={() => { setMsg(null); setOpen(true); }} />;
@@ -77,6 +79,7 @@ export function ClientRequestsScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const qc = useQueryClient();
   const [tab, setTab] = useState<'pending' | 'fulfilled'>('pending');
+  const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const list = useInfiniteQuery({
     queryKey: ['clientRequests', tab],
     initialPageParam: 1,
@@ -89,8 +92,11 @@ export function ClientRequestsScreen() {
   const fail = useCallback((e: unknown) => toast(errorText(e, lang), true), [lang]);
   const fulfil = useCallback(async (id: string) => { try { await api.clientRequestFulfil(id); await refresh(); } catch (e) { fail(e); } }, [refresh, fail]);
   const remove = useCallback(async (id: string) => { try { await api.clientRequestDelete(id); await refresh(); } catch (e) { fail(e); } }, [refresh, fail]);
-  const renderItem = useCallback(({ item }: { item: ClientRequest }) => <RequestCard r={item} tab={tab} lang={lang} onOpenLead={openLead} onFulfil={fulfil} onDelete={remove} />, [tab, lang, openLead, fulfil, remove]);
+  // Deleting also removes the request's alerts and matches for good, so it asks first.
+  const confirmDelete = useCallback(async (id: string) => setAsk({ title: t(lang, 'ppDeleteAsk'), actions: [{ label: t(lang, 'delete'), variant: 'danger', testID: 'request-delete-confirm', onPress: () => { remove(id); } }] }), [lang, remove]);
+  const renderItem = useCallback(({ item }: { item: ClientRequest }) => <RequestCard r={item} tab={tab} lang={lang} onOpenLead={openLead} onFulfil={fulfil} onDelete={confirmDelete} />, [tab, lang, openLead, fulfil, confirmDelete]);
   return (
+    <>
     <FlashList
       testID="client-requests-list"
       style={{ backgroundColor: colors.bg }}
@@ -112,6 +118,8 @@ export function ClientRequestsScreen() {
         <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.fetchNextPage(); }} />
       ) : null}
     />
+    <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="request-delete-sheet" />
+    </>
   );
 }
 

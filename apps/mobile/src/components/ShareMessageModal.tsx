@@ -23,14 +23,16 @@ export function ShareMessageModal({ visible, code, startLang, lang, hasLogo = fa
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const align = /[؀-ۿ]/.test(text.trim()[0] ?? '') ? ({ textAlign: 'right', writingDirection: 'rtl' } as const) : ({ textAlign: 'left', writingDirection: 'ltr' } as const);
   useEffect(() => {
     if (!visible) return;
     let live = true;
     setFailed(false);
+    setText(''); // the old language's text must not stay while the new one loads
     api.unitMessage(code, msgLang).then((r) => { if (live) setText(r.message); }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [visible, code, msgLang]);
+  }, [visible, code, msgLang, attempt]);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <KeyboardLift style={styles.back}>
@@ -45,7 +47,7 @@ export function ShareMessageModal({ visible, code, startLang, lang, hasLogo = fa
               <BusySwitch testID="msg-logo" accessibilityLabel={lang === 'en' ? 'Agency logo on photos' : 'لوجو الشركة على الصور'} value={logo} onValueChange={setLogo} />
             </View>
           ) : null}
-          {failed ? <Text style={{ color: colors.danger }}>{lang === 'en' ? 'Could not load the message.' : 'مقدرتش أحمّل الرسالة.'}</Text> : null}
+          {failed ? <><Text style={{ color: colors.danger }}>{lang === 'en' ? 'Could not load the message.' : 'مقدرتش أحمّل الرسالة.'}</Text><Button testID="msg-retry" variant="secondary" label={lang === 'en' ? 'Try again' : 'حاول تاني'} onPress={() => setAttempt((n) => n + 1)} /></> : null}
           <View style={styles.row}>
             <View style={styles.flex}>
               <Button testID="msg-send" label={lang === 'en' ? 'Send' : 'ابعت'} loading={busy} disabled={busy || failed || !text.trim()} onPress={async () => { setBusy(true); try { await onSend(text.trim(), logo); } finally { setBusy(false); } }} />

@@ -3,10 +3,15 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { getApps, initializeApp } from '@react-native-firebase/app';
 import { getCrashlytics, recordError, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
 import { getInitialNotification, getMessaging, getToken, onMessage, onNotificationOpenedApp, onTokenRefresh, requestPermission } from '@react-native-firebase/messaging';
-import type { AppConfig } from '@wehdathub/shared';
+import type { AppConfig, LeadTab } from '@wehdathub/shared';
 import { api } from './api';
 
-export type Screen = { name: 'Lead'; params: { ref: string } } | { name: 'Unit'; params: { code: string } };
+export type Screen =
+  | { name: 'Lead'; params: { ref: string } }
+  | { name: 'Unit'; params: { code: string } }
+  | { name: 'LeadsList'; params: { tab?: LeadTab } }
+  | { name: 'ColdCallSheet'; params: { id: string } }
+  | { name: 'Deals'; params: Record<string, never> };
 
 /** The screen an alert opens, from the address the server puts in it (a lead ref or a unit code). */
 export function screenFor(url: unknown): Screen | null {
@@ -15,6 +20,12 @@ export function screenFor(url: unknown): Screen | null {
   if (lead) return { name: 'Lead', params: { ref: lead[1].toUpperCase() } };
   const unit = /\/units?\/([A-Za-z0-9][A-Za-z0-9-]{0,39})(?:[/?#]|$)/.exec(s);
   if (unit) return { name: 'Unit', params: { code: unit[1] } };
+  // Grouped reminders (a lead list), cold call callbacks and deal alerts.
+  const list = /\/leads(?:\?tab=([a-z_]{1,30}))?(?:[&#]|$)/.exec(s);
+  if (list) return { name: 'LeadsList', params: list[1] ? { tab: list[1] as LeadTab } : {} };
+  const sheet = /\/cold-calls\/([A-Za-z0-9-]{1,60})(?:[/?#]|$)/.exec(s);
+  if (sheet) return { name: 'ColdCallSheet', params: { id: sheet[1] } };
+  if (/\/deals\/D-\d+/i.test(s)) return { name: 'Deals', params: {} };
   return null;
 }
 

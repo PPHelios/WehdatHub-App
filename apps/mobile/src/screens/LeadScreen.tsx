@@ -243,7 +243,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       ) : null}
       {canCollaborate && lead.followUpKind === 'viewing' ? <Button testID="lead-calendar" variant="secondary" label={t(lang, 'addToCalendar')} onPress={() => shareFile(() => api.leadCalendar(lead.ref), 'noOpenViewing')} /> : null}
       {rights.agencyOwner ? <Button testID="lead-export" variant="secondary" label={t(lang, 'exportData')} onPress={() => shareFile(() => api.leadExport(lead.ref), 'exportFail')} /> : null}
-      {canWork && (rights.team || rights.agencyOwner) ? <LeadActions lead={lead} /> : null}
+      {canWork && (rights.manager || rights.agencyOwner) ? <LeadActions lead={lead} /> : null}
 
       {lead.kind === 'buyer' || lead.kind === 'tenant' ? (
         <Section testID="sec-client-requests" title={t(lang, 'clientRequests')}>

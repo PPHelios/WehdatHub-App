@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { api } from '../src/api';
 import { CashActivityScreen } from '../src/screens/CashActivityScreen';
 
-jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: { metric: 'received', from: '2026-12-01', to: '2026-12-08' } }) }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useRoute: () => ({ params: { metric: 'received', from: '2026-12-01', to: '2026-12-08' } }) }));
 jest.mock('../src/api', () => ({ api: { cashActivity: jest.fn() } }));
 
 test('a failed cash activity page preserves earlier entries and retries the same offset', async () => {

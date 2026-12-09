@@ -42,3 +42,15 @@ test('a price sheet sends the units marked sold when applied', async () => {
   await waitFor(() => expect(m.applyPriceSheet).toHaveBeenCalledWith('p1', 's1', ['l7']));
   await waitFor(() => expect(mockBack).toHaveBeenCalled());
 });
+
+test('a price sheet explains a bad row in words and says a sold unit goes back to available', async () => {
+  m.priceSheet.mockResolvedValue({ sheet: { id: 's2', fileName: 'x.csv', status: 'preview', source: 'file', createdAt: '2026-12-01T10:00:00Z', summary: { changed: 1, invalid: 1 }, entries: [
+    { action: 'changed', row: 2, code: 'BD-1', devCode: 'B12-304', type: 'apartment', bedrooms: 3, area: 165, areaTo: null, price: 9500000, priceFrom: false, perM2: null, oldPrice: 9200000, sold: false, oldStatus: 'sold', listingId: 'l1', error: null },
+    { action: 'invalid', row: 5, code: null, devCode: null, type: null, bedrooms: null, area: null, areaTo: null, price: null, priceFrom: false, perM2: null, oldPrice: null, sold: false, oldStatus: null, listingId: null, error: 'price' },
+  ] } });
+  await wrap(<PriceSheetScreen />);
+  await waitFor(() => expect(screen.getByTestId('ps-changed-BD-1')).toBeTruthy());
+  expect(screen.getByTestId('ps-changed-BD-1').props.children.join('')).toContain('هترجع متاحة');
+  expect(screen.getByText(/سعر ناقص أو مش مفهوم/)).toBeTruthy();
+  expect(screen.queryByText(/: price$/)).toBeNull();
+});

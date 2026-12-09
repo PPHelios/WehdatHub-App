@@ -31,6 +31,7 @@ import type { RootStackParams } from '../navigation';
 import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import { radius, spacing, useTheme } from '../theme';
 import { toast } from '../components/Toast';
+import { CopyButton } from '../components/CopyButton';
 import { sx } from '../sharedStyles';
 
 function memberRoleLabel(lang: Lang, role: string) {
@@ -134,6 +135,8 @@ function memberError(e: unknown, lang: 'ar' | 'en'): string {
   if (code === 'self') return lang === 'ar' ? 'مينفعش توقف نفسك.' : "You can't deactivate yourself.";
   if (code === 'rank') return lang === 'ar' ? 'الأدمن والمالك يتداروا من الأدمن أو المالك بس.' : 'Only an admin or owner can manage an admin or owner.';
   if (e instanceof ApiClientError && e.status === 404) return lang === 'ar' ? 'الخدمة دي مش موجودة على السيرفر؛ حدّث السيرفر.' : 'The server does not have this yet; update the server.';
+  if (code === 'linked') return lang === 'ar' ? 'تيليجرام بتاعه مربوط بالفعل.' : 'Their Telegram is already linked.';
+  if (code === 'no_bot') return lang === 'ar' ? 'بوت تيليجرام لسه مش متظبط. كلّم الدعم.' : "The Telegram bot isn't set up yet. Please contact support.";
   if (code === 'seats') return planT(lang, 'teamSeats');
   return errorText(e, lang);
 }
@@ -177,6 +180,7 @@ function FormerList({ header }: { header: React.ReactNode }) {
             </View>
           </View>
           <View style={styles.controls}>
+            <Button size="sm" testID={`undo-deactivate-${item.id}`} variant="secondary" label={lang === 'ar' ? 'رجّعه ومعاه ليدزه' : 'Undo (with their leads)'} onPress={() => { act(() => api.undoDeactivate(item.id)); }} />
             <Button size="sm" testID={`reactivate-${item.id}`} variant="secondary" label={lang === 'ar' ? 'رجّعه' : 'Reactivate'} onPress={() => { act(() => api.reactivate(item.id)); }} />
             <Button testID={`delete-${item.id}`} size="sm" variant="danger" label={t(lang, 'tm_delGood')} onPress={() => setAsk({ title: t(lang, 'tm_delAsk'), body: item.name, actions: [{ label: t(lang, 'tm_delGood'), variant: 'danger', onPress: () => { act(() => api.deleteMember(item.id)); } }] })} />
           </View>
@@ -295,6 +299,10 @@ export function TeamMemberScreen() {
   const qc = useQueryClient();
   const [ask, setAsk] = React.useState<ChoiceAsk | null>(null);
   const [financeOpen, setFinanceOpen] = React.useState(false);
+  const [link, setLink] = React.useState<string | null>(null);
+  const newLink = async () => {
+    try { setLink((await api.teamLink(id)).url); } catch (e) { toast(memberError(e, lang), true); }
+  };
   const admin = async (fn: () => Promise<unknown>) => {
     try { await fn(); } catch (e) { toast(memberError(e, lang), true); return; }
     // The change is saved; a failed refresh of the list must not read as a failed change.
@@ -333,6 +341,8 @@ export function TeamMemberScreen() {
           {(rights.manager || rights.agencyOwner) && !me ? (
             <>
               <MemberRole id={id} role={role} teamLeadId={teamLeadId} run={admin} />
+              <Button testID="member-new-link" size="sm" variant="secondary" label={lang === 'ar' ? 'لينك تيليجرام جديد' : 'New Telegram link'} onPress={newLink} />
+              {link ? <View style={styles.controls}><Text testID="member-link" selectable style={[{ color: colors.text }, sx.flex1]}>{link}</Text><CopyButton testID="member-link-copy" text={link} kind="invite" /></View> : null}
               <Button testID="member-deactivate" size="sm" variant="danger" label={ot(lang, 'deactivate')} onPress={() => setAsk({ title: ot(lang, 'deactivateAsk'), actions: [{ label: ot(lang, 'deactivate'), variant: 'danger', onPress: () => { admin(() => api.deactivate(id)).catch(() => {}); } }] })} />
             </>
           ) : null}

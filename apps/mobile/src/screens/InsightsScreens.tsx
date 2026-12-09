@@ -31,6 +31,7 @@ import { errorText } from '../errors';
 import { stageLabel, t } from '../i18n';
 import { APP_BUILD, APP_VERSION } from '../config';
 import { usageTrail } from '../usage';
+import { sourceLabel } from '../sourceLabel';
 import { spacing, useTheme } from '../theme';
 import { toastError } from '../components/Toast';
 
@@ -235,7 +236,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           <KpiTile testID="kpi-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} fullValue={num(d.deals.n)} hint={`${shortNum(d.deals.value, lang)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={openDeals} />
           <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
         </View>
-        {d.reports?.sources !== false && d.sources.length ? <Text style={{ color: colors.muted }}>{d.sources.map((s) => `${s.source} ${s.n}`).join(' · ')}</Text> : null}
+        {d.reports?.sources !== false && d.sources.length ? <Text style={{ color: colors.muted }}>{d.sources.map((s) => `${sourceLabel(s.source, lang)} ${s.n}`).join(' · ')}</Text> : null}
       </SectionCard>
       </> : null}
       {shown === 'pipeline' ? <>

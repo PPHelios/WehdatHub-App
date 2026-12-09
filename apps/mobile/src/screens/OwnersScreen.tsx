@@ -272,7 +272,7 @@ export function OwnerScreen() {
         )) : <Text style={[styles.caption, { color: colors.muted }]}>{lang === 'ar' ? 'مفيش نشاط لسه.' : 'No activity yet.'}</Text>}
       </Section>
       {rights.agencyOwner ? (
-        <Button testID="owner-vip" variant="secondary" label={owner.is_private ? ot(lang, 'vipOff') : ot(lang, 'vipOn')} onPress={() => run(() => api.ownerPrivate(id, !owner.is_private, owner.units.map((u) => u.code)))} />
+        <Button testID="owner-vip" variant="secondary" label={owner.is_private ? ot(lang, 'vipOff') : ot(lang, 'vipOn')} onPress={() => setAsk({ title: t(lang, owner.is_private ? 'ownerVipOffAsk' : 'ownerVipAsk'), actions: [{ label: owner.is_private ? ot(lang, 'vipOff') : ot(lang, 'vipOn'), testID: 'owner-vip-confirm', onPress: () => { run(() => api.ownerPrivate(id, !owner.is_private, owner.units.map((u) => u.code))).catch(() => {}); } }] })} />
       ) : null}
       {owner.canEdit && !editing ? <Button testID="owner-edit" variant="secondary" label={ot(lang, 'edit')} onPress={startEdit} /> : null}
       {editing ? (
@@ -287,7 +287,7 @@ export function OwnerScreen() {
       {owner.canEdit && rights.manager ? (
         <Button testID="owner-delete" variant="danger" label={ot(lang, 'del')} onPress={() => setAsk({ title: ot(lang, 'delAsk'), actions: [{ label: ot(lang, 'del'), variant: 'danger', onPress: () => { run(async () => { await api.deleteOwner(id); nav.goBack(); }).catch(() => {}); } }] })} />
       ) : null}
-      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel="OK" testID="owner-delete-sheet" />
+      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="owner-delete-sheet" />
     </ScrollView>
   );
 }

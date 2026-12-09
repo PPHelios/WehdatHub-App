@@ -99,7 +99,7 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
               <Chips options={payer} value={form.payer} onChange={(value) => setForm({ ...form, payer: value })} />
               {field('currency', l('Currency code', 'رمز العملة'))}
             </> : null}
-            {form.action === 'void_entry' ? field('reason', l('Reason for voiding', 'سبب الإلغاء'))
+            {form.action === 'void_entry' || form.action === 'void_balance' ? field('reason', l('Reason for voiding', 'سبب الإلغاء'))
               : form.action === 'override_rate' ? <>
               {field('rate', l('Earnings rate (%)', 'نسبة نصيب البروكر (%)'), true)}
               {field('reason', l('Reason', 'السبب'))}
@@ -116,11 +116,13 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
           const money = (v: string) => `${decimal(v, row.currency)} ${row.currency}`;
           return (
             <SectionCard key={row.id} title={`${payer.find((p) => p.value === row.payer)?.label ?? row.payer} · ${row.currency}`}>
+              <Text>{l('Agreed', 'متفق عليه')} · {money(row.agreed_minor)}</Text>
               <Text>{l('Received by office', 'اتحصل في المكتب')} · {money(row.collected_minor)}</Text>
               <Text>{l('With brokers', 'مع الوسطاء')} · {money(row.with_brokers_minor)}</Text>
               <Text>{l('Outstanding', 'المتبقي')} · {money(row.outstanding_minor)}</Text>
               {row.due_on ? <Text>{l('Collection due', 'ميعاد التحصيل')} · {row.due_on}</Text> : null}
               {row.remind_on ? <Text>{l('Follow-up', 'المتابعة')} · {row.remind_on}</Text> : null}
+              {q.data?.canConfigure && !row.commission_id && !row.entry_count ? <Button variant="quiet" label={l('Agreed amount wrong? Remove it', 'المبلغ المتفق عليه غلط؟ امسحه')} onPress={() => start('void_balance', { balanceId: row.id })} /> : null}
               {row.commission_id ? (onDeveloperCollections ? <Button variant="secondary" label={l('Open developer collections', 'افتح تحصيل المطورين')} onPress={onDeveloperCollections} /> : null) : <>
                 <Button label={l('Record collection', 'سجل التحصيل')} onPress={() => start('collect', { balanceId: row.id })} />
                 <Button variant="quiet" label={l('Postpone follow-up', 'أجل المتابعة')} onPress={() => start('postpone', { balanceId: row.id })} />

@@ -336,7 +336,7 @@ export function AddUnitScreen() {
       const files = editCode ? kept : await sendPhotos();
       if (!files) { dirty.current = true; return setError(t(lang, 'photosRetry')); }
       await doSave(accepted, files);
-    } finally { clearInterval(creep); setSaving(false); setSlow(null); }
+    } finally { clearInterval(creep); setSaving(false); setSlow(null); if (!saved.current) dirty.current = true; } // a failed save keeps the edits: Back still asks
   };
 
   // The kept photos go to storage now, with their own % on the Save button and a note when the connection is slow.

@@ -234,13 +234,17 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       openBrokerLeads(p, broker.id, v.title);
       return;
     }
+    const a = p.action;
+    // A team card counts the members' leads: open that list, not the assistant (which counts the whole agency).
+    if ((a.kind === 'queue' || a.kind === 'leads_tab') && a.team) {
+      nav.navigate('LeadsList', a.kind === 'queue' ? { queue: a.queue, team: a.team, label: v.title } : { tab: a.tab, team: a.team, label: v.title });
+      return;
+    }
     if (onTryPrompt && v.chatFirst && v.prompt) {
       onTryPrompt(v.prompt);
       return;
     }
-    const a = p.action;
-    if (a.kind === 'queue' && a.team) nav.navigate('LeadsList', { queue: a.queue, team: a.team, label: v.title });
-    else if (a.kind === 'queue') openQueue(a.queue);
+    if (a.kind === 'queue') openQueue(a.queue);
     else if (a.kind === 'leads_tab') nav.navigate('LeadsList', { tab: a.tab, label: v.title });
     else if (a.kind === 'screen') {
       if (a.screen === 'Commissions') nav.navigate('Commissions', { kind: 'developers', overdue: Number(p.extra?.overdue || 0) > 0 });
@@ -420,7 +424,10 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const breakdownAsk: ChoiceAsk | null = breakdown?.p.byBroker ? {
     title: breakdown.v.title,
     body: t(lang, 'sh_byBroker'),
-    actions: breakdown.p.byBroker.map((b) => ({ label: `${b.name} · ${n(b.count)}`, testID: `breakdown-${b.id}`, onPress: () => openBrokerLeads(breakdown.p, b.id, `${breakdown.v.title} · ${b.name}`) })),
+    actions: breakdown.p.byBroker.map((b) => {
+      const name = b.id === 'none' ? t(lang, 'unassigned') : b.name;
+      return { label: `${name} · ${n(b.count)}`, testID: `breakdown-${b.id}`, onPress: () => openBrokerLeads(breakdown.p, b.id, `${breakdown.v.title} · ${name}`) };
+    }),
   } : null;
 
   return (

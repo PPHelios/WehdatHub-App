@@ -22,7 +22,7 @@ export async function nudgeBroker(id: string): Promise<void> {
   usage('assistant_action_tapped', true, undefined, { action: 'nudge_broker' });
 }
 
-export async function distributeUnassigned(queries: QueryClient): Promise<{ assigned: number }> {
+export async function distributeUnassigned(queries: QueryClient): Promise<{ assigned: number; refused?: number }> {
   const res = await api.distributeUnassigned();
   usage('assistant_action_tapped', true, undefined, { action: 'distribute_unassigned' });
   for (const key of [['leads'], ['today'], ['dashboard']]) queries.invalidateQueries({ queryKey: key });

@@ -10,7 +10,6 @@ import { useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ErrorView, Loading } from '../components/StateViews';
-import { AppSettings } from '../components/AppSettings';
 import { NotificationLogBox } from '../components/NotificationLogBox';
 import { useRights } from '../rights';
 import { toast } from '../components/Toast';
@@ -72,9 +71,9 @@ export function NotificationsScreen() {
     const before = draft.kinds[k];
     const next = { ...before, ...patch };
     setDraft({ ...draft, kinds: { ...draft.kinds, [k]: next } });
-    // Urgent and locked alerts are not saved from this screen.
-    if (before.urgent || before.locked) return;
-    persist({ kinds: { [k]: { on: next.on, channel: next.channel, frequency: next.frequency } } }, () => setDraft((d) => d && { ...d, kinds: { ...d.kinds, [k]: before } }));
+    // A locked alert is not saved from here; an urgent one keeps its switch and frequency, only its channel is saved.
+    if (before.locked) return;
+    persist({ kinds: { [k]: before.urgent ? { channel: next.channel } : { on: next.on, channel: next.channel, frequency: next.frequency } } }, () => setDraft((d) => d && { ...d, kinds: { ...d.kinds, [k]: before } }));
   };
   const setAgencyUnitChecks = (enabled: boolean) => {
     const before = draft.agencyUnitChecks;
@@ -174,7 +173,6 @@ export function NotificationsScreen() {
         <Button testID="save-quiet" label={t(lang, 'save')} onPress={saveQuiet} loading={quietBusy} />
       </View>
       {rights.manager || rights.agencyOwner ? <NotificationLogBox /> : null}
-      <AppSettings />
     </ScrollView>
   );
 }

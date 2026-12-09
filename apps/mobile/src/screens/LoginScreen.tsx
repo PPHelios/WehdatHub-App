@@ -15,6 +15,7 @@ import { t } from '../i18n';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
+import { API_BASE_URL } from '../config';
 
 /** Before sign-in there is no saved language: follow the phone (English phones get English, everything else Arabic). */
 export function deviceLang(): Lang {
@@ -230,6 +231,12 @@ export function LoginScreen() {
                 <Button testID="tg-install" label={t(LANG, 'tgInstallBtn')} onPress={() => { Linking.openURL(TELEGRAM_STORE).catch(() => undefined); }} variant="secondary" />
               </View>
             ) : null}
+            <Text testID="signup-consent" style={[styles.hint, copyDirection, { color: colors.muted }]}>
+              {t(LANG, 'consentPre')}{' '}
+              <Text style={{ color: colors.primary }} onPress={() => { Linking.openURL(`${API_BASE_URL}/terms?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'termsLink')}</Text>
+              {' '}{t(LANG, 'consentAnd')}{' '}
+              <Text style={{ color: colors.primary }} onPress={() => { Linking.openURL(`${API_BASE_URL}/privacy?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'privacyLink')}</Text>
+            </Text>
             <Button testID="signup-telegram" label={t(LANG, 'continueTelegram')} onPress={() => startSignup('telegram')} loading={busy} />
             {trialOpts?.waAvailable ? <Button testID="signup-whatsapp" label={t(LANG, 'tryWhatsappInstead')} onPress={confirmWhatsAppFallback} variant="secondary" disabled={busy} /> : null}
             <Button testID="mode-signin" label={t(LANG, 'haveAccount')} onPress={() => { setMode('signin'); setMessage(null); }} variant="secondary" disabled={busy} />

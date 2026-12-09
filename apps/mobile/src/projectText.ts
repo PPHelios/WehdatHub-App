@@ -12,7 +12,7 @@ const TEXT = {
     // The project page
     facts: 'معلومات المشروع', priceFrom: 'السعر يبدأ من', size: 'المساحة', feddan: 'فدان', lowestDown: 'أقل مقدم', longestTerm: 'أطول تقسيط', years: 'سنين', discount: 'خصم',
     maintenance: 'الصيانة', deliveryAsWritten: 'الاستلام', place: 'المكان', governorate: 'المحافظة', otherFacts: 'تفاصيل تانية', features: 'المميزات', developer: 'المطور',
-    notes: 'ملاحظات', payPlans: 'خطط الدفع', files: 'الملفات واللينكات', cannotOpen: 'مش قادرين نفتح الملف.', longestTermChip: 'تقسيط', projectUnits: 'الوحدات', archive: 'أرشفة المشروع', noPhotos: 'مفيش صور للمشروع.',
+    notes: 'ملاحظات', payPlans: 'خطط الدفع', files: 'الملفات واللينكات', cannotOpen: 'مش قادرين نفتح الملف.', longestTermChip: 'تقسيط', projectUnits: 'الوحدات', archive: 'أرشفة المشروع', archiveAsk: 'تأرشف المشروع ده؟ هيختفي من القايمة، والوحدات هتفضل زي ما هي. تقدر ترجّعه من الموقع.', cancelAsk: 'لأ', noPhotos: 'مفيش صور للمشروع.',
     // Add / edit project
     pStep1: 'المشروع والمكان', pStep2: 'الأرقام والأسعار', pStep3: 'المطور والصور', next2: 'التالي', back: 'رجوع',
     legend: 'الخانات اللي عليها * مطلوبة. الباقي اختياري: املأ اللي الرسالة بتقوله بس.', optional: '(اختياري)',
@@ -50,7 +50,7 @@ const TEXT = {
     projectsCount: 'projects', optionsCount: 'options', moreOffers: 'and {n} more options', whatsapp: 'Send on WhatsApp',
     facts: 'Project facts', priceFrom: 'Price from', size: 'Size', feddan: 'feddan', lowestDown: 'Lowest down payment', longestTerm: 'Longest term', years: 'years', discount: 'Discount',
     maintenance: 'Maintenance', deliveryAsWritten: 'Delivery', place: 'Place', governorate: 'Governorate', otherFacts: 'Other details', features: 'Features', developer: 'Developer',
-    notes: 'Notes', payPlans: 'Payment plans', files: 'Files and links', cannotOpen: 'Could not open the file.', longestTermChip: 'Installments', projectUnits: 'Units', archive: 'Archive project', noPhotos: 'This project has no photos.',
+    notes: 'Notes', payPlans: 'Payment plans', files: 'Files and links', cannotOpen: 'Could not open the file.', longestTermChip: 'Installments', projectUnits: 'Units', archive: 'Archive project', archiveAsk: 'Archive this project? It leaves the list; its units stay as they are. You can restore it from the website.', cancelAsk: 'No', noPhotos: 'This project has no photos.',
     pStep1: 'Project and place', pStep2: 'Numbers and prices', pStep3: 'Developer and photos', next2: 'Next', back: 'Back',
     legend: 'Fields marked * are required. Everything else is optional: fill only what the message says.', optional: '(optional)',
     pasteHint: 'Paste the developer’s message (a WhatsApp ad) and we read the name, place and numbers from it. Free, no credits.', pasteLabel: 'The developer’s message', readBtn: 'Read the message',

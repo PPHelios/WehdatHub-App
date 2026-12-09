@@ -7,6 +7,8 @@ import { api } from '../src/api';
 import { currentLang } from '../src/auth';
 import { t } from '../src/i18n';
 
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../src/api', () => ({ api: { notificationsInbox: jest.fn(), notificationRead: jest.fn(), notificationDelete: jest.fn(), notificationsReadAll: jest.fn(), notificationsDeleteAll: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
@@ -46,4 +48,13 @@ test('a failed next page keeps the first page and can retry the same page', asyn
   await fireEvent.press(retry);
   await screen.findByText('Older match');
   expect(m.notificationsInbox.mock.calls).toEqual([[1], [2], [2]]);
+});
+
+test('an alert with a lead link can be opened from its card', async () => {
+  m.notificationsInbox.mockResolvedValue({ items: [{ ...item, url: '/app/leads/L-0042' }], page: 1, more: false, unread: 1 });
+  m.notificationRead.mockResolvedValue({ ok: true });
+  await wrap();
+  await waitFor(() => expect(screen.getByTestId('inbox-open-n1')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('inbox-open-n1'));
+  expect(mockNavigate).toHaveBeenCalledWith('Lead', { ref: 'L-0042' });
 });

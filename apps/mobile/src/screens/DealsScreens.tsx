@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ltr } from '@wehdathub/shared';
+import { ApiClientError, ltr } from '@wehdathub/shared';
 import type { DealsFilterOpts, Lang } from '@wehdathub/shared';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -22,7 +22,7 @@ import { BarBreakdown } from '../components/charts/BarBreakdown';
 import { Field } from '../components/Field';
 import { Section } from '../components/Section';
 import { KpiTile, SectionCard, StatusLine, UrgencyBadge } from '../components/SectionCard';
-import { Sheet } from '../components/Sheet';
+import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import { SkeletonRow } from '../components/Skeleton';
 import { StatRow } from '../components/StatRow';
 import { VoiceBar } from '../components/VoiceBar';
@@ -36,6 +36,9 @@ import type { RootStackParams } from '../navigation';
 import { spacing, useTheme } from '../theme';
 import { toast, toastError } from '../components/Toast';
 
+const commissionStatusLabel = (s: string, ar: boolean) => (ar
+  ? ({ expected: 'متوقعة', claimable: 'جاهزة للمطالبة', claimed: 'اتطالب بيها', partly_paid: 'اتدفع جزء', paid: 'اتدفعت', cancelled: 'اتلغت' } as Record<string, string>)[s]
+  : ({ expected: 'Expected', claimable: 'Claimable', claimed: 'Claimed', partly_paid: 'Partly paid', paid: 'Paid', cancelled: 'Cancelled' } as Record<string, string>)[s]) ?? s;
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('en-US'));
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const EMPTY_ROUTE = { params: {} };
@@ -129,11 +132,21 @@ export function DealsScreen() {
     queryFn: ({ pageParam }) => (hasFilters ? api.deals(status || undefined, pageParam, { ...filters, summary: true }) : api.deals(status || undefined, pageParam)),
     getNextPageParam: (lastPage, _pages, lastPageParam) => (lastPage.more ? lastPageParam + 1 : undefined),
   });
+  const [ask, setAsk] = useState<ChoiceAsk | null>(null);
+  // The server reads D-0001, not the bare number the list carries.
+  const dealRef = (r: unknown) => (str(r).startsWith('D-') ? str(r) : `D-${str(r).padStart(4, '0')}`);
   const setDeal = async (ref: string, next: string, version: unknown) => {
     try {
-      await api.dealStatus(ref, next, Number(version));
+      await api.dealStatus(dealRef(ref), next, Number(version), { confirm: true });
       await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
     } catch (e) { toast(errorText(e, lang), true); }
+  };
+  // Cancelling and moving back are never one tap: the server also wants an explicit yes for a move back.
+  const askMove = (x: Record<string, unknown>, next: string) => {
+    const order = ['pending', 'signed', 'paid'];
+    const back = order.includes(next) && order.includes(str(x.status)) && order.indexOf(next) < order.indexOf(str(x.status));
+    if (next !== 'cancelled' && !back) { setDeal(str(x.ref), next, x.version); return; }
+    setAsk({ title: t(lang, next === 'cancelled' ? 'dealCancelAsk' : 'dealMoveBackAsk'), actions: [{ label: dealStatusLabel(next, ar), variant: next === 'cancelled' ? 'danger' : 'primary', onPress: () => { setDeal(str(x.ref), next, x.version); } }] });
   };
   if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   const firstPage = q.data?.pages[0];
@@ -260,7 +273,7 @@ export function DealsScreen() {
                 <Button variant="secondary" label={t(lang, 'dealMoneyTitle')}
                   onPress={() => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`)} />
               ) : null}
-              {closingScope !== 'team' && str(x.deal_type) === 'rent' && x.unit_code ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: str(x.closed_at).slice(0, 10), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
+              {closingScope !== 'team' && str(x.deal_type) === 'rent' && x.unit_code && !x.has_active_lease ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(str(x.closed_at))), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
               {x.finance_draft && str(x.status) === 'pending' ? (
                 <Section title={t(lang, 'dealSaveDraft')}>
                   {x.commission_pending ? (
@@ -271,11 +284,11 @@ export function DealsScreen() {
                   ]} value={draftSold[str(x.ref)] ?? '0'} onChange={(value) => setDraftSold({ ...draftSold, [str(x.ref)]: value })} /> : null}
                   <Button label={t(lang, 'dealConfirmSigned')} onPress={async () => {
                     try {
-                      await api.dealStatus(str(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1' });
+                      await api.dealStatus(dealRef(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1' });
                       await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
                     } catch (e) { toast(errorText(e, lang), true); }
                   }} />
-                  <Button variant="quiet" label={t(lang, 'cancel')} onPress={() => setDeal(str(x.ref), 'cancelled', x.version)} />
+                  <Button variant="quiet" label={t(lang, 'dealCancelBtn')} onPress={() => askMove(x, 'cancelled')} />
                 </Section>
               ) : null}
               {!x.finance_draft && (rights.manager || rights.agencyOwner) ? (
@@ -286,7 +299,7 @@ export function DealsScreen() {
               ) : null}
               {!x.finance_draft && allowed.length ? <View style={styles.statusFilters}>
                 <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{t(lang, 'dlChangeStatus')}</Text>
-                <Chips value={str(x.status)} onChange={(s) => { setDeal(str(x.ref), s, x.version); }}
+                <Chips value={str(x.status)} onChange={(s) => { askMove(x, s); }}
                   options={allowed.map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} />
               </View> : null}
             </Card>
@@ -298,6 +311,7 @@ export function DealsScreen() {
       setMoneyRef(null);
       nav.navigate('Commissions', { kind: 'developers' });
     }} /> : null}
+    <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="deal-status-sheet" />
     </>
   );
 }
@@ -397,21 +411,24 @@ function currentCairoMonth(): string {
 }
 
 /** Commissions: resale (from deals) or developer commissions with Claimable vs Overdue split and developer drill-through. */
-function DeveloperCommissionActions({ id, version, expected, paid }: { id: string; version: number; expected: number; paid: number }) {
+function DeveloperCommissionActions({ status, id, version, expected, paid }: { status: string; id: string; version: number; expected: number; paid: number }) {
   const lang = currentLang();
   const l = (en: string, ar: string) => lang === 'ar' ? ar : en;
   const qc = useQueryClient();
-  const [action, setAction] = useState<'payment' | 'postpone' | null>(null);
+  const [action, setAction] = useState<'payment' | 'postpone' | 'remove_payment' | null>(null);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
-  const save = async () => {
+  const [over, setOver] = useState(false); // the server said the amount is above the expected commission; one more tap confirms it
+  const save = async (confirmOver = false) => {
     if (!action || busy) return;
     setBusy(true);
     try {
-      await api.commissionMove(id, { action, version, ...(action === 'payment' ? { amount: value } : { remind_on: value }) });
+      await api.commissionMove(id, { action, version, ...(action === 'payment' ? { amount: value, ...(confirmOver ? { confirm_over: '1' } : {}) } : action === 'remove_payment' ? { reason: value } : { remind_on: value }) });
       setAction(null);
+      setOver(false);
       await Promise.all([qc.invalidateQueries({ queryKey: ['commissions'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['dashboard'] }), qc.invalidateQueries({ queryKey: ['cashActivity'] })]);
     } catch (error) {
+      if (error instanceof ApiClientError && error.code === 'over_expected') setOver(true);
       toast(errorText(error, lang), true);
     } finally {
       setBusy(false);
@@ -419,22 +436,23 @@ function DeveloperCommissionActions({ id, version, expected, paid }: { id: strin
   };
   if (action) return (
     <View style={styles.cardGap}>
-      <Field label={action === 'payment' ? l('Amount received (EGP)', 'المبلغ المستلم بالجنيه') : l('Follow-up date (YYYY-MM-DD)', 'تاريخ المتابعة (YYYY-MM-DD)')}
-        value={value} onChangeText={setValue} keyboardType={action === 'payment' ? 'number-pad' : 'default'} />
-      <Button label={l('Save', 'حفظ')} loading={busy} disabled={!value.trim()} onPress={save} />
-      <Button label={l('Cancel', 'إلغاء')} variant="quiet" disabled={busy} onPress={() => setAction(null)} />
+      <Field label={action === 'payment' ? l('Amount received (EGP)', 'المبلغ المستلم بالجنيه') : action === 'remove_payment' ? l('Why remove the last payment?', 'ليه تمسح آخر دفعة؟') : l('Follow-up date (YYYY-MM-DD)', 'تاريخ المتابعة (YYYY-MM-DD)')}
+        value={value} onChangeText={(v) => { setValue(v); setOver(false); }} keyboardType={action === 'payment' ? 'number-pad' : 'default'} />
+      {over ? <Button label={l('Confirm the bigger amount', 'أأكد المبلغ الأكبر')} variant="danger" loading={busy} onPress={() => save(true)} /> : <Button label={l('Save', 'حفظ')} loading={busy} disabled={!value.trim()} onPress={() => save()} />}
+      <Button label={l('Cancel', 'إلغاء')} variant="quiet" disabled={busy} onPress={() => { setAction(null); setOver(false); }} />
     </View>
   );
   return (
     <View style={styles.wrapRow}>
-      <Button size="sm" variant="secondary" label={l('Record collection', 'سجّل التحصيل')} onPress={() => {
+      {status === 'paid' ? null : <Button size="sm" variant="secondary" label={l('Record collection', 'سجّل التحصيل')} onPress={() => {
         setValue(Math.max(0, expected - paid) ? String(Math.max(0, expected - paid)) : '');
         setAction('payment');
-      }} />
-      <Button size="sm" variant="quiet" label={l('Postpone follow-up', 'أجّل المتابعة')} onPress={() => {
+      }} />}
+      {paid > 0 ? <Button size="sm" variant="quiet" label={l('Remove last payment', 'امسح آخر دفعة')} onPress={() => { setValue(''); setAction('remove_payment'); }} /> : null}
+      {status === 'paid' ? null : <Button size="sm" variant="quiet" label={l('Postpone follow-up', 'أجّل المتابعة')} onPress={() => {
         setValue('');
         setAction('postpone');
-      }} />
+      }} />}
     </View>
   );
 }
@@ -442,6 +460,7 @@ function DeveloperCommissionActions({ id, version, expected, paid }: { id: strin
 export function CommissionsScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
+  const ar = lang === 'ar';
   const rights = useRights();
   const params = useRoute<RouteProp<RootStackParams, 'Commissions'>>().params;
   const [kind, setKind] = useState<'resale' | 'developers'>(params?.kind ?? 'resale');
@@ -536,17 +555,18 @@ export function CommissionsScreen() {
               ) : null}
             </>
           ) : null}
-          <Text style={{ color: colors.muted }}>{d.total} · {d.period}</Text>
+          <Text style={{ color: colors.muted }}>{d.total}{d.period === 'all' ? '' : ` · ${d.period === 'month' ? t(lang, 'monthShort') : d.period === 'week' ? t(lang, 'weekShort') : ''}`}</Text>
         </View>
       )}
       renderItem={({ item: x, index: i }) => (
         <Animated.View style={styles.item} entering={enter(Math.min(i, 8))} layout={layout}>
           <Card variant="elevated" style={styles.cardGap} testID={`comm-${str(x.id ?? i)}`}>
-            <Text variant="body" weight="bold" style={{ color: colors.text }}>{str(x.unit_code)} {x.developer_name ? `· ${str(x.developer_name)}` : ''}{x.status ? ` · ${str(x.status)}` : ''}</Text>
-            <Text style={{ color: colors.text }}>{num(x.amount ?? x.commission_total ?? x.expected_amount ?? x.my_share ?? x.mine)}</Text>
+            <Text variant="body" weight="bold" style={{ color: colors.text }}>{str(x.unit_code)} {x.developer_name ? `· ${str(x.developer_name)}` : ''}{x.status ? ` · ${commissionStatusLabel(str(x.status), ar)}` : ''}</Text>
+            <Text style={{ color: colors.text }}>{ltr(`${num(x.amount ?? x.commission_total ?? x.expected_amount ?? x.my_share ?? x.mine)} EGP`)}</Text>
+            {x.deal_ref || x.client_name || x.closed_at ? <Text variant="caption" style={{ color: colors.muted }}>{[x.deal_ref ? `D-${String(x.deal_ref).padStart(4, '0')}` : '', str(x.client_name), x.closed_at ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(str(x.closed_at))) : ''].filter(Boolean).join(' · ')}</Text> : null}
             {kind === 'developers' && (rights.manager || rights.agencyOwner) && str(x.id) && x.version != null &&
-              ['expected', 'claimable', 'claimed', 'partly_paid'].includes(str(x.status)) ? (
-                <DeveloperCommissionActions id={str(x.id)} version={Number(x.version)} expected={Number(x.expected_amount)} paid={Number(x.paid_amount ?? 0)} />
+              ['expected', 'claimable', 'claimed', 'partly_paid', 'paid'].includes(str(x.status)) ? (
+                <DeveloperCommissionActions status={str(x.status)} id={str(x.id)} version={Number(x.version)} expected={Number(x.expected_amount)} paid={Number(x.paid_amount ?? 0)} />
               ) : null}
           </Card>
         </Animated.View>
@@ -758,6 +778,9 @@ function LinkOpensSheet({ hash, title, lang, onClose }: { hash: string; title: s
 const LinkItem = memo(function LinkItemView({ x, lang, index }: { x: LinkRowData; lang: Lang; index: number }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const [ask, setAsk] = useState<ChoiceAsk | null>(null);
+  const queries = useQueryClient();
+  const stop = () => setAsk({ title: t(lang, 'dlStopAsk'), actions: [{ label: t(lang, 'dlStop'), variant: 'danger', testID: 'link-stop-confirm', onPress: () => { api.revokeLink(str(x.token_hash)).then(() => { toast(t(lang, 'dlStopped')); return queries.invalidateQueries({ queryKey: ['openedLinks'] }); }).catch((e) => toastError(errorText(e, lang))); } }] });
   const lead = x.lead as { name?: string | null; ref?: string | null; phone?: string | null } | null;
   const canOpen = Number(x.open_count) > 0 && Boolean(x.token_hash);
   return (
@@ -775,6 +798,8 @@ const LinkItem = memo(function LinkItemView({ x, lang, index }: { x: LinkRowData
         {canOpen ? <Text style={{ color: colors.primaryInk }}>{t(lang, 'dlEveryOpen')} ›</Text> : null}
       </Card>
       </Pressable>
+      {x.token_hash ? <Button testID="link-stop" variant="quiet" label={t(lang, 'dlStop')} onPress={stop} /> : null}
+      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="link-stop-sheet" />
     </Animated.View>
   );
 });
@@ -818,7 +843,9 @@ export function LinksScreen() {
         </View>
       )}
       ListEmptyComponent={list.isPending ? <Loading kind="rows" label={t(lang, 'loading')} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /> : <Text style={{ color: colors.muted }}>{t(lang, 'dlNoLinks')}</Text>}
-      ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><SkeletonRow /></View> : null}
+      refreshing={list.isRefetching && !list.isFetchingNextPage}
+      onRefresh={() => { list.refetch().catch(() => {}); }}
+      ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><SkeletonRow /></View> : list.isFetchNextPageError ? <View style={styles.footer}><Text style={{ color: colors.muted }}>{t(lang, 'dlLoadMoreFail')}</Text><Button testID="links-more-retry" variant="quiet" label={t(lang, 'retry')} onPress={() => { list.fetchNextPage().catch(() => {}); }} /></View> : null}
     />
   );
 }

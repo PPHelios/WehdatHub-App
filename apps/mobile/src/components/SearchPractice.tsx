@@ -81,6 +81,7 @@ export function SearchPractice({ onClose }: { onClose: () => void }) {
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{copy('Try Search', 'جرّب البحث')}</Text>
         <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>{instruction}</Text>
+        {step === 0 ? <Text weight="bold" style={{ color: colors.primaryInk }}>{copy('USD and EUR default to 55 EGP per unit. Managers can change this in Agency settings on the web.', 'السعر الافتراضي للدولار واليورو ٥٥ جنيه لكل وحدة. المدير يقدر يغيّره من إعدادات الشركة على الويب.')}</Text> : null}
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {step === 0 ? <>
             {row('practice-example', question, () => { setHint(false); setText(question); })}

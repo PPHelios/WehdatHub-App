@@ -6,7 +6,7 @@ import { api } from '../src/api';
 
 jest.mock('../src/api', () => ({ api: { appSettings: jest.fn(), saveAppSettings: jest.fn(), uploadLogo: jest.fn(), removeLogo: jest.fn() } }));
 jest.mock('../src/photos', () => ({ pickPhotos: jest.fn(async () => [{ uri: 'file:///l.png', name: 'l.png', type: 'image/png' }]) }));
-jest.mock('../src/rights', () => ({ useRights: () => ({ manager: true, agencyOwner: false }) }));
+jest.mock('../src/rights', () => ({ useRights: () => ({ manager: true, agencyOwner: true }) }));
 const m = api as unknown as { appSettings: jest.Mock; saveAppSettings: jest.Mock };
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AppSettings /></QueryClientProvider>);
 
@@ -53,16 +53,17 @@ test('a manager can choose and upload a logo', async () => {
   await waitFor(() => expect((api as unknown as { uploadLogo: jest.Mock }).uploadLogo).toHaveBeenCalledWith({ uri: 'file:///l.png', name: 'l.png', type: 'image/png' }));
 });
 
-test('the draft style saves on blur, and not when it did not change', async () => {
+test('there is no follow-up style field (the server does not keep it)', async () => {
   m.appSettings.mockResolvedValue({ draftStyle: 'short', quietLine: true, switches: null });
-  m.saveAppSettings.mockReset();
-  m.saveAppSettings.mockResolvedValue({ ok: true });
   const view = await wrap();
-  const field = await waitFor(() => view.getByTestId('draft-style'));
-  fireEvent(field, 'blur');
-  expect(m.saveAppSettings).not.toHaveBeenCalled();
-  fireEvent(field, 'changeText', 'long');
-  await waitFor(() => expect(view.getByTestId('draft-style').props.value).toBe('long'));
-  fireEvent(view.getByTestId('draft-style'), 'blur');
-  await waitFor(() => expect(m.saveAppSettings).toHaveBeenCalledWith({ draftStyle: 'long' }));
+  await waitFor(() => expect(view.getByTestId('quietline-switch')).toBeTruthy());
+  expect(view.queryByTestId('draft-style')).toBeNull();
+});
+
+test('a failed load shows a retry button', async () => {
+  m.appSettings.mockRejectedValueOnce(new Error('x'));
+  m.appSettings.mockResolvedValue({ draftStyle: '', quietLine: true, switches: null });
+  const view = await wrap();
+  await fireEvent.press(await view.findByText('حاول تاني'));
+  await waitFor(() => expect(view.getByTestId('quietline-switch')).toBeTruthy());
 });

@@ -11,7 +11,9 @@ import { useTheme } from '../theme';
 import { Button } from './Button';
 import { Field } from './Field';
 import { Section } from './Section';
+import { ErrorView } from './StateViews';
 import { toastError } from './Toast';
+import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 
 /** Lease of a rented unit (the server says whether the unit is for rent) and the agency-only details. The server checks who may change them. */
 export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { tenantName?: string; startDate?: string; rent?: string } }) {
@@ -24,6 +26,14 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
   const [loaded, setLoaded] = useState(false);
   const [priv, setPriv] = useState({ pin: '', unitNo: '', address: '' });
   const [msg, setMsg] = useState<string | null>(null);
+  const [ask, setAsk] = useState<ChoiceAsk | null>(null);
+  // What is saved, so the form starts filled: saving only one field must not erase the others.
+  const saved = useQuery({ queryKey: ['unit', code, 'private'], queryFn: () => api.unitPrivate(code), retry: false });
+  const [privLoaded, setPrivLoaded] = useState(false);
+  if (saved.data && !privLoaded) {
+    setPrivLoaded(true);
+    setPriv(saved.data);
+  }
   if (lease.data && !loaded) {
     setLoaded(true);
     const l = lease.data.lease;
@@ -46,6 +56,7 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
   };
   return (
     <>
+      {lease.isError && !lease.data ? <ErrorView message={errorText(lease.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { lease.refetch(); }} /> : null}
       {lease.data?.rent ? (
         <Section testID="sec-lease" title={t(lang, 'leaseTitle')}>
           <Field label={t(lang, 'leaseStart')} value={f.startDate} onChangeText={(v) => setF({ ...f, startDate: v })} />
@@ -66,15 +77,16 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
               )}
             </>
           ) : null}
-          {lease.data.lease ? <Button variant="secondary" label={t(lang, 'leaseRemove')} onPress={() => run(() => api.saveUnitLease(code, { remove: true }), t(lang, 'leaseBad'))} /> : null}
+          {lease.data.lease ? <Button variant="secondary" label={t(lang, 'leaseRemove')} onPress={() => setAsk({ title: t(lang, 'leaseRemoveAsk'), actions: [{ label: t(lang, 'leaseRemove'), variant: 'danger', onPress: () => { run(() => api.saveUnitLease(code, { remove: true }), t(lang, 'leaseBad')).catch(() => {}); } }] })} /> : null}
         </Section>
       ) : null}
       <Section testID="sec-private" title={t(lang, 'privateTitle')}>
         <Field label={t(lang, 'privPin')} value={priv.pin} onChangeText={(v) => setPriv({ ...priv, pin: v })} autoCapitalize="none" />
         <Field label={t(lang, 'privUnitNo')} value={priv.unitNo} onChangeText={(v) => setPriv({ ...priv, unitNo: v })} />
         <Field label={t(lang, 'privAddress')} value={priv.address} onChangeText={(v) => setPriv({ ...priv, address: v })} />
-        <Button testID="private-save" label={t(lang, 'save')} onPress={() => run(() => api.saveUnitPrivate(code, priv), t(lang, 'privBad'))} />
+        <Button testID="private-save" label={t(lang, 'save')} disabled={saved.isPending} onPress={() => run(() => api.saveUnitPrivate(code, priv), t(lang, 'privBad'))} />
       </Section>
+      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lease-remove-sheet" />
       {msg ? <Text testID="unit-private-message" style={{ color: colors.accent }}>{msg}</Text> : null}
     </>
   );

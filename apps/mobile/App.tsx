@@ -76,6 +76,8 @@ export default function App() {
       else {
         if (left !== null && Date.now() - left > LOCK_AFTER_MS) useLock.getState().lock();
         left = null;
+        // A phone left open for days still learns that this version is no longer supported.
+        queries.fetchQuery({ ...configOptions, staleTime: 0 }).then((c) => isOutdated(APP_VERSION, c.minAppVersion) && setTooOld(c)).catch(() => undefined);
       }
     });
     return () => sub.remove();

@@ -109,7 +109,7 @@ export type SearchHomePriorityUrgency = 'high' | 'medium' | 'low';
 export type SearchHomePriorityAction =
   /** mine: true on the viewer's own items; the list then shows only their leads. */
   | { kind: 'queue'; queue: LeadQueue; mine?: boolean; team?: 'members' }
-  | { kind: 'leads_tab'; tab: LeadTab; mine?: boolean }
+  | { kind: 'leads_tab'; tab: LeadTab; mine?: boolean; team?: 'members' }
   | { kind: 'screen'; screen: 'Sources' | 'Requests' | 'Owners' | 'Commissions' | 'Leases'; soon?: boolean }
   | { kind: 'lead'; ref: string }
   | { kind: 'units_missing_photos' }
@@ -233,7 +233,7 @@ export interface ColdCallResults extends ColdCallFigures {
   downstream?: { leads: number; leadsWithViewing: number; viewings: number; deals: number; commission: number };
 }
 export interface ColdCallRunCompare { days: number; runs: { id: string; campaign_name: string; started_at: string; closed_at: string | null; eligible: number | null; attempted: number; reached: number; reachRate: number | null; coverage: number | null; newLeads: number; ownersAdded: number; unitsCreated: number }[] }
-export interface ColdCallOutcomeRows { kind: ColdCallOutcomeKind; rows: { id: string; occurred_at: string; row_id: string; row_num: number; name: string | null; phone_e164: string | null; status: ColdCallStatus; logged_by: string | null; assignee_name: string | null }[]; callers: { name: string; count: number }[] }
+export interface ColdCallOutcomeRows { kind: ColdCallOutcomeKind; rows: { id: string; occurred_at: string; row_id: string; row_num: number; name: string | null; phone_e164: string | null; status: ColdCallStatus; logged_by: string | null; assignee_name: string | null }[]; callers: { name: string; count: number }[]; total?: number; more?: boolean }
 export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; coldCallDue?: ColdCallDue | null; coldCallCampaigns?: ColdCallCampaignCard[] | null; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
 export interface LeadFollowUpChange { at: string; kind: 'call' | 'viewing'; unitCode?: string }
 export interface LeadChange { stage?: LeadStage; note?: string; lostReason?: string; contacted?: boolean; followUp?: LeadFollowUpChange }
@@ -638,7 +638,7 @@ export interface CommissionsData {
 export interface DealMoneyData {
   canConfigure?: boolean;
   developerCommissionId?: string | null;
-  balances: { id: string; currency: string; payer: string; commission_id?: string | null; agreed_minor: string; collected_minor: string; with_brokers_minor: string; outstanding_minor: string; external_minor: string; due_on?: string | null; remind_on: string | null }[];
+  balances: { id: string; currency: string; payer: string; commission_id?: string | null; agreed_minor: string; collected_minor: string; with_brokers_minor: string; outstanding_minor: string; external_minor: string; entry_count?: number; due_on?: string | null; remind_on: string | null }[];
   pending?: { id: string; balance_id: string; collector_name: string; remaining_minor: string }[];
   entries?: { id: string; balance_id: string; kind: 'collection' | 'broker_payout' | 'external_payout'; amount_minor: string; on_date: string }[];
   allocations?: { balance_id: string; broker_id: string; name: string; eligible_minor?: string; paid_minor?: string; rate_pct?: string; exception_reason?: string | null; scheduled_on?: string | null }[];
@@ -785,7 +785,7 @@ export interface LeadFiltersOptions {
 }
 /** assignTo: the broker id to give the lead to; null leaves it unassigned. Managers only; the server ignores it otherwise. */
 export type LeadRequestCriteria = { place?: string; type?: string; budget?: string; currency?: string };
-export interface NewLead { requestCriteria?: LeadRequestCriteria; phone1: string; phone2?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null }
+export interface NewLead { requestCriteria?: LeadRequestCriteria; phone1: string; phone2?: string; phone3?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null; allowErased?: boolean }
 /** The fields of the add-unit form use the website form's names (strings, features as an array). */
 /** One entry of the place suggestion list: a compound (or its other name), an area, or a sub-zone. area_id and subzone_id are what a unit stores when it is picked. */
 export interface PlaceSuggestion { kind: 'compound' | 'area' | 'subzone'; id: string; name_en: string | null; name_ar: string | null; path: string; via: 'name' | 'alias' | 'alike'; area_id: string | null; subzone_id: string | null }
@@ -1212,6 +1212,7 @@ export function createApiClient(opts: ApiClientOptions) {
       request<{ items: { id: string; occurred_at: string; sheet: string; broker: string | null }[]; more: boolean }>('GET', '/cold-calls/outputs', undefined, { ...filter, offset }),
     nextColdCallRow: (sheetId: string | null) => request<{ row: ColdCallRow | null; assigned: number; worked: number; due: number; scheduled?: number; dropped?: number }>('GET', sheetId === null ? "/cold-calls/next" : `/cold-calls/sheets/${encodeURIComponent(sheetId)}/next`),
     coldCallRows: (sheetId: string, o: { status?: ColdCallStatus; offset?: number } = {}) => request<ColdCallSheetPage>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/rows`, undefined, { status: o.status, offset: o.offset || undefined }),
+    archiveColdCallSheet: (sheetId: string, archived: boolean, version?: number) => request<{ ok: true; sheet: ColdCallSheet }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/archive`, { archived, ...(version !== undefined ? { version } : {}) }),
     assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),
     assignColdCallRow: (rowId: string, assigneeId: string | null, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/assign`, { assigneeId, version }),
     updateColdCallStatus: (rowId: string, body: { status: ColdCallStatus; notes?: string; callbackAt?: string; phoneSlot?: 1 | 2; version: number }) => request<{ ok: true; row: ColdCallRow; undoable?: boolean; undoKind?: 'dnc'; callbackCancelled?: boolean; otherSheets?: number }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/status`, body),
@@ -1237,10 +1238,10 @@ export function createApiClient(opts: ApiClientOptions) {
     coldCallUnitPrefill: (rowId: string, includeNotes = true) => request<ColdCallUnitPrefill>('GET', `/cold-calls/rows/${encodeURIComponent(rowId)}/unit-prefill`, undefined, { includeNotes: includeNotes ? '1' : '0' }),
     lead: (ref: string) => request<LeadDetail>('GET', `/leads/${encodeURIComponent(ref)}`),
     /** Sets a viewing. Nothing is sent: the answer carries the client's message and link for the broker to send or not. */
-    setViewing: (ref: string, o: { version: number; at: string; unitCode?: string; place?: string; lang: Lang }) => request<ViewingSet>('POST', `/leads/${encodeURIComponent(ref)}/viewing`, o),
+    setViewing: (ref: string, o: { version: number; at: string; unitCode?: string; place?: string; lang: Lang; requestId?: string }) => request<ViewingSet>('POST', `/leads/${encodeURIComponent(ref)}/viewing`, o),
     viewings: (o: { from?: string; to?: string; tomorrow?: boolean; all?: boolean; broker?: string; homeQueue?: 'today' | 'overdue'; scope?: HomeScope } = {}) => request<{ items: ApiViewing[] }>('GET', '/viewings', undefined, { from: o.from, to: o.to, tomorrow: o.tomorrow ? '1' : undefined, all: o.all ? '1' : undefined, broker: o.broker, homeQueue: o.homeQueue, scope: o.scope }),
     sentLinks: (offset = 0) => request<{ offset: number; hasMore: boolean; items: SentLink[] }>('GET', '/links', undefined, { offset: offset || undefined }),
-    extractLead: (message: string) => request<{ name: string; phones: string[]; kind: ApiLead['kind']; source: string; note: string; requestCriteria?: LeadRequestCriteria; portal?: undefined } | { portal: true; enquiry: PortalEnquiryRead }>('POST', '/leads/extract', { message }),
+    extractLead: (message: string) => request<{ aiFailed?: boolean; name: string; phones: string[]; kind: ApiLead['kind'] | null; source: string; note: string; requestCriteria?: LeadRequestCriteria; portal?: undefined } | { portal: true; enquiry: PortalEnquiryRead }>('POST', '/leads/extract', { message }),
     createLead: (l: NewLead) => request<{ outcome: 'created' | 'merged'; lead: ApiLead; requestError?: string }>('POST', '/leads', { lawfulBasis: 'client_request', ...l }),
     askResults: (a: AskQuery) => request<AskResults>('GET', '/ask/results', undefined, { q: a.q, page: a.page ?? 1, per: a.per, sort: a.sort ?? 'best', drop: a.drop?.length ? a.drop.join(',') : undefined, pmin: a.pmin, pmax: a.pmax, amin: a.amin, amax: a.amax, dmax: a.dmax, imax: a.imax, bed: a.bed, units: a.units, f: a.token, sl: a.token ? a.logId : undefined, ...voice(a.q) }),
     /** What the broker did next, for the search log. Never blocks the screen. */
@@ -1260,7 +1261,7 @@ export function createApiClient(opts: ApiClientOptions) {
     leadCalled: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, ...(outcome ? { outcome } : {}) }),
     nudgeBroker: (id: string) => request<void>('POST', `/brokers/${encodeURIComponent(id)}/nudge`, {}),
     nudgeLead: (ref: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/nudge`, {}),
-    distributeUnassigned: () => request<{ assigned: number }>('POST', '/leads/distribute-unassigned', {}),
+    distributeUnassigned: () => request<{ assigned: number; refused?: number }>('POST', '/leads/distribute-unassigned', {}),
     nudgeOverdueBrokers: () => request<{ nudged: number; skipped: number; totalBrokers: number; capped: boolean }>('POST', '/leads/nudge-overdue', {}),
     assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null; homeContext?: HomeAssistantContext; actionId?: string; selection?: string; channel?: 'text' | 'voice' }) => request<AssistantQueryResponse>('POST', '/assistant/query', { ...body, ...voice(body.q) }),
     assistantConfirm: (actionId: string) => request<{ ok: boolean; status?: string }>('POST', '/assistant/confirm', { actionId }),
@@ -1339,7 +1340,7 @@ export function createApiClient(opts: ApiClientOptions) {
     saveTeamRules: (b: { enabled: boolean; wait_minutes: string; start: string; end: string; days: number[]; max_jumps: number }) => request<{ rules: TeamRules['rules'] }>('POST', '/team/rules', b),
     saveTeamRouting: (b: { roundRobin: boolean; order: string[] }) => request<{ roundRobin: boolean; order: string[] }>('POST', '/team/routing', b),
     setTeamAway: (id: string, until: string | null) => request<{ id: string; awayUntil: string | null }>('POST', `/team/${encodeURIComponent(id)}/away`, { until }),
-    invite: (b: { name: string; phone: string; role: string }) => request<{ ok: true; created: boolean; url: string | null }>('POST', '/team/invite', b),
+    invite: (b: { name: string; phone: string; role: string; lang?: 'ar' | 'en' }) => request<{ ok: true; created: boolean; url: string | null }>('POST', '/team/invite', b),
     changeRole: (id: string, role: string) => request<{ ok: true }>('POST', `/team/${id}/role`, { role }),
     /** A manager makes a broker a team lead (on) or takes it back (off: their team is cleared). */
     teamRole: (id: string, on: boolean) => request<{ ok: true; from: string; to: string }>('POST', `/team/${id}/team-role`, { on }),
@@ -1347,6 +1348,10 @@ export function createApiClient(opts: ApiClientOptions) {
     setTeam: (id: string, teamLeadId: string | null) => request<{ ok: true }>('POST', `/team/${id}/team`, { teamLeadId }),
     deactivate: (id: string) => request<{ ok: true }>('POST', `/team/${id}/deactivate`, {}),
     formerTeam: () => request<{ items: FormerMember[] }>('GET', '/team/former'),
+    /** A new one-time Telegram start link for a member who has not linked yet. */
+    teamLink: (id: string) => request<{ ok: true; url: string }>('POST', `/team/${id}/link`, {}),
+    /** Undo of a deactivation: back with the leads it released. */
+    undoDeactivate: (id: string) => request<{ ok: true; restored: number }>('POST', `/team/${id}/undo-deactivate`, {}),
     reactivate: (id: string) => request<{ ok: true }>('POST', `/team/${id}/reactivate`, {}),
     /** Permanent delete of a deactivated member (refused with code has_records when they own deals or listings). */
     deleteMember: (id: string) => request<{ ok: true }>('POST', `/team/${id}/delete`, {}),
@@ -1394,7 +1399,7 @@ export function createApiClient(opts: ApiClientOptions) {
       }),
     dealReport: (report: 'recent' | 'last', week?: number, page = 0) => request<DealsData>('GET', '/deals', undefined, { report, week, page }),
     dealDetail: (ref: string) => request<{ deal: Row }>('GET', `/deals/${encodeURIComponent(ref)}`),
-    dealStatus: (ref: string, status: string, version?: number, signing?: { commission?: string; markSold?: boolean }) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version, ...signing }),
+    dealStatus: (ref: string, status: string, version?: number, signing?: { commission?: string; markSold?: boolean; confirm?: boolean }) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version, ...signing }),
     commissions: (kind: 'resale' | 'developers', status?: string, page = 0, o: { developer?: string; overdue?: boolean; period?: 'month' | 'week' | 'all'; from?: string; to?: string; tracked?: boolean } = {}) =>
       request<CommissionsData>('GET', '/commissions', undefined, { kind, status, page, developer: o.developer, overdue: o.overdue ? '1' : undefined, period: o.period, from: o.from, to: o.to, tracked: o.tracked ? "1" : undefined }),
     commission: (id: string) => request<{ commission: Row }>('GET', `/commissions/${id}`),
@@ -1409,8 +1414,9 @@ export function createApiClient(opts: ApiClientOptions) {
     assignEnquiry: (id: string, b: { phone: string; brokerId?: string }) => request<{ ok: true; outcome: string }>('POST', `/portal-enquiries/${id}/assign`, b),
     linkEnquiry: (id: string, unitCode: string) => request<{ ok: true }>('POST', `/portal-enquiries/${id}/link`, { unitCode }),
     openedLinks: (status?: string, page?: number, q?: string, days?: number, leadRef?: string) => request<{ rows: Row[]; total: number; pages: number; page: number }>('GET', '/opened-links', undefined, { status, page, q, days, leadRef }),
+    revokeLink: (hash: string) => request<{ ok: true }>('POST', `/opened-links/${encodeURIComponent(hash)}/revoke`, {}),
     linkOpens: (hash: string) => request<{ opens: LinkOpen[] }>('GET', `/opened-links/${encodeURIComponent(hash)}/opens`),
-    catalogue: (c: CatalogueQuery = {}) => request<CatalogueList>('GET', '/catalogue', undefined, { q: c.q, page: c.page, pl: c.place, f: c.features?.length ? c.features : undefined, dev: c.developer, bed: c.bed, max: c.max, archived: c.archived }),
+    catalogue: (c: CatalogueQuery = {}) => request<CatalogueList>('GET', '/catalogue', undefined, { q: c.q, page: c.page, pl: c.place, f: c.features?.length ? c.features : undefined, dev: c.developer, bed: c.bed, max: c.max, archived: c.archived ? 1 : undefined }),
     /** The catalogue box's developers and projects (the answer also carries places and features, as the website's). */
     catalogueSearch: (q: string) => request<{ items: CatalogueBoxItem[] }>('GET', '/catalogue/search-box', undefined, { q }),
     project: (id: string) => request<ProjectDetail>('GET', `/catalogue/projects/${id}`),
@@ -1437,6 +1443,7 @@ export function createApiClient(opts: ApiClientOptions) {
     archiveProject: (id: string, archived: boolean) => request<{ ok: true }>('POST', `/catalogue/projects/${id}/archive`, { archived }),
     library: (q?: string, page = 0) => request<{ items: Row[]; pages: number }>('GET', '/library', undefined, { q, page }),
     useLibrary: (id: string) => request<{ ok: true; projectId: string }>('POST', `/library/${id}/use`, {}),
+    recentComparisons: () => request<{ items: { token_hash: string; codes: string[]; open_count: number; created_at: string }[] }>('GET', '/compare'),
     compare: (codes: string[], lang: 'ar' | 'en') => request<{ url: string; codes: string[] }>('POST', '/compare', { codes, lang }),
     plan: () => request<{ allowance: PlanAllowance; payTo: { instapay: string; bank: string }; limits: Row; payments: Row[]; requests: Row[]; referral: Row | null; canPay: boolean; canBuyCredits?: boolean; managerCanRenewPlan?: boolean; managerCanBuyCredits?: boolean; paymentChoices?: PaymentChoice[] }>('GET', '/plan'),
     planPay: (body: PlanPayBody) => request<{ ok: true; payment: Row }>('POST', '/plan/pay', body),
@@ -1480,6 +1487,7 @@ export function createApiClient(opts: ApiClientOptions) {
     savePhase: (projectId: string, b: PhaseInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/phases`, b),
     deletePhase: (projectId: string, phaseId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/phases/${phaseId}/delete`, {}),
     savePlan: (projectId: string, b: PlanInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/plans`, b),
+    approvePlan: (projectId: string, planId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/plans/${planId}/approve`, {}),
     deletePlan: (projectId: string, planId: string) => request<{ ok: true }>('POST', `/catalogue/projects/${projectId}/plans/${planId}/delete`, {}),
     leadExport: (ref: string) => request<SharedFile>('GET', `/leads/${encodeURIComponent(ref)}/export`),
     leadCalendar: (ref: string) => request<SharedFile>('GET', `/leads/${encodeURIComponent(ref)}/viewing.ics`),
@@ -1512,6 +1520,7 @@ export function createApiClient(opts: ApiClientOptions) {
     unitLeaseDone: (code: string, kind: 'renewed' | 'leaving' | 'relist') => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/done`, { kind }),
     unitLeaseContacts: (code: string) => request<{ tenant: { name: string | null; ref: string; phone: string } | null; owner: { name: string | null; phone: string } | null }>('GET', `/units/${encodeURIComponent(code)}/lease/contacts`),
     saveUnitLease: (code: string, l: { startDate: string; months: string; rent: string; increasePct: string; tenantName: string } | { remove: true }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease`, l),
+    unitPrivate: (code: string) => request<{ pin: string; unitNo: string; address: string }>('GET', `/units/${encodeURIComponent(code)}/private`),
     saveUnitPrivate: (code: string, p: { pin: string; unitNo: string; address: string }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/private`, p),
     unitFlyer: (code: string, theme: 'dark' | 'light' = 'dark', unbranded = false, lang?: Lang) => request<{ url: string }>('POST', `/units/${encodeURIComponent(code)}/flyer`, { theme, unbranded, ...(lang ? { lang } : {}) }),
     /** Photos of an existing unit: new files to add, ids to remove, and the order of the kept ones (first is the cover). */

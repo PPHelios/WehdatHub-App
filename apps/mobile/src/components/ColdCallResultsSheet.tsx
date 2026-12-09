@@ -62,7 +62,7 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
         </View>
         {results.isError ? (
           <ErrorView message={errorText(results.error, lang)} retryLabel={label('حاول تاني', 'Try again')} onRetry={() => results.refetch()} />
-        ) : !r ? <Loading /> : r.attempts === 0 ? (
+        ) : !r ? <Loading /> : r.attempts === 0 && !(r.newLeads || r.existingLeads || r.ownersAdded || r.existingOwners || r.unitsCreated) ? (
           <Text>{label('لسه مفيش مكالمات.', 'No calls yet.')}</Text>
         ) : (
           <>
@@ -123,6 +123,11 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
                           </Text>
                         </View>
                       ))}
+                      {drill.data.more ? (
+                        <Text variant="caption" style={{ color: colors.muted }}>
+                          {label(`أول ${drill.data.rows.length} من ${drill.data.total}`, `First ${drill.data.rows.length} of ${drill.data.total}`)}
+                        </Text>
+                      ) : null}
                       {drill.data.callers.length > 0 ? (
                         <Text variant="caption" style={{ color: colors.muted }}>
                           {drill.data.callers.map((c) => `${c.name}: ${c.count}`).join(' · ')}

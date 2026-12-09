@@ -16,15 +16,19 @@ import { useRights } from '../rights';
 import { t } from '../i18n';
 import { radius, spacing, useTheme } from '../theme';
 import { clearTray } from '../tray';
+import { screenFor } from '../push';
+import { useNavigation } from '@react-navigation/native';
 
-const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete }: { n: InboxItem; lang: Lang; onRead: (id: string) => void; onDelete: (id: string) => void }) {
+const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete, onOpen }: { n: InboxItem; lang: Lang; onRead: (id: string) => void; onDelete: (id: string) => void; onOpen: (n: InboxItem) => void }) {
   const { colors } = useTheme();
+  const opens = Boolean(screenFor(n.url));
   return (
     <View testID={`inbox-${n.id}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, !n.read && { borderStartWidth: 4, borderStartColor: colors.warnInk }]}>
       <Text style={{ color: colors.text, fontWeight: n.read ? '400' : '800' }}>{n.title}</Text>
       {n.body ? <Text style={{ color: colors.text }}>{n.body}</Text> : null}
       <Text style={{ color: colors.muted, fontVariant: ['tabular-nums'] }}>{rowDate(lang, n.created_at)}</Text>
       <View style={styles.row}>
+        {opens ? <View style={styles.flex}><Button testID={`inbox-open-${n.id}`} label={t(lang, 'pc_open')} onPress={async () => onOpen(n)} /></View> : null}
         {n.read ? null : <View style={styles.flex}><Button testID={`inbox-read-${n.id}`} variant="secondary" label={t(lang, 'markRead')} onPress={async () => onRead(n.id)} /></View>}
         <View style={styles.flex}><Button testID={`inbox-delete-${n.id}`} variant="secondary" label={t(lang, 'delete')} onPress={async () => onDelete(n.id)} /></View>
       </View>
@@ -65,9 +69,17 @@ export function InboxScreen() {
   const unread = list.data?.pages[0]?.unread;
   // Nothing unread: close what the phone still shows and clear the icon number.
   useEffect(() => { if (unread === 0) clearTray(); }, [unread]);
+  const nav = useNavigation();
   const fail = useCallback((e: unknown) => toast(errorText(e, lang), true), [lang]);
   const read = useCallback(async (id: string) => { try { await api.notificationRead(id); await refresh(); } catch (e) { fail(e); } }, [refresh, fail]);
   const remove = useCallback(async (id: string) => { try { await api.notificationDelete(id); await refresh(); } catch (e) { fail(e); } }, [refresh, fail]);
+  // Opening an alert marks it read and goes where a tap on its push would go.
+  const open = useCallback((n: InboxItem) => {
+    const s = screenFor(n.url);
+    if (!s) return;
+    if (!n.read) void read(n.id);
+    (nav as unknown as { navigate: (name: string, params?: unknown) => void }).navigate(s.name, s.params);
+  }, [nav, read]);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const askDeleteAll = () =>
     setAsk({
@@ -76,7 +88,7 @@ export function InboxScreen() {
     });
   const renderItem = useCallback(({ item: r }: { item: Row }) => (r.kind === 'head'
     ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.head, { color: colors.text }]}>{r.title}</Text>
-    : <InboxCard n={r.item} lang={lang} onRead={read} onDelete={remove} />), [colors.text, lang, read, remove]);
+    : <InboxCard n={r.item} lang={lang} onRead={read} onDelete={remove} onOpen={open} />), [colors.text, lang, read, remove, open]);
   if (list.isPending) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><Loading label={t(lang, 'loading')} /></View>;
   if (list.isError && !list.data) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /></View>;
   return (

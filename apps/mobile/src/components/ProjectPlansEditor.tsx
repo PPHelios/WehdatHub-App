@@ -79,6 +79,7 @@ export function ProjectPlansEditor({ projectId, phases, plans, lang, onChanged }
             <Text style={{ color: colors.text }}>{s(p.name)} · {s(p.down_payment_pct)}% · {s(p.years)}</Text>
             {p.exception_status === 'needs_approval' ? <Text variant="caption" style={{ color: colors.danger }}>{t(lang, 'ppNeedsApproval')}</Text> : null}
           </View>
+          {p.exception_status === 'needs_approval' ? <Button testID={`plan-approve-${s(p.id)}`} size="sm" label={lang === 'ar' ? 'وافق' : 'Approve'} disabled={busy} onPress={() => { run(() => api.approvePlan(projectId, s(p.id)), () => undefined); }} /> : null}
           <Button testID={`plan-edit-${s(p.id)}`} size="sm" variant="secondary" label={t(lang, 'ppEdit')} onPress={() => setPlan(planOf(p))} />
           <Button testID={`plan-delete-${s(p.id)}`} size="sm" variant="quiet" label={t(lang, 'delete')} onPress={() => confirmDelete(() => api.deletePlan(projectId, s(p.id)))} />
         </View>

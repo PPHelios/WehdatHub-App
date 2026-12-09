@@ -101,6 +101,9 @@ test('the agency owner can turn VIP on', async () => {
   wrap(<OwnerScreen />);
   await waitFor(() => expect(screen.getByTestId('owner-vip')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('owner-vip'));
+  expect(m.ownerPrivate).not.toHaveBeenCalled(); // one tap only asks
+  await waitFor(() => expect(screen.getByText('الوحدات كلها هتتخفي عن باقي الفريق. تكمّل؟')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('owner-vip-confirm'));
   await waitFor(() => expect(m.ownerPrivate).toHaveBeenCalledWith('o1', true, ['A-1']));
 });
 

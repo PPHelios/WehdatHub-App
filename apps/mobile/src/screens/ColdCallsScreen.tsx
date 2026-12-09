@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ColdCallSheet } from '@wehdathub/shared';
@@ -29,12 +29,15 @@ export function ColdCallsScreen() {
   const [status, setStatus] = useState<SheetStatusFilter>('active');
   const [showImport, setShowImport] = useState(false);
 
-  const q = useQuery({
+  const q = useInfiniteQuery({
     queryKey: ['coldCalls', 'sheets', status],
-    queryFn: () => api.coldCallSheets(status),
+    queryFn: ({ pageParam }) => api.coldCallSheets(status, pageParam),
+    initialPageParam: 0,
+    // The server pages by 30; a full page means there may be older sheets.
+    getNextPageParam: (page, pages) => (page.sheets.length >= 30 ? pages.length * 30 : undefined),
   });
 
-  const sheets = useMemo(() => q.data?.sheets ?? [], [q.data]);
+  const sheets = useMemo(() => q.data?.pages.flatMap((p) => p.sheets) ?? [], [q.data]);
   const openSheet = useCallback(
     (s: ColdCallSheet) => nav.navigate('ColdCallSheet', { id: s.id, title: s.title }),
     [nav],
@@ -90,7 +93,7 @@ export function ColdCallsScreen() {
           value={status}
           onChange={setStatus}
         />
-        {q.data?.canUpload ? <Button label={lang === 'ar' ? 'أضف شيت' : 'Add sheet'} onPress={() => setShowImport(true)} /> : null}
+        {q.data?.pages[0]?.canUpload ? <Button label={lang === 'ar' ? 'أضف شيت' : 'Add sheet'} onPress={() => setShowImport(true)} /> : null}
       </View>
 
       {showImport ? <ColdCallImportSheet lang={lang} onClose={() => setShowImport(false)} onImported={(sheet) => { setShowImport(false); void q.refetch(); openSheet(sheet); }} /> : null}
@@ -107,6 +110,7 @@ export function ColdCallsScreen() {
             contentContainerStyle={styles.list}
             refreshing={q.isRefetching}
             onRefresh={() => q.refetch()}
+            onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage(); }}
             ListEmptyComponent={
               <EmptyView
                 icon="phone"

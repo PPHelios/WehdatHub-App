@@ -8,6 +8,7 @@ import { useAuth } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
 import { Button } from '../components/Button';
+import { AppSettings } from '../components/AppSettings';
 import { Chips } from '../components/Chips';
 import { HubTabs, type HubTabItem } from '../components/HubTabs';
 import { toast } from '../components/Toast';
@@ -113,6 +114,7 @@ export function SettingsHubScreen() {
       <View style={styles.flex}>
         {activeTab === 'app' ? (
           <ScrollView contentContainerStyle={styles.pad} style={{ backgroundColor: colors.bg }}>
+            <AppSettings />
             <View style={[styles.card, elev('md'), { borderColor: colors.border, backgroundColor: colors.card }]} testID="app-settings">
               <Text style={[styles.cardTitle, { color: colors.text }]}>{t(lang, 'appearance')}</Text>
               <Chips

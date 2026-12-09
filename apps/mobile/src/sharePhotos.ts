@@ -7,6 +7,7 @@ export type ShareOutcome = 'sent' | 'cancelled' | 'failed';
 /** A picture's address turned into inline data, with its image type (WhatsApp rejects a share that does not name the type). */
 async function toDataUri(url: string, headers?: Record<string, string>): Promise<{ data: string; type: string }> {
   const res = await (headers ? fetch(url, { headers }) : fetch(url));
+  if (res.ok === false) throw new Error(`photo download failed (${res.status})`); // an error page is not a photo
   const blob = await res.blob();
   // The blob's own type is often empty on the phone, and FileReader then labels it application/octet-stream,
   // which the share saves as a .bin file. So the type comes from the server's content-type, not from the blob.

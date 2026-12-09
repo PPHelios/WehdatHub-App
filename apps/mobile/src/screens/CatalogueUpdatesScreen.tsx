@@ -69,6 +69,14 @@ export function CatalogueUpdatesScreen() {
 const group = (entries: PriceSheetEntry[], action: PriceSheetEntry['action']) => entries.filter((e) => e.action === action);
 
 /** Managers: the changes a price sheet would make (new, changed, no longer listed). Apply it, or discard it. Nothing is saved before Apply. */
+// Row problems of a price sheet in plain words (same wording as the website).
+const ROW_ERRORS: Record<string, { ar: string; en: string }> = {
+  price: { ar: 'سعر ناقص أو مش مفهوم', en: 'Missing or unreadable price' },
+  area: { ar: 'مساحة مش مفهومة', en: 'Unreadable area' },
+  property_type: { ar: 'نوع مش معروف (أو موديل من غير نوع)', en: 'Unknown type (or a model without a type)' },
+  status: { ar: 'حالة مش مفهومة (متاح / مباع)', en: 'Unreadable status (available / sold)' },
+};
+
 export function PriceSheetScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -103,7 +111,7 @@ export function PriceSheetScreen() {
             <View key={i} style={styles.item}>
               <Text style={{ color: colors.text }}>{line(e)}</Text>
               <Text testID={`ps-${action}-${e.code ?? e.devCode ?? i}`} style={{ color: colors.primaryInk }}>
-                {e.oldPrice !== null ? `${money(e.oldPrice)} → ` : e.priceFrom ? `${lang === 'ar' ? 'من' : 'from'} ` : ''}{money(e.price)}{e.sold ? ` · ${lang === 'ar' ? 'مباعة' : 'sold'}` : ''}
+                {e.oldPrice !== null ? `${money(e.oldPrice)} → ` : e.priceFrom ? `${lang === 'ar' ? 'من' : 'from'} ` : ''}{money(e.price)}{e.sold ? ` · ${lang === 'ar' ? 'مباعة' : 'sold'}` : ''}{!e.sold && e.oldStatus === 'sold' ? ` · ${lang === 'ar' ? 'هترجع متاحة' : 'back to available'}` : ''}
               </Text>
             </View>
           ))}
@@ -127,7 +135,7 @@ export function PriceSheetScreen() {
       {sheet.entries.some((e) => e.action === 'invalid' || e.action === 'repeated') ? (
         <Card>
           <Text variant="body" weight="bold" style={{ color: colors.text }}>⚠️ {t(lang, 'psInvalid')}</Text>
-          {sheet.entries.filter((e) => e.action === 'invalid' || e.action === 'repeated').map((e, i) => <Text key={i} style={{ color: colors.muted }}>{t(lang, 'psRow')} {e.row}: {e.error ?? e.devCode ?? e.action}</Text>)}
+          {sheet.entries.filter((e) => e.action === 'invalid' || e.action === 'repeated').map((e, i) => <Text key={i} style={{ color: colors.muted }}>{t(lang, 'psRow')} {e.row}: {(e.error && ROW_ERRORS[e.error]?.[lang]) || e.error || e.devCode || (e.action === 'repeated' ? (lang === 'ar' ? 'مكرر في الشيت' : 'Repeated in the sheet') : e.action)}</Text>)}
         </Card>
       ) : null}
       {live ? (

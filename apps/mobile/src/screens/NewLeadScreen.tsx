@@ -21,6 +21,8 @@ import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
 import { LeadRequestFields } from '../components/LeadRequestFields';
 import { toast } from '../components/Toast';
+import { ChoiceSheet } from '../components/Sheet';
+import type { ChoiceAsk } from '../components/Sheet';
 import type { LeadRequestCriteria } from '@wehdathub/shared';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -60,6 +62,7 @@ export function NewLeadScreen() {
       setPhone(picked.phone);
     }
   }, [picked]);
+  const [extraPhones, setExtraPhones] = useState<string[]>([]);
   const [kind, setKind] = useState<ApiLead['kind']>('buyer');
   const [notes, setNotes] = useState('');
   const [requestCriteria, setRequestCriteria] = useState<LeadRequestCriteria>({});
@@ -68,6 +71,7 @@ export function NewLeadScreen() {
   const [paste, setPaste] = useState(picked?.paste ?? '');
   const [filling, setFilling] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [ask, setAsk] = useState<ChoiceAsk | null>(null);
 
   const fill = async () => {
     setFilling(true);
@@ -79,10 +83,12 @@ export function NewLeadScreen() {
       if (r.name) setName(r.name);
       if (r.phones[0]) setPhone(r.phones[0]);
       if (r.kind) setKind(r.kind);
+      if (r.phones.length > 1) setExtraPhones(r.phones.slice(1, 3));
       const criteria = r.requestCriteria;
       if (criteria) setRequestCriteria((cur) => cur.place || cur.type || cur.budget ? cur : criteria);
       if (r.note) setNotes((cur) => (cur ? `${cur}\n${r.note}` : r.note));
-      setNotice(t(lang, 'pasteDone'));
+      // The AI was down: only the numbers were found, so say so instead of "filled from the message".
+      setNotice(r.aiFailed ? t(lang, 'aiBlocked') : t(lang, 'pasteDone'));
     } catch (e) {
       setMessage(errorText(e, lang));
     } finally {
@@ -90,22 +96,24 @@ export function NewLeadScreen() {
     }
   };
 
-  const save = async () => {
+  const save = async (allowErased = false) => {
     if (saving) return;
     setMessage(null);
-    if (!contactPhoneSchema.safeParse(phone.trim()).success) return setMessage(t(lang, 'badNumber'));
+    if (![phone, ...extraPhones.filter((p) => p.trim())].every((p) => contactPhoneSchema.safeParse(p.trim()).success)) return setMessage(t(lang, 'badNumber'));
     if (pickAssignee && !assignee) return setMessage(t(lang, 'nl_pickAssignee'));
     setSaving(true);
     try {
       track('lead_save_started');
       const assignTo = assignee === NO_ASSIGNEE ? null : assignee;
-      const r = await api.createLead({ phone1: phone.trim(), name: name.trim() || undefined, kind, requestCriteria, notes: notes.trim() || undefined, ...(pickAssignee ? { assignTo } : {}) });
+      const r = await api.createLead({ phone1: phone.trim(), phone2: extraPhones[0]?.trim() || undefined, phone3: extraPhones[1]?.trim() || undefined, name: name.trim() || undefined, kind, requestCriteria, notes: notes.trim() || undefined, ...(pickAssignee ? { assignTo } : {}), ...(allowErased ? { allowErased: true } : {}) });
       if (r.outcome === 'created') track('lead_created');
+      if (r.outcome === 'merged') toast(t(lang, 'leadMerged'));
       for (const key of ['leads', 'today', 'inbox', 'clientRequests']) await qc.invalidateQueries({ queryKey: [key] });
       nav.replace('Lead', { ref: r.lead.ref });
       if (r.requestError) toast(t(lang, 'requestSaveWarning'), true);
     } catch (e) {
       if (e instanceof ApiClientError && e.code === 'colleague') return setMessage(t(lang, 'leadColleague'));
+      if (e instanceof ApiClientError && e.code === 'erased_before') return setAsk({ title: t(lang, 'erasedAsk'), actions: [{ label: t(lang, 'erasedSave'), testID: 'lead-save-erased', onPress: () => { save(true); } }] });
       if (e instanceof ApiClientError && (e.code === 'phone_invalid' || e.code === 'phone_required')) return setMessage(t(lang, 'badNumber'));
       setMessage(errorText(e, lang));
     } finally {
@@ -124,6 +132,7 @@ export function NewLeadScreen() {
       <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <Field label={t(lang, 'leadName')} value={name} onChangeText={setName} testID="lead-name" />
         <Field label={t(lang, 'leadPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="lead-phone" hint={phoneHelp(lang)} />
+        {extraPhones.map((p, i) => <Field key={i} label={`${t(lang, 'leadPhone')} ${i + 2}`} value={p} onChangeText={(value) => setExtraPhones((phones) => phones.map((current, j) => i === j ? value : current))} keyboardType="phone-pad" testID={`lead-phone-${i + 2}`} />)}
         <Chips<ApiLead['kind']> options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k][lang === 'ar' ? 0 : 1] }))} value={kind} onChange={setKind} />
         <Field label={t(lang, 'leadNotes')} value={notes} onChangeText={setNotes} multiline />
         {kind === 'buyer' || kind === 'tenant' ? <LeadRequestFields lang={lang} tenant={kind === 'tenant'} value={requestCriteria} onChange={setRequestCriteria} /> : null}
@@ -139,7 +148,8 @@ export function NewLeadScreen() {
         </> : null}
       </View>
       {message ? <Text testID="lead-form-message" style={{ color: colors.danger }}>{message}</Text> : null}
-      <Button testID="lead-save" label={t(lang, 'save')} onPress={save} loading={saving} />
+      <Button testID="lead-save" label={t(lang, 'save')} onPress={() => save()} loading={saving} />
+      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lead-erased-sheet" />
     </ScrollView>
   );
 }

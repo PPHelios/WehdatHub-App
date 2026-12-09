@@ -332,7 +332,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           </View>
         ) : null}
         {!rights.dataEntry && u.status === 'active' ? <Button testID="unit-prepare-ad" label={adt(lang).prepare} onPress={() => nav.navigate('PrepareAd', { code: u.code })} /> : null}
-        <Button testID="share-link" label={t(lang, 'shareLink')} onPress={openClientLink} />
+        {u.status === 'active' ? <Button testID="share-link" label={t(lang, 'shareLink')} onPress={openClientLink} /> : null}
         {rights.leads && u.status === 'active' ? <Button testID="unit-send-to-lead" variant="secondary" label={lang === 'ar' ? 'ابعت الوحدة لليد' : 'Send unit to a lead'} onPress={() => { setRecipient(null); setPickLead(true); }} /> : null}
         {flyer ? (
           <Modal visible transparent animationType="fade" onRequestClose={() => setFlyer(null)}>
@@ -359,13 +359,13 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         </Modal>
         <ClientLinkModal headline={routeParams?.firstLink ? t(lang, 'firstLinkHeadline') : undefined} visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} />
         <ShareMessageModal visible={msgOpen} code={u.code} startLang={clientLang()} lang={lang} hasLogo={hasLogo} onSend={sendMessage} onCancel={() => setMsgOpen(false)} />
-        <Section testID="unit-flyers" title={t(lang, 'unitFlyersTitle')}>
+        {u.status === 'active' ? <Section testID="unit-flyers" title={t(lang, 'unitFlyersTitle')}>
           <Button testID="flyer" label={t(lang, 'unitFlyerBranded')} loading={flyerBusy === 'dark'} disabled={flyerBusy !== null} onPress={() => makeFlyer('dark')} />
           <View style={styles.flyerVariants}>
             <View style={styles.flex}><Button testID="flyer-light" size="sm" variant="secondary" label={t(lang, 'unitFlyerLight')} loading={flyerBusy === 'light'} disabled={flyerBusy !== null} onPress={() => makeFlyer('light')} /></View>
             <View style={styles.flex}><Button testID="flyer-nobrand" size="sm" variant="secondary" label={t(lang, 'flyerNoBrand')} loading={flyerBusy === 'nobrand'} disabled={flyerBusy !== null} onPress={() => makeFlyer('nobrand')} /></View>
           </View>
-        </Section>
+        </Section> : null}
         {u.canEdit || u.canDelete || (u.canEditColleague && u.colleagueEdit) ? (
           <UnitLifecycle code={u.code} status={u.status} canChangeStatus={Boolean(u.canEdit)} canDelete={Boolean(u.canDelete ?? u.canEdit)}>
             {u.canEdit ? <Button testID="edit-unit" variant="secondary" label={`${t(lang, 'editUnit')}`} onPress={() => nav.navigate('AddUnit', { edit: u.code })} /> : null}

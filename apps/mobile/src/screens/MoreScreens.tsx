@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
@@ -15,6 +15,7 @@ import { priceRows, unitWarnPct } from '../planState';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { ChoiceSheet } from '../components/Sheet';
 import { Field } from '../components/Field';
 import { Icon } from '../components/Icon';
 import { CopyButton } from '../components/CopyButton';
@@ -78,19 +79,43 @@ export function LibraryScreen() {
 export function CompareScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
+  const qc = useQueryClient();
+  const recent = useQuery({ queryKey: ['recentComparisons'], queryFn: api.recentComparisons });
+  const [stopHash, setStopHash] = useState<string | null>(null);
+  const stop = async (hash: string) => {
+    try {
+      await api.revokeLink(hash);
+      setUrl(null);
+      await qc.invalidateQueries({ queryKey: ['recentComparisons'] });
+      toast(t(lang, 'dlStopped'));
+    } catch (e) { toast(errorText(e, lang), true); }
+  };
   const [codes, setCodes] = useState(['', '', '']);
   const [url, setUrl] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const make = async () => {
-    setMsg(null); setUrl(null);
-    try { const r = await api.compare(codes.map((c) => c.trim()).filter(Boolean), clientLang()); setUrl(r.url); } catch (e) { setMsg(toastError(errorText(e, lang))); }
+    if (busy) return; // a second tap while the first is still going would make a second link
+    setBusy(true); setMsg(null); setUrl(null);
+    try { const r = await api.compare(codes.map((c) => c.trim()).filter(Boolean), clientLang()); setUrl(r.url); await qc.invalidateQueries({ queryKey: ['recentComparisons'] }); } catch (e) { setMsg(toastError(errorText(e, lang))); } finally { setBusy(false); }
   };
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
       {codes.map((c, i) => <Field key={i} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} autoCapitalize="characters" testID={`compare-code-${i}`} />)}
       {msg ? <Text testID="compare-msg" style={{ color: colors.danger }}>{msg}</Text> : null}
       {url ? <View style={styles.row}><Text testID="compare-url" selectable style={[styles.flex, { color: colors.text }]}>{url}</Text><CopyButton testID="compare-copy" text={url} kind="compare_link" /></View> : null}
-      <Button testID="compare-make" label={t(lang, 'mrMakeLink')} onPress={make} />
+      {url ? <Button testID="compare-send" variant="secondary" label={t(lang, 'shareLink')} onPress={() => { Share.share({ message: url }).catch(() => {}); }} /> : null}
+      <Button testID="compare-make" label={t(lang, 'mrMakeLink')} loading={busy} disabled={busy} onPress={make} />
+      <Gate q={recent}>
+        {(d) => <Panel>
+          <Text weight="bold">{lang === 'ar' ? 'مقارناتك السابقة' : 'Your earlier comparisons'}</Text>
+          {d.items.length ? d.items.map((link) => <View key={link.token_hash} style={styles.row}>
+            <Text style={styles.flex}>{link.codes.join(' · ')}{'\n'}{new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(link.created_at))} · {fill(t(lang, 'dlOpens'), { n: link.open_count })}</Text>
+            <Button testID={`compare-stop-${link.token_hash}`} variant="secondary" label={t(lang, 'dlStop')} onPress={() => setStopHash(link.token_hash)} />
+          </View>) : <Text>{t(lang, 'ixNone')}</Text>}
+        </Panel>}
+      </Gate>
+      <ChoiceSheet ask={stopHash ? { title: t(lang, 'dlStopAsk'), actions: [{ label: t(lang, 'dlStop'), testID: 'compare-stop-confirm', variant: 'danger', onPress: () => { stop(stopHash); } }] } : null} onClose={() => setStopHash(null)} cancelLabel={t(lang, 'cancel')} />
     </ScrollView>
   );
 }
@@ -205,7 +230,10 @@ export function UsageScreen() {
   const query = useQuery(usageOptions());
   const planQ = useQuery({ queryKey: ['plan'], queryFn: () => api.plan(), enabled: rights.manager || rights.agencyOwner });
   const [announced, setAnnounced] = useState<{ reference: string; amount: number } | null>(null);
+  const announcing = useRef(false); // a second tap while the first is on its way must not make a second pending payment
   async function announce(choice: PaymentChoice) {
+    if (announcing.current) return;
+    announcing.current = true;
     try {
       const { kind, plan, months, bundle } = choice;
       const { payment } = await api.planPay({ kind, plan, months, bundle });
@@ -213,6 +241,8 @@ export function UsageScreen() {
       await qc.invalidateQueries({ queryKey: ['plan'] });
     } catch (error) {
       toast(errorText(error, lang), true);
+    } finally {
+      announcing.current = false;
     }
   }
   return (
@@ -308,7 +338,7 @@ export function UsageScreen() {
               {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo)}
             </Panel>
             {d.ai ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} /> : null}
-            {plan?.payments.length ? <Panel><Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrPayments')}</Text>{plan.payments.map((p) => <StatRow key={str(p.id ?? p.reference)} label={str(p.reference)} value={str(p.status)} />)}</Panel> : null}
+            {plan?.payments.length ? <Panel><Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrPayments')}</Text>{plan.payments.map((p) => <StatRow key={str(p.id ?? p.reference)} label={str(p.reference)} value={({ pending: li === 0 ? 'مستني التأكيد' : 'Waiting for confirmation', confirmed: li === 0 ? 'اتأكد' : 'Confirmed', cancelled: li === 0 ? 'اتلغى' : 'Cancelled' } as Record<string, string>)[str(p.status)] ?? str(p.status)} />)}</Panel> : null}
           </ScrollView>
         );
       }}

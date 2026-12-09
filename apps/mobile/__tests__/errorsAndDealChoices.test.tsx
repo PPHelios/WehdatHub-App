@@ -6,6 +6,7 @@ import { errorText } from '../src/errors';
 import { DealsScreen } from '../src/screens/DealsScreens';
 import { api } from '../src/api';
 
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
 jest.mock('../src/api', () => ({ api: { deals: jest.fn(), dealStatus: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;

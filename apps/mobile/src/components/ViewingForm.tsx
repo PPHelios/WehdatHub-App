@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { errorText } from '../errors';
 import { tick } from '../haptics';
 import { t } from '../i18n';
 import { leadLang } from '../prefs';
+import { newRequestId } from '../leadCommand';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Button } from './Button';
 import { Chips } from './Chips';
@@ -49,6 +50,8 @@ export function ViewingForm({ lead, unitCode = '', initialAt }: { lead: ApiLead;
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ViewingSet | null>(null);
   const [showMessage, setShowMessage] = useState(false);
+  // One save key per booking: a retry after a lost answer gets a fresh client link instead of a conflict.
+  const saveKey = useRef(newRequestId());
 
   const days = Array.from({ length: 8 }, (_, i) => {
     const d = new Date();
@@ -59,7 +62,8 @@ export function ViewingForm({ lead, unitCode = '', initialAt }: { lead: ApiLead;
     setError(null);
     try {
       const cur = (qc.getQueryData(['lead', lead.ref]) as { lead: ApiLead } | undefined)?.lead ?? lead;
-      const r = await api.setViewing(lead.ref, { version: cur.version, at: viewingInstant(day, hour), unitCode: unit.trim() || undefined, place: place.trim() || undefined, lang: leadLang(cur) });
+      const r = await api.setViewing(lead.ref, { version: cur.version, at: viewingInstant(day, hour), unitCode: unit.trim() || undefined, place: place.trim() || undefined, lang: leadLang(cur), requestId: saveKey.current });
+      saveKey.current = newRequestId();
       tick();
       setDone(r);
       await Promise.all([qc.invalidateQueries({ queryKey: ['lead', lead.ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['viewings'] })]);

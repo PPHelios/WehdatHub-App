@@ -30,6 +30,7 @@ import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { tick } from '../haptics';
 import { t, type StringKey } from '../i18n';
+import { ALL_TYPES, labelOf } from '../unitOptions';
 import type { RootStackParams } from '../navigation';
 import { useRights } from '../rights';
 import { greenGradient, radius, spacing, useTheme } from '../theme';
@@ -54,7 +55,7 @@ const STATUS_KEY: Record<ColdCallStatus, StringKey> = {
 function unitSummary(f: ColdCallUnitFields, lang: Lang): string {
   const en = lang === 'en';
   return [
-    f.property_type ? f.property_type.replace(/_/g, ' ') : null,
+    f.property_type ? (labelOf(ALL_TYPES, f.property_type, lang) ?? f.property_type.replace(/_/g, ' ')) : null,
     f.area_value ? `${f.area_value} ${en ? 'm²' : 'م²'}` : null,
     f.bedrooms != null ? `${f.bedrooms} ${t(lang, 'cc_bedrooms')}` : null,
     f.price_value ? `${f.price_value.toLocaleString('en')} ${f.currency ?? (en ? 'EGP' : 'جنيه')}` : null,
@@ -249,6 +250,17 @@ export function ColdCallSheetScreen() {
       setAssignTarget(null);
       applyRowUpdate(res.row);
       toast(t(lang, 'cc_rowAssigned'));
+      await qc.invalidateQueries({ queryKey: ['coldCalls'] });
+    },
+    onError: handleMutationError,
+  });
+
+  const archiveSheetMut = useMutation({
+    mutationFn: (archived: boolean) => api.archiveColdCallSheet(sheetId, archived, sheet?.version),
+    onSuccess: async (_res, archived) => {
+      tick();
+      setErrorMsg(null);
+      toast(t(lang, archived ? 'cc_sheetArchived' : 'cc_sheetRestored'));
       await qc.invalidateQueries({ queryKey: ['coldCalls'] });
     },
     onError: handleMutationError,
@@ -635,6 +647,16 @@ export function ColdCallSheetScreen() {
           ) : null}
         </View>
 
+        {sheet?.canManage ? (
+          <Button
+            testID="cc-archive-sheet"
+            size="sm"
+            variant="secondary"
+            label={t(lang, sheet.status === 'archived' ? 'cc_restoreSheet' : 'cc_archiveSheet')}
+            loading={archiveSheetMut.isPending}
+            onPress={() => archiveSheetMut.mutate(sheet.status !== 'archived')}
+          />
+        ) : null}
         {sheet && rights.manager ? <Button size="sm" variant="secondary" label={t(lang, 'cc_campaigns')} onPress={() => setShowRuns(true)} /> : null}
         {sheet && rights.manager ? (
           <View style={styles.footerBtns}>
@@ -715,7 +737,7 @@ export function ColdCallSheetScreen() {
                 title={t(lang, 'cc_emptyRows')}
                 hint={t(lang, 'cc_emptyRowsHint')}
                 actionLabel={status === 'all' ? t(lang, 'retry') : t(lang, 'tabAll')}
-                onAction={() => (status === 'all' ? list.refetch() : setStatus('all'))}
+                onAction={() => (calling ? queue.refetch() : status === 'all' ? list.refetch() : setStatus('all'))}
               />
             }
           />

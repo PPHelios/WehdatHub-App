@@ -58,7 +58,7 @@ export function ColdCallOutputsScreen() {
     contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
     ListHeaderComponent={<View style={{ gap: spacing.xs }}>
       <Text weight="bold">{label(lang, params.kind)}</Text>
-      <Text variant="caption">{format.format(new Date(params.from))} · {format.format(new Date(params.to))}</Text>
+      <Text variant="caption">{format.format(new Date(params.from))} · {format.format(new Date(new Date(params.to).getTime() - 1))}</Text>
     </View>}
     ListEmptyComponent={<Text>{lang === 'ar' ? 'مفيش نتائج في الفترة دي' : 'No conversions in this period'}</Text>}
     data={q.data.pages.flatMap((page) => page.items)}

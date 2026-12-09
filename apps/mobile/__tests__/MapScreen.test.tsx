@@ -35,6 +35,16 @@ test('tapping a pin lists its units and a unit opens', async () => {
   expect(mockNavigate).toHaveBeenCalledWith('Unit', { code: 'MV-1' });
 });
 
+test('a pin with more units than the drawer lists says how many are shown and links to the units list', async () => {
+  mocked.map.mockResolvedValue({ ...data, pins: [{ id: 'p1', n: 120, name: 'Mivida', lat: 30, lng: 31 }], total: 120 });
+  mocked.mapUnits.mockResolvedValue({ place: { id: 'p1', name_en: 'Mivida', name_ar: null }, items: [{ code: 'MV-1', title: null, propertyType: 'apartment', listingType: 'sale', bedrooms: 3, bathrooms: 2, area: 150, price: 250000, priceText: null, currency: 'EGP' }] });
+  await wrap();
+  await waitFor(() => expect(screen.getByTestId('map-web')).toBeTruthy());
+  fireEvent(screen.getByTestId('map-web'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'pin', id: 'p1', name: 'Mivida' }) } });
+  await waitFor(() => expect(screen.getByTestId('map-more')).toBeTruthy());
+  expect(screen.getByText(/1.*120/)).toBeTruthy();
+});
+
 test('a filter asks the server again', async () => {
   mocked.map.mockResolvedValue(data);
   await wrap();

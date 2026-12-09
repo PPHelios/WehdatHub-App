@@ -53,6 +53,7 @@ export function ColdCallBlockedSheet({ lang, onClose }: { lang: Lang; onClose: (
             <Button testID={`cc-lift-${n.phone_e164}`} variant="secondary" size="sm" label={label('شيل المنع', 'Lift block')} disabled={lift.isPending} loading={lift.isPending && lift.variables === n.phone_e164} onPress={() => setLifting(n.phone_e164)} />
           </View>
         ))}
+        {blocked.data?.more ? <Text variant="caption" style={{ color: colors.muted }}>{label('فيه أرقام أكتر، دور برقم عشان تضيّق.', 'There are more numbers. Search to narrow down.')}</Text> : null}
         {lift.error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(lift.error, lang)}</Text> : null}
       </ScrollView>
     </Sheet>

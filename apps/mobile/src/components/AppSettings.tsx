@@ -16,9 +16,10 @@ import { OwnerAlertsBox } from './OwnerAlertsBox';
 import { Chips } from './Chips';
 import { meOptions } from '../queries';
 import { Button } from './Button';
-import { Field } from './Field';
 import { Icon } from './Icon';
 import { toast } from './Toast';
+import { ErrorView } from './StateViews';
+import { errorText } from '../errors';
 
 type SettingsBody = Parameters<typeof api.saveAppSettings>[0];
 
@@ -32,17 +33,16 @@ export function AppSettings() {
   const qc = useQueryClient();
   const platformOwner = useQuery(meOptions()).data?.platformOwner === true;
   const q = useQuery({ queryKey: ['app-settings'], queryFn: () => api.appSettings() });
-  const [style, setStyle] = useState('');
   const [quiet, setQuiet] = useState(true);
   const [sw, setSw] = useState<AppSettingsSwitches | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
     if (!q.data) return;
-    setStyle(q.data.draftStyle);
     setQuiet(q.data.quietLine);
     setSw(q.data.switches);
   }, [q.data]);
+  if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
   if (!q.data) return null;
   const saved = q.data;
   const changeAvatar = async () => {
@@ -78,9 +78,6 @@ export function AppSettings() {
       setBusy(false);
     }
   };
-  const saveStyle = () => {
-    if (style !== saved.draftStyle) persist({ draftStyle: style }, () => setStyle(saved.draftStyle));
-  };
   const setQuietLine = (value: boolean) => {
     const before = quiet;
     setQuiet(value);
@@ -103,7 +100,6 @@ export function AppSettings() {
         {me?.avatarUrl ? <Button testID="avatar-remove" size="sm" variant="secondary" label={t(lang, 'avatarRemove')} onPress={removeAvatar} /> : null}
       </View>
       <Text style={[styles.h, { color: colors.text }]}>⚙️ {t(lang, 'myDefaults')}</Text>
-      <Field label={t(lang, 'draftStyleLabel')} value={style} onChangeText={setStyle} onBlur={saveStyle} multiline testID="draft-style" />
       <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]} testID="quiet-section">
         <View style={styles.row}>
           <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'quietLineLabel')}</Text>
@@ -150,7 +146,7 @@ export function AppSettings() {
         </View>
       ) : null}
       {platformOwner ? <OwnerAlertsBox /> : null}
-      {rights.manager || rights.agencyOwner ? (
+      {rights.agencyOwner ? (
         <>
           <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'logoTitle')}</Text>
           <Button testID="logo-pick" variant="secondary" label={t(lang, 'logoPick')} onPress={async () => { const [file] = await pickPhotos(1); if (!file) return; try { await api.uploadLogo(file); setMsg(t(lang, 'notifSaved')); } catch { setMsg(t(lang, 'notifSaveFail')); } }} />
