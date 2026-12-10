@@ -48,6 +48,7 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
           <View style={styles.assignee}>
             {lead.assignee ? <Avatar name={lead.assignee} uri={lead.assigneeAvatarUrl} size={28} ring={ring} hidden={hidesAvatar(lead.assigneeRole)} /> : null}
             <Text testID={`lead-assignee-${lead.ref}`} numberOfLines={1} style={[styles.caption, styles.assigneeName, { color: colors.text }]}>{lead.assigneeId && lead.assigneeId === meId ? t(lang, 'you') : lead.assignee ?? t(lang, 'unassigned')}</Text>
+            {lead.assigneeTeamLeadName ? <Pill testID={`lead-team-${lead.ref}`} label={`${t(lang, 'teamOf')} ${lead.assigneeTeamLeadName}`} /> : null}
           </View>
         ) : null}
         {lead.source ? (

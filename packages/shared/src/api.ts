@@ -268,6 +268,8 @@ export interface ApiLead {
   assigneeId?: string | null;
   assigneeAvatarUrl?: string | null;
   assigneeRole?: string | null;
+  /** The assignee's team lead's name (the assignee's own name when they are the team lead); absent on older servers. */
+  assigneeTeamLeadName?: string | null;
   createdById?: string | null;
   createdByName?: string | null;
   version: number;
