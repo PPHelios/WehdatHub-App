@@ -27,7 +27,7 @@ export function MonthlyTargetCard({ lang, target, open }: {
         <Text weight="bold">{title} · {month}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutTarget')} hitSlop={10}
           onPress={() => toast(title + '\n' + t(lang, 'hxTargetExplain'))}>
-          <Text weight="bold" style={{ color: colors.primary }}>ⓘ</Text>
+          <Text weight="bold" style={{ color: colors.primaryText }}>ⓘ</Text>
         </Pressable>
       </View>
       {metrics.map(({ key, label, actual, goal }) => goal != null && goal > 0 ? (

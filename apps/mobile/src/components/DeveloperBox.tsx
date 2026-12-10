@@ -71,7 +71,7 @@ export function DeveloperBox({ fields, patch, lang }: { fields: ProjectFields; p
         accessibilityLabel={T.devLabel}
         style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]}
       />
-      {state ? <Text testID="dev-state" variant="bodySm" style={{ color: colors.accent }}>{state}</Text> : null}
+      {state ? <Text testID="dev-state" variant="bodySm" style={{ color: colors.accentText }}>{state}</Text> : null}
       {open ? (
         <View testID="dev-list" style={[styles.list, elev('md'), { borderColor: colors.border, backgroundColor: colors.card }]}>
           {items.map((d) => (

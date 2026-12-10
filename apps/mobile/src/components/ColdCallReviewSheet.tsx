@@ -60,6 +60,7 @@ export function ColdCallReviewSheet({ sheetId, lang, onClose }: {
             <Button key={run.id} size="sm" variant={runId === run.id ? 'primary' : 'secondary'} label={run.campaign_name} onPress={() => setRunId(run.id)} />
           ))}
         </View>
+        {runs.isError ? <ErrorView message={errorText(runs.error, lang)} retryLabel={label('حاول تاني', 'Try again')} onRetry={() => runs.refetch()} /> : null}
         {removals.isPending ? <Loading /> : removals.isError ? (
           <ErrorView message={errorText(removals.error, lang)} retryLabel={label('حاول تاني', 'Try again')} onRetry={() => removals.refetch()} />
         ) : removals.data.requests.length === 0 ? (

@@ -39,22 +39,25 @@ export function UnitLifecycle({ code, status, canDelete = true, canChangeStatus 
   };
   const [asking, setAsking] = useState(false);
   const remove = () => setAsking(true);
+  const [removing, setRemoving] = useState(false);
   const doRemove = async () => {
+    if (removing) return;
+    setRemoving(true);
     setAsking(false);
-    try { await api.unitDelete(code); await after(); nav.goBack(); } catch (e) { setMsg(toastError(errorText(e, lang))); }
+    try { await api.unitDelete(code); await after(); nav.goBack(); } catch (e) { setMsg(toastError(errorText(e, lang))); } finally { setRemoving(false); }
   };
   return (
     <>
       {canChangeStatus ? <>
         <Text style={[{ color: colors.text }, sx.fontWeight700]}>{t(lang, 'unitStatusTitle')}</Text>
-        <Chips<Status> options={[{ value: 'active', label: t(lang, 'stActive') }, { value: 'sold', label: t(lang, 'stSold') }, { value: 'archived', label: t(lang, 'stArchived') }]} value={status} onChange={change} />
+        <Chips<Status> disabled={busy} options={[{ value: 'active', label: t(lang, 'stActive') }, { value: 'sold', label: t(lang, 'stSold') }, { value: 'archived', label: t(lang, 'stArchived') }]} value={status} onChange={change} />
       </> : null}
       {msg ? <Text testID="unit-lifecycle-message" style={{ color: colors.danger }}>{msg}</Text> : null}
       {children}
       {canDelete ? <Button testID="unit-delete" variant="danger" label={`🗑 ${t(lang, 'unitDelete')}`} loading={busy} onPress={remove} /> : null}
       <Sheet visible={asking} onClose={() => setAsking(false)} title={t(lang, 'unitDelete')} testID="unit-delete-sheet">
         <Text style={{ color: colors.muted }}>{t(lang, 'unitDeleteAsk')}</Text>
-        <Button testID="unit-delete-confirm" variant="danger" label={t(lang, 'unitDelete')} onPress={() => { doRemove(); }} />
+        <Button testID="unit-delete-confirm" variant="danger" label={t(lang, 'unitDelete')} loading={removing} disabled={removing} onPress={() => { doRemove(); }} />
         <Button testID="unit-delete-cancel" variant="secondary" label={t(lang, 'cancel')} onPress={() => setAsking(false)} />
       </Sheet>
     </>

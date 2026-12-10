@@ -15,6 +15,7 @@ const sendable = (m: Row) => Boolean(m.client_visible) && m.kind !== 'price_shee
 
 /** A project's files and links: a tap opens one in the phone's own app; ticked ones go to a client as one WhatsApp message. */
 export function ProjectFiles({ materials, projectName, lang }: { materials: Row[]; projectName: string; lang: Lang }) {
+  const [sending, setSending] = useState(false);
   const { colors } = useTheme();
   const T = pt(lang);
   const [picked, setPicked] = useState<string[]>([]);
@@ -39,7 +40,7 @@ export function ProjectFiles({ materials, projectName, lang }: { materials: Row[
           </View>
         );
       })}
-      {chosen.length ? <Button testID="files-send" label={T.whatsapp} onPress={() => sendOnWhatsApp([projectName, ...chosen.map((m) => `${m.label}: ${m.url}`)].join('\n'))} /> : null}
+      {chosen.length ? <Button testID="files-send" label={T.whatsapp} loading={sending} onPress={async () => { if (sending) return; setSending(true); try { await sendOnWhatsApp([projectName, ...chosen.map((m) => `${m.label}: ${m.url}`)].join('\n')); } finally { setSending(false); } }} /> : null}
     </View>
   );
 }

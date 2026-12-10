@@ -155,7 +155,7 @@ export function ProjectScreen() {
               {facts.map((f, i) => <Fact key={i} label={str(lang === 'en' ? f.label_en || f.label_ar : f.label_ar || f.label_en)} value={str(f.value) || null} />)}
               {feats.length || other.length ? (
                 <View style={styles.chips}>
-                  {feats.map((k) => <View key={k} style={[styles.chip, { borderColor: colors.primary, backgroundColor: colors.primary + '22' }]}><Text style={{ color: colors.text }}>{featureChip(k, lang).label}</Text></View>)}
+                  {feats.map((k) => <View key={k} style={[styles.chip, { borderColor: colors.primaryText, backgroundColor: colors.primary + '22' }]}><Text style={{ color: colors.text }}>{featureChip(k, lang).label}</Text></View>)}
                   {other.map((o) => <View key={o} style={[styles.chip, { borderColor: colors.border }]}><Text style={{ color: colors.muted }}>{o}</Text></View>)}
                 </View>
               ) : null}

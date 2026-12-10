@@ -8,6 +8,7 @@ import { AppText as Text } from '../AppText';
 import { UrgencyBadge } from '../SectionCard';
 import { ChartFrame } from './ChartFrame';
 import { useGrow } from './motion';
+import { t } from '../../i18n';
 import { currentLang } from '../../auth';
 
 type Card = Extract<AssistantCard, { kind: 'trend' }>;
@@ -33,7 +34,7 @@ export function Trend({ card, onNavigate }: { card: Card; onNavigate?: (s: strin
   const tone = card.direction === 'rising' ? 'ok' : card.direction === 'falling' ? 'warn' : 'neutral';
   const arrow = card.direction === 'rising' ? '▲ ' : card.direction === 'falling' ? '▼ ' : '';
   return (
-    <ChartFrame testID="card-trend" title={card.title} subtitle={card.changePct == null ? undefined : currentLang() === 'ar' ? 'مقارنة بمتوسط الفترات السابقة في الرسم' : 'Compared with the average of earlier points'} summary={card.summary} link={card.link} onNavigate={onNavigate}>
+    <ChartFrame testID="card-trend" title={card.title} subtitle={card.changePct == null ? undefined : t(currentLang(), 'iB_trendCompare')} summary={card.summary} link={card.link} onNavigate={onNavigate}>
       {card.directionLabel ? <View style={styles.pillRow}>
         <UrgencyBadge tone={tone} label={`${arrow}${card.directionLabel}${card.changePct == null ? '' : ` ${card.changePct > 0 ? '+' : ''}${card.changePct}%`}`} />
       </View> : null}
@@ -56,5 +57,5 @@ export function Trend({ card, onNavigate }: { card: Card; onNavigate?: (s: strin
 
 const styles = StyleSheet.create({
   pillRow: { flexDirection: 'row', paddingBottom: spacing.xs },
-  axis: { flexDirection: 'row', justifyContent: 'space-between' },
+  axis: { flexDirection: 'row', justifyContent: 'space-between', direction: 'ltr' },
 });

@@ -7,6 +7,7 @@ import { currentLang, useAuth } from '../../auth';
 import { dealStatusLabel, t } from '../../i18n';
 import { waitDuration } from '../../dates';
 import { Sheet } from '../Sheet';
+import { errorText } from '../../errors';
 import { AppText as Text } from '../AppText';
 import { Button } from '../Button';
 import { spacing, typeScale, useTheme } from '../../theme';
@@ -100,6 +101,7 @@ function EvidenceRows({ filter, label, lang, onOpenLead }: {
   lang: Lang;
   onOpenLead: (ref: string) => void;
 }) {
+  const { colors } = useTheme();
   const brokerId = useAuth((state) => state.broker?.id);
   const [dealRef, setDealRef] = useState<string | null>(null);
   const dealQuery = useQuery({
@@ -134,15 +136,15 @@ function EvidenceRows({ filter, label, lang, onOpenLead }: {
             {row.value == null ? '' : ` · ${formatEgp(Number(row.value))} ${t(lang, 'egp')}`}
             {row.commission == null ? '' : ` · ${t(lang, 'dlRecorded')}: ${formatEgp(Number(row.commission))} ${t(lang, 'egp')}`}
           </Text></>;
-        return <Pressable key={row.id} accessibilityRole="button" onPress={() => filter.kind === 'deals' ? setDealRef(row.ref) : onOpenLead(row.ref)}>{detail}</Pressable>;
+        return <Pressable key={row.id} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => filter.kind === 'deals' ? setDealRef(row.ref) : onOpenLead(row.ref)}>{detail}</Pressable>;
       })}
       {dealRef ? (
         <Sheet visible title={dealRef} onClose={() => setDealRef(null)} testID="assistant-deal">
           {dealQuery.isPending ? <ActivityIndicator accessibilityLabel={t(lang, 'loading')} /> : null}
-          {dealQuery.isError ? <Button label={t(lang, 'sh_retry')} onPress={() => dealQuery.refetch()} /> : null}
+          {dealQuery.isError ? <><Text accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(dealQuery.error, lang)}</Text><Button label={t(lang, 'sh_retry')} onPress={() => dealQuery.refetch()} /></> : null}
           {deal ? <>
             <Text weight="bold">{[deal.client_name, deal.unit_code].filter(Boolean).join(' · ')}</Text>
-            <Text>{dealStatusLabel(String(deal.status), lang === 'ar')} · {format.format(new Date(String(deal.closed_at)))}</Text>
+            <Text>{dealStatusLabel(String(deal.status), lang === 'ar')} · {deal.closed_at ? format.format(new Date(String(deal.closed_at))) : '—'}</Text>
             <Text>{formatEgp(Number(deal.price))} {t(lang, 'egp')}</Text>
             <Text>{t(lang, 'dlRecorded')}: {formatEgp(Number(deal.commission_total))} {t(lang, 'egp')}</Text>
             {deal.closing_broker_name ? <Text>{t(lang, 'dlCloser')}: {String(deal.closing_broker_name)}</Text> : null}
@@ -152,6 +154,7 @@ function EvidenceRows({ filter, label, lang, onOpenLead }: {
         </Sheet>
       ) : null}
       {!result.isPending && !result.isError && !rows.length ? <Text>{t(lang, 'ixNoData')}</Text> : null}
+      {result.isError ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(result.error, lang)}</Text> : null}
       {result.isError ? <Button variant="quiet" size="sm" label={t(lang, 'sh_retry')}
         onPress={() => result.isFetchNextPageError ? result.fetchNextPage() : result.refetch()} /> : null}
       {result.hasNextPage && !result.isError ? <Button testID="assistant-evidence-more" variant="quiet" size="sm" label={t(lang, 'tcMore')}

@@ -60,7 +60,7 @@ export function LeadsCockpit({
 
   const toneColors = (tone: CockpitTone, hasCount: boolean) => {
     if (tone === 'critical' && hasCount) return { bg: `${colors.danger}18`, border: colors.danger, num: colors.danger };
-    if (tone === 'warn' && hasCount) return { bg: colors.warnSoft, border: colors.warn, num: colors.warn };
+    if (tone === 'warn' && hasCount) return { bg: colors.warnSoft, border: colors.warn, num: colors.warnInk };
     if (tone === 'ok') return { bg: colors.okSoft, border: colors.ok, num: colors.ok };
     if (tone === 'primary') return { bg: colors.card, border: colors.primaryLine, num: colors.primaryInk };
     return { bg: colors.cardSubtle, border: colors.border, num: colors.text };

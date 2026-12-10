@@ -202,15 +202,11 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
       return;
     }
     go('sending');
-    let recorded = false;
+    let file: VoiceFile;
     try {
-      const file = waiting ?? (await stopRecording());
-      recorded = true;
-      if (id === 'search') usage('voice_transcript_outcome', true, Date.now() - startAt.current, { stage: 'recording', outcome: 'recorded' });
-      haptics.sent();
-      await onFile?.(file);
+      file = waiting ?? (await stopRecording());
     } catch (e) {
-      if (id === 'search' && !recorded) usage('voice_transcript_outcome', false, Date.now() - startAt.current, { stage: 'recording', outcome: e instanceof EmptyRecordingError ? 'empty' : 'stop_failed' });
+      if (id === 'search') usage('voice_transcript_outcome', false, Date.now() - startAt.current, { stage: 'recording', outcome: e instanceof EmptyRecordingError ? 'empty' : 'stop_failed' });
       if (e instanceof EmptyRecordingError) {
         haptics.failed();
         showTip();
@@ -219,8 +215,21 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
         haptics.failed();
         onError(t(lang, 'micFailed'));
       }
-    } finally {
       go('idle');
+      return;
+    }
+    if (id === 'search') usage('voice_transcript_outcome', true, Date.now() - startAt.current, { stage: 'recording', outcome: 'recorded' });
+    haptics.sent();
+    // The note was recorded: a failed send keeps it so the user can send again or discard it, instead of recording again.
+    try {
+      await onFile?.(file);
+      go('idle');
+    } catch (e) {
+      reportError(e, 'voice-send');
+      haptics.failed();
+      kept.current = file;
+      onError(t(lang, 'voiceSendFailed'));
+      go('stopped');
     }
   };
 

@@ -14,7 +14,7 @@ function Placeholders({ kind }: { kind: 'rows' | 'cards' }) {
   const Item = kind === 'cards' ? SkeletonCard : SkeletonRow;
   return (
     <View style={styles.blocks}>
-      {[0, 1, 2].map((i) => <View key={i} testID="loading-placeholder"><Item /></View>)}
+      {[0, 1, 2].map((i) => <View key={i} testID="loading-placeholder" importantForAccessibility={i ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={i > 0}><Item /></View>)}
     </View>
   );
 }

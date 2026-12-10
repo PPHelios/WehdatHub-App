@@ -105,13 +105,13 @@ export function SortablePhotos({ photos, onChange, onDragging, removeLabel, onRe
             {p.failed ? (
               <Pressable testID={`photo-retry-${i}`} accessibilityRole="button" accessibilityLabel={t(lang, 'retryPhoto')} onPress={() => onRetry?.(p.uri)} style={styles.remove}><Text style={[{ color: colors.danger }, sx.fontWeight700]}>↻</Text></Pressable>
             ) : p.key ? (
-              <Text testID={`photo-done-${i}`} accessibilityLabel={t(lang, 'photoUploaded')} style={[{ color: colors.accent }, sx.fontWeight700]}>✓</Text>
+              <Text testID={`photo-done-${i}`} accessibilityLabel={t(lang, 'photoUploaded')} style={[{ color: colors.accentText }, sx.fontWeight700]}>✓</Text>
             ) : p.pct !== undefined ? (
               <Text testID={`photo-pct-${i}`} style={[{ color: colors.muted }, sx.fontWeight700]}>{p.pct}%</Text>
             ) : null}
             {onToggle && p.type !== 'existing' ? (
               <Pressable testID={`photo-keep-${i}`} accessibilityRole="button" onPress={() => onToggle(p.uri)} style={styles.remove}>
-                <Text style={{ color: p.notKept ? colors.muted : colors.accent, fontWeight: '700' }}>{p.notKept ? skipLabel : keepLabel}</Text>
+                <Text style={{ color: p.notKept ? colors.muted : colors.accentText, fontWeight: '700' }}>{p.notKept ? skipLabel : keepLabel}</Text>
               </Pressable>
             ) : null}
             <Pressable testID={`photo-remove-${i}`} accessibilityRole="button" onPress={() => onChange(photos.filter((_x, j) => j !== i))} style={styles.remove}>

@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { DimensionValue, StyleProp, ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { currentLang } from '../auth';
+import { t } from '../i18n';
 import { radius as r, spacing, useTheme } from '../theme';
 
 interface Props {
@@ -34,7 +36,7 @@ export function Skeleton({ width = '100%', height = 16, radius = r.sm, style }: 
 /** Compact unit/lead row: 88px square + 3 lines. */
 export function SkeletonRow() {
   return (
-    <View style={styles.row}>
+    <View style={styles.row} accessible accessibilityRole="progressbar" accessibilityLabel={t(currentLang(), 'loading')}>
       <Skeleton width={88} height={88} radius={r.md} />
       <View style={styles.lines}>
         <Skeleton width="70%" height={16} />
@@ -48,7 +50,7 @@ export function SkeletonRow() {
 /** Hero card: 16:10 block + 3 lines. */
 export function SkeletonCard() {
   return (
-    <View style={styles.card}>
+    <View style={styles.card} accessible accessibilityRole="progressbar" accessibilityLabel={t(currentLang(), 'loading')}>
       <View style={styles.hero}><Skeleton height="100%" radius={r.md} /></View>
       <Skeleton width="70%" height={16} />
       <Skeleton width="50%" height={12} />

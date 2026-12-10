@@ -4,6 +4,7 @@ import { AppText as Text } from './AppText';
 import { formatEgp } from '@wehdathub/shared';
 import type { AskOffer, Lang, ProjectCard } from '@wehdathub/shared';
 import { deliveryOf, developerOf, factPills, pageWindow, placeOf, projectName, STATUS_TEXT } from '../projectRules';
+import { t } from '../i18n';
 import { fill, pt } from '../projectText';
 import { radius, spacing, useTheme } from '../theme';
 import { Pill } from './Pill';
@@ -25,15 +26,16 @@ export const offerLine = (o: AskOffer, lang: Lang): string => [
   o.type || null,
   o.area ? `${o.area} m²` : null,
   o.floor !== null && o.floor !== undefined && o.floor !== '' ? String(o.floor) : null,
-  o.bedrooms ? `${o.bedrooms} ${lang === 'ar' ? 'غرف' : 'bed'}` : null,
-  o.price ? `${formatEgp(o.price)} ${lang === 'ar' ? 'ج.م' : 'EGP'}` : null,
+  o.bedrooms ? `${o.bedrooms} ${t(lang, 'iA_plBed')}` : null,
+  o.price ? `${formatEgp(o.price)} ${t(lang, 'iA_plEgp')}` : null,
   o.down ? `↓ ${formatEgp(o.down)}` : null,
-  o.monthly ? `${formatEgp(o.monthly)}/${lang === 'ar' ? 'شهر' : 'mo'}` : null,
-  o.years ? `${o.years} ${lang === 'ar' ? 'سنين' : 'yrs'}` : null,
+  o.monthly ? `${formatEgp(o.monthly)}/${t(lang, 'iA_plMo')}` : null,
+  o.years ? `${o.years} ${t(lang, 'iA_plYrs')}` : null,
   o.discount_pct ? `-${o.discount_pct}%` : null,
 ].filter(Boolean).join(' · ');
 
 export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; lang: Lang; onOpen?: () => void; onSend?: () => void }) {
+  const sending = React.useRef(false);
   const { colors, elev } = useTheme();
   const T = pt(lang);
   const pills = factPills(p, lang);
@@ -56,7 +58,7 @@ export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; l
           {pills.length ? (
             <View style={styles.pills}>{pills.map((f) => <Pill key={f} label={f} />)}</View>
           ) : null}
-          {p.matched?.length ? <Text testID="project-matched" variant="bodySm" style={{ color: colors.primaryInk }}>{T.matches}: {p.matched.map((k) => (T as Record<string, string>)[`m_${k}`] ?? k).join('، ')}</Text> : null}
+          {p.matched?.length ? <Text testID="project-matched" variant="bodySm" style={{ color: colors.primaryInk }}>{T.matches}: {p.matched.map((k) => (T as Record<string, string>)[`m_${k}`] ?? k).join(t(lang, 'iA_plSep'))}</Text> : null}
           {delivery ? <Text variant="bodySm" style={{ color: colors.muted }}>{T.delivery}: {delivery}</Text> : null}
           {p.units !== undefined || p.plans !== undefined ? <Text variant="bodySm" style={{ color: colors.muted }}>{p.units ?? 0} {T.units} · {p.plans ?? 0} {T.plans}</Text> : null}
         </View>
@@ -73,7 +75,7 @@ export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; l
         </View>
       ) : null}
       {p.client_text ? (
-        <Pressable testID="project-whatsapp" accessibilityRole="button" onPress={() => { onSend?.(); sendOnWhatsApp(p.client_text as string); }} style={({ pressed }) => [styles.send, { borderColor: pressed ? colors.whatsappPressed : colors.whatsapp, backgroundColor: pressed ? colors.whatsappPressed : colors.whatsapp }]}>
+        <Pressable testID="project-whatsapp" accessibilityRole="button" onPress={() => { if (sending.current) return; sending.current = true; onSend?.(); sendOnWhatsApp(p.client_text as string).finally(() => { sending.current = false; }); }} style={({ pressed }) => [styles.send, { borderColor: pressed ? colors.whatsappPressed : colors.whatsapp, backgroundColor: pressed ? colors.whatsappPressed : colors.whatsapp }]}>
           <Text weight="bold" style={{ color: colors.onWhatsapp }}>{T.whatsapp}</Text>
         </Pressable>
       ) : null}

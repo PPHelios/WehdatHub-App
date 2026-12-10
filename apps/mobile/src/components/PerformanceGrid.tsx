@@ -24,7 +24,7 @@ export function PerformanceGrid({ lang, cards }: {
               <Text weight="bold" style={styles.title}>{card.title}</Text>
               <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + card.title}
                 onPress={() => toast(card.title + '\n' + card.explanation)}>
-                <Text style={{ color: colors.primary }}>ⓘ</Text>
+                <Text style={{ color: colors.primaryText }}>ⓘ</Text>
               </Pressable>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={card.title + ' ' + card.total} onPress={card.open} style={styles.metric}>
@@ -36,7 +36,7 @@ export function PerformanceGrid({ lang, cards }: {
                     (lang === 'ar' ? 'السابق ' : 'Previous ') + card.previous.toLocaleString('en-US')}
                 </Text>
               ) : null}
-              {card.values?.length ? <Sparkline values={card.values.length > 1 ? card.values : [...card.values, ...card.values]} height={28} stroke={colors.primary} /> : null}
+              {card.values?.length ? <Sparkline values={card.values.length > 1 ? card.values : [...card.values, ...card.values]} height={28} stroke={colors.primaryText} /> : null}
             </Pressable>
           </Card>
         </View>

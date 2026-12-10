@@ -171,6 +171,7 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
   return (
     <PressableScale
       testID={`unit-card-${unit.code}`}
+      accessibilityLabel={[name, ...placeParts].join(', ')}
       onPress={() => onPress(unit.code)}
       style={[styles.card, elev('sm'), { backgroundColor: colors.card, borderColor: colors.border }]}
     >

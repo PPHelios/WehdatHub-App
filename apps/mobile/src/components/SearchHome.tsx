@@ -574,7 +574,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
             <View key={m.key} style={styles.metricCell}>
               <Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + m.label} hitSlop={8}
                 onPress={() => toast(m.label + '\n' + m.hint + t(lang, 'hxLiveCount'))}>
-                <Text style={{ color: colors.primary, alignSelf: 'flex-end' }}>ⓘ</Text>
+                <Text style={{ color: colors.primaryText, alignSelf: 'flex-end' }}>ⓘ</Text>
               </Pressable>
               <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={m.open}
               tone={(m.key === 'late' || m.key === 'waiting') && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint}

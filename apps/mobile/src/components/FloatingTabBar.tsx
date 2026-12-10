@@ -55,7 +55,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
               <View testID={featured ? (route.name === 'Search' ? 'tab-search-fab' : 'tab-add-fab') : undefined} style={styles.iconWrap}>
                 {options.tabBarIcon?.({ focused, color, size: 22 })}
               </View>
-              <Text numberOfLines={1} allowFontScaling={false} style={[styles.label, { color, fontFamily: focused ? FONT_BOLD : FONT_SEMIBOLD }]}>{label}</Text>
+              <Text numberOfLines={1} style={[styles.label, { color, fontFamily: focused ? FONT_BOLD : FONT_SEMIBOLD }]}>{label}</Text>
             </Pressable>
           );
         })}

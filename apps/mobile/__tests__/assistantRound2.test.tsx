@@ -196,8 +196,8 @@ test('after saving: send-to-client button opens the wa link, Done closes; hidden
 });
 
 test('prefillSlot turns a planned time into the form day and hour', () => {
-  const now = new Date(2026, 10, 27, 8, 0);
-  expect(prefillSlot(new Date(2026, 10, 29, 15, 20).toISOString(), now)).toEqual({ day: 2, hour: 15 });
+  const now = new Date('2026-11-27T06:00:00Z'); // 08:00 in Cairo
+  expect(prefillSlot('2026-11-29T13:20:00Z', now)).toEqual({ day: 2, hour: 15 }); // 15:20 in Cairo
   expect(prefillSlot('nonsense', now)).toBeNull();
   expect(prefillSlot(undefined, now)).toBeNull();
 });

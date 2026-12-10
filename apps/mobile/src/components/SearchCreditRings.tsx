@@ -110,11 +110,9 @@ export function SearchCreditRings({ data, loading = false, error = false, ar = f
   } else if (personalMeter.limit === null) {
     accessibilityLabel = t(lang, 'scUnlimited');
   } else {
-    const pText = ar
-      ? `رصيد البحث ${personalMeter.remaining ?? 0} من ${personalMeter.limit}`
-      : `Personal search credits: ${personalMeter.remaining ?? 0} of ${personalMeter.limit} remaining`;
+    const pText = t(lang, 'iB_scPersonal').replace('{remaining}', String(personalMeter.remaining ?? 0)).replace('{limit}', String(personalMeter.limit));
     const aText = agencyMeter && agencyMeter.limit !== null
-      ? (ar ? ` · رصيد الشركة ${agencyMeter.remaining ?? 0} من ${agencyMeter.limit}` : ` · Agency credits: ${agencyMeter.remaining ?? 0} of ${agencyMeter.limit}`)
+      ? t(lang, 'iB_scAgency').replace('{remaining}', String(agencyMeter.remaining ?? 0)).replace('{limit}', String(agencyMeter.limit))
       : '';
     accessibilityLabel = `${pText}${aText}`;
   }

@@ -127,7 +127,7 @@ export function UnitBox({ fields, patch, onPaste, lang, testID = 'unit-box', inv
       {label && (fields.place_path || fields.place_zones) ? (
         <Text testID="ubox-context" style={[styles.context, { color: colors.muted }]}>{[fields.place_path, fields.place_zones].filter(Boolean).join(' · ')}</Text>
       ) : null}
-      {note ? <Text testID="ubox-note" style={[styles.context, { color: colors.accent }]}>{note}</Text> : null}
+      {note ? <Text testID="ubox-note" style={[styles.context, { color: colors.accentText }]}>{note}</Text> : null}
 
       {typed.length >= 2 ? (
         <View testID="ubox-list" style={[styles.list, elev('md'), { borderColor: colors.border, backgroundColor: colors.card }]}>
@@ -180,7 +180,7 @@ function NewPlace({ fields, patch, lang, invalid, onCancel, onDone }: { fields: 
   };
 
   return (
-    <View testID="ubox-new" style={[styles.newBox, { borderColor: colors.primary, backgroundColor: colors.card }]}>
+    <View testID="ubox-new" style={[styles.newBox, { borderColor: colors.primaryText, backgroundColor: colors.card }]}>
       <Text style={[styles.groupTitle, { color: colors.text }]}>{L.newTitle}</Text>
       <Text style={{ color: colors.muted }}>{L.newHint}</Text>
       <Field testID="ubox-new-name" required label={L.newName} value={str(fields.compound)} onChangeText={(v) => patch({ compound: v, compound_new: '1', place_label: v })} autoCorrect={false} />
@@ -219,7 +219,7 @@ function NewPlace({ fields, patch, lang, invalid, onCancel, onDone }: { fields: 
         <Pressable testID="ubox-new-save" onPress={save} disabled={!ok} accessibilityRole="button" accessibilityState={{ disabled: !ok }} style={[styles.btn, greenGradient, { opacity: ok ? 1 : 0.4 }]}>
           <Text style={[{ color: colors.onPrimary }, sx.fontWeight700]}>{L.newSave}</Text>
         </Pressable>
-        <Pressable testID="ubox-new-cancel" onPress={onCancel} accessibilityRole="button" style={[styles.btn, [{ borderColor: colors.border }, sx.borderWidth1]]}>
+        <Pressable testID="ubox-new-cancel" onPress={onCancel} accessibilityRole="button" style={[styles.btn, [{ borderColor: colors.fieldBorder }, sx.borderWidth1]]}>
           <Text style={[{ color: colors.text }, sx.fontWeight600]}>{L.newCancel}</Text>
         </Pressable>
       </View>
@@ -232,8 +232,8 @@ const styles = StyleSheet.create({
   label: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
   input: { minHeight: 48, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, fontSize: typeScale.body.fontSize },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { paddingHorizontal: spacing.md, minHeight: 36 },
-  parentChip: { paddingHorizontal: spacing.md, minHeight: 36, alignSelf: 'flex-start' },
+  chip: { paddingHorizontal: spacing.md, minHeight: 44 },
+  parentChip: { paddingHorizontal: spacing.md, minHeight: 44, alignSelf: 'flex-start' },
   context: { fontSize: typeScale.bodySm.fontSize },
   list: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   group: { fontSize: typeScale.caption.fontSize, fontWeight: '700', paddingHorizontal: spacing.lg, paddingTop: spacing.sm },

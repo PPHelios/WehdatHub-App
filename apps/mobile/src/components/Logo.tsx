@@ -33,7 +33,7 @@ function Word({ lang, fontSize }: { lang: Lang; fontSize: number }) {
   return (
     <View style={[styles.wordRow, lang === 'en' && styles.ltr]}>
       <Text style={[...text, { color: colors.text }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
-      <Text style={[...text, { color: lang === 'en' ? colors.logoGold : colors.text }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
+      <Text style={[...text, { color: lang === 'en' ? colors.accentText : colors.text }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
     </View>
   );
 }

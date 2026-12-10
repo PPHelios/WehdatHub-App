@@ -37,6 +37,7 @@ export function AppSettings() {
   const [sw, setSw] = useState<AppSettingsSwitches | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [msgBad, setMsgBad] = useState(false);
   useEffect(() => {
     if (!q.data) return;
     setQuiet(q.data.quietLine);
@@ -123,16 +124,16 @@ export function AppSettings() {
             </View>
           ) : null}
           {([
-            ['brokersEditColleagueUnits', 'Can edit colleagues’ units', 'البروكرز يقدروا يعدّلوا وحدات زمايلهم', !sw.brokersMayWrite],
-            ['brokersSeeAllLeads', 'Brokers see all shared leads', 'البروكرز يشوفوا كل الليدز المشتركة', false],
-            ['brokersWorkSharedLeads', 'Brokers can work shared leads', 'البروكرز يقدروا يتابعوا الليدز المشتركة', !sw.brokersSeeAllLeads],
-            ['dataEntryColdCallUpload', 'Allow data entry to upload sheets', 'السماح لإدخال البيانات برفع الشيتات', false],
-            ['dataEntryColdCallAssign', 'Allow data entry to assign rows to others', 'السماح لإدخال البيانات بتوزيع الأرقام', false],
-            ['dataEntryColdCallManage', 'Data entry can upload & manage cold call sheets', 'إدخال البيانات يرفع ويدير شيتات المكالمات', false],
-          ] as const).map(([key, en, ar, locked]) => typeof sw[key] === 'boolean' && (key !== 'dataEntryColdCallManage' || sw.dataEntryColdCallUpload === undefined) && (
+            ['brokersEditColleagueUnits', 'iB_as_brokersEditColleagueUnits', !sw.brokersMayWrite],
+            ['brokersSeeAllLeads', 'iB_as_brokersSeeAllLeads', false],
+            ['brokersWorkSharedLeads', 'iB_as_brokersWorkSharedLeads', !sw.brokersSeeAllLeads],
+            ['dataEntryColdCallUpload', 'iB_as_dataEntryColdCallUpload', false],
+            ['dataEntryColdCallAssign', 'iB_as_dataEntryColdCallAssign', false],
+            ['dataEntryColdCallManage', 'iB_as_dataEntryColdCallManage', false],
+          ] as const).map(([key, labelKey, locked]) => typeof sw[key] === 'boolean' && (key !== 'dataEntryColdCallManage' || sw.dataEntryColdCallUpload === undefined) && (
             <View key={key} style={styles.row}>
-              <Text style={[styles.flex, { color: colors.text }]}>{lang === 'ar' ? ar : en}</Text>
-              <BusySwitch testID={key} accessibilityLabel={lang === 'ar' ? ar : en} disabled={busy || locked} value={sw[key]} onValueChange={(value) => setSwitch(key, value)} />
+              <Text style={[styles.flex, { color: colors.text }]}>{t(lang, labelKey)}</Text>
+              <BusySwitch testID={key} accessibilityLabel={t(lang, labelKey)} disabled={busy || locked} value={sw[key]} onValueChange={(value) => setSwitch(key, value)} />
             </View>
           ))}
         </>
@@ -149,11 +150,11 @@ export function AppSettings() {
       {rights.agencyOwner ? (
         <>
           <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'logoTitle')}</Text>
-          <Button testID="logo-pick" variant="secondary" label={t(lang, 'logoPick')} onPress={async () => { const [file] = await pickPhotos(1); if (!file) return; try { await api.uploadLogo(file); setMsg(t(lang, 'notifSaved')); } catch { setMsg(t(lang, 'notifSaveFail')); } }} />
-          <Button testID="logo-remove" variant="secondary" label={t(lang, 'logoRemove')} onPress={async () => { try { await api.removeLogo(); setMsg(t(lang, 'notifSaved')); } catch { setMsg(t(lang, 'notifSaveFail')); } }} />
+          <Button testID="logo-pick" variant="secondary" label={t(lang, 'logoPick')} onPress={async () => { const [file] = await pickPhotos(1); if (!file) return; try { await api.uploadLogo(file); { setMsg(t(lang, 'notifSaved')); setMsgBad(false); }; } catch { { setMsg(t(lang, 'notifSaveFail')); setMsgBad(true); }; } }} />
+          <Button testID="logo-remove" variant="secondary" label={t(lang, 'logoRemove')} onPress={async () => { try { await api.removeLogo(); { setMsg(t(lang, 'notifSaved')); setMsgBad(false); }; } catch { { setMsg(t(lang, 'notifSaveFail')); setMsgBad(true); }; } }} />
         </>
       ) : null}
-      {msg ? <Text style={{ color: colors.muted }}>{msg}</Text> : null}
+      {msg ? <Text accessibilityRole={msgBad ? 'alert' : undefined} style={{ color: msgBad ? colors.danger : colors.muted }}>{msg}</Text> : null}
     </View>
   );
 }
@@ -162,7 +163,7 @@ const styles = StyleSheet.create({
   box: { gap: spacing.md, marginTop: spacing.md },
   h: { fontSize: typeScale.heading.fontSize, fontWeight: '700' },
   avatarBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  camera: { position: 'absolute', right: 0, bottom: 0, width: 32, height: 32, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  camera: { position: 'absolute', end: 0, bottom: 0, width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1 },

@@ -35,7 +35,7 @@ function PillBody({ label, tone = 'neutral', solid = false, testID }: { label: s
   const main = tone === 'accent' ? colors.accent : colors.muted;
   return (
     <View testID={testID} style={[styles.pill, solid ? { backgroundColor: main, borderColor: main } : { backgroundColor: tone === 'neutral' ? colors.bg : `${main}1F`, borderColor: tone === 'neutral' ? colors.border : `${main}55` }]}>
-      <Text style={[styles.text, { color: solid ? (tone === 'accent' ? colors.onAccent : colors.onPrimary) : tone === 'neutral' ? colors.text : main }]}>{label}</Text>
+      <Text style={[styles.text, { color: solid ? (tone === 'accent' ? colors.onAccent : colors.onPrimary) : tone === 'neutral' ? colors.text : tone === 'accent' ? colors.accentText : main }]}>{label}</Text>
     </View>
   );
 }

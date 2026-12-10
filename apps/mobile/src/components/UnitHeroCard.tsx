@@ -79,7 +79,7 @@ export function UnitHeroCard({ unit, lang, onPress, onShare, onSave, reasons, ph
                 </PressableScale>
               ) : null}
               {onSave ? (
-                <PressableScale testID={`save-${unit.code}`} accessibilityLabel={t(lang, 'saveUnitA11y')} onPress={() => onSave(unit.code)} style={[styles.icon, { borderColor: colors.border }]}>
+                <PressableScale testID={`save-${unit.code}`} accessibilityLabel={t(lang, 'saveUnitA11y')} onPress={() => onSave(unit.code)} style={[styles.icon, { borderColor: colors.fieldBorder }]}>
                   <Icon name="bookmark" color={colors.text} size={20} />
                 </PressableScale>
               ) : null}

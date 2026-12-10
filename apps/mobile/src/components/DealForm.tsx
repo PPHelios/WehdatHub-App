@@ -26,11 +26,13 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
   const [f, setF] = useState(empty);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const save = async (draft: boolean) => {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
     setMsg(null);
+    setFailed(false);
     try {
       const r = await api.createDeal({ ...f, status: draft ? 'pending' : 'signed', finance_draft: draft ? '1' : '0', idem: idem.current });
       idem.current = hex();
@@ -44,6 +46,7 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
       ]);
     } catch (e) {
       setMsg(toastError(errorText(e, lang)));
+      setFailed(true);
     } finally {
       saving.current = false;
       setBusy(false);
@@ -66,7 +69,7 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
       ]} value={f.mark_sold} onChange={(v) => setF({ ...f, mark_sold: v })} /> : null}
       <Button testID="deal-save" label={t(lang, 'dealConfirmSigned')} onPress={() => save(false)} loading={busy} disabled={!f.commission.trim() || !f.lead.trim()} />
       <Button testID="deal-save-draft" variant="secondary" label={t(lang, 'dealSaveDraft')} onPress={() => save(true)} loading={busy} disabled={!f.lead.trim()} />
-      {msg ? <Text testID="deal-msg" style={{ color: colors.accent }}>{msg}</Text> : null}
+      {msg ? <Text testID="deal-msg" accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
     </>
   );
 }

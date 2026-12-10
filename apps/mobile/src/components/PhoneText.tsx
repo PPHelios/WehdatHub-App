@@ -18,6 +18,6 @@ export function looksLikePhone(value: string | null | undefined): boolean {
 /** A phone number that keeps its digit groups in order inside RTL text. `copyable`: a long press copies it (not inside a card that has its own long press). */
 export function PhoneText({ value, format, copyable, style, ...props }: { value: string; format?: boolean; copyable?: boolean; variant?: TypeVariant; weight?: 'regular' | 'bold' } & TextProps) {
   const shown = format ? displayPhone(value) : value;
-  const hold = copyable && looksLikePhone(value) ? { onLongPress: () => { copy(shown, 'phone'); }, accessibilityHint: t(currentLang(), 'cp_hold') } : null;
+  const hold = copyable && looksLikePhone(value) ? { onLongPress: () => { copy(shown, 'phone'); }, accessibilityHint: t(currentLang(), 'cp_hold'), accessibilityActions: [{ name: 'activate' as const, label: t(currentLang(), 'cp_phone') }], onAccessibilityAction: () => { copy(shown, 'phone'); } } : null;
   return <Text {...props} {...hold} style={[sx.writingDirectionLtr, { fontVariant: ['tabular-nums'] }, style]}>{ltr(shown)}</Text>;
 }

@@ -41,7 +41,6 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} altLabel={t(lang, 'openUnits')} onAlt={() => stack.navigate('UnitsList')} />;
   const { counts, tasks, moreTasks, coldCallCallbacks, coldCallDue, coldCallCampaigns } = q.data;
   const callbacks = coldCallCallbacks ?? [];
-  const label = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const viewing = brief?.viewing;
   const remaining = viewing ? tasks.filter((task) => !(
     task.kind === 'viewing' && task.ref === viewing.ref && task.at === viewing.at
@@ -72,7 +71,7 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
       {planState.phase !== 'none' ? (
         <View testID="today-plan-expired" style={[styles.cardAlert, { backgroundColor: colors.card, borderColor: colors.border, borderStartColor: planState.phase === 'grace' ? colors.warn : colors.danger }]}>
           <View style={styles.taskInfo}>
-            <Text style={[styles.name, { color: colors.text }]}>{planState.phase === 'grace' ? (lang === 'ar' ? '⏳ فترة سماح' : '⏳ Grace period') : planState.phase === 'readonly' ? (lang === 'ar' ? '🔒 الحساب للقراءة فقط' : '🔒 Read-only') : (lang === 'ar' ? '🛑 الحساب متوقف' : '🛑 Account stopped')}</Text>
+            <Text style={[styles.name, { color: colors.text }]}>{planState.phase === 'grace' ? (t(lang, 'iC_grace')) : planState.phase === 'readonly' ? (t(lang, 'iC_readonly')) : (t(lang, 'iC_stopped'))}</Text>
             <Text style={{ color: colors.text }}>{bannerText(lang, planState.phase, planState.daysLeft, planState.manager)}</Text>
           </View>
           {planState.manager ? <Button testID="today-plan-renew" label={planT(lang, 'renewCta')} variant="secondary" onPress={() => stack.navigate('Plan')} /> : null}
@@ -82,14 +81,14 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
       {preEnd ? (
         <View testID="today-plan-pre-end" style={[styles.cardAlert, { backgroundColor: colors.card, borderColor: colors.border, borderStartColor: colors.warn }]}>
           <View style={styles.taskInfo}>
-            <Text style={[styles.name, { color: colors.text }]}>{lang === 'ar' ? '⏳ تنبيه الباقة' : '⏳ Plan alert'}</Text>
+            <Text style={[styles.name, { color: colors.text }]}>{t(lang, 'iC_planAlert')}</Text>
             <Text style={{ color: colors.text }}>{preEndText(lang, preEnd.source, preEnd.daysLeft)}</Text>
             {!planState.manager ? <Text style={{ color: colors.muted }}>{planT(lang, 'askManager')}</Text> : null}
           </View>
           {planState.manager ? (
             <Button
               testID="today-pre-end-renew"
-              label={preEnd.source === 'trial' ? (lang === 'ar' ? 'اختار باقة' : 'Choose plan') : planT(lang, 'renewCta')}
+              label={preEnd.source === 'trial' ? (t(lang, 'iC_choosePlan')) : planT(lang, 'renewCta')}
               variant="secondary"
               onPress={() => stack.navigate('Plan')}
             />
@@ -100,13 +99,13 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
       {unitPct !== null ? (
         <View testID="today-unit-cap-warn" style={[styles.cardAlert, { backgroundColor: colors.card, borderColor: colors.border, borderStartColor: unitPct >= 100 ? colors.danger : colors.warn }]}>
           <View style={styles.taskInfo}>
-            <Text style={[styles.name, { color: colors.text }]}>{unitPct >= 100 ? (lang === 'ar' ? '🚨 حد الوحدات مكتمل' : '🚨 Unit limit reached') : (lang === 'ar' ? '⚠️ تنبيه حد الوحدات' : '⚠️ Unit limit warning')}</Text>
+            <Text style={[styles.name, { color: colors.text }]}>{unitPct >= 100 ? (t(lang, 'iC_unitLimitReached')) : (t(lang, 'iC_unitLimitWarn'))}</Text>
             <Text style={{ color: colors.text }}>{unitCapText(lang, unitPct)}</Text>
           </View>
           {planState.manager ? (
             <Button
               testID="today-unit-cap-upgrade"
-              label={lang === 'ar' ? 'رقّي الباقة' : 'Upgrade plan'}
+              label={t(lang, 'iC_upgradePlan')}
               variant="secondary"
               onPress={() => stack.navigate('Plan')}
             />
@@ -117,7 +116,7 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
       {!brief && used.length ? <View style={styles.stats}>
         {used.map(([k, n, tone]) => (
           <View key={k} style={[styles.stat, [{ backgroundColor: colors.card, borderColor: colors.border, borderTopColor: tone }, sx.borderTopWidth3]]}>
-            <Text style={[styles.statN, { color: tone }]}>{n}</Text>
+            <Text style={[styles.statN, { color: tone === colors.primary ? colors.primaryText : tone === colors.accent ? colors.accentText : tone }]}>{n}</Text>
             <Text style={{ color: colors.muted }}>{t(lang, k)}</Text>
           </View>
         ))}
@@ -126,7 +125,7 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
         <View style={styles.empty}><EmptyView icon="check" title={t(lang, 'allClear')} hint={t(lang, 'allClearHint')} actionLabel={t(lang, 'openUnits')} actionVariant="primary" onAction={() => stack.navigate('UnitsList')} /></View>
       ) : (
         remaining.length ? <View style={styles.list}>
-          {brief ? <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{lang === 'ar' ? 'مهام النهارده' : 'Today’s tasks'}</Text> : null}
+          {brief ? <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{t(lang, 'iC_todayTasks')}</Text> : null}
           {remaining.map((task) => (
             <HomeRow key={task.ref} testID="today-task" icon={KIND_ICON[task.kind]} title={task.name || task.ref}
               detail={[t(lang, KIND_LABEL[task.kind]), task.matches, task.unitCode].filter(Boolean).join(' · ')}
@@ -138,21 +137,21 @@ export function TodayDetails({ brief, suppressLoading = false }: { brief?: { ops
       )}
       {coldCallDue?.due ? (
         <View style={styles.list}>
-          <HomeRow testID="today-cold-due" icon="phone" title={label('مكالمات مستحقة دلوقتي', 'Calls due now')}
-            onPress={() => stack.navigate('ColdCallSheet', { id: 'all-due', title: lang === 'ar' ? 'مكالماتي المستحقة' : 'My due cold calls' })}>
+          <HomeRow testID="today-cold-due" icon="phone" title={t(lang, 'iC_callsDueNow')}
+            onPress={() => stack.navigate('ColdCallSheet', { id: 'all-due', title: t(lang, 'iC_myDueCold') })}>
             <Pill label={String(coldCallDue.due)} tone="accent" />
           </HomeRow>
         </View>
       ) : null}
       {coldCallCampaigns?.length ? (
         <View testID="today-campaigns" style={styles.list}>
-          <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{label('الحملات', 'Campaigns')}</Text>
+          <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{t(lang, 'iC_campaigns')}</Text>
           {coldCallCampaigns.map((c) => (
             <HomeRow key={c.runId} testID={`today-campaign-${c.runId}`} icon="phone" title={c.campaign} detail={c.sheet}
               onPress={() => stack.navigate('ColdCallSheet', { id: c.sheetId, title: c.sheet })}>
-              <Text style={{ color: colors.text }}>{`${c.attempted}${c.eligible != null ? ' / ' + c.eligible : ''} ${label('اتكلموا', 'called')} · ${c.newLeads} ${label('ليد', 'leads')} · ${c.ownersAdded} ${label('مالك', 'owners')} · ${c.unitsCreated} ${label('وحدة', 'units')}`}</Text>
-              {c.overdue > 0 ? <UrgencyBadge label={`${c.overdue} ${label('متأخرة', 'overdue')}`} tone="critical" /> : null}
-              {c.stalled ? <Pill label={label('واقفة', 'Stalled')} /> : null}
+              <Text style={{ color: colors.text }}>{`${c.attempted}${c.eligible != null ? ' / ' + c.eligible : ''} ${t(lang, 'iC_called')} · ${c.newLeads} ${t(lang, 'iC_leads')} · ${c.ownersAdded} ${t(lang, 'iC_owners')} · ${c.unitsCreated} ${t(lang, 'iC_units')}`}</Text>
+              {c.overdue > 0 ? <UrgencyBadge label={`${c.overdue} ${t(lang, 'iC_overdue')}`} tone="critical" /> : null}
+              {c.stalled ? <Pill label={t(lang, 'iC_stalled')} /> : null}
             </HomeRow>
           ))}
         </View>
