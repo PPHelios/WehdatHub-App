@@ -18,8 +18,8 @@ test('the follow-up can be any day and hour, as a viewing', async () => {
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   const { at, kind } = onSave.mock.calls[0][0];
   expect(kind).toBe('viewing');
-  expect(at.getHours()).toBe(17);
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  expect(at.getDate()).toBe(tomorrow.getDate());
+  // The picker works in Cairo time, so check in Cairo whatever the machine's timezone is (CI runs on UTC).
+  const cairo = (d: Date) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((p) => [p.type, p.value]));
+  expect(Number(cairo(at).hour)).toBe(17);
+  expect(cairo(at).day).toBe(cairo(new Date(Date.now() + 24 * 3600 * 1000)).day);
 });
