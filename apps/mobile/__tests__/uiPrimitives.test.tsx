@@ -34,7 +34,9 @@ test('EmptyView renders icon and secondary action', async () => {
 
 test('Loading kind=rows renders 3 placeholders', async () => {
   await render(<Safe><Loading kind="rows" /></Safe>);
-  expect(screen.getAllByTestId('loading-placeholder')).toHaveLength(3);
+  expect(screen.getAllByTestId('loading-placeholder', { includeHiddenElements: true })).toHaveLength(3);
+  // A screen reader hears "loading" once, not once per placeholder.
+  expect(screen.getAllByRole('progressbar')).toHaveLength(1);
 });
 
 test('toast() still shows its text', async () => {

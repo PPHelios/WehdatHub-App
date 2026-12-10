@@ -21,10 +21,10 @@ export function ClientLinkModal({ visible, busy, error, onSubmit, onCancel, head
     pickContact().then((c) => { if (c) setText(c.phone); }).catch(() => setPickError(true));
   };
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? () => undefined : onCancel}>
       <KeyboardLift style={styles.back}>
         <View style={[styles.card, { backgroundColor: colors.card }]}>
-          {headline ? <Text testID="client-headline" style={[styles.h, { color: colors.primary }]}>{headline}</Text> : null}
+          {headline ? <Text testID="client-headline" style={[styles.h, { color: colors.primaryText }]}>{headline}</Text> : null}
           <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'linkToClient')}</Text>
           <Field testID="client-to" label={t(lang, 'clientHint')} value={text} onChangeText={setText} autoCapitalize="characters" autoCorrect={false} />
           <Button testID="client-pick-contact" label={`📇 ${t(lang, 'pickContact')}`} variant="secondary" onPress={pick} />
@@ -32,7 +32,7 @@ export function ClientLinkModal({ visible, busy, error, onSubmit, onCancel, head
           {error ? <Text testID="client-error" style={{ color: colors.danger }}>{error}</Text> : null}
           <Button testID="client-make" label={t(lang, 'sendLinkTo')} loading={busy} disabled={!text.trim()} onPress={() => onSubmit(text.trim())} />
           <Button testID="client-skip" label={t(lang, 'skipClient')} variant="secondary" disabled={busy} onPress={() => onSubmit('')} />
-          <Button label={t(lang, 'cancel')} variant="secondary" onPress={onCancel} />
+          <Button label={t(lang, 'cancel')} variant="secondary" disabled={busy} onPress={onCancel} />
         </View>
       </KeyboardLift>
     </Modal>

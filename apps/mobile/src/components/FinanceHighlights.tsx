@@ -136,7 +136,7 @@ export function FinanceHighlights({ lang, cash, developer, booked }: {
       <View style={{ flex: 1 }}><HomeRow icon="money" title={row.title} value={row.value} detail={'detail' in row ? row.detail : undefined} onPress={row.open} /></View>
       <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutPrefix') + row.title} hitSlop={10}
         onPress={() => toast([row.title, row.explain].join('\n'))}>
-        <Text style={{ color: colors.primary }}>ⓘ</Text>
+        <Text style={{ color: colors.primaryText }}>ⓘ</Text>
       </Pressable>
     </View>
   ))}</>;

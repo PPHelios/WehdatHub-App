@@ -18,14 +18,17 @@ export function CatalogueForms() {
   const qc = useQueryClient();
   const [dev, setDev] = useState({ name: '', contact_name: '', contact_phone: '' });
   const [msg, setMsg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const run = async (fn: () => Promise<unknown>) => {
     setMsg(null);
+    setFailed(false);
     try {
       await fn();
       setMsg(t(lang, 'savedOk'));
       await qc.invalidateQueries({ queryKey: ['catalogue'] });
     } catch (e) {
       setMsg(toastError(errorText(e, lang)));
+      setFailed(true);
     }
   };
   return (
@@ -36,7 +39,7 @@ export function CatalogueForms() {
         <Field label={t(lang, 'catPhone')} value={dev.contact_phone} onChangeText={(v) => setDev({ ...dev, contact_phone: v })} keyboardType="phone-pad" />
         <Button testID="developer-save" label={t(lang, 'save')} onPress={() => run(() => api.saveDeveloper(dev))} disabled={!dev.name.trim()} />
       </Section>
-      {msg ? <Text style={{ color: colors.accent }}>{msg}</Text> : null}
+      {msg ? <Text accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
     </>
   );
 }

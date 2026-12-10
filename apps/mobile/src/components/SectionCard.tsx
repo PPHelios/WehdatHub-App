@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700', paddingHorizontal: 1 },
   legend: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, gap: spacing.sm },
-  legendHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  legendHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
   legendTitle: { flex: 1, fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700' },
   legendRow: { gap: 4 },
   legendMeaning: { fontSize: typeScale.bodySm.fontSize, lineHeight: typeScale.bodySm.lineHeight },

@@ -233,9 +233,9 @@ export function LoginScreen() {
             ) : null}
             <Text testID="signup-consent" style={[styles.hint, copyDirection, { color: colors.muted }]}>
               {t(LANG, 'consentPre')}{' '}
-              <Text style={{ color: colors.primary }} onPress={() => { Linking.openURL(`${API_BASE_URL}/terms?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'termsLink')}</Text>
+              <Text style={{ color: colors.primaryText }} onPress={() => { Linking.openURL(`${API_BASE_URL}/terms?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'termsLink')}</Text>
               {' '}{t(LANG, 'consentAnd')}{' '}
-              <Text style={{ color: colors.primary }} onPress={() => { Linking.openURL(`${API_BASE_URL}/privacy?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'privacyLink')}</Text>
+              <Text style={{ color: colors.primaryText }} onPress={() => { Linking.openURL(`${API_BASE_URL}/privacy?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'privacyLink')}</Text>
             </Text>
             <Button testID="signup-telegram" label={t(LANG, 'continueTelegram')} onPress={() => startSignup('telegram')} loading={busy} />
             {trialOpts?.waAvailable ? <Button testID="signup-whatsapp" label={t(LANG, 'tryWhatsappInstead')} onPress={confirmWhatsAppFallback} variant="secondary" disabled={busy} /> : null}

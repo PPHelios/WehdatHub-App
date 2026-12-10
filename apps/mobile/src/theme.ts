@@ -73,10 +73,10 @@ export const softGreenGradient = {
   dark: { backgroundColor: '#34D39918', experimental_backgroundImage: 'linear-gradient(145deg, #34D3991C 0%, #34D3990D 100%)' },
 } as const;
 
-export function useTheme() {
-  const system = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const appearance = usePrefs((s) => s.appearance);
-  const scheme = appearance === 'system' ? system : appearance;
+export type Scheme = 'light' | 'dark';
+
+/** Every theme colour for one scheme. Pure, so the contrast tests can check each pair. */
+export function themeFor(scheme: Scheme) {
   const c = COLORS[scheme];
   const surfaces = emeraldSurfaces[scheme];
   // Use a visible edge on dark surfaces where shadows are hard to see.
@@ -94,6 +94,12 @@ export function useTheme() {
       requiredField: c['required-field'],
       primaryLine: scheme === 'dark' ? GREEN_PALETTE.primaryLineDark : GREEN_PALETTE.primaryLine,
       primaryHi: GREEN_PALETTE.primaryLight,
+      // Input outline: 3:1 against the field and the page in both modes (WCAG 1.4.11).
+      fieldBorder: scheme === 'dark' ? '#647899' : '#7D8AA3',
+      // Text and links in the brand green: the deep green is too dark to read on dark surfaces, so dark mode uses the light ink.
+      primaryText: scheme === 'dark' ? GREEN_PALETTE.primaryInkDark : GREEN_PALETTE.primary,
+      // Text in the accent blue: the button blue is too dark to read on dark surfaces, so dark mode uses the light ink.
+      accentText: scheme === 'dark' ? c['accent-ink'] : c.accent,
       // Search-credit ring, healthy: a clear teal-green, a step off the brand green so it reads as its own colour.
       creditOk: scheme === 'dark' ? GREEN_PALETTE.creditOkDark : GREEN_PALETTE.creditOkLight,
       primaryStrong: GREEN_PALETTE.primaryDark,
@@ -131,4 +137,11 @@ export function useTheme() {
     },
   };
 }
+
+export function useTheme() {
+  const system = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const appearance = usePrefs((s) => s.appearance);
+  return themeFor(appearance === 'system' ? system : appearance);
+}
+
 export type Theme = ReturnType<typeof useTheme>;

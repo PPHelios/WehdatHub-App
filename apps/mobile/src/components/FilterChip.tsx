@@ -42,7 +42,7 @@ export function FilterChip({ label, count, selected, onPress, removable = false,
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.chip, { borderColor: selected ? colors.primary : colors.border }, fill, disabled && styles.disabled]}
+      style={[styles.chip, { borderColor: selected ? colors.primary : colors.fieldBorder }, fill, disabled && styles.disabled]}
     >
       {icon ? <Icon name={icon} size={14} color={selected ? colors.onPrimary : colors.primaryInk} /> : null}
       <Text variant="caption" weight="bold" style={{ color: ink }}>{label}</Text>

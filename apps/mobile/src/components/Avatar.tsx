@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GREEN_PALETTE, useTheme } from '../theme';
+import { useTheme } from '../theme';
 import { InitialAvatar } from './InitialAvatar';
 import { SmartImage } from './SmartImage';
 
@@ -14,7 +14,8 @@ export function hidesAvatar(role: string | null | undefined): boolean {
 /** Ring colour per agency role: manager emerald, data entry faint, broker muted. */
 export function useRoleRing(role: string | null | undefined): string {
   const { colors } = useTheme();
-  if (role === 'manager' || role === 'admin') return GREEN_PALETTE.emerald;
+  // The theme's ok colour: the raw emerald is 2.5:1 on white, below the 3:1 for a ring.
+  if (role === 'manager' || role === 'admin') return colors.ok;
   if (role === 'data_entry') return colors.border;
   return colors.muted;
 }

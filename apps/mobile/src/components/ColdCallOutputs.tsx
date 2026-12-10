@@ -7,6 +7,7 @@ import type { HomeColdOutputs, Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { errorText } from '../errors';
+import { Button } from './Button';
 import { toast } from './Toast';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
@@ -17,8 +18,8 @@ import { HomeRow } from './HomeRow';
 import { ErrorView, Loading } from './StateViews';
 
 const label = (lang: Lang, kind: 'lead_created' | 'unit_created') => kind === 'lead_created'
-  ? (lang === 'ar' ? 'ليدز من المكالمات' : 'Cold-call leads')
-  : (lang === 'ar' ? 'وحدات من المكالمات' : 'Cold-call units');
+  ? t(lang, 'iA_ccoLeads')
+  : t(lang, 'iA_ccoUnits');
 
 export function ColdCallOutputCards({ data, lang }: { data?: HomeColdOutputs | null; lang: Lang }) {
   const { colors } = useTheme();
@@ -34,9 +35,9 @@ export function ColdCallOutputCards({ data, lang }: { data?: HomeColdOutputs | n
         <HomeRow icon="phone" title={label(lang, kind)} value={String(total)} onPress={() =>
           nav.navigate('ColdCallOutputs', { kind, scope: data.scope, from: data.from, to: data.to })} />
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + label(lang, kind)}
-        hitSlop={10} onPress={() => toast(label(lang, kind) + '\n' + t(lang, 'hxColdOutputsExplain'))}>
-        <Text style={{ color: colors.primary }}>ⓘ</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'iA_ccoAbout').replace('{x}', label(lang, kind))}
+        hitSlop={10} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} onPress={() => toast(label(lang, kind) + '\n' + t(lang, 'hxColdOutputsExplain'))}>
+        <Text style={{ color: colors.primaryText }}>ⓘ</Text>
       </Pressable>
     </View>
   ))}</>;
@@ -60,10 +61,11 @@ export function ColdCallOutputsScreen() {
       <Text weight="bold">{label(lang, params.kind)}</Text>
       <Text variant="caption">{format.format(new Date(params.from))} · {format.format(new Date(new Date(params.to).getTime() - 1))}</Text>
     </View>}
-    ListEmptyComponent={<Text>{lang === 'ar' ? 'مفيش نتائج في الفترة دي' : 'No conversions in this period'}</Text>}
+    ListEmptyComponent={<Text>{t(lang, 'iA_ccoNone')}</Text>}
+    ListFooterComponent={q.isFetchNextPageError ? <Button variant="secondary" size="sm" label={t(lang, 'retry')} onPress={() => q.fetchNextPage()} /> : undefined}
     data={q.data.pages.flatMap((page) => page.items)}
     keyExtractor={(row) => row.id}
-    onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) void q.fetchNextPage(); }}
+    onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage && !q.isFetchNextPageError) void q.fetchNextPage(); }}
     renderItem={({ item }) => <Card style={{ padding: spacing.md, gap: spacing.xs }}>
       <Text weight="bold">{item.sheet}</Text>
       <Text variant="caption">{format.format(new Date(item.occurred_at))}{item.broker ? ' · ' + item.broker : ''}</Text>

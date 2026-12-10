@@ -36,7 +36,7 @@ export function BarBreakdown({ card, num, onNavigate }: { card: Card; num: (n: n
           accessibilityRole={r.link ? 'button' : undefined} onPress={() => r.link && onNavigate?.(r.link.screen, r.link.params)}>
           {r.avatarUrl ? <Avatar name={r.label} uri={r.avatarUrl} size={28} /> : null}
           <Text numberOfLines={1} style={[styles.label, { color: colors.text }]}>{r.label}</Text>
-          <View style={[styles.track, { backgroundColor: colors.border }]}><GrowBar pct={(Number(r.count || 0) / (r.goal || max)) * 100} color={r.goal ? colors.accent : colors.chartBar} /></View>
+          <View style={[styles.track, { backgroundColor: colors.fieldBorder }]}><GrowBar pct={(Number(r.count || 0) / (r.goal || max)) * 100} color={r.goal ? colors.accent : colors.chartBar} /></View>
           <Text style={[styles.value, { color: colors.text }]}>{r.valueLabel ?? num(r.count)}</Text>
         </Pressable>
       ))}

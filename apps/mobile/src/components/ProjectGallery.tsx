@@ -34,10 +34,12 @@ export function ProjectGallery({ projectId, images, lang, onChanged }: { project
   const T = pt(lang);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setMsg(null);
-    try { await fn(); setMsg(T.galleryDone); onChanged(); } catch (e) { setMsg(toastError(galleryError(e, lang))); } finally { setBusy(false); }
+    setFailed(false);
+    try { await fn(); setMsg(T.galleryDone); onChanged(); } catch (e) { setMsg(toastError(galleryError(e, lang))); setFailed(true); } finally { setBusy(false); }
   };
   const pick = async (): Promise<UploadFile[]> => compressPhotos(await pickPhotos(MAX_PROJECT_PHOTOS));
   const add = () => run(async () => { const f = await pick(); if (f.length) await api.projectPhotos(projectId, f); });
@@ -71,7 +73,7 @@ export function ProjectGallery({ projectId, images, lang, onChanged }: { project
         <View style={styles.flex}><Button testID="gallery-sort" label={T.gallerySort} variant="secondary" disabled={busy} onPress={sort} /></View>
       </View>
       <Text variant="bodySm" style={{ color: colors.muted }}>{T.gallerySortCost}</Text>
-      {msg ? <Text testID="gallery-msg" style={{ color: colors.accent }}>{msg}</Text> : null}
+      {msg ? <Text testID="gallery-msg" accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
       <Sheet visible={asking} onClose={() => setAsking(false)} title={T.galleryConfirm} testID="gallery-sort-sheet">
         <Text variant="bodySm" style={{ color: colors.muted }}>{T.gallerySortCost}</Text>
         <Button testID="gallery-sort-go" label={T.gallerySort} onPress={doSort} />

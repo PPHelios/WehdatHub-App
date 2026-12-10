@@ -36,7 +36,7 @@ export function CatalogueBox({ search, onChange, lang, onOpenProject }: {
   const pick = (patch: Partial<CatalogueSearch>) => { onChange({ ...search, ...patch }); setInput(''); };
   const chip = (key: string, label: string, onRemove: () => void, tone: 'place' | 'feature' | 'other') => (
     <Pressable key={key} testID={`cbox-chip-${key}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: label })} onPress={onRemove}
-      style={[styles.chip, tone === 'place' ? { backgroundColor: colors.primarySoft, borderColor: colors.primary } : tone === 'feature' ? { backgroundColor: colors.primarySoft, borderColor: colors.primary } : { backgroundColor: colors.bg, borderColor: colors.border }]}>
+      style={[styles.chip, tone === 'place' ? { backgroundColor: colors.primarySoft, borderColor: colors.primaryText } : tone === 'feature' ? { backgroundColor: colors.primarySoft, borderColor: colors.primaryText } : { backgroundColor: colors.bg, borderColor: colors.border }]}>
       <Text style={{ color: tone === 'other' ? colors.text : colors.primaryInk, fontWeight: '700' }}>{label}  ×</Text>
     </Pressable>
   );
@@ -59,7 +59,7 @@ export function CatalogueBox({ search, onChange, lang, onOpenProject }: {
         autoCorrect={false}
         returnKeyType="search"
         accessibilityLabel={T.searchPlaceholder}
-        style={[styles.input, { color: colors.text, borderColor: colors.primary, backgroundColor: colors.card }]}
+        style={[styles.input, { color: colors.text, borderColor: colors.primaryText, backgroundColor: colors.card }]}
       />
       <View style={styles.chips}>
         {search.place ? chip('place', search.place.label, () => onChange({ ...search, place: null }), 'place') : null}
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
   input: { minHeight: 48, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, fontSize: typeScale.body.fontSize },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md, minHeight: 36, justifyContent: 'center' },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md, minHeight: 44, justifyContent: 'center' },
   list: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   group: { fontSize: typeScale.caption.fontSize, fontWeight: '700', paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   opt: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },

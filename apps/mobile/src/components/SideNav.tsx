@@ -42,7 +42,7 @@ export function SideNav({ state, descriptors, navigation }: BottomTabBarProps) {
           );
         })}
       </ScrollView>
-      <Pressable testID="side-profile" accessibilityRole="button" accessibilityLabel={broker?.name ?? t(lang, 'sideSettings')} onPress={() => navigation.navigate('Settings' as never)}
+      <Pressable testID="side-profile" accessibilityRole="button" accessibilityLabel={t(lang, 'sideSettings')} accessibilityValue={{ text: broker?.name ?? '' }} onPress={() => navigation.navigate('Settings' as never)}
         style={({ pressed }) => [styles.profile, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
         <Avatar name={broker?.name ?? null} uri={broker?.avatarUrl} size={40} hidden={hidesAvatar(broker?.role)} />
         <View style={styles.flex}>

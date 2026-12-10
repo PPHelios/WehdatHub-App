@@ -23,7 +23,10 @@ export function BulkAssign({ leads, onDone, onCancel, onPartial }: { leads: ApiL
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const running = React.useRef(false);
   const run = async (brokerId: string | null) => {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setMessage(null);
     const failedRefs: string[] = [];
@@ -38,6 +41,7 @@ export function BulkAssign({ leads, onDone, onCancel, onPartial }: { leads: ApiL
       }
     }
     setBusy(false);
+    running.current = false;
     if (!failedRefs.length) return onDone();
     // The ones that moved are no longer in the selection and the list refreshes; only the failed ones stay.
     onPartial?.(failedRefs);
@@ -50,6 +54,7 @@ export function BulkAssign({ leads, onDone, onCancel, onPartial }: { leads: ApiL
         <View style={[styles.box, { backgroundColor: colors.card }]}>
           <Text style={[styles.title, { color: colors.text }]}>{t(lang, 'assignTo')} ({leads.length})</Text>
           {team.isPending ? <ActivityIndicator color={colors.spinner} /> : null}
+          {team.isError ? <><Text accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(team.error, lang)}</Text><Button variant="secondary" size="sm" label={t(lang, 'retry')} onPress={() => team.refetch()} /></> : null}
           <ScrollView style={styles.list}>
             {(team.data?.items ?? []).map((m) => (
               <Pressable key={m.id} testID={`assign-${m.id}`} accessibilityRole="button" disabled={busy || m.away} onPress={() => run(m.id)} style={[styles.row, { borderColor: colors.border, opacity: m.away ? 0.5 : 1 }]}>

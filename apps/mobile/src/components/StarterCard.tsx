@@ -104,7 +104,7 @@ export function StarterCard({ onboarding, onAddUnit, onShareSample, onConnectTel
           const done = doneOf(id);
           return (
             <Pressable key={id} testID={`starter-step-${i + 1}`} onPress={press(id)} style={[styles.row, { borderColor: colors.border }]}>
-              <Text style={[styles.check, { color: done ? colors.primary : colors.muted }]}>{done ? '✓' : '○'}</Text>
+              <Text style={[styles.check, { color: done ? colors.primaryText : colors.muted }]}>{done ? '✓' : '○'}</Text>
               <Text style={[styles.stepText, { color: done ? colors.muted : colors.text, textDecorationLine: done ? 'line-through' : 'none' }]}>
                 {t(lang, LABEL[id])}
               </Text>

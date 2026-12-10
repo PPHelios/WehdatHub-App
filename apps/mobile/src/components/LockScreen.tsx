@@ -11,10 +11,16 @@ export function LockScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const unlock = useLock((s) => s.unlock);
+  const [failed, setFailed] = React.useState(false);
+  const tryUnlock = async () => {
+    setFailed(false);
+    try { if (!(await unlock(t(lang, 'lockTitle')))) setFailed(true); } catch { setFailed(true); }
+  };
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID="lock-screen">
       <Text style={[styles.title, { color: colors.text }]}>{t(lang, 'lockTitle')}</Text>
-      <View style={styles.btn}><Button testID="unlock" label={t(lang, 'unlock')} onPress={async () => { await unlock(t(lang, 'lockTitle')); }} /></View>
+      <View style={styles.btn}><Button testID="unlock" label={t(lang, 'unlock')} onPress={tryUnlock} /></View>
+      {failed ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{t(lang, 'unlockFailed')}</Text> : null}
     </View>
   );
 }

@@ -733,7 +733,7 @@ export function WhatsAppImportScreen() {
         ListHeaderComponent={(
       <View style={styles.headerBox}>
         <Text testID="wa-summary" weight="bold" style={{ color: colors.text }}>{fill(W.readyLine, { n: counts.willSave, m: counts.errors })}</Text>
-        {truncated ? <Text testID="wa-truncated" style={{ color: colors.accent }}>{fill(W.truncated, { n: truncated.shown, m: truncated.total, d: truncated.date })}</Text> : null}
+        {truncated ? <Text testID="wa-truncated" style={{ color: colors.accentText }}>{fill(W.truncated, { n: truncated.shown, m: truncated.total, d: truncated.date })}</Text> : null}
         {videos ? <Text style={{ color: colors.muted }}>{fill(W.videos, { n: videos })}</Text> : null}
         {missing ? <Text style={{ color: colors.muted }}>{fill(W.missing, { n: missing })}</Text> : null}
         {counts.saved > 0 ? <Text testID="wa-saved-line" style={{ color: colors.text }}>{fill(W.doneLine, { a: counts.saved })}</Text> : null}
@@ -783,7 +783,7 @@ export function WhatsAppImportScreen() {
         {counts.remaining > 0 ? <Button testID="wa-select-valid" label={W.selectValid} variant="secondary" size="sm" disabled={adding} onPress={selectValid} /> : null}
         {viewCounts.unchanged > 0 ? (
           <Pressable testID="wa-hide-unchanged" accessibilityRole="checkbox" accessibilityState={{ checked: hideUnchanged }} onPress={() => setHideUnchanged((v) => !v)} style={styles.row}>
-            <View style={[styles.box, { borderColor: colors.primary }, hideUnchanged && { backgroundColor: colors.primary }]}>
+            <View style={[styles.box, { borderColor: colors.primaryText }, hideUnchanged && { backgroundColor: colors.primary }]}>
               {hideUnchanged ? <Icon name="check" size={16} color={colors.onPrimary} /> : null}
             </View>
             <Text style={[styles.flex, { color: colors.text }]}>{W.hideUnchanged}</Text>
@@ -956,14 +956,14 @@ const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, locked, 
     <Card testID={`wa-post-${p.id}`} variant="accent" accentColor={missingFor(p).length ? colors.danger : colors.border} style={styles.card}>
       <View style={styles.row}>
         <Pressable testID={`wa-pick-${p.id}`} accessibilityRole="checkbox" accessibilityLabel={fill(W.selectPost, { c: label })} accessibilityState={{ checked: p.picked, disabled: kind === 'error' || locked }} disabled={kind === 'error' || locked} onPress={() => onPick(p.id)} style={styles.hit}>
-          <View style={[styles.box, { borderColor: colors.primary }, p.picked && { backgroundColor: colors.primary }]}>
+          <View style={[styles.box, { borderColor: colors.primaryText }, p.picked && { backgroundColor: colors.primary }]}>
             {p.picked ? <Icon name="check" size={16} color={colors.onPrimary} /> : null}
           </View>
         </Pressable>
         <View style={styles.flex}>
           <BadgeLine W={W} badge={badge} colors={colors} willChange={p.plan?.kind === 'update'} />
           {kind === 'unchanged' ? <Text testID={`wa-unchanged-${p.id}`} weight="bold" style={{ color: colors.muted }}>{W.unchangedBadge}</Text> : null}
-          {kind === 'updated' && changes?.length ? <Text testID={`wa-changes-${p.id}`} weight="bold" style={{ color: colors.accent }}>{fill(W.changesLine, { list: changes.map((c) => changeLine(c)).join(J) })}</Text> : null}
+          {kind === 'updated' && changes?.length ? <Text testID={`wa-changes-${p.id}`} weight="bold" style={{ color: colors.accentText }}>{fill(W.changesLine, { list: changes.map((c) => changeLine(c)).join(J) })}</Text> : null}
           {blockNote ? <Text testID={`wa-blocker-${p.id}`} weight="bold" style={{ color: colors.danger }}>{blockNote}</Text> : null}
           {p.blocker === 'other_unit' && changes?.length ? <Text testID={`wa-diff-${p.id}`} weight="bold" style={{ color: colors.primaryInk }}>{fill(W.otherDiff, { list: changes.map((c) => changeLine(c)).join(J) })}</Text> : null}
           <Text variant="caption" style={{ color: colors.muted }} numberOfLines={1}>{[p.post.sender && looksLikePhone(p.post.sender) ? ltr(displayPhone(p.post.sender)) : p.post.sender, p.post.at].filter(Boolean).join('  ·  ')}</Text>
@@ -984,7 +984,7 @@ const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, locked, 
       {p.photos.length ? (
         <View style={styles.photos}>
           <Text testID={`wa-count-${p.id}`} style={{ color: colors.muted }}>{fill(W.kept, { k: kept })}{p.post.videos ? `  ·  ${fill(W.videos, { n: p.post.videos })}` : ''}</Text>
-          {p.photos.length > 15 ? <Text style={{ color: colors.accent }}>{W.pickNote}</Text> : null}
+          {p.photos.length > 15 ? <Text style={{ color: colors.accentText }}>{W.pickNote}</Text> : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
             {(moreOpen ? p.photos : p.photos.slice(0, THUMB_CAP)).map((f, n) => (
               <Pressable key={f.uri} testID={`wa-photo-${p.id}-${n}`} accessibilityRole="checkbox" accessibilityLabel={`${fill(W.photoN, { n: n + 1 })}: ${f.notKept ? W.photoOut : W.photoKept}`} accessibilityState={{ checked: !f.notKept, disabled: locked }} disabled={locked} onPress={() => onTogglePhoto(p.id, f.uri)} style={f.notKept ? styles.dim : undefined}>

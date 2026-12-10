@@ -51,6 +51,7 @@ export function AskResults({ q, onOpenProject, showStatus = false, initial, hide
   const [bed, setBed] = useState<number | undefined>(undefined);
   const [unitsOnly, setUnitsOnly] = useState(false);
   const [report, setReport] = useState<'closed' | 'open' | 'done' | 'again'>('closed');
+  const [reportError, setReportError] = useState<string | null>(null);
   const [note, setNote] = useState('');
   // The first answer's token and log id ride along on every later page, sort and filter, so the question is read and logged once.
   const link = useRef<{ token?: string; logId?: string }>({ token: initial?.token ?? undefined, logId: initial?.log_id ?? undefined });
@@ -71,6 +72,7 @@ export function AskResults({ q, onOpenProject, showStatus = false, initial, hide
   });
   if (showStatus && r.isError) return <ErrorView message={errorText(r.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => r.refetch()} />;
   if (showStatus && r.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (!showStatus && r.isError && !r.data) return <Text accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(r.error, lang)}</Text>;
   if (!r.data || (!r.data.projects.length && !drop.length && !active)) return showStatus ? <EmptyView title={T.noMatch} icon="search" actionLabel={t(lang, 'retry')} onAction={() => { r.refetch(); }} /> : null;
   const d = r.data;
   const reset = () => setPage(1);
@@ -79,7 +81,8 @@ export function AskResults({ q, onOpenProject, showStatus = false, initial, hide
   const sendReport = async () => {
     const id = link.current.logId ?? d.log_id;
     if (!id) return;
-    try { await api.askReport(id, note.trim()); setReport('done'); } catch (e) { setReport(e instanceof ApiClientError && e.status === 409 ? 'again' : 'open'); }
+    setReportError(null);
+    try { await api.askReport(id, note.trim()); setReport('done'); } catch (e) { const again = e instanceof ApiClientError && e.status === 409; setReport(again ? 'again' : 'open'); if (!again) setReportError(errorText(e, lang)); }
   };
   const box = (k: Range, label: string) => (
     <View style={styles.flex} key={k}><Field testID={`ask-${k}`} label={label} value={withCommas(range[k])} onChangeText={(v) => { setRange({ ...range, [k]: plain(v) }); reset(); }} onEndEditing={() => log('filter', k)} keyboardType="number-pad" /></View>
@@ -121,10 +124,11 @@ export function AskResults({ q, onOpenProject, showStatus = false, initial, hide
         {report === 'open' ? (
           <>
             <Field testID="ask-report-note" label={T.reportNote} value={note} onChangeText={setNote} multiline />
+            {reportError ? <Text testID="ask-report-error" accessibilityRole="alert" style={{ color: colors.danger }}>{reportError}</Text> : null}
             <Button testID="ask-report-send" label={T.reportSend} onPress={sendReport} />
           </>
         ) : null}
-        {report === 'done' ? <Text testID="ask-report-done" style={{ color: colors.accent }}>{T.reportDone}</Text> : null}
+        {report === 'done' ? <Text testID="ask-report-done" style={{ color: colors.accentText }}>{T.reportDone}</Text> : null}
         {report === 'again' ? <Text style={{ color: colors.muted }}>{T.reportAgain}</Text> : null}
       </View>
       <Pager page={d.page} pages={d.pages} onPage={(n) => { log('page', String(n)); setPage(n); }} lang={lang} />

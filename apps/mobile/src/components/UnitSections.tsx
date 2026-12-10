@@ -11,6 +11,7 @@ import { phoneHelp, readArea, readPhone, readPrice, readSum, plain, withCommas }
 import { FINISHING, FURNISHING, PROPERTY_TYPES, options } from '../unitOptions';
 import { sizeShows } from '../unitRules';
 import { api } from '../api';
+import { t } from '../i18n';
 import { greenGradient, spacing, typeScale, useTheme } from '../theme';
 import { Chips } from './Chips';
 import { sx } from '../sharedStyles';
@@ -52,7 +53,7 @@ export function SwitchRow({ label, value, onChange, testID }: { label: string; v
   return (
     <View style={styles.switchRow}>
       <Text style={[styles.flex, { color: colors.text }]}>{label}</Text>
-      <BusySwitch testID={testID} value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} />
+      <BusySwitch testID={testID} value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.fieldBorder }} />
     </View>
   );
 }
@@ -80,21 +81,21 @@ export function SizeSection({ fields, set, field, lang }: SectionProps) {
         </>
       ) : null}
       <View style={styles.row}>
-        <View style={styles.flex}>{field('area_value', lang === 'en' ? 'Area m²' : 'المساحة م²', { keyboardType: 'decimal-pad', hint: readArea(str(fields.area_value), str(fields.price_value), ['land', 'farm'].includes(type), lang) })}</View>
-        <View style={styles.flex}>{field('bedrooms', lang === 'en' ? 'Bedrooms' : 'الغرف', { keyboardType: 'number-pad' })}</View>
+        <View style={styles.flex}>{field('area_value', t(lang, 'iC_areaM2'), { keyboardType: 'decimal-pad', hint: readArea(str(fields.area_value), str(fields.price_value), ['land', 'farm'].includes(type), lang) })}</View>
+        <View style={styles.flex}>{field('bedrooms', t(lang, 'iC_bedrooms'), { keyboardType: 'number-pad' })}</View>
       </View>
       <View style={styles.row}>
-        <View style={styles.flex}>{field('bathrooms', lang === 'en' ? 'Bathrooms' : 'الحمامات', { keyboardType: 'number-pad' })}</View>
-        {sizeShows('floor_level', type, fields) ? <View style={styles.flex}>{field('floor_level', lang === 'en' ? 'Floor (0 = ground)' : 'الدور (0 = أرضي)', { keyboardType: 'number-pad' })}</View> : null}
+        <View style={styles.flex}>{field('bathrooms', t(lang, 'iC_bathrooms'), { keyboardType: 'number-pad' })}</View>
+        {sizeShows('floor_level', type, fields) ? <View style={styles.flex}>{field('floor_level', t(lang, 'iC_floor'), { keyboardType: 'number-pad' })}</View> : null}
       </View>
       {sizeShows('land_area', type, fields) ? field('land_area', L.landLabel, { keyboardType: 'decimal-pad' }) : null}
       <View style={styles.row}>
         {sizeShows('garden_area', type, fields) ? <View style={styles.flex}>{field('garden_area', L.gardenLabel, { keyboardType: 'decimal-pad' })}</View> : null}
         {sizeShows('roof_area', type, fields) ? <View style={styles.flex}>{field('roof_area', L.roofLabel, { keyboardType: 'decimal-pad' })}</View> : null}
       </View>
-      <Label>{lang === 'en' ? 'Finishing' : 'التشطيب'}</Label>
+      <Label>{t(lang, 'iC_finishing')}</Label>
       <Chips options={options(FINISHING, lang)} value={str(fields.finishing)} onChange={(v) => set('finishing', v)} />
-      <Label>{lang === 'en' ? 'Furnishing' : 'الفرش'}</Label>
+      <Label>{t(lang, 'iC_furnishing')}</Label>
       <Chips options={options(FURNISHING, lang)} value={str(fields.furnishing)} onChange={(v) => set('furnishing', v)} />
     </View>
   );
@@ -108,10 +109,10 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
   const { colors } = useTheme();
   return (
     <View style={styles.stack}>
-      <SwitchRow label={lang === 'en' ? 'Ready to move' : 'استلام فوري'} value={ready} onChange={(v) => set('is_ready', v ? '1' : '')} testID="f-is_ready" />
+      <SwitchRow label={t(lang, 'iC_readyMove')} value={ready} onChange={(v) => set('is_ready', v ? '1' : '')} testID="f-is_ready" />
       {ready ? null : (
         <View style={styles.row}>
-          <View style={styles.flex}>{field('delivery_year', lang === 'en' ? 'Delivery year' : 'سنة التسليم', { keyboardType: 'number-pad' })}</View>
+          <View style={styles.flex}>{field('delivery_year', t(lang, 'iC_deliveryYear'), { keyboardType: 'number-pad' })}</View>
           <View style={styles.flex}>
             <Label>{x.quarter}</Label>
             <Chips options={['1', '2', '3', '4'].map((q) => ({ value: q, label: `Q${q}` }))} value={str(fields.delivery_quarter)} onChange={(v) => set('delivery_quarter', v)} />
@@ -120,10 +121,10 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
       )}
       <Label>{x.payment}</Label>
       {/* New primary units are not added: the resale/primary choice shows only for a unit that already is primary. */}
-      {primary ? <Chips options={[{ value: 'resale', label: lang === 'en' ? 'Resale with installments' : 'ريسيل بالتقسيط' }, { value: 'primary', label: lang === 'en' ? 'Primary' : 'من المطوّر' }]} value="primary" onChange={(v) => set('market', v)} testID="f-market" /> : null}
+      {primary ? <Chips options={[{ value: 'resale', label: t(lang, 'iC_resaleInst') }, { value: 'primary', label: t(lang, 'iC_primaryDev') }]} value="primary" onChange={(v) => set('market', v)} testID="f-market" /> : null}
       {primary ? (
         <View style={styles.stack}>
-          {field('cash_price', lang === 'en' ? 'Cash price' : 'سعر الكاش', { keyboardType: 'decimal-pad', hint: readPrice(str(fields.cash_price), lang), value: withCommas(str(fields.cash_price)), onChangeText: (v: string) => set('cash_price', plain(v)) })}
+          {field('cash_price', t(lang, 'iC_cashPrice'), { keyboardType: 'decimal-pad', hint: readPrice(str(fields.cash_price), lang), value: withCommas(str(fields.cash_price)), onChangeText: (v: string) => set('cash_price', plain(v)) })}
           <View style={styles.row}>
             <View style={styles.flex}>{field('maintenance_pct', x.maintPct, { keyboardType: 'decimal-pad' })}</View>
             <View style={styles.flex}>{field('maintenance_terms', x.maintTerms)}</View>
@@ -134,10 +135,10 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
           </View>
           {PLAN_ROWS.map((i) => (
             <View key={i} style={styles.plan}>
-              <Text style={[{ color: colors.muted }, sx.fontWeight700]}>{lang === 'en' ? `Plan ${i}` : `نظام ${i}`}</Text>
+              <Text style={[{ color: colors.muted }, sx.fontWeight700]}>{t(lang, 'iC_planN').replace('{n}', String(i))}</Text>
               <View style={styles.row}>
-                <View style={styles.flex}>{field(`plan_down_${i}`, lang === 'en' ? 'Down %' : 'مقدم %', { keyboardType: 'decimal-pad' })}</View>
-                <View style={styles.flex}>{field(`plan_years_${i}`, lang === 'en' ? 'Years' : 'سنين', { keyboardType: 'decimal-pad' })}</View>
+                <View style={styles.flex}>{field(`plan_down_${i}`, t(lang, 'iC_downPct'), { keyboardType: 'decimal-pad' })}</View>
+                <View style={styles.flex}>{field(`plan_years_${i}`, t(lang, 'iC_years'), { keyboardType: 'decimal-pad' })}</View>
               </View>
               <Chips options={FREQUENCIES.map((f) => ({ value: f.value, label: lang === 'en' ? f.en : f.ar }))} value={str(fields[`plan_freq_${i}`]) as never} onChange={(v) => set(`plan_freq_${i}`, v)} />
             </View>
@@ -146,8 +147,8 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
       ) : (
         <View style={styles.stack}>
           <View style={styles.row}>
-            <View style={styles.flex}>{field('down_payment_value', lang === 'en' ? 'Paid (cash required)' : 'المدفوع (الكاش المطلوب)', { keyboardType: 'numbers-and-punctuation', hint: readPrice(str(fields.down_payment_value), lang), value: withCommas(str(fields.down_payment_value)), onChangeText: (v: string) => set('down_payment_value', plain(v)) })}</View>
-            <View style={styles.flex}>{field('remaining_amount', lang === 'en' ? 'Remaining installments' : 'المتبقي أقساط', { keyboardType: 'numbers-and-punctuation', hint: readSum(str(fields.down_payment_value), str(fields.remaining_amount), lang) || readPrice(str(fields.remaining_amount), lang), value: withCommas(str(fields.remaining_amount)), onChangeText: (v: string) => set('remaining_amount', plain(v)) })}</View>
+            <View style={styles.flex}>{field('down_payment_value', t(lang, 'iC_paidCash'), { keyboardType: 'numbers-and-punctuation', hint: readPrice(str(fields.down_payment_value), lang), value: withCommas(str(fields.down_payment_value)), onChangeText: (v: string) => set('down_payment_value', plain(v)) })}</View>
+            <View style={styles.flex}>{field('remaining_amount', t(lang, 'iC_remainingInst'), { keyboardType: 'numbers-and-punctuation', hint: readSum(str(fields.down_payment_value), str(fields.remaining_amount), lang) || readPrice(str(fields.remaining_amount), lang), value: withCommas(str(fields.remaining_amount)), onChangeText: (v: string) => set('remaining_amount', plain(v)) })}</View>
           </View>
           <View style={styles.row}>
             <View style={styles.flex}>{field('installment_value', x.installment, { keyboardType: 'decimal-pad', hint: readPrice(str(fields.installment_value), lang), value: withCommas(str(fields.installment_value)), onChangeText: (v: string) => set('installment_value', plain(v)) })}</View>
@@ -191,9 +192,9 @@ export function OwnerSection({ fields, set, field, lang, expanded, onDescribeAga
   return (
     <View style={styles.stack}>
       <Text style={{ color: colors.muted }}>{L.ownerPrivate}</Text>
-      {field('owner_name', lang === 'en' ? 'Owner' : 'المالك')}
-      {field('owner_phone', lang === 'en' ? 'Owner phone' : 'تليفون المالك', { keyboardType: 'phone-pad', hint: [readPhone(str(fields.owner_phone)) || phoneHelp(lang), found].filter(Boolean).join('  ') })}
-      <SwitchRow label={lang === 'en' ? 'No name: use the phone as the name' : 'مفيش اسم: استخدم التليفون كاسم'} value={fields.owner_name_from_phone === '1'} onChange={(v) => set('owner_name_from_phone', v ? '1' : '')} testID="f-owner_name_from_phone" />
+      {field('owner_name', t(lang, 'iC_owner'))}
+      {field('owner_phone', t(lang, 'iC_ownerPhone'), { keyboardType: 'phone-pad', hint: [readPhone(str(fields.owner_phone)) || phoneHelp(lang), found].filter(Boolean).join('  ') })}
+      <SwitchRow label={t(lang, 'iC_noNamePhone')} value={fields.owner_name_from_phone === '1'} onChange={(v) => set('owner_name_from_phone', v ? '1' : '')} testID="f-owner_name_from_phone" />
       {field('owner_lead', x.ownerLead, { autoCapitalize: 'characters', autoCorrect: false, placeholder: 'L-0042' })}
       <Pressable accessibilityRole="button" testID="more-details" accessibilityState={{ expanded: more }} onPress={() => setMore((m) => !m)} style={[styles.more, styles.moreDisclosure]}>
         <Chevron rtl={lang === 'ar'} color={colors.primaryInk} expanded={more} />
@@ -203,12 +204,12 @@ export function OwnerSection({ fields, set, field, lang, expanded, onDescribeAga
         <View style={styles.stack}>
           {field('commission', x.commission)}
           {field('co_broker', x.coBroker)}
-          {field('unit_no', lang === 'en' ? 'Unit no.' : 'رقم الوحدة', { autoCorrect: false })}
-          {field('address', lang === 'en' ? 'Address (agency only)' : 'العنوان (للشركة بس)')}
-          {field('pin', lang === 'en' ? 'Google Maps link or coordinates' : 'لينك جوجل ماب أو الإحداثيات', { autoCapitalize: 'none', autoCorrect: false })}
+          {field('unit_no', t(lang, 'iC_unitNo'), { autoCorrect: false })}
+          {field('address', t(lang, 'iC_addressAgency'))}
+          {field('pin', t(lang, 'iC_mapsLink'), { autoCapitalize: 'none', autoCorrect: false })}
         </View>
       ) : null}
-      {field('notes', lang === 'en' ? 'Notes' : 'ملاحظات', { multiline: true })}
+      {field('notes', t(lang, 'iC_notes'), { multiline: true })}
       {/* Written from the unit's fields until the broker types in it; "write it again" takes the draft back. */}
       {field('clean_summary', L.description, { multiline: true, testID: 'clean-summary' })}
       <Pressable accessibilityRole="button" testID="describe-again" onPress={onDescribeAgain} style={styles.more}>

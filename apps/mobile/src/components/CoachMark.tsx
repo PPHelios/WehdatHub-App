@@ -50,7 +50,7 @@ export function CoachMark({ id, targetRef, text }: { id: string; targetRef: Reac
         <View style={[dim, styles.bandBottom, { top: bottom }]} />
         <View style={[dim, { top: hole.top, height: hole.height, left: phys(0, wl), width: wl }]} />
         <View style={[dim, { top: hole.top, height: hole.height, left: phys(hole.left + hole.width, wr), width: wr }]} />
-        <View pointerEvents="none" style={[styles.ring, { borderColor: colors.primaryLine, left: phys(hole.left, hole.width), top: hole.top, width: hole.width, height: hole.height }]} />
+        <View pointerEvents="none" style={[styles.ring, { borderColor: colors.onMedia, left: phys(hole.left, hole.width), top: hole.top, width: hole.width, height: hole.height }]} />
         <View style={[styles.tip, { backgroundColor: colors.card, borderColor: colors.border, width: tipW, left: phys(tipX, tipW), ...(below ? { top: bottom + ARROW } : { bottom: room - hole.top + ARROW }) }]}>
           <View style={[styles.arrow, { backgroundColor: colors.card, borderColor: colors.border, left: phys(cx - ARROW / 2 - tipX, ARROW, tipW), ...(below ? { top: -ARROW / 2 } : { bottom: -ARROW / 2 }) }]} />
           <Text variant="body" style={{ color: colors.text }}>{text}</Text>

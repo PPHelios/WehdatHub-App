@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
+import { t } from '../i18n';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -14,7 +15,6 @@ import { ErrorView, Loading } from './StateViews';
 export function ColdCallBlockedSheet({ lang, onClose }: { lang: Lang; onClose: () => void }) {
   const queryClient = useQueryClient();
   const { colors } = useTheme();
-  const label = (ar: string, en: string) => lang === 'ar' ? ar : en;
   const [search, setSearch] = useState('');
   const [lifting, setLifting] = useState<string | null>(null);
   const term = search.trim();
@@ -27,10 +27,10 @@ export function ColdCallBlockedSheet({ lang, onClose }: { lang: Lang; onClose: (
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['coldCalls'] }),
   });
   const ask: ChoiceAsk | null = lifting ? {
-    title: label('شيل المنع؟', 'Lift the block?'),
-    body: label('الرقم ده هيرجع للاتصال في كل الشيتات.', 'This number goes back to calling on every sheet.'),
+    title: t(lang, 'iA_ccbLiftQ'),
+    body: t(lang, 'iA_ccbLiftBody'),
     actions: [{
-      label: label('شيل المنع', 'Lift block'),
+      label: t(lang, 'iA_ccbLift'),
       variant: 'primary',
       testID: 'cc-lift-confirm',
       onPress: () => lift.mutate(lifting),
@@ -39,25 +39,25 @@ export function ColdCallBlockedSheet({ lang, onClose }: { lang: Lang; onClose: (
 
   return (
     <>
-    <Sheet visible title={label('ممنوع الاتصال', 'Do not contact')} onClose={onClose} testID="cc-blocked-sheet">
+    <Sheet visible title={t(lang, 'iA_ccbTitle')} onClose={onClose} testID="cc-blocked-sheet">
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md }}>
-        <Field label={label('دور برقم', 'Search a number')} value={search} onChangeText={setSearch} keyboardType="phone-pad" />
+        <Field label={t(lang, 'iA_ccbSearch')} value={search} onChangeText={setSearch} keyboardType="phone-pad" />
         {blocked.isPending ? <Loading /> : blocked.isError ? (
-          <ErrorView message={errorText(blocked.error, lang)} retryLabel={label('حاول تاني', 'Try again')} onRetry={() => blocked.refetch()} />
+          <ErrorView message={errorText(blocked.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => blocked.refetch()} />
         ) : blocked.data.numbers.length === 0 ? (
-          <Text>{label('مفيش أرقام ممنوعة.', 'No blocked numbers.')}</Text>
+          <Text>{t(lang, 'iA_ccbNone')}</Text>
         ) : blocked.data.numbers.map((n) => (
           <View key={n.phone_e164} style={{ gap: spacing.xs }}>
             <Text>{`⁦${n.phone_e164}⁩`}</Text>
             <Text variant="caption" style={{ color: colors.muted }}>{n.created_by_name ?? '—'}</Text>
-            <Button testID={`cc-lift-${n.phone_e164}`} variant="secondary" size="sm" label={label('شيل المنع', 'Lift block')} disabled={lift.isPending} loading={lift.isPending && lift.variables === n.phone_e164} onPress={() => setLifting(n.phone_e164)} />
+            <Button testID={`cc-lift-${n.phone_e164}`} variant="secondary" size="sm" label={t(lang, 'iA_ccbLift')} disabled={lift.isPending} loading={lift.isPending && lift.variables === n.phone_e164} onPress={() => setLifting(n.phone_e164)} />
           </View>
         ))}
-        {blocked.data?.more ? <Text variant="caption" style={{ color: colors.muted }}>{label('فيه أرقام أكتر، دور برقم عشان تضيّق.', 'There are more numbers. Search to narrow down.')}</Text> : null}
+        {blocked.data?.more ? <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'iA_ccbMore')}</Text> : null}
         {lift.error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(lift.error, lang)}</Text> : null}
       </ScrollView>
     </Sheet>
-    <ChoiceSheet ask={ask} onClose={() => setLifting(null)} cancelLabel={label('إلغاء', 'Cancel')} testID="cc-lift-choice" />
+    <ChoiceSheet ask={ask} onClose={() => setLifting(null)} cancelLabel={t(lang, 'iA_ccbCancel')} testID="cc-lift-choice" />
     </>
   );
 }

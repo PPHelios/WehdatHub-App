@@ -20,9 +20,9 @@ beforeEach(() => {
 });
 
 test('the instant is the chosen local day and hour', () => {
-  const now = new Date(2026, 10, 9, 8, 30);
-  const d = new Date(viewingInstant(2, 14, now));
-  expect([d.getDate(), d.getHours(), d.getMinutes()]).toEqual([11, 14, 0]);
+  const now = new Date('2026-11-09T06:30:00Z'); // 08:30 in Cairo
+  expect(viewingInstant(2, 14, now)).toBe('2026-11-11T12:00:00.000Z'); // 14:00 Cairo (UTC+2)
+  expect(viewingInstant(0, 14, new Date('2026-07-01T06:30:00Z'))).toBe('2026-07-01T11:00:00.000Z'); // summer time, UTC+3
 });
 
 test('saving a viewing sends the lead version and shows the client message only under the info button', async () => {

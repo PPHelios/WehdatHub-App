@@ -26,6 +26,7 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
   const [loaded, setLoaded] = useState(false);
   const [priv, setPriv] = useState({ pin: '', unitNo: '', address: '' });
   const [msg, setMsg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   // What is saved, so the form starts filled: saving only one field must not erase the others.
   const saved = useQuery({ queryKey: ['unit', code, 'private'], queryFn: () => api.unitPrivate(code), retry: false });
@@ -41,6 +42,7 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
   }
   const run = async (fn: () => Promise<unknown>, bad: string) => {
     setMsg(null);
+    setFailed(false);
     try {
       await fn();
       setMsg(t(lang, 'savedOk'));
@@ -52,6 +54,7 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
       ]);
     } catch (e) {
       setMsg(toastError(e instanceof ApiClientError && e.status === 422 ? bad : errorText(e, lang)));
+      setFailed(true);
     }
   };
   return (
@@ -71,7 +74,7 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
               {contacts.data?.tenant ? <Button testID="lease-wa-tenant" variant="whatsapp" label={`${t(lang, 'leaseWaTenant')}${contacts.data.tenant.name ? ` · ${contacts.data.tenant.name}` : ''}`} onPress={() => { Linking.openURL(`https://wa.me/${contacts.data!.tenant!.phone}`).catch(() => undefined); }} /> : null}
               {contacts.data?.owner ? <Button testID="lease-wa-owner" variant="whatsapp" label={`${t(lang, 'leaseWaOwner')}${contacts.data.owner.name ? ` · ${contacts.data.owner.name}` : ''}`} onPress={() => { Linking.openURL(`https://wa.me/${contacts.data!.owner!.phone}`).catch(() => undefined); }} /> : null}
               {lease.data.lease.done ? (
-                <Text style={{ color: colors.accent }}>✅ {t(lang, 'leaseHandled')}</Text>
+                <Text style={{ color: colors.accentText }}>✅ {t(lang, 'leaseHandled')}</Text>
               ) : (
                 (['renewed', 'leaving', 'relist'] as const).map((k) => <Button key={k} testID={`lease-done-${k}`} variant="secondary" label={`✅ ${t(lang, k === 'renewed' ? 'leaseRenewed' : k === 'leaving' ? 'leaseLeaving' : 'leaseRelist')}`} onPress={() => run(() => api.unitLeaseDone(code, k), t(lang, 'leaseBad'))} />)
               )}
@@ -87,7 +90,7 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
         <Button testID="private-save" label={t(lang, 'save')} disabled={saved.isPending} onPress={() => run(() => api.saveUnitPrivate(code, priv), t(lang, 'privBad'))} />
       </Section>
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lease-remove-sheet" />
-      {msg ? <Text testID="unit-private-message" style={{ color: colors.accent }}>{msg}</Text> : null}
+      {msg ? <Text testID="unit-private-message" accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
     </>
   );
 }

@@ -11,7 +11,8 @@ export function HomeRow({ title, detail, value, icon, featured, urgent, onPress,
 }) {
   const { colors } = useTheme();
   const ink = featured ? colors.onPrimary : colors.text;
-  const detailInk = featured ? colors.primarySoft : colors.muted;
+  // The featured card is always the green gradient, so its text is light in both modes.
+  const detailInk = featured ? 'rgba(255,255,255,0.86)' : colors.muted;
   const content = <>
     {icon ? <View style={[styles.icon, { backgroundColor: featured ? 'rgba(255,255,255,0.125)' : colors.primarySoft }]}>
       <Icon name={icon} size={18} color={featured ? colors.onPrimary : colors.primaryInk} />

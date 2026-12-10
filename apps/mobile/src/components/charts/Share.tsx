@@ -14,7 +14,7 @@ export function Share({ card, num, onNavigate }: { card: Card; num: (n: number) 
   const { colors } = useTheme();
   const grow = useGrow();
   const style = useAnimatedStyle(() => ({ transform: [{ scaleX: grow.value }] }));
-  const palette = [colors.chartBar, colors.accent, colors.warnInk, colors.muted, colors.primaryHi, colors.badInk];
+  const palette = [colors.chartBar, colors.accent, colors.warnInk, colors.muted, colors.ok, colors.badInk];
   return (
     <ChartFrame testID="card-share" title={card.title} summary={card.summary} link={card.link} onNavigate={onNavigate}>
       <Animated.View style={[styles.bar, { transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, style]}>

@@ -73,17 +73,17 @@ export function ProjectPlaceBox({ fields, patch, lang, invalid = false }: { fiel
       />
       <View style={styles.chips}>
         {label ? (
-          <Pressable testID="pbox-place" accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: label })} onPress={clearPlace} style={[styles.chip, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
+          <Pressable testID="pbox-place" accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: label })} onPress={clearPlace} style={[styles.chip, { backgroundColor: colors.primarySoft, borderColor: colors.primaryText }]}>
             <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{pending ? `${label} · ${T.devNew}` : label}  ×</Text>
           </Pressable>
         ) : null}
         {chosen.map((k) => (
-          <Pressable key={k} testID={`pbox-feature-${k}`} accessibilityRole="button" onPress={() => patch({ feature: chosen.filter((c) => c !== k) })} style={[styles.chip, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
+          <Pressable key={k} testID={`pbox-feature-${k}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: featureChip(k, lang).label })} onPress={() => patch({ feature: chosen.filter((c) => c !== k) })} style={[styles.chip, { backgroundColor: colors.primarySoft, borderColor: colors.primaryText }]}>
             <Text style={[{ color: colors.primaryInk }, sx.fontWeight600]}>{featureChip(k, lang).label}  ×</Text>
           </Pressable>
         ))}
         {others.map((o) => (
-          <Pressable key={o} testID={`pbox-other-${o}`} accessibilityRole="button" onPress={() => patch({ features_other: others.filter((x) => x !== o).join('، ') })} style={[styles.chip, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+          <Pressable key={o} testID={`pbox-other-${o}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: o })} onPress={() => patch({ features_other: others.filter((x) => x !== o).join('، ') })} style={[styles.chip, { backgroundColor: colors.bg, borderColor: colors.border }]}>
             <Text style={[{ color: colors.muted }, sx.fontWeight600]}>{o} · {T.notInList}  ×</Text>
           </Pressable>
         ))}
@@ -92,10 +92,10 @@ export function ProjectPlaceBox({ fields, patch, lang, invalid = false }: { fiel
         <View testID="pbox-context">
           {str(fields.place_path) ? <Text variant="bodySm" style={{ color: colors.muted }}>{T.parents}: {str(fields.place_path)}</Text> : null}
           {str(fields.place_governorate) ? <Text variant="bodySm" style={{ color: colors.muted }}>{T.governorateIs}: {str(fields.place_governorate)}</Text> : null}
-          {pending ? <Text testID="pbox-pending" variant="bodySm" style={{ color: colors.accent }}>{T.pendingNote}</Text> : null}
+          {pending ? <Text testID="pbox-pending" variant="bodySm" style={{ color: colors.accentText }}>{T.pendingNote}</Text> : null}
         </View>
       ) : null}
-      {note ? <Text variant="bodySm" style={{ color: colors.accent }}>{note}</Text> : null}
+      {note ? <Text variant="bodySm" style={{ color: colors.accentText }}>{note}</Text> : null}
       {invalid && !label ? <Text variant="bodySm" style={{ color: colors.danger }}>{T.areaNone}</Text> : null}
       <Text variant="bodySm" style={{ color: colors.muted }}>{T.areaHelp}</Text>
 
@@ -139,13 +139,13 @@ function NewSubarea({ fields, patch, lang, onCancel, onDone }: { fields: Project
   const name = str(fields.compound).trim();
   const ok = Boolean(name && parent);
   return (
-    <View testID="pbox-new" style={[styles.newBox, { borderColor: colors.primary, backgroundColor: colors.card }]}>
+    <View testID="pbox-new" style={[styles.newBox, { borderColor: colors.primaryText, backgroundColor: colors.card }]}>
       <Text style={[styles.label, { color: colors.text }]}>{T.subTitle}</Text>
       <Field testID="pbox-new-name" label={T.subName} value={str(fields.compound)} onChangeText={(v) => patch({ compound: v, compound_new: '1', place_label: v })} autoCorrect={false} />
       <Field testID="pbox-new-ar" label={T.subAr} value={str(fields.compound_ar)} onChangeText={(v) => patch({ compound_ar: v })} />
       <Text style={[styles.label, { color: colors.text }]}>{T.subParent}</Text>
       {parent ? (
-        <Pressable testID="pbox-new-parent" accessibilityRole="button" onPress={() => setParent(null)} style={[styles.chip, [{ backgroundColor: colors.primarySoft, borderColor: colors.primary }, sx.alignSelfFlexStart]]}>
+        <Pressable testID="pbox-new-parent" accessibilityRole="button" onPress={() => setParent(null)} style={[styles.chip, [{ backgroundColor: colors.primarySoft, borderColor: colors.primaryText }, sx.alignSelfFlexStart]]}>
           <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{nameOf(parent)}  ×</Text>
         </Pressable>
       ) : (
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   label: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
   input: { minHeight: 48, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, fontSize: typeScale.body.fontSize },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md, minHeight: 36, justifyContent: 'center' },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md, minHeight: 44, justifyContent: 'center' },
   list: { borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
   group: { fontSize: typeScale.caption.fontSize, fontWeight: '700', paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   opt: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },

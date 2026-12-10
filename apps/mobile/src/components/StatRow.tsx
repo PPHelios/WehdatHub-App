@@ -25,7 +25,7 @@ export function StatRow({ label, value, pct, testID, animate = false, color, cop
         ) : <Text style={{ color: colors.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>}
       </View>
       {pct != null ? (
-        <View style={{ height: 6, borderRadius: radius.sm / 2, backgroundColor: colors.border }}>
+        <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(Math.max(0, Math.min(100, pct))) }} style={{ height: 6, borderRadius: radius.sm / 2, backgroundColor: colors.border }}>
           {animate ? <StatBar pct={pct} color={barColor} /> : <View style={{ width: `${Math.max(0, Math.min(100, pct))}%`, height: 6, borderRadius: radius.sm / 2, backgroundColor: barColor }} />}
         </View>
       ) : null}

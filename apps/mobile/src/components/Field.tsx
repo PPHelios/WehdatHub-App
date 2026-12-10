@@ -24,14 +24,14 @@ export function Field({ label, required, invalid, hint, ...props }: { label: str
   const busy = useBusyDisabled(); // a server write is running: the field cannot be edited
   const emptyRequired = required && !String(props.value ?? props.defaultValue ?? '').trim();
   const labelText = required ? label.replace(/\s*\*$/, '') : label;
-  const borderColor = invalid ? colors.danger : (focus || emptyRequired) ? colors.primaryInk : required ? colors.primaryLine : colors.lineStrong;
+  const borderColor = invalid ? colors.danger : (focus || emptyRequired) ? colors.primaryInk : required ? colors.primaryLine : colors.fieldBorder;
   return (
     <View style={styles.wrap}>
       <Text style={[styles.label, { color: colors.muted }]}>{labelText}{required ? <Text style={{ color: colors.primaryInk }}> *</Text> : null}</Text>
       <View style={[styles.ring, focus && !invalid && !emptyRequired && { backgroundColor: colors.primarySoft }]}>
       <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} {...props} onFocus={(e) => { setFocus(true); props.onFocus?.(e); }} onBlur={(e) => { setFocus(false); props.onBlur?.(e); }} editable={props.editable !== false && !busy} style={[styles.input, { color: colors.text, borderColor, backgroundColor: emptyRequired && !invalid ? colors.requiredField : colors.field }, props.multiline && styles.multi, alignOf(props.value ?? props.defaultValue, props.keyboardType === 'phone-pad' || props.textContentType === 'telephoneNumber'), props.style]} />
       </View>
-      {hint ? <Text testID="field-hint" style={[styles.label, { color: colors.accent }]}>{`\u202A${hint}\u202C`}</Text> : null}
+      {hint ? <Text testID="field-hint" style={[styles.label, { color: colors.accentText }]}>{`\u202A${hint}\u202C`}</Text> : null}
     </View>
   );
 }

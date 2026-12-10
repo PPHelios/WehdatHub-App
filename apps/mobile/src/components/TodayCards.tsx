@@ -134,7 +134,7 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.sm },
-  action: { flex: 1, alignItems: 'center', paddingVertical: spacing.xs, borderWidth: 1, borderRadius: radius.sm },
+  action: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xs, borderWidth: 1, borderRadius: radius.sm },
   list: { maxHeight: 340 },
   info: { gap: spacing.sm },
 });

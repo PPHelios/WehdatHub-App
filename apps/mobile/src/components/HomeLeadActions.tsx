@@ -27,6 +27,7 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
   const [distributed, setDistributed] = useState(false);
   const [assignedTo, setAssignedTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const running = React.useRef(false);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const lead = p.lead;
   if (!lead?.ref || !LEAD_IDS.has(p.id) || (!p.canNudge && !p.canAssign)) return null;
@@ -38,7 +39,8 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
   // The lead's own work changed: Home and the inbox show it at once.
   const refreshWork = () => { for (const key of ['today', 'inbox']) queries.invalidateQueries({ queryKey: [key] }); };
   const run = async (job: () => Promise<void>, done: () => void) => {
-    if (busy) return;
+    if (busy || running.current) return;
+    running.current = true;
     setBusy(true);
     try {
       await job();
@@ -54,6 +56,7 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
       }
     } finally {
       setBusy(false);
+      running.current = false;
     }
   };
 
@@ -61,7 +64,7 @@ export function HomeLeadActions({ p, lang }: { p: SearchHomePriority; lang: Lang
     <View style={styles.row}>
       {isUnassigned && p.canAssign && p.count > 1 && !distributed && batch !== undefined ? (
         <Chip testID={`${p.id}-distribute`} disabled={busy} label={t(lang, 'distributeAll')}
-          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, batch ?? 0))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); const assigned = r.assigned ? t(lang, 'distributedN').replace('{n}', String(r.assigned)) : ''; const refused = r.refused ? (lang === 'ar' ? `ما اتوزعش ${r.refused} ليد.` : `${r.refused} leads could not be assigned.`) : ''; toast([assigned, refused].filter(Boolean).join(' ') || t(lang, 'distributedNone')); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
+          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, batch ?? 0))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); const assigned = r.assigned ? t(lang, 'distributedN').replace('{n}', String(r.assigned)) : ''; const refused = r.refused ? (lang === 'ar' ? `ما اتوزعش ${r.refused} ليد.` : `${r.refused} leads could not be assigned.`) : ''; const msg = [assigned, refused].filter(Boolean).join(' ') || t(lang, 'distributedNone'); if (r.refused) toast(msg, true); else toast(msg); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
       ) : null}
       {isUnassigned && p.canAssign && p.count === 1 && rec && !assignedTo ? (
         <Chip testID={`${p.id}-assign`} disabled={busy} label={`→ ${rec.name}`}

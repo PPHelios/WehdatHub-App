@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
+import { t } from '../i18n';
 import { currentLang, useAuth } from '../auth';
 import { usePlanState } from '../planState';
 import { planT } from '../planText';
@@ -14,9 +15,12 @@ import { stopPush } from '../push';
 
 /** Ends the server session and this phone's alerts, then clears the local sign-in (the same steps as More > Sign out). */
 async function signOutEverywhere() {
-  await stopPush();
-  await api.logout().catch(() => undefined);
-  await useAuth.getState().signOut();
+  try {
+    await stopPush();
+    await api.logout().catch(() => undefined);
+  } finally {
+    await useAuth.getState().signOut();
+  }
 }
 
 /**
@@ -38,13 +42,13 @@ export function PlanBlockedGate() {
         <>
           <View style={styles.plan}><PlanScreen /></View>
           <View style={styles.ask}>
-            <Button testID="plan-blocked-signout" variant="secondary" label={lang === 'ar' ? 'خروج' : 'Sign out'} onPress={signOutEverywhere} />
+            <Button testID="plan-blocked-signout" variant="secondary" label={t(lang, 'iB_signOutShort')} onPress={signOutEverywhere} />
           </View>
         </>
       ) : (
         <View style={styles.ask}>
           <Text testID="plan-blocked-ask" style={[{ color: colors.text }, sx.fontWeight700_textAlignCenter]}>{planT(lang, 'askManager')}</Text>
-          <Button variant="secondary" label={lang === 'ar' ? 'خروج' : 'Sign out'} onPress={signOutEverywhere} />
+          <Button variant="secondary" label={t(lang, 'iB_signOutShort')} onPress={signOutEverywhere} />
         </View>
       )}
     </View>

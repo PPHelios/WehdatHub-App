@@ -27,10 +27,13 @@ export function LeadActions({ lead }: { lead: ApiLead }) {
   const [digits, setDigits] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const running = React.useRef(false);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
 
   // The refused-by-the-rules codes get this screen's own sentence; anything else (offline, busy, server) says what really happened.
   const guard = async (fn: () => Promise<void>, action: 'merge' | 'erase') => {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setMsg(null);
     try {
@@ -45,6 +48,7 @@ export function LeadActions({ lead }: { lead: ApiLead }) {
       setMsg(toastError(message));
     } finally {
       setBusy(false);
+      running.current = false;
     }
   };
   const merge = () => guard(async () => { await api.leadMerge(lead.ref, other.trim(), mergeConfirm.trim()); setOther(''); setMergeConfirm(''); toast(t(lang, 'merged')); await qc.invalidateQueries({ queryKey: ['lead', lead.ref] }); await qc.invalidateQueries({ queryKey: ['leads'] }); }, 'merge');

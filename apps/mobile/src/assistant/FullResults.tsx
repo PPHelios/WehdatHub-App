@@ -66,7 +66,7 @@ export function FullResults({ full, lang, onStatus, onRetry, onMore, onOpen, onS
           ListHeaderComponent={<View>{data.f && data.total > 0 ? <SaveSearchButton f={data.f} /> : null}<UnitNotes data={data} lang={lang} /></View>}
           renderItem={({ item }) => {
             const card = <UnitCard unit={item} lang={lang} onPress={() => onOpen(item.code)} />;
-            return selectedCode === item.code ? <View testID={`selected-${item.code}`} style={[styles.selected, { borderColor: colors.primary }]}>{card}</View> : card;
+            return selectedCode === item.code ? <View testID={`selected-${item.code}`} style={[styles.selected, { borderColor: colors.primaryText }]}>{card}</View> : card;
           }}
           onScroll={onScroll}
           scrollEventThrottle={16}

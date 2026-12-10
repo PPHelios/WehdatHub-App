@@ -10,6 +10,7 @@ import type { StringKey } from '../i18n';
 import { radius, spacing, useTheme } from '../theme';
 import { Button } from './Button';
 import { Chips } from './Chips';
+import { errorText } from '../errors';
 
 const word = (lang: 'ar' | 'en', prefix: 'nlCh_' | 'nlR_', key: string | null) => {
   if (!key) return '—';
@@ -43,6 +44,7 @@ export function NotificationLogBox() {
               <Text variant="caption" style={{ color: colors.muted }}>{r.brokerName} · {rowDate(lang, r.createdAt)} · {word(lang, 'nlCh_', r.channel)} · {word(lang, 'nlR_', r.reason)}</Text>
             </View>
           ))}
+          {q.isError ? <View style={styles.row}><Text testID="nl-error" accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(q.error, lang)}</Text><Button testID="nl-retry" size="sm" variant="secondary" label={t(lang, 'retry')} onPress={() => q.refetch()} /></View> : null}
           {q.isSuccess && !items.length ? <Text style={{ color: colors.muted }}>{t(lang, 'nlEmpty')}</Text> : null}
           {q.hasNextPage ? <Button testID="nl-more" size="sm" variant="secondary" label={t(lang, 'nlMore')} loading={q.isFetchingNextPage} onPress={() => { q.fetchNextPage(); }} /> : null}
         </>

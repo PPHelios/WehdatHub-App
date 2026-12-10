@@ -7,6 +7,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { rowDate } from '../dates';
+import { errorText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { spacing, useTheme } from '../theme';
@@ -19,6 +20,7 @@ export function PriceSheetsCard({ projectId, lang }: { projectId: string; lang: 
   const { colors } = useTheme();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const q = useQuery({ queryKey: ['price-sheets', projectId], queryFn: () => api.priceSheets(projectId) });
+  if (q.isError && !q.data) return <Text accessibilityRole="alert" style={{ color: colors.danger }} onPress={() => q.refetch()}>{errorText(q.error, lang)} · {t(lang, 'retry')}</Text>;
   if (!q.data) return null;
   const { sheets, pricesUpdatedAt, freshness } = q.data;
   return (

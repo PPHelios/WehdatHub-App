@@ -16,7 +16,8 @@ export function StageBars({ rows, parts = true }: {
   parts?: boolean;
 }) {
   const { colors } = useTheme();
-  const swatches = [colors.primary, colors.ok, colors.primaryHi, colors.warn, colors.accent, colors.danger];
+  // Series colours that stay visible on both the light and the dark card (the deep brand green does not in dark mode).
+  const swatches = [colors.primaryText, colors.ok, colors.accentText, colors.warn, colors.inverse, colors.danger];
   const total = parts ? rows.reduce((sum, item) => sum + item.count, 0) : 0;
   // The same grow-in as the answer charts, from the reading side.
   const grow = useGrow();
@@ -63,7 +64,7 @@ export function LeadStageBreakdown({ lang, stages, open }: {
         <Text weight="bold">{title}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutLeadsByStage')}
           hitSlop={10} onPress={() => toast([title, dates ? [explanation, dates].join('\n') : explanation].join('\n'))}>
-          <Text weight="bold" style={{ color: colors.primary }}>ⓘ</Text>
+          <Text weight="bold" style={{ color: colors.primaryText }}>ⓘ</Text>
         </Pressable>
       </View>
       <SegmentedControl value={mode} onChange={setMode} options={[
