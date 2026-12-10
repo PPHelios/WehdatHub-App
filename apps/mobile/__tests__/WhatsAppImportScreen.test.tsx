@@ -345,7 +345,7 @@ test('a post that changes the price is ticked, saved as an edit of that unit wit
   expect(screen.getByTestId('wa-changes-1').props.children).toMatch(/9,500,000/);
   expect(await ready()).toMatch(/Will save 2 \(1 new, 1 updated\)|هيتحفظ 2/);
   await act(async () => { fireEvent.press(screen.getByTestId('wa-add')); });
-  expect(screen.getByTestId('wa-ask-body').props.children).toMatch(/overwritten|هتتغطى/);
+  expect(screen.getByTestId('wa-ask-body').props.children).toMatch(/overwritten|هتتحدّث/);
   await act(async () => { fireEvent.press(screen.getByTestId('wa-ask-go')); });
   await waitFor(() => expect(screen.getByTestId('wa-result')).toBeTruthy(), { timeout: 4000 });
   expect(m.saveUnitEdit).toHaveBeenCalledTimes(1);
