@@ -1,13 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { AppText as Text } from './AppText';
-import { dropIndex } from '@wehdathub/shared';
 import type { UploadFile } from '@wehdathub/shared';
 import { currentLang } from '../auth';
+import { crossCancel } from '../haptics';
+import { shiftFor, slotFor } from '../dragSlots';
 import { t } from '../i18n';
 import { moveKept } from '../photos';
 import { radius, spacing, typeScale, useTheme } from '../theme';
@@ -34,26 +35,38 @@ interface Props {
 export function SortablePhotos({ photos, onChange, onDragging, removeLabel, onRetry, onToggle, keepLabel, skipLabel }: Props) {
   const { colors } = useTheme();
   const lang = currentLang();
-  const [active, setActive] = useState<{ from: number; to: number } | null>(null);
-  // The dragged row follows the finger on the UI thread; the JS side only learns where it would land.
+  const [held, setHeld] = useState<number | null>(null);
+  // Everything per-frame lives in shared values: the finger, the slot it hovers, and the dragged row's index. React only hears at grab and drop.
   const dy = useSharedValue(0);
   const from = useSharedValue(-1);
+  const to = useSharedValue(-1);
+  const reduced = useReducedMotion();
+  const heldRef = useRef(false);
   const live = useRef({ photos, onChange, onDragging });
   live.current = { photos, onChange, onDragging };
 
+  const order = photos.map((p) => p.uri).join('|'); // upload progress changes `photos` mid-drag; only a reorder may reset the drag
+  // The new order is on screen: drop the drag offsets in the same frame so nothing snaps back.
+  useLayoutEffect(() => {
+    from.value = -1;
+    to.value = -1;
+    dy.value = 0;
+    // A photo added or removed mid-drag ends the drag: its finalize no longer matches a row, so release the hold here.
+    if (heldRef.current) { heldRef.current = false; setHeld(null); live.current.onDragging?.(false); }
+  }, [order, from, to, dy]);
+
   const begin = (index: number) => {
-    setActive({ from: index, to: index });
+    heldRef.current = true;
+    setHeld(index);
     live.current.onDragging?.(true);
   };
-  const move = (index: number, moved: number) => {
-    const to = dropIndex(index, moved, ROW, live.current.photos.length);
-    setActive((a) => (a && a.to !== to ? { from: index, to } : a));
-  };
-  const finish = (index: number, moved: number) => {
-    const to = dropIndex(index, moved, ROW, live.current.photos.length);
-    setActive(null);
+  const finish = (index: number, slot: number) => {
+    if (!heldRef.current) return; // the drag already ended (list changed under the finger)
+    heldRef.current = false;
+    setHeld(null);
     live.current.onDragging?.(false);
-    if (to !== index) live.current.onChange(moveKept(live.current.photos, index, to));
+    if (slot !== index) live.current.onChange(moveKept(live.current.photos, index, slot));
+    else { from.value = -1; to.value = -1; dy.value = 0; }
   };
 
   // Screen readers move a photo one place at a time (the same move as a drag).
@@ -63,34 +76,27 @@ export function SortablePhotos({ photos, onChange, onDragging, removeLabel, onRe
     live.current.onChange(moveKept(live.current.photos, index, to));
   };
 
-  // A row between the old and the new place of the dragged photo slides one step to make room.
-  const shift = (i: number): number => {
-    if (!active || i === active.from) return 0;
-    if (active.from < active.to && i > active.from && i <= active.to) return -ROW;
-    if (active.from > active.to && i < active.from && i >= active.to) return ROW;
-    return 0;
-  };
-
   return (
     <View>
       {photos.map((p, i) => {
-        const dragged = active?.from === i;
+        const dragged = held === i;
         return (
           <DragRow
             key={p.uri}
             index={i}
             dy={dy}
             from={from}
-            shift={shift(i)}
+            to={to}
+            reduced={reduced}
+            count={photos.length}
             testID={`photo-row-${i}`}
             style={[
               styles.row,
-              { backgroundColor: colors.card, borderColor: dragged ? colors.primary : colors.border, zIndex: dragged ? 10 : 0, elevation: dragged ? 6 : 0 },
+              { backgroundColor: colors.card, borderColor: dragged ? colors.primary : colors.border },
               p.notKept ? sx.opacity0_55 : null,
             ]}
             onBegin={() => begin(i)}
-            onMove={(moved) => move(i, moved)}
-            onEnd={(moved) => finish(i, moved)}
+            onEnd={(slot) => finish(i, slot)}
             handle={(g) => (
             <GestureDetector gesture={g}>
             <View testID={`photo-handle-${i}`} style={styles.handle} accessibilityRole="adjustable" accessibilityLabel={`${t(lang, 'movePhoto')} ${i + 1}`} accessibilityValue={{ text: `${i + 1} / ${photos.length}` }}
@@ -128,37 +134,55 @@ interface DragRowProps {
   index: number;
   dy: SharedValue<number>;
   from: SharedValue<number>;
-  shift: number;
+  to: SharedValue<number>;
+  reduced: boolean;
+  count: number;
   testID: string;
   style: React.ComponentProps<typeof Animated.View>['style'];
   onBegin: () => void;
-  onMove: (dy: number) => void;
-  onEnd: (dy: number) => void;
+  onEnd: (slot: number) => void;
   handle: (g: ReturnType<typeof Gesture.Pan>) => React.ReactNode;
   children: React.ReactNode;
 }
 
-/** One row. Its drag gesture is built once per render but keyed to the row, so the grab survives the other rows sliding. */
-function DragRow({ index, dy, from, shift, testID, style, onBegin, onMove, onEnd, handle, children }: DragRowProps) {
+const SLIDE_MS = 180;
+
+/** One row. Drag, slide and drop all run on the UI thread; the drop animates from the finger into the slot, then the order is saved. */
+function DragRow({ index, dy, from, to, reduced, count, testID, style, onBegin, onEnd, handle, children }: DragRowProps) {
+  const ms = reduced ? 0 : SLIDE_MS;
   const pan = Gesture.Pan()
     .minDistance(0)
     .onBegin(() => {
+      if (from.value >= 0) return; // another drop is still settling
       dy.value = 0;
       from.value = index;
+      to.value = index;
       scheduleOnRN(onBegin);
     })
     .onUpdate((e) => {
+      if (from.value !== index) return;
       dy.value = e.translationY;
-      scheduleOnRN(onMove, e.translationY);
+      const slot = slotFor(index, e.translationY, ROW, count);
+      if (slot !== to.value) {
+        to.value = slot;
+        scheduleOnRN(crossCancel);
+      }
     })
-    .onFinalize((e) => {
-      dy.value = 0;
-      from.value = -1;
-      scheduleOnRN(onEnd, e.translationY);
+    .onFinalize(() => {
+      if (from.value !== index) return;
+      const slot = to.value;
+      dy.value = withTiming((slot - index) * ROW, { duration: ms }, () => scheduleOnRN(onEnd, slot));
     });
-  const moveStyle = useAnimatedStyle(() => ({ transform: [{ translateY: from.value === index ? dy.value : shift }] }));
+  const moveStyle = useAnimatedStyle(() => {
+    const f = from.value;
+    if (f < 0) return { transform: [{ translateY: 0 }, { scale: 1 }], zIndex: 0, elevation: 0, shadowOpacity: 0 };
+    if (f === index) {
+      return { transform: [{ translateY: dy.value }, { scale: reduced ? 1 : withTiming(1.03, { duration: 120 }) }], zIndex: 10, elevation: 6, shadowOpacity: 0.25 };
+    }
+    return { transform: [{ translateY: withTiming(shiftFor(index, f, to.value, ROW), { duration: ms }) }, { scale: 1 }], zIndex: 0, elevation: 0, shadowOpacity: 0 };
+  });
   return (
-    <Animated.View testID={testID} style={[style, moveStyle]}>
+    <Animated.View testID={testID} style={[style, styles.lift, moveStyle]}>
       {handle(pan)}
       {children}
     </Animated.View>
@@ -166,6 +190,7 @@ function DragRow({ index, dy, from, shift, testID, style, onBegin, onMove, onEnd
 }
 
 const styles = StyleSheet.create({
+  lift: { shadowColor: 'black', shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   row: { height: ROW - 8, marginVertical: 4, borderWidth: 1, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', paddingEnd: spacing.md, gap: spacing.md },
   handle: { width: 52, height: '100%', alignItems: 'center', justifyContent: 'center' },
   grip: { fontSize: typeScale.title.fontSize, fontWeight: '800' },
