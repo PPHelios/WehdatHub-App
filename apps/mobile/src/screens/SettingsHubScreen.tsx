@@ -25,10 +25,10 @@ import { meOptions } from '../queries';
 import { hasNavApp, useRightsState } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { NotificationsScreen } from './NotificationsScreen';
-import { UsageScreen } from './MoreScreens';
+import { FxRatesScreen, UsageScreen } from './MoreScreens';
 import { ReportScreen } from './InsightsScreens';
 
-export type SettingsHubTab = 'app' | 'notifications' | 'plan' | 'support';
+export type SettingsHubTab = 'app' | 'notifications' | 'plan' | 'money' | 'support';
 
 const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
   owner: { ar: 'مالك', en: 'Owner' },
@@ -104,6 +104,7 @@ export function SettingsHubScreen() {
     { id: 'app', label: t(lang, 'hb_appSettings'), testID: 'hub-tab-app' },
     { id: 'notifications', label: t(lang, 'hb_notif'), testID: 'hub-tab-notifications' },
     ...(showPlanTab ? [{ id: 'plan' as const, label: t(lang, 'hb_plan'), testID: 'hub-tab-plan' }] : []),
+    ...(rights.manager ? [{ id: 'money' as const, label: t(lang, 'hb_rates'), testID: 'hub-tab-money' }] : []),
     { id: 'support', label: t(lang, 'hb_support'), testID: 'hub-tab-support' },
   ];
   const activeTab: SettingsHubTab = tabs.some((x) => x.id === tab) ? tab : 'app';
@@ -182,6 +183,8 @@ export function SettingsHubScreen() {
         {activeTab === 'notifications' ? <NotificationsScreen /> : null}
 
         {activeTab === 'plan' ? <UsageScreen /> : null}
+
+        {activeTab === 'money' ? <FxRatesScreen /> : null}
 
         {activeTab === 'support' ? (
           <ScrollView contentContainerStyle={styles.pad} style={{ backgroundColor: colors.bg }}>
