@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommissionsScreen, DealsScreen, SourcesScreen } from '../src/screens/DealsScreens';
 import { ReportsHubScreen } from '../src/screens/ReportsHubScreen';
@@ -7,17 +7,13 @@ import { api } from '../src/api';
 
 const mockNavigate = jest.fn();
 const mockDispatch = jest.fn();
-let beforeRemoveCb: ((e: { preventDefault: () => void; data: { action: unknown } }) => void) | undefined;
 let mockRouteParams: Record<string, unknown> = {};
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
     navigate: mockNavigate,
     dispatch: mockDispatch,
-    addListener: (_ev: string, cb: typeof beforeRemoveCb) => {
-      beforeRemoveCb = cb;
-      return () => { beforeRemoveCb = undefined; };
-    },
+    addListener: () => () => undefined,
   }),
   useRoute: () => ({ params: mockRouteParams }),
 }));
@@ -28,7 +24,6 @@ const wrap = async (ui: React.ReactElement) => await render(<QueryClientProvider
 beforeEach(() => {
   jest.clearAllMocks();
   mockRouteParams = {};
-  beforeRemoveCb = undefined;
 });
 
 test('deals list shows a deal', async () => {
