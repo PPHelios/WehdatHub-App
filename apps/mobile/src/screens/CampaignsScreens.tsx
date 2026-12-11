@@ -124,7 +124,7 @@ export function CampaignsScreen() {
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const periods: { value: Period; label: string }[] = [{ value: '7', label: t(lang, 'cp_7') }, { value: '30', label: t(lang, 'cp_30') }, { value: '90', label: t(lang, 'cp_90') }, { value: 'month', label: t(lang, 'cp_month') }];
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
-  if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { if (platforms.length || campaignIds.length) { setPlatforms([]); setCampaignIds([]); } else await q.refetch(); }} />;
   const r = q.data;
   const tt = r.totals, pv = r.previous.totals;
   const empty = !r.campaigns.length && !tt.leads;
