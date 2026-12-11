@@ -21,7 +21,7 @@ const TEXT = {
     kept: '{k} / 15 صورة', pickNote: 'اختار 15 صورة بس: أول 15 معلّمين، دوس على صورة عشان تحتفظ بيها أو تسيبها.',
     badgeUpdate: 'موجودة عندك {c}', badgeHas: 'فيها {n} صورة', badgeNew: 'وحدة جديدة {c}', badgeTaken: 'الكود ده لوحدة مش من حقك تعدلها', badgeDup: 'نفس الكود في بوست {n}', badgeChecking: 'بنراجع الأكواد…', badgeFailed: 'مقدرناش نراجع الأكواد دلوقتي.',
     edit: 'راجع وعدّل', editUpdate: 'راجع وحدّث', select: 'تحديد', fixNow: 'كمّله',
-    saveN: 'احفظ {n} وحدة', readyLine: '{n} جاهزة للحفظ · {m} محتاجة تعديل', tools: 'أدوات', savedToast: 'اتحفظ {n} ✓', seeUnits: 'شوف الوحدات', codesFailed: 'معرفناش نراجع الكود', overwriteNote: 'الوحدات الموجودة عندك هتتغير بالبيانات الجديدة (القديمة هتتغطى).',
+    saveN: 'احفظ {n} وحدة', readyLine: '{n} جاهزة للحفظ · {m} محتاجة تعديل', tools: 'أدوات', savedToast: 'اتحفظ {n} ✓', seeUnits: 'شوف الوحدات', codesFailed: 'معرفناش نراجع الكود', overwriteNote: 'الوحدات الموجودة عندك هتتحدّث بالبيانات الجديدة بدل القديمة.',
     confirmTitle: 'تحفظ الوحدات؟',confirmGo: 'احفظ', stepOf: 'الخطوة {i} من {n}', savingLine: 'اتحفظ {d} من {t}', resultNext: 'الوحدات اللي اتحفظت موجودة في وحداتك.', failedNext: 'اللي فشل دوس احفظ تاني.', emptyFilter: 'مفيش وحدات في الفلتر ده.', photoKept: 'محتفظ بيها', photoOut: 'مش محتفظ بيها',
     missingTitle: 'بيانات ناقصة (لازم تتكمل قبل الإضافة)', missingNote: 'مش هتتضاف قبل ما تكمل: {list}',
     f_code: 'الكود', f_listing_type: 'بيع أو إيجار', f_property_type: 'النوع', f_compound: 'المكان', f_price_value: 'السعر', f_area_value: 'المساحة', f_bedrooms: 'الغرف', f_owner_phone: 'تليفون المالك', sale: 'بيع', rent: 'إيجار', beds: 'غرف', baths: 'حمام', sqm: 'م²', summaryTitle: 'ملخص الوحدة',     openDesc: 'الوصف', usd: 'دولار', originalTitle: 'الرسالة الأصلية', showMore: 'عرض الرسالة كاملة', showLess: 'إخفاء', readFailed: 'مقدرناش نقرا بيانات الوحدات من السيرفر. اتأكد من الاتصال (أو إن السيرفر متحدّث) وجرب تاني.', retry: 'جرّب تاني',
@@ -46,7 +46,7 @@ const TEXT = {
     resultPhotosFailed: 'الصور مارفعتش للوحدات دي (الوحدة اتحفظت): {list}',
     planLimit: 'وصلت للحد الأقصى للوحدات في باقتك.', missingCell: 'ناقص', fLand: 'الأرض', fGarden: 'الجنينة', fFloor: 'الدور', fRent: 'الإيجار', monthly: 'شهري', yearly: 'سنوي', fFinishing: 'التشطيب', fFurnishing: 'الفرش',
     leaveTitle: 'تقفل الاستيراد؟', leaveBody: 'فيه وحدات لسه ما اتحفظتش. لو خرجت دلوقتي هتضيع.', leaveStay: 'كمّل', leaveGo: 'اخرج',
-    earlierLine: '{n} بوست اتجاهلوا قبل كده (دوس عشان تعرضهم أو ترجّعهم)', priorLine: '{n} بوست اتحمل قبل كده', priorShow: 'اعرضهم', priorHide: 'اخفيهم', forget: 'امسح إجاباتي المحفوظة للشات ده', forgetGo: 'امسح', forgotten: 'اتنسّت القرارات المحفوظة.', morePhotos: 'عرض {n} صورة كمان',
+    earlierLine: '{n} بوست اتجاهلوا قبل كده (دوس عشان تعرضهم أو ترجّعهم)', priorLine: '{n} بوست اتحمل قبل كده', priorShow: 'اعرضهم', priorHide: 'اخفيهم', forget: 'امسح إجاباتي المحفوظة للشات ده', forgetGo: 'امسح', forgotten: 'اتمسحت اختياراتك المحفوظة للشات ده.', morePhotos: 'عرض {n} صورة كمان',
     photoN: 'صورة {n}', selectPost: 'تحديد البوست {c}', discardPost: 'استبعد البوست {c}', restorePost: 'رجّع البوست {c}', postN: 'بوست {n}', progressLabel: 'تقدّم القراءة',
   },
   en: {

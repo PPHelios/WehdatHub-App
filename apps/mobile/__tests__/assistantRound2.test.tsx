@@ -75,7 +75,7 @@ test('reminderLine: Cairo time today, date on another day, null without a time',
   const now = new Date('2026-11-27T12:00:00Z');
   expect(reminderLine('2026-11-27T13:10:00Z', 'en', now)).toMatch(/^Auto-reminded at 15:10/);
   expect(reminderLine('2026-11-25T13:10:00Z', 'en', now)).toMatch(/^Auto-reminded on /);
-  expect(reminderLine('2026-11-27T13:10:00Z', 'ar', now)).toContain('اتفكّر تلقائي الساعة');
+  expect(reminderLine('2026-11-27T13:10:00Z', 'ar', now)).toContain('تذكير تلقائي الساعة');
   expect(reminderLine(null, 'en', now)).toBeNull();
 });
 

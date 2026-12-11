@@ -24,6 +24,8 @@ export const signupSchema = z.object({
   tier: z.enum(['solo', 'team']).default('solo'),
   channel: z.enum(['telegram', 'whatsapp']).default('telegram'),
   lang: z.enum(['ar', 'en']).optional(),
+  /** Optional referral (invite) code: 6 letters or digits, upper-cased; empty means none. */
+  referral: z.string().trim().toUpperCase().regex(/^(?:[A-Z0-9]{6})?$/).transform((v) => v || undefined).optional(),
 });
 
 /** "1.2.3" → [1,2,3]; anything else → [0,0,0]. */
@@ -35,3 +37,13 @@ export function isOutdated(installed: string, minimum: string): boolean {
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i];
   return false;
 }
+
+// Typed by hand: Arabic-Indic digits and the Arabic decimal mark read as Latin ones.
+const latin = (v: string) => v.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/٫/g, '.');
+const text = (re: RegExp) => z.string().trim().transform(latin).pipe(z.string().regex(re));
+const rateText = text(/^(?:\d{1,12}(?:\.\d{1,12})?)?$/);
+const creditsText = text(/^\d{0,7}$/);
+/** The exchange-rate form (typed text; blank clears a rate). Same pattern the server checks. */
+export const fxSchema = z.object({ USD: rateText, EUR: rateText, referenceCurrency: z.string().trim().toUpperCase().regex(/^(?:[A-Z]{3})?$/), referenceRate: rateText });
+/** The AI-limits form (typed text; blank = no number). */
+export const aiLimitsSchema = z.object({ mode: z.enum(['pool', 'per_user']), defaultCredits: creditsText, overrides: z.record(z.string(), creditsText) });

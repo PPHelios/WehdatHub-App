@@ -8,12 +8,13 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { api } from '../api';
 import { usageOptions } from '../queries';
-import { UNLIMITED_UNITS } from '@wehdathub/shared';
+import { UNLIMITED_UNITS, aiLimitsSchema, fxSchema } from '@wehdathub/shared';
 import type { AiUsage, Lang, PaymentChoice, PlanAllowance } from '@wehdathub/shared';
 import { planT } from '../planText';
 import { priceRows, unitWarnPct } from '../planState';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
+import { Chips } from '../components/Chips';
 import { Card } from '../components/Card';
 import { ChoiceSheet } from '../components/Sheet';
 import { Field } from '../components/Field';
@@ -165,7 +166,7 @@ export function PlanScreen() {
  * My AI use (read only; the settings are changed on the website). In the agency's per-person mode it says the person's own
  * limit and use; in the shared-pool mode just the use. Managers also see everyone's use and whether the owner lets them edit.
  */
-export function AiUsageCard({ ai, ar }: { ai: AiUsage; ar: boolean }) {
+export function AiUsageCard({ ai, ar, owner = false, onSaved }: { ai: AiUsage; ar: boolean; owner?: boolean; onSaved?: () => void }) {
   const { colors } = useTheme();
   const lang: Lang = ar === true ? 'ar' : 'en';
   const own = ai.mine;
@@ -207,14 +208,86 @@ export function AiUsageCard({ ai, ar }: { ai: AiUsage; ar: boolean }) {
               </View>
             );
           })}
-          <View style={[styles.infoBox, { backgroundColor: colors.bg }]}>
-            <Icon name="help" size={18} color={colors.muted} />
-            <Text style={[styles.flex, { color: colors.muted }]}>
-              {t(lang, ai.canEdit ? 'mrChangeOnWeb' : 'mrManagersNotAllowed')}
-            </Text>
-          </View>
+          {ai.canEdit ? <AiLimitsEditor ai={ai} lang={lang} owner={owner} onSaved={onSaved} /> : (
+            <View style={[styles.infoBox, { backgroundColor: colors.bg }]}>
+              <Icon name="help" size={18} color={colors.muted} />
+              <Text style={[styles.flex, { color: colors.muted }]}>{t(lang, 'mrManagersNotAllowed')}</Text>
+            </View>
+          )}
         </View>
       ) : null}
+    </Panel>
+  );
+}
+
+/** Owner (or a manager the owner allowed): pick the mode, the usual limit and each person's own limit; the owner also lets managers do this. */
+function AiLimitsEditor({ ai, lang, owner, onSaved }: { ai: AiUsage; lang: Lang; owner: boolean; onSaved?: () => void }) {
+  const { colors } = useTheme();
+  const [mode, setMode] = useState(ai.mode);
+  const [def, setDef] = useState(str(ai.defaultCredits));
+  const [over, setOver] = useState<Record<string, string>>(() => Object.fromEntries((ai.people ?? []).map((p) => [p.id, str(p.override)])));
+  const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const body = { mode, defaultCredits: def, overrides: over };
+    if (busy) return;
+    if (!aiLimitsSchema.safeParse(body).success) { setBad(true); return; }
+    setBad(false); setBusy(true);
+    try { await api.saveAiLimits(body); toast(t(lang, 'saved')); onSaved?.(); } catch (e) { toast(errorText(e, lang, 'server'), true); } finally { setBusy(false); }
+  };
+  const allow = async (v: boolean) => {
+    try { await api.setManagersCanEditAi(v); onSaved?.(); } catch (e) { toast(errorText(e, lang, 'server'), true); }
+  };
+  return (
+    <View testID="ai-editor" style={styles.people}>
+      <Chips testID="ai-mode" value={mode} onChange={setMode} options={[{ value: 'pool' as const, label: t(lang, 'aiModePool') }, { value: 'per_user' as const, label: t(lang, 'aiModePer') }]} />
+      {mode === 'per_user' ? <>
+        <Field testID="ai-default" label={t(lang, 'aiDefaultLimit')} value={def} onChangeText={setDef} keyboardType="number-pad" />
+        {(ai.people ?? []).map((p) => <Field key={p.id} testID={`ai-over-${p.id}`} label={p.name} placeholder={t(lang, 'aiLimitBlank')} value={over[p.id] ?? ''} onChangeText={(v) => setOver({ ...over, [p.id]: v })} keyboardType="number-pad" />)}
+      </> : null}
+      {bad ? <Text testID="ai-bad" style={{ color: colors.danger }}>{t(lang, 'fxBad')}</Text> : null}
+      <Button testID="ai-save" label={t(lang, 'save')} loading={busy} onPress={save} />
+      {owner ? <View style={styles.row}>
+        <Text style={styles.flex}>{t(lang, 'aiManagersCan')}</Text>
+        <BusySwitch testID="sw-managers-ai" value={ai.managerCanEdit} onValueChange={allow} />
+      </View> : null}
+    </View>
+  );
+}
+
+/** Exchange rates (managers): USD, EUR and an optional third currency; says which currencies the units use that have no rate. */
+export function FxRatesScreen() {
+  const { colors } = useTheme();
+  const lang = currentLang();
+  const query = useQuery({ queryKey: ['fx'], queryFn: () => api.fx() });
+  return (
+    <Gate q={query}>
+      {(d) => <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled"><FxForm data={d} lang={lang} onSaved={() => { query.refetch(); }} /></ScrollView>}
+    </Gate>
+  );
+}
+
+function FxForm({ data, lang, onSaved }: { data: { rates: Record<string, string | null>; missing: string[] }; lang: Lang; onSaved: () => void }) {
+  const { colors } = useTheme();
+  const [f, setF] = useState({ USD: str(data.rates.USD), EUR: str(data.rates.EUR), referenceCurrency: '', referenceRate: '' });
+  const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (busy) return;
+    const r = fxSchema.safeParse(f);
+    if (!r.success) { setBad(true); return; }
+    setBad(false); setBusy(true);
+    try { await api.saveFx(r.data); toast(t(lang, 'saved')); onSaved(); } catch (e) { toast(errorText(e, lang, 'server'), true); } finally { setBusy(false); }
+  };
+  return (
+    <Panel testID="fx-form">
+      {data.missing.length ? <Text testID="fx-missing" style={{ color: colors.warn }}>{fill(t(lang, 'fxMissing'), { c: data.missing.join(', ') })}</Text> : null}
+      <Field testID="fx-usd" label={t(lang, 'fxUsd')} value={f.USD} onChangeText={(v) => setF({ ...f, USD: v })} keyboardType="decimal-pad" />
+      <Field testID="fx-eur" label={t(lang, 'fxEur')} value={f.EUR} onChangeText={(v) => setF({ ...f, EUR: v })} keyboardType="decimal-pad" />
+      <Field testID="fx-ref-cur" label={t(lang, 'fxOther')} value={f.referenceCurrency} onChangeText={(v) => setF({ ...f, referenceCurrency: v })} autoCapitalize="characters" maxLength={3} />
+      <Field testID="fx-ref-rate" label={t(lang, 'fxOtherRate')} value={f.referenceRate} onChangeText={(v) => setF({ ...f, referenceRate: v })} keyboardType="decimal-pad" />
+      {bad ? <Text testID="fx-bad" style={{ color: colors.danger }}>{t(lang, 'fxBad')}</Text> : null}
+      <Button testID="fx-save" label={t(lang, 'save')} loading={busy} onPress={save} />
     </Panel>
   );
 }
@@ -337,7 +410,7 @@ export function UsageScreen() {
             <Panel testID="usage-credits">
               {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo)}
             </Panel>
-            {d.ai ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} /> : null}
+            {d.ai ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} owner={rights.agencyOwner} onSaved={() => { qc.invalidateQueries({ queryKey: ['usage'] }); }} /> : null}
             {plan?.payments.length ? <Panel><Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrPayments')}</Text>{plan.payments.map((p) => <StatRow key={str(p.id ?? p.reference)} label={str(p.reference)} value={({ pending: li === 0 ? 'مستني التأكيد' : 'Waiting for confirmation', confirmed: li === 0 ? 'اتأكد' : 'Confirmed', cancelled: li === 0 ? 'اتلغى' : 'Cancelled' } as Record<string, string>)[str(p.status)] ?? str(p.status)} />)}</Panel> : null}
           </ScrollView>
         );

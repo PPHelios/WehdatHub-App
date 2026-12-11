@@ -23,7 +23,7 @@ test('shows the agency funnel beside the market median and the reports for its p
   });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('mk-funnel-2026-11')).toBeTruthy());
-  expect(screen.getByText(/Market median: Not enough data|وسيط السوق: بيانات قليلة/)).toBeTruthy();
+  expect(screen.getByText(/Market median: Not enough data|متوسط السوق: بيانات قليلة/)).toBeTruthy();
   expect(screen.getByTestId('mk-demand')).toBeTruthy();
   expect(screen.getByText(/62,000 \(52,000 – 72,000\)/)).toBeTruthy();
   expect(screen.getAllByText(/بيانات قليلة|Not enough data/).length).toBeGreaterThan(1);

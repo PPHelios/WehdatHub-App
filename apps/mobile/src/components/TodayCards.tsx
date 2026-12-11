@@ -99,7 +99,7 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
     if (cards.target) {
       const g = cards.target;
       const parts = [g.targetDeals ? `${g.deals}/${g.targetDeals} ${t(lang, 'tcDeals')}` : '', g.targetCommission ? `${g.commission.toLocaleString('en-US')}/${g.targetCommission.toLocaleString('en-US')} ${t(lang, 'tcEgp')}` : ''].filter(Boolean);
-      info.push(tile('target', 'gauge', t(lang, 'tcTarget'), parts.join(' · '), () => nav.navigate('Deals'), `${g.daysLeft} ${t(lang, 'tcDaysLeft')}`.replace(/^(\d+) (.*)$/, lang === 'ar' ? '$2 $1' : '$1 $2')));
+      info.push(tile('target', 'gauge', t(lang, 'tcTarget'), parts.join(' · '), () => nav.navigate('Deals'), lang === 'ar' ? (g.daysLeft === 1 ? 'فاضل يوم' : g.daysLeft === 2 ? 'فاضل يومين' : `فاضل ${g.daysLeft} يوم`) : `${g.daysLeft} ${t(lang, 'tcDaysLeft')}`));
     }
   }
   const showAll = onShowAll ?? (() => nav.navigate('UnitsList', { old: true }));

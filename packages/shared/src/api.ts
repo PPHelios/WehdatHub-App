@@ -268,6 +268,8 @@ export interface ApiLead {
   assigneeId?: string | null;
   assigneeAvatarUrl?: string | null;
   assigneeRole?: string | null;
+  /** The assignee's team lead's name (the assignee's own name when they are the team lead); absent on older servers. */
+  assigneeTeamLeadName?: string | null;
   createdById?: string | null;
   createdByName?: string | null;
   version: number;
@@ -1171,7 +1173,7 @@ export function createApiClient(opts: ApiClientOptions) {
     saveOwnerAlerts: (body: { minSeverity?: OwnerAlertSeverity; categories?: Record<string, boolean> }) => request<OwnerAlerts>('PUT', '/settings/owner-alerts', body),
     saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
     trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options'),
-    signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en' }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
+    signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
     requestCode: (phone: string) => request<{ ok: true; codeMinutes: number }>('POST', '/auth/code/request', { phone }),
     verifyCode: (phone: string, code: string) => request<LoginResult>('POST', '/auth/code/verify', { phone, code }),
     logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),
@@ -1451,6 +1453,10 @@ export function createApiClient(opts: ApiClientOptions) {
     creditRequest: (credits: number, note: string) => request<{ ok: true }>('POST', '/plan/credit-request', { credits, note }),
     searchCredits: () => request<SearchCredits>('GET', '/search/credits'),
     usage: (signal?: AbortSignal) => request<{ allowance: PlanAllowance; ai?: AiUsage }>('GET', '/usage', undefined, undefined, signal),
+    saveAiLimits: (body: { mode: 'pool' | 'per_user'; defaultCredits: string; overrides: Record<string, string> }) => request<{ ai: AiUsage }>('POST', '/usage/ai-limits', body),
+    setManagersCanEditAi: (allowed: boolean) => request<{ ai: AiUsage }>('POST', '/usage/ai-limits/managers', { allowed }),
+    fx: () => request<{ rates: Record<string, string | null>; missing: string[] }>('GET', '/fx'),
+    saveFx: (body: { USD: string; EUR: string; referenceCurrency?: string; referenceRate?: string }) => request<{ rates: Record<string, string | null> }>('POST', '/fx', body),
     platform: () => request<{ dashboard: Row; period: Row; agencies: Row[]; signupOpen: boolean; pendingPayments?: Row[]; paymentChannels?: { sms: boolean; telegram: boolean } }>('GET', '/platform'),
     platformPaymentChannels: (body: { sms: boolean; telegram: boolean }) => request<{ ok: true }>('POST', '/platform/payment-channels', body),
     platformConfirmPayment: (id: string) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/confirm`, {}),

@@ -133,7 +133,7 @@ function memberError(e: unknown, lang: 'ar' | 'en'): string {
   const code = e instanceof ApiClientError ? e.code : '';
   if (code === 'has_records') return lang === 'ar' ? 'عنده صفقات أو وحدات؛ مينفعش يتمسح، سيبه موقوف.' : "They have deals or listings, so they can't be deleted; leave them deactivated.";
   if (code === 'self') return lang === 'ar' ? 'مينفعش توقف نفسك.' : "You can't deactivate yourself.";
-  if (code === 'rank') return lang === 'ar' ? 'الأدمن والمالك يتداروا من الأدمن أو المالك بس.' : 'Only an admin or owner can manage an admin or owner.';
+  if (code === 'rank') return lang === 'ar' ? 'المدير والمالك محدش يقدر يعدّل صلاحياتهم غير مدير أو مالك زيهم.' : 'Only an admin or owner can manage an admin or owner.';
   if (e instanceof ApiClientError && e.status === 404) return lang === 'ar' ? 'الخدمة دي مش موجودة على السيرفر؛ حدّث السيرفر.' : 'The server does not have this yet; update the server.';
   if (code === 'linked') return lang === 'ar' ? 'تيليجرام بتاعه مربوط بالفعل.' : 'Their Telegram is already linked.';
   if (code === 'no_bot') return lang === 'ar' ? 'بوت تيليجرام لسه مش متظبط. كلّم الدعم.' : "The Telegram bot isn't set up yet. Please contact support.";
@@ -180,7 +180,7 @@ function FormerList({ header }: { header: React.ReactNode }) {
             </View>
           </View>
           <View style={styles.controls}>
-            <Button size="sm" testID={`undo-deactivate-${item.id}`} variant="secondary" label={lang === 'ar' ? 'رجّعه ومعاه ليدزه' : 'Undo (with their leads)'} onPress={() => { act(() => api.undoDeactivate(item.id)); }} />
+            <Button size="sm" testID={`undo-deactivate-${item.id}`} variant="secondary" label={lang === 'ar' ? 'رجّعه بكل الليدز بتوعه' : 'Undo (with their leads)'} onPress={() => { act(() => api.undoDeactivate(item.id)); }} />
             <Button size="sm" testID={`reactivate-${item.id}`} variant="secondary" label={lang === 'ar' ? 'رجّعه' : 'Reactivate'} onPress={() => { act(() => api.reactivate(item.id)); }} />
             <Button testID={`delete-${item.id}`} size="sm" variant="danger" label={t(lang, 'tm_delGood')} onPress={() => setAsk({ title: t(lang, 'tm_delAsk'), body: item.name, actions: [{ label: t(lang, 'tm_delGood'), variant: 'danger', onPress: () => { act(() => api.deleteMember(item.id)); } }] })} />
           </View>
