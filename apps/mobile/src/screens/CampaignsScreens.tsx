@@ -141,7 +141,7 @@ export function CampaignsScreen() {
           <Pressable testID="campaign-picks-toggle" accessibilityRole="button" onPress={() => setShowPicks((s) => !s)}>
             <Text weight="bold" style={{ color: colors.primaryInk }}>{showPicks ? '▾' : '▸'} {t(lang, 'cp_specific')}{campaignIds.length ? ` (${campaignIds.length})` : ''}</Text>
           </Pressable>
-          {showPicks ? <View style={styles.wrap}>{all.data.items.slice(0, 40).map((c) => <Chip key={c.id} testID={`pick-${c.id}`} label={c.name} selected={campaignIds.includes(c.id)} appearance="filter" onPress={() => setCampaignIds((l) => toggle(l, c.id))} />)}</View> : null}
+          {showPicks ? <View style={styles.wrap}>{all.data.items.map((c) => <Chip key={c.id} testID={`pick-${c.id}`} label={c.name} selected={campaignIds.includes(c.id)} appearance="filter" onPress={() => setCampaignIds((l) => toggle(l, c.id))} />)}</View> : null}
         </>
       ) : null}
       <View style={styles.kpis}>

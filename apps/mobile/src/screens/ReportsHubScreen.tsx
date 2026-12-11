@@ -28,7 +28,7 @@ export function ReportsHubScreen() {
   const tabs: readonly HubTabItem<ReportsHubTab>[] = [
     { id: 'dashboard', label: t(lang, isSolo ? 'hb_myStats' : 'hb_agencyDash'), testID: 'hub-tab-dashboard' },
     ...((nav ? hasNavApp(nav, 'WinLoss') : !isSolo) ? [{ id: 'winloss' as const, label: t(lang, 'hb_winLoss'), testID: 'hub-tab-winloss' }] : []),
-    ...((nav ? hasNavApp(nav, 'Campaigns') : !isSolo) ? [{ id: 'campaigns' as const, label: t(lang, 'campaigns'), testID: 'hub-tab-campaigns' }] : []),
+    ...((nav ? hasNavApp(nav, 'Campaigns') : rights.manager || rights.agencyOwner) ? [{ id: 'campaigns' as const, label: t(lang, 'campaigns'), testID: 'hub-tab-campaigns' }] : []),
     ...((nav ? hasNavApp(nav, 'Sources') : !isSolo) ? [{ id: 'sources' as const, label: t(lang, 'hb_sources'), testID: 'hub-tab-sources' }] : []),
     ...((nav ? hasNavApp(nav, 'ActivityLog') : !isSolo) ? [{ id: 'activity' as const, label: t(lang, 'hb_activity'), testID: 'hub-tab-activity' }] : []),
     ...(workspace?.analytics && (rights.manager || rights.agencyOwner) ? [{ id: 'market' as const, label: t(lang, 'mk_title'), testID: 'hub-tab-market' }] : []),
