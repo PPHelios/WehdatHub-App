@@ -178,7 +178,7 @@ export function campaignFormError(f: { name: string; platform: string; startDate
   if (!f.name.trim() || f.name.trim().length > 80) return 'name';
   if (!f.platform) return 'platform';
   if (!isYmd(f.startDate.trim())) return 'start_date';
-  if (f.endDate.trim() && (!isYmd(f.endDate.trim()) || f.endDate.trim() < f.startDate.trim())) return 'end_date';
+  if (!isYmd(f.endDate.trim()) || f.endDate.trim() < f.startDate.trim()) return 'end_date';
   if (!/^\d{1,12}$/.test(f.cost.replace(/[,\s٬]/g, ''))) return 'cost';
   return null;
 }
@@ -214,7 +214,7 @@ function CampaignForm({ id, d, platforms, onDone }: { id?: string; d?: CampaignD
     if (saving) return;
     const bad = campaignFormError({ name, platform, startDate, endDate, cost });
     if (bad) return setMessage(t(lang, ERR[bad]));
-    const body: CampaignInput = { name: name.trim(), platform, startDate: startDate.trim(), endDate: endDate.trim() || null, cost: cost.replace(/[,\s٬]/g, ''), note: note.trim() };
+    const body: CampaignInput = { name: name.trim(), platform, startDate: startDate.trim(), endDate: endDate.trim(), cost: cost.replace(/[,\s٬]/g, ''), note: note.trim() };
     setSaving(true);
     setMessage(null);
     try {
@@ -249,7 +249,7 @@ function CampaignForm({ id, d, platforms, onDone }: { id?: string; d?: CampaignD
       <Text style={{ color: colors.muted }}>{t(lang, 'cp_platform')}</Text>
       <Chips<string> testID="campaign-platform" options={platforms.map((p) => ({ value: p, label: sourceLabel(p, lang) }))} value={platform} onChange={setPlatform} />
       <Field label={t(lang, 'cp_from')} value={startDate} onChangeText={setStartDate} keyboardType="numbers-and-punctuation" testID="campaign-start" required />
-      <Field label={t(lang, 'cp_to')} value={endDate} onChangeText={setEndDate} keyboardType="numbers-and-punctuation" testID="campaign-end" />
+      <Field label={t(lang, 'cp_to')} value={endDate} onChangeText={setEndDate} keyboardType="numbers-and-punctuation" testID="campaign-end" required />
       <Field label={t(lang, 'cp_cost')} value={cost} onChangeText={setCost} keyboardType="numeric" testID="campaign-cost" required />
       <Field label={t(lang, 'cp_note')} value={note} onChangeText={setNote} maxLength={300} testID="campaign-note" />
       {message ? <Text testID="campaign-msg" style={{ color: colors.danger }}>{message}</Text> : null}

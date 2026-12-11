@@ -649,8 +649,8 @@ export interface DealMoneyData {
 export interface SourcesData { month: string; rows: { source: string; leads: number; deals: number; commission: number }[]; totals: { leads: number; deals: number; commission: number } }
 export type CampaignVerdict = 'scale' | 'keep' | 'watch' | 'stop' | 'new';
 export interface Campaign { id: string; name: string; platform: string; start_date: string; end_date: string | null; cost_egp: number; note: string | null }
-/** The form body for a campaign: cost is digits (EGP), dates are YYYY-MM-DD, endDate empty = still running. */
-export interface CampaignInput { name: string; platform: string; startDate: string; endDate?: string | null; cost: string; note?: string }
+/** The form body for a campaign: cost is digits (EGP), dates are YYYY-MM-DD. */
+export interface CampaignInput { name: string; platform: string; startDate: string; endDate: string; cost: string; note?: string }
 export interface CampaignNumbers { spend: number; leads: number; deals: number; commission: number; perLead: number | null; perDeal: number | null }
 export interface CampaignRow extends CampaignNumbers { id: string; name: string; platform: string; startDate: string; endDate: string | null; cost: number; verdict: CampaignVerdict }
 export type CampaignInsight =

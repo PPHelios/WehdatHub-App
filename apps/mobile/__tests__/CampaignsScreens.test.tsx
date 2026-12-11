@@ -20,7 +20,7 @@ const nums = (o: object = {}) => ({ spend: 0, leads: 0, deals: 0, commission: 0,
 const report = {
   range: { from: '2026-11-01', to: '2026-11-30' },
   campaigns: [
-    { id: 'c1', name: 'Zayed launch', platform: 'Facebook', startDate: '2026-11-01', endDate: null, cost: 10000, verdict: 'scale', ...nums({ spend: 10000, leads: 20, deals: 2, commission: 50000, perLead: 500, perDeal: 5000 }) },
+    { id: 'c1', name: 'Zayed launch', platform: 'Facebook', startDate: '2026-11-01', endDate: '2026-12-31', cost: 10000, verdict: 'scale', ...nums({ spend: 10000, leads: 20, deals: 2, commission: 50000, perLead: 500, perDeal: 5000 }) },
     { id: 'c2', name: 'Google test', platform: 'Google', startDate: '2026-11-01', endDate: '2026-11-20', cost: 5000, verdict: 'stop', ...nums({ spend: 5000 }) },
   ],
   byPlatform: [
@@ -77,13 +77,14 @@ test('new campaign: a bad cost is refused before sending; a good one is sent as 
   await wrap(<CampaignDetailScreen />);
   await fireEvent.changeText(await screen.findByTestId('campaign-name'), 'Spring push');
   await fireEvent.press(screen.getByText('فيسبوك'));
+  await fireEvent.changeText(screen.getByTestId('campaign-end'), '2099-01-01');
   await fireEvent.changeText(screen.getByTestId('campaign-cost'), '12abc');
   await fireEvent.press(screen.getByTestId('campaign-save'));
   expect(await screen.findByTestId('campaign-msg')).toBeTruthy();
   expect(m.createCampaign).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByTestId('campaign-cost'), '12,000');
   await fireEvent.press(screen.getByTestId('campaign-save'));
-  await waitFor(() => expect(m.createCampaign).toHaveBeenCalledWith(expect.objectContaining({ name: 'Spring push', platform: 'Facebook', cost: '12000', endDate: null })));
+  await waitFor(() => expect(m.createCampaign).toHaveBeenCalledWith(expect.objectContaining({ name: 'Spring push', platform: 'Facebook', cost: '12000', endDate: '2099-01-01' })));
   await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
 });
 
@@ -103,12 +104,13 @@ test('an existing campaign shows its numbers and latest leads, saves as an updat
 });
 
 test('form rules, period ranges and insight sentences', () => {
-  const ok = { name: 'A', platform: 'Facebook', startDate: '2026-11-01', endDate: '', cost: '100' };
+  const ok = { name: 'A', platform: 'Facebook', startDate: '2026-11-01', endDate: '2026-12-01', cost: '100' };
   expect(campaignFormError(ok)).toBeNull();
   expect(campaignFormError({ ...ok, name: ' ' })).toBe('name');
   expect(campaignFormError({ ...ok, platform: '' })).toBe('platform');
   expect(campaignFormError({ ...ok, startDate: '2026-02-30' })).toBe('start_date');
   expect(campaignFormError({ ...ok, endDate: '2026-10-01' })).toBe('end_date');
+  expect(campaignFormError({ ...ok, endDate: '' })).toBe('end_date');
   expect(campaignFormError({ ...ok, cost: '1e5' })).toBe('cost');
   expect(periodRange('7', '2026-11-30')).toEqual({ from: '2026-11-24', to: '2026-11-30' });
   expect(periodRange('month', '2026-11-30')).toEqual({ from: '2026-11-01', to: '2026-11-30' });
