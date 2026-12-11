@@ -51,18 +51,6 @@ function Gate<T>({ q, children }: { q: { isPending: boolean; isError: boolean; e
   return children(q.data);
 }
 
-/** Confirm sheet for unsaved spend: keep editing, or discard and carry on. */
-function DiscardSheet({ ask, onClose, lang }: { ask: { body: string; run: () => void } | null; onClose: () => void; lang: Lang }) {
-  const { colors } = useTheme();
-  return (
-    <Sheet visible={Boolean(ask)} onClose={onClose} title={t(lang, 'dlUnsavedTitle')} testID="sources-discard-sheet">
-      <Text variant="bodySm" style={{ color: colors.muted }}>{ask?.body}</Text>
-      <Button testID="sources-discard-keep" variant="secondary" label={t(lang, 'dlKeepEditing')} onPress={onClose} />
-      <Button testID="sources-discard-confirm" variant="danger" label={t(lang, 'dlDiscard')} onPress={() => { const run = ask?.run; onClose(); run?.(); }} />
-    </Sheet>
-  );
-}
-
 /** A deal's status in the screen's language (the server sends the English key). */
 export { dealStatusLabel };
 
@@ -576,145 +564,41 @@ export function CommissionsScreen() {
   );
 }
 
-/** Lead sources for a month, with month switcher, cohort note, signed-only filter, and silent ad-burn alerts. */
-export function SourcesScreen({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void } = {}) {
+/** Lead sources for a month: leads, deals and commission per source. What was spent lives in Campaigns. */
+export function SourcesScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
-  const qc = useQueryClient();
-  const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const maxMonth = currentCairoMonth();
   const [month, setMonth] = useState<string | undefined>(undefined);
   const q = useQuery({
     queryKey: ['sources', month ?? 'current'], placeholderData: keepPreviousData,
     queryFn: () => month ? api.sources(month) : api.sources(),
   });
-  const [draftsByMonth, setDraftsByMonth] = useState<Record<string, Record<string, string>>>({});
-  const [saving, setSaving] = useState(false);
-  const [savedMsg, setSavedMsg] = useState<{ month: string | null; text: string } | null>(null);
-  const [ask, setAsk] = useState<{ body: string; run: () => void } | null>(null);
-  const currentMonth = q.data?.month?.slice(0, 7) ?? month ?? maxMonth;
-  const spend = draftsByMonth[currentMonth] ?? {};
-  const hasDirty = Boolean(
-    q.data && q.data.rows.some((r) => spend[r.source] !== undefined && spend[r.source] !== str(r.spend ?? '')),
-  );
-  useEffect(() => {
-    onDirtyChange?.(hasDirty);
-  }, [hasDirty, onDirtyChange]);
-  useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
-  useEffect(() => {
-    if (!nav?.addListener) return undefined;
-    return nav.addListener('beforeRemove', (e) => {
-      if (!hasDirty) return;
-      e.preventDefault();
-      setAsk({
-        body: t(lang, 'dlUnsavedExit'),
-        run: () => {
-          setDraftsByMonth((prev) => {
-            const next = { ...prev };
-            delete next[currentMonth];
-            return next;
-          });
-          nav.dispatch?.(e.data.action);
-        },
-      });
-    });
-  }, [nav, hasDirty, lang, currentMonth]);
-
-  const changeMonth = (nextMonth: string, activeMonth: string) => {
-    if (hasDirty) {
-      setAsk({
-        body: t(lang, 'dlUnsavedMonth'),
-        run: () => {
-          setDraftsByMonth((prev) => {
-            const n = { ...prev };
-            delete n[activeMonth];
-            return n;
-          });
-          setSavedMsg(null);
-          setMonth(nextMonth);
-        },
-      });
-      return;
-    }
-    setSavedMsg(null);
-    setMonth(nextMonth);
-  };
-  const save = async (submittedMonth: string) => {
-    if (saving) return;
-    setSaving(true);
-    setSavedMsg(null);
-    const payload = draftsByMonth[submittedMonth] ?? {};
-    try {
-      await api.saveSpend(submittedMonth, payload);
-      setDraftsByMonth((prev) => {
-        const n = { ...prev };
-        delete n[submittedMonth];
-        return n;
-      });
-      await qc.invalidateQueries({ queryKey: ['sources'] });
-      setSavedMsg({
-        month: submittedMonth,
-        text: `${t(lang, 'dlSavedSpend')} ${submittedMonth}.`,
-      });
-    } catch (e) {
-      setSavedMsg({ month: null, text: toastError(errorText(e, lang)) });
-    } finally {
-      setSaving(false);
-    }
-  };
   return (
-    <>
     <Gate q={q}>
       {(d) => {
         const activeMonth = d.month.slice(0, 7);
-        const monthSpend = draftsByMonth[activeMonth] ?? {};
         const canNext = activeMonth < maxMonth;
-        const visibleMsg = savedMsg && (savedMsg.month === null || savedMsg.month === activeMonth) ? savedMsg.text : null;
         return (
-          <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
             <View style={styles.rowBetween}>
-              <Button testID="sources-prev-month" size="sm" variant="secondary" label={t(lang, 'dlPrev')} onPress={() => changeMonth(shiftMonth(activeMonth, -1), activeMonth)} />
+              <Button testID="sources-prev-month" size="sm" variant="secondary" label={t(lang, 'dlPrev')} onPress={() => setMonth(shiftMonth(activeMonth, -1))} />
               <Text testID="sources-month-label" variant="body" weight="bold" style={{ color: colors.text }}>{activeMonth}</Text>
-              <Button testID="sources-next-month" size="sm" variant="secondary" label={t(lang, 'dlNext')} disabled={!canNext} onPress={() => changeMonth(shiftMonth(activeMonth, 1), activeMonth)} />
+              <Button testID="sources-next-month" size="sm" variant="secondary" label={t(lang, 'dlNext')} disabled={!canNext} onPress={() => setMonth(shiftMonth(activeMonth, 1))} />
             </View>
             <Text testID="sources-cohort-note" style={{ color: colors.muted }}>
               {t(lang, 'dlNoteSigned')}
             </Text>
-            {d.rows.map((r) => {
-              const burn = Boolean(r.adBurn ?? (r.spend && r.spend > 0 && (r.leads === 0 || (r.leads >= 5 && r.deals === 0))));
-              return (
-                <Card variant="elevated" style={styles.cardGap} key={r.source} testID={`source-${r.source}`}>
-                  <View style={styles.rowBetween}>
-                    <Text variant="body" weight="bold" style={{ color: colors.text }}>{r.source}</Text>
-                    {burn ? <UrgencyBadge testID={`source-burn-${r.source}`} tone="critical" label={r.leads === 0 ? t(lang, 'dlSpendNoLeads') : t(lang, 'dlSpendNoDeals')} /> : null}
-                  </View>
-                  <Text style={{ color: colors.text }}>{r.leads} {t(lang, 'dlLeads')} · {r.deals} {t(lang, 'dlDeals')} · {num(r.commission)}</Text>
-                  <Text style={{ color: colors.muted }}>{t(lang, 'dlPerLead')} {num(r.perLead)} · {t(lang, 'dlPerDeal')} {num(r.perDeal)}</Text>
-                  <Field
-                    label={t(lang, 'dlSpendEgp')}
-                    value={monthSpend[r.source] ?? str(r.spend ?? '')}
-                    onChangeText={(v) => {
-                      const nextMap = { ...monthSpend, [r.source]: v };
-                      const nextDirty = d.rows.some((row) => nextMap[row.source] !== undefined && nextMap[row.source] !== str(row.spend ?? ''));
-                      onDirtyChange?.(nextDirty);
-                      setDraftsByMonth((prev) => ({
-                        ...prev,
-                        [activeMonth]: { ...(prev[activeMonth] ?? {}), [r.source]: v },
-                      }));
-                    }}
-                    keyboardType="numeric"
-                  />
-                </Card>
-              );
-            })}
-            {visibleMsg ? <Text testID="sources-msg" style={{ color: colors.text }}>{visibleMsg}</Text> : null}
-            <Button testID="sources-save" disabled={saving} label={t(lang, 'dlSaveSpend')} onPress={() => { save(activeMonth); }} />
+            {d.rows.map((r) => (
+              <Card variant="elevated" style={styles.cardGap} key={r.source} testID={`source-${r.source}`}>
+                <Text variant="body" weight="bold" style={{ color: colors.text }}>{r.source}</Text>
+                <Text style={{ color: colors.text }}>{r.leads} {t(lang, 'dlLeads')} · {r.deals} {t(lang, 'dlDeals')} · {num(r.commission)}</Text>
+              </Card>
+            ))}
           </ScrollView>
         );
       }}
     </Gate>
-    <DiscardSheet ask={ask} onClose={() => setAsk(null)} lang={lang} />
-    </>
   );
 }
 

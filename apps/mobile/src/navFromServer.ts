@@ -11,7 +11,7 @@ const TAB_BY_APP: Record<string, TabKey> = { Search: 'Search', Map: 'Map', AddUn
 /** The screens a More row can open. */
 const SCREENS: ReadonlySet<string> = new Set<MoreScreenName>([
   'Calendar', 'SentLinks', 'Team', 'Ask', 'Notifications', 'Inbox', 'ClientRequests', 'Owners', 'Requests', 'ActivityLog', 'Dashboard', 'Deals', 'Projects', 'Library', 'Compare',
-  'Plan', 'Usage', 'Platform', 'Commissions', 'Sources', 'Portal', 'Prices', 'WinLoss', 'Report', 'UnitsList', 'LeadsList', 'MapList', 'AddUnit', 'WhatsAppImport',
+  'Plan', 'Usage', 'Platform', 'Commissions', 'Sources', 'Campaigns', 'Portal', 'Prices', 'WinLoss', 'Report', 'UnitsList', 'LeadsList', 'MapList', 'AddUnit', 'WhatsAppImport',
   'LeadRules', 'Pipeline', 'ColdCalls', 'Leases', 'SavedSearches', 'Settings',
   'ClientsHub', 'ProjectsHub', 'TrackingHub', 'DealsHub', 'AdminHub', 'ReportsHub', 'SettingsHub', 'Ads',
 ]);

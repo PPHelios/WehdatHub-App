@@ -21,7 +21,7 @@ jest.mock('@react-navigation/native', () => ({
   }),
   useRoute: () => ({ params: mockRouteParams }),
 }));
-jest.mock('../src/api', () => ({ api: { dealFinanceDefaults: jest.fn().mockResolvedValue({ presets: {} }), me: jest.fn().mockResolvedValue({ rights: { manager: true, agencyOwner: true }, workspace: { tier: 'team', mode: 'team', members: 5, solo: false }, nav: null }), deals: jest.fn(), dealStatus: jest.fn(), commissions: jest.fn(), sources: jest.fn(), saveSpend: jest.fn(), dashboard: jest.fn().mockResolvedValue({ days: 30, weekly: [], sources: [], pipeline: {}, unassigned: 0, uncontacted: 0, overdue: 0, units: { active: 0, stale: 0 }, deals: { n: 0, commission: 0, value: 0 }, leads: 0, board: [] }), winLoss: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { dealFinanceDefaults: jest.fn().mockResolvedValue({ presets: {} }), me: jest.fn().mockResolvedValue({ rights: { manager: true, agencyOwner: true }, workspace: { tier: 'team', mode: 'team', members: 5, solo: false }, nav: null }), deals: jest.fn(), dealStatus: jest.fn(), commissions: jest.fn(), sources: jest.fn(), campaignReport: jest.fn(), campaigns: jest.fn(), dashboard: jest.fn().mockResolvedValue({ days: 30, weekly: [], sources: [], pipeline: {}, unassigned: 0, uncontacted: 0, overdue: 0, units: { active: 0, stale: 0 }, deals: { n: 0, commission: 0, value: 0 }, leads: 0, board: [] }), winLoss: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = async (ui: React.ReactElement) => await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
@@ -67,23 +67,22 @@ test('counted-only shows the counted date, otherwise the closed date', async () 
   await waitFor(() => expect(screen.getByTestId('deal-date-9')).toHaveTextContent('2026-11-20'));
 });
 
-test('sources show a row per source, month switcher, cohort note, and silent ad-burn alerts', async () => {
+test('sources show a row per source with leads, deals and commission, and a month switcher; no spend inputs', async () => {
   m.sources.mockResolvedValue({
     month: '2026-11',
     rows: [
-      { source: 'facebook', leads: 4, deals: 1, commission: 1000, spend: null, perLead: null, perDeal: null },
-      { source: 'tiktok', leads: 0, deals: 0, commission: 0, spend: 5000, perLead: null, perDeal: null, adBurn: true },
+      { source: 'facebook', leads: 4, deals: 1, commission: 1000 },
+      { source: 'tiktok', leads: 0, deals: 0, commission: 0 },
     ],
-    totals: {},
+    totals: { leads: 4, deals: 1, commission: 1000 },
   });
   await wrap(<SourcesScreen />);
   await waitFor(() => expect(screen.getByTestId('source-facebook')).toBeTruthy());
   expect(screen.getByTestId('sources-cohort-note')).toBeTruthy();
-  expect(screen.getByTestId('source-burn-tiktok')).toBeTruthy();
+  expect(screen.queryByTestId('sources-save')).toBeNull();
 
   await fireEvent.press(screen.getByTestId('sources-prev-month'));
   await waitFor(() => expect(m.sources).toHaveBeenCalledWith('2026-10'));
-  expect(screen.queryByTestId('sources-signed-toggle')).toBeNull();
 });
 
 test('commissions show Claimable vs Overdue split and drill into developer', async () => {
@@ -214,60 +213,10 @@ test('deals applies drill-through route filters, renders summary banner, and let
   expect(m.deals.mock.calls.at(-1)?.[2]?.market).toBeUndefined();
 });
 
-test('sources protects unsaved spend on month switch, navigation exit, hub-tab switch, disables pending save, keeps failed draft, and scopes saved msg by month', async () => {
-  let resolveSave!: () => void;
-  let rejectSave!: (err: Error) => void;
-  m.sources.mockResolvedValue({
-    month: '2026-11',
-    rows: [{ source: 'facebook', leads: 4, deals: 1, commission: 1000, spend: null, perLead: null, perDeal: null }],
-    totals: {},
-  });
-  m.saveSpend
-    .mockImplementationOnce(() => new Promise<void>((_res, rej) => { rejectSave = rej; }))
-    .mockImplementationOnce(() => new Promise<void>((res) => { resolveSave = res; }));
-
-  const view1 = await wrap(<SourcesScreen />);
-  const input = await screen.findByDisplayValue('');
-  await fireEvent.changeText(input, '3500');
-
-  // 1. Warn before losing edits on month switch
-  await fireEvent.press(screen.getByTestId('sources-prev-month'));
-  expect(screen.getByTestId('sources-discard-sheet')).toBeTruthy();
-  expect(m.sources).not.toHaveBeenCalledWith('2026-10', false);
-
-  // 2. Warn on navigation beforeRemove
-  const preventDefault = jest.fn();
-  beforeRemoveCb?.({ preventDefault, data: { action: { type: 'GO_BACK' } } });
-  expect(preventDefault).toHaveBeenCalled();
-  expect(await screen.findByTestId('sources-discard-sheet')).toBeTruthy();
-
-  // 3. Failed save keeps draft input intact
-  await fireEvent.press(screen.getByTestId('sources-save'));
-  await act(async () => {
-    rejectSave(new Error('network_fail'));
-    await Promise.resolve();
-  });
-  expect(screen.getByDisplayValue('3500')).toBeTruthy();
-
-  // 4. Pending save disables Save button to block duplicate submits, and scopes confirmation to submittedMonth
-  await fireEvent.press(screen.getByTestId('sources-save'));
-  expect(screen.getByTestId('sources-save').props.accessibilityState?.disabled).toBe(true);
-  await act(async () => {
-    resolveSave();
-    await Promise.resolve();
-  });
-  expect(await screen.findByTestId('sources-msg')).toBeTruthy();
-  expect(screen.getByTestId('sources-msg').props.children).toContain('2026-11');
-  view1.unmount();
-});
-
-test('the reports hub warns before leaving the Sources tab with unsaved spend', async () => {
-  m.sources.mockResolvedValue({
-    month: '2026-11',
-    rows: [{ source: 'facebook', leads: 4, deals: 1, commission: 1000, spend: null, perLead: null, perDeal: null }],
-    totals: {},
-  });
-  mockRouteParams = { initialTab: 'sources' };
+test('the reports hub shows the Campaigns tab before Sources', async () => {
+  m.campaignReport.mockResolvedValue({ range: { from: '2026-11-01', to: '2026-11-30' }, campaigns: [], byPlatform: [], totals: { spend: 0, leads: 0, deals: 0, commission: 0, perLead: null, perDeal: null }, previous: { range: { from: '2026-10-01', to: '2026-10-31' }, totals: { spend: 0, leads: 0, deals: 0, commission: 0, perLead: null, perDeal: null } }, series: [], insights: [], noCampaign: { leads: 0, deals: 0, commission: 0 }, noCampaignShare: 0, platforms: ['Facebook'], filters: { platforms: [], campaignIds: [] } });
+  m.campaigns.mockResolvedValue({ items: [], platforms: ['Facebook'] });
+  mockRouteParams = { initialTab: 'campaigns' };
   const client2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client2.setQueryData(['me'], {
     rights: { manager: true, agencyOwner: true },
@@ -275,8 +224,7 @@ test('the reports hub warns before leaving the Sources tab with unsaved spend', 
     nav: null,
   });
   await render(<QueryClientProvider client={client2}><ReportsHubScreen /></QueryClientProvider>);
-  const hubInput = await screen.findByDisplayValue('');
-  await fireEvent.changeText(hubInput, '900');
-  await act(async () => { fireEvent.press(screen.getByTestId('hub-tab-dashboard')); });
-  expect(await screen.findByTestId('reports-discard-sheet-action-0')).toBeTruthy();
+  expect(await screen.findByTestId('hub-tab-campaigns')).toBeTruthy();
+  expect(screen.getByTestId('hub-tab-sources')).toBeTruthy();
+  expect(await screen.findByTestId('campaigns-screen')).toBeTruthy();
 });
