@@ -9,6 +9,15 @@ describe('signupSchema and auth signup API', () => {
     expect(signupSchema.safeParse({ name: 'Kareem', phone: '123', tier: 'solo', channel: 'whatsapp' }).success).toBe(false);
   });
 
+  it('accepts an optional 6-char referral code, upper-cased; empty means none', () => {
+    const base = { name: 'Kareem', phone: '01012345678' };
+    expect(signupSchema.parse({ ...base, referral: 'ab12cd' }).referral).toBe('AB12CD');
+    expect(signupSchema.parse({ ...base, referral: '  ' }).referral).toBeUndefined();
+    expect(signupSchema.parse(base).referral).toBeUndefined();
+    expect(signupSchema.safeParse({ ...base, referral: 'ABC12' }).success).toBe(false);
+    expect(signupSchema.safeParse({ ...base, referral: 'ABC-12' }).success).toBe(false);
+  });
+
   it('calls GET /auth/trial-options and POST /auth/signup', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({

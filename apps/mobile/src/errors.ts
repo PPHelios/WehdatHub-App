@@ -8,7 +8,7 @@ const PLAN_ERR: Record<string, PlanTextKey> = { same_plan: 'errSame', downgrade:
 
 /** A plain-language message for any failed call (never a raw code). */
 /** `kind` says what the call was for: the voice and unit lines only fit those calls. */
-export function errorText(err: unknown, lang: Lang, kind?: 'voice' | 'unit'): string {
+export function errorText(err: unknown, lang: Lang, kind?: 'voice' | 'unit' | 'server'): string {
   // The plan guard (402) opens its own sheet; the text here is only for screens that still show a line.
   if (err instanceof PlanLockedError) return planT(lang, err.phase === 'blocked' ? 'bodyBlocked' : 'bodyReadonly');
   if (err instanceof ApiClientError) {
@@ -22,6 +22,9 @@ export function errorText(err: unknown, lang: Lang, kind?: 'voice' | 'unit'): st
     if (err.code === 'voice_too_long') return t(lang, 'voiceTooLong');
     if (kind === 'voice' && err.status === 422) return t(lang, 'notHeard');
     if (kind === 'voice' && (err.status === 402 || err.status === 503)) return t(lang, 'voiceOff');
+    if (kind === 'server' && err.status === 403) return t(lang, 'mrManagersNotAllowed');
+    if (kind === 'server' && err.status === 422) return t(lang, 'fxBad'); // a number the server refuses (too big, not allowed)
+    if (err.status === 404 && kind === 'server') return t(lang, 'updateServer'); // an older server has no such route
     if (err.status === 404) return t(lang, kind === 'unit' ? 'unitMissing' : 'notFound');
   }
   return t(lang, 'serverError');

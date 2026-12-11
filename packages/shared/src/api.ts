@@ -268,6 +268,8 @@ export interface ApiLead {
   assigneeId?: string | null;
   assigneeAvatarUrl?: string | null;
   assigneeRole?: string | null;
+  /** The assignee's team lead's name (the assignee's own name when they are the team lead); absent on older servers. */
+  assigneeTeamLeadName?: string | null;
   createdById?: string | null;
   createdByName?: string | null;
   version: number;
@@ -644,7 +646,33 @@ export interface DealMoneyData {
   allocations?: { balance_id: string; broker_id: string; name: string; eligible_minor?: string; paid_minor?: string; rate_pct?: string; exception_reason?: string | null; scheduled_on?: string | null }[];
   personal?: { id: string; currency: string; payer: string; earn_minor: string; eligible_minor: string; paid_minor: string; with_broker_minor: string; scheduled_on?: string | null; can_collect: boolean }[];
 }
-export interface SourcesData { month: string; rows: { source: string; leads: number; deals: number; commission: number; spend: number | null; perLead: number | null; perDeal: number | null; adBurn?: boolean }[]; totals: Row }
+export interface SourcesData { month: string; rows: { source: string; leads: number; deals: number; commission: number }[]; totals: { leads: number; deals: number; commission: number } }
+export type CampaignVerdict = 'scale' | 'keep' | 'watch' | 'stop' | 'new';
+export interface Campaign { id: string; name: string; platform: string; start_date: string; end_date: string | null; cost_egp: number; note: string | null }
+/** The form body for a campaign: cost is digits (EGP), dates are YYYY-MM-DD. */
+export interface CampaignInput { name: string; platform: string; startDate: string; endDate: string; cost: string; note?: string }
+export interface CampaignNumbers { spend: number; leads: number; deals: number; commission: number; perLead: number | null; perDeal: number | null }
+export interface CampaignRow extends CampaignNumbers { id: string; name: string; platform: string; startDate: string; endDate: string | null; cost: number; verdict: CampaignVerdict }
+export type CampaignInsight =
+  | { kind: 'no_leads'; name: string; spend: number }
+  | { kind: 'platform_gap'; cheap: string; dear: string; ratio: number }
+  | { kind: 'spend_vs_leads'; platform: string; spendShare: number; leadShare: number }
+  | { kind: 'no_campaign'; share: number };
+export interface CampaignReport {
+  range: { from: string; to: string };
+  campaigns: CampaignRow[];
+  byPlatform: (CampaignNumbers & { platform: string; spendShare: number; leadShare: number })[];
+  totals: CampaignNumbers;
+  previous: { range: { from: string; to: string }; totals: CampaignNumbers };
+  series: { key: string; spend: number; leads: number; deals: number }[];
+  insights: CampaignInsight[];
+  noCampaign: { leads: number; deals: number; commission: number };
+  noCampaignShare: number;
+  platforms: string[];
+  filters: { platforms: string[]; campaignIds: string[] };
+}
+export interface CampaignFilters { from?: string; to?: string; platforms?: string[]; campaignIds?: string[] }
+export interface CampaignDetail { campaign: CampaignRow & { note: string | null }; leads: { ref: number; stage: string; day: string }[] }
 export interface AskAnswer { answer: string; found: boolean; lang: Lang; dataDates: string | null; /** "local": the AI was off, out of credit or failed, and the answer is the line written from the data. */ source?: 'ai' | 'local'; log_id?: string | null }
 export interface UnitImage { id: string; url: string; position: number }
 export interface ApiViewing { /** Who takes it (answer lists only). */ brokerName?: string | null; id: string; startsAt: string; place: string | null; status: string; proposedAt: string | null; clientNote: string | null; leadRef: string; leadName: string | null; unitCode: string | null }
@@ -785,7 +813,7 @@ export interface LeadFiltersOptions {
 }
 /** assignTo: the broker id to give the lead to; null leaves it unassigned. Managers only; the server ignores it otherwise. */
 export type LeadRequestCriteria = { place?: string; type?: string; budget?: string; currency?: string };
-export interface NewLead { requestCriteria?: LeadRequestCriteria; phone1: string; phone2?: string; phone3?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null; allowErased?: boolean }
+export interface NewLead { requestCriteria?: LeadRequestCriteria; phone1: string; phone2?: string; phone3?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null; allowErased?: boolean; /** One of the running campaigns (GET /campaigns/pick); empty = the server picks by platform. */ campaignId?: string }
 /** The fields of the add-unit form use the website form's names (strings, features as an array). */
 /** One entry of the place suggestion list: a compound (or its other name), an area, or a sub-zone. area_id and subzone_id are what a unit stores when it is picked. */
 export interface PlaceSuggestion { kind: 'compound' | 'area' | 'subzone'; id: string; name_en: string | null; name_ar: string | null; path: string; via: 'name' | 'alias' | 'alike'; area_id: string | null; subzone_id: string | null }
@@ -1171,7 +1199,7 @@ export function createApiClient(opts: ApiClientOptions) {
     saveOwnerAlerts: (body: { minSeverity?: OwnerAlertSeverity; categories?: Record<string, boolean> }) => request<OwnerAlerts>('PUT', '/settings/owner-alerts', body),
     saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
     trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options'),
-    signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en' }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
+    signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
     requestCode: (phone: string) => request<{ ok: true; codeMinutes: number }>('POST', '/auth/code/request', { phone }),
     verifyCode: (phone: string, code: string) => request<LoginResult>('POST', '/auth/code/verify', { phone, code }),
     logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),
@@ -1405,7 +1433,14 @@ export function createApiClient(opts: ApiClientOptions) {
     commission: (id: string) => request<{ commission: Row }>('GET', `/commissions/${id}`),
     commissionMove: (id: string, body: Row) => request<{ ok: true }>('POST', `/commissions/${id}`, body),
     sources: (month?: string) => request<SourcesData>('GET', '/sources', undefined, { month }),
-    saveSpend: (month: string, spend: Record<string, string>) => request<{ ok: true }>('POST', '/sources/spend', { month, spend }),
+    campaigns: () => request<{ items: Campaign[]; platforms: string[] }>('GET', '/campaigns'),
+    /** The running campaigns a broker can pick on a lead (no cost). */
+    campaignPick: () => request<{ items: { id: string; name: string; platform: string }[] }>('GET', '/campaigns/pick'),
+    campaignReport: (f: CampaignFilters = {}) => request<CampaignReport>('GET', '/campaigns/report', undefined, { from: f.from, to: f.to, platform: f.platforms?.join(','), campaign: f.campaignIds?.join(',') }),
+    campaignDetail: (id: string) => request<CampaignDetail>('GET', `/campaigns/${id}`),
+    createCampaign: (b: CampaignInput) => request<{ ok: true; campaign: Campaign }>('POST', '/campaigns', b),
+    updateCampaign: (id: string, b: CampaignInput) => request<{ ok: true; campaign: Campaign }>('POST', `/campaigns/${id}`, b),
+    deleteCampaign: (id: string) => request<{ ok: true }>('DELETE', `/campaigns/${id}`),
     /** Reads a pasted portal message (managers and the owner): nothing is saved. 422 when it is not a portal enquiry. */
     readPortalEnquiry: (message: string) => request<{ ok: true } & PortalEnquiryRead>('POST', '/portal-enquiries/read', { message }),
     /** Keeps a portal enquiry; with phone + brokerId it also becomes a lead. */
@@ -1451,6 +1486,10 @@ export function createApiClient(opts: ApiClientOptions) {
     creditRequest: (credits: number, note: string) => request<{ ok: true }>('POST', '/plan/credit-request', { credits, note }),
     searchCredits: () => request<SearchCredits>('GET', '/search/credits'),
     usage: (signal?: AbortSignal) => request<{ allowance: PlanAllowance; ai?: AiUsage }>('GET', '/usage', undefined, undefined, signal),
+    saveAiLimits: (body: { mode: 'pool' | 'per_user'; defaultCredits: string; overrides: Record<string, string> }) => request<{ ai: AiUsage }>('POST', '/usage/ai-limits', body),
+    setManagersCanEditAi: (allowed: boolean) => request<{ ai: AiUsage }>('POST', '/usage/ai-limits/managers', { allowed }),
+    fx: () => request<{ rates: Record<string, string | null>; missing: string[] }>('GET', '/fx'),
+    saveFx: (body: { USD: string; EUR: string; referenceCurrency?: string; referenceRate?: string }) => request<{ rates: Record<string, string | null> }>('POST', '/fx', body),
     platform: () => request<{ dashboard: Row; period: Row; agencies: Row[]; signupOpen: boolean; pendingPayments?: Row[]; paymentChannels?: { sms: boolean; telegram: boolean } }>('GET', '/platform'),
     platformPaymentChannels: (body: { sms: boolean; telegram: boolean }) => request<{ ok: true }>('POST', '/platform/payment-channels', body),
     platformConfirmPayment: (id: string) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/confirm`, {}),

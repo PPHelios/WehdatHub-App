@@ -32,6 +32,7 @@ function signupError(e: unknown, lang: Lang): string {
     if (e.code === 'trial_used') return t(lang, 'trialUsed');
     if (e.code === 'closed') return t(lang, 'signupClosed');
     if (e.code === 'agency') return t(lang, 'needAgency');
+    if (e.code === 'referral') return t(lang, 'referralBad');
     if (e.status === 503) return t(lang, 'signupOff');
   }
   return errorText(e, lang);
@@ -50,6 +51,7 @@ export function LoginScreen() {
   const [tier, setTier] = useState<'solo' | 'team'>('solo');
   const [trialOpts, setTrialOpts] = useState<TrialOptions | null>(null);
   const [phone, setPhone] = useState('');
+  const [referral, setReferral] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [tgMissing, setTgMissing] = useState(false);
@@ -78,9 +80,9 @@ export function LoginScreen() {
   const canSignup = Boolean(trialOpts?.enabled && (trialOpts.tiers.solo.enabled || trialOpts.tiers.team.enabled));
 
   const startSignup = async (channel: 'telegram' | 'whatsapp') => {
-    const parsed = signupSchema.safeParse({ name, phone, agency: tier === 'team' ? agency : undefined, tier, channel, lang: LANG });
+    const parsed = signupSchema.safeParse({ name, phone, agency: tier === 'team' ? agency : undefined, tier, channel, lang: LANG, referral });
     if (!parsed.success || (tier === 'team' && !agency.trim())) {
-      const key = !name.trim() ? 'needName' : !phoneSchema.safeParse(phone).success ? 'badPhone' : 'needAgency';
+      const key = !name.trim() ? 'needName' : !phoneSchema.safeParse(phone).success ? 'badPhone' : tier === 'team' && !agency.trim() ? 'needAgency' : 'referralBad';
       return setMessage({ text: (lang) => t(lang, key), bad: true });
     }
     if (channel === 'telegram' && (await Linking.canOpenURL('tg://').catch(() => true)) === false) {
@@ -98,6 +100,7 @@ export function LoginScreen() {
         tier: parsed.data.tier,
         channel,
         lang: LANG,
+        referral: parsed.data.referral,
       });
       track('signup_submitted', { channel });
       await Linking.openURL(res.verifyUrl).catch(() => undefined);
@@ -219,6 +222,8 @@ export function LoginScreen() {
             ) : null}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
             <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { setPhone(v); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
+            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'referralLabel')}</Text>
+            <TextInput testID="signup-referral" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={referral} onChangeText={(v) => { setReferral(v); if (message?.bad) setMessage(null); }} autoCapitalize="characters" autoCorrect={false} maxLength={6} placeholder="ABC123" placeholderTextColor={colors.muted} editable={!busy} />
             <View testID="tg-pitch-card" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
               <Text style={[{ color: colors.text }, sx.fontWeight700, copyDirection]}>{t(LANG, 'tgPitchTitle')}</Text>
               <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>• {t(LANG, 'tgPitch1')}</Text>
