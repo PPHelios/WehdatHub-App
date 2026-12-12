@@ -45,7 +45,7 @@ test('a status change sends the padded deal ref; cancelling and moving back ask 
   m.dealStatus.mockResolvedValue({ ok: true });
   await wrap(<DealsScreen />);
   await waitFor(() => expect(screen.getByTestId('deal-7')).toBeTruthy());
-  await fireEvent.press(screen.getAllByText('اتدفع').at(-1)!);
+  await fireEvent.press(screen.getAllByText('اتحصّلت').at(-1)!);
   await waitFor(() => expect(m.dealStatus).toHaveBeenCalledWith('D-0007', 'paid', 3, { confirm: true }));
   m.dealStatus.mockClear();
   await fireEvent.press(screen.getAllByText('مستني').at(-1)!);

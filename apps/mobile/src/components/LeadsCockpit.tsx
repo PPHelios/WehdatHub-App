@@ -40,21 +40,21 @@ export function LeadsCockpit({
 
   const tiles: CockpitTile[] = [
     { key: 'new', label: stageLabel(lang, 'new'), count: n('new'), tone: 'primary', onPress: () => onSelectTab('new') },
-    { key: 'rotation', label: t(lang, 'tabRotation'), count: n('rotation'), tone: n('rotation') > 0 ? 'critical' : 'neutral', onPress: () => onSelectTab('rotation') },
-    { key: 'coldCalls', label: t(lang, 'coldCalls'), tone: 'primary', onPress: onOpenColdCalls },
-    { key: 'no_answer', label: t(lang, 'tabNoAnswer'), count: n('no_answer'), tone: n('no_answer') > 0 ? 'warn' : 'neutral', onPress: () => onSelectTab('no_answer') },
-    { key: 'due_today', label: t(lang, 'tabDue'), count: n('due_today'), tone: 'primary', onPress: () => onSelectTab('due_today') },
-    { key: 'overdue', label: t(lang, 'tabOverdue'), count: n('overdue'), tone: n('overdue') > 0 ? 'critical' : 'neutral', onPress: () => onSelectTab('overdue') },
     { key: 'contacted', label: stageLabel(lang, 'contacted'), count: n('contacted'), tone: 'primary', onPress: () => onSelectTab('contacted') },
     { key: 'interested', label: stageLabel(lang, 'interested'), count: n('interested'), tone: 'primary', onPress: () => onSelectTab('interested') },
     { key: 'viewing', label: stageLabel(lang, 'viewing'), count: n('viewing'), tone: 'primary', onPress: () => onSelectTab('viewing') },
-    { key: 'after_viewing', label: t(lang, 'tabAfterViewing'), count: n('after_viewing'), tone: n('after_viewing') > 0 ? 'warn' : 'neutral', onPress: () => onSelectTab('after_viewing') },
     { key: 'negotiation', label: stageLabel(lang, 'negotiation'), count: n('negotiation'), tone: 'primary', onPress: () => onSelectTab('negotiation') },
     { key: 'reservation', label: stageLabel(lang, 'reservation'), count: n('reservation'), tone: 'primary', onPress: () => onSelectTab('reservation') },
     { key: 'won', label: stageLabel(lang, 'won'), count: n('won'), tone: 'ok', onPress: () => onSelectTab('won') },
     { key: 'future_opportunity', label: stageLabel(lang, 'future_opportunity'), count: n('future_opportunity'), tone: 'neutral', onPress: () => onSelectTab('future_opportunity') },
     { key: 'lost', label: stageLabel(lang, 'lost'), count: n('lost'), tone: 'neutral', onPress: () => onSelectTab('lost') },
     { key: 'junk', label: stageLabel(lang, 'junk'), count: n('junk'), tone: 'neutral', onPress: () => onSelectTab('junk') },
+    { key: 'overdue', label: t(lang, 'tabOverdue'), count: n('overdue'), tone: n('overdue') > 0 ? 'critical' : 'neutral', onPress: () => onSelectTab('overdue') },
+    { key: 'due_today', label: t(lang, 'tabDue'), count: n('due_today'), tone: 'primary', onPress: () => onSelectTab('due_today') },
+    { key: 'rotation', label: t(lang, 'tabRotation'), count: n('rotation'), tone: n('rotation') > 0 ? 'critical' : 'neutral', onPress: () => onSelectTab('rotation') },
+    { key: 'no_answer', label: t(lang, 'tabNoAnswer'), count: n('no_answer'), tone: n('no_answer') > 0 ? 'warn' : 'neutral', onPress: () => onSelectTab('no_answer') },
+    { key: 'after_viewing', label: t(lang, 'tabAfterViewing'), count: n('after_viewing'), tone: n('after_viewing') > 0 ? 'warn' : 'neutral', onPress: () => onSelectTab('after_viewing') },
+    { key: 'coldCalls', label: t(lang, 'coldCalls'), tone: 'primary', onPress: onOpenColdCalls },
     ...(rights.owners ? [{ key: 'owners', label: t(lang, 'owners'), tone: 'neutral' as const, onPress: onOpenOwners }] : []),
   ];
 

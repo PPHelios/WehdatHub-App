@@ -25,6 +25,7 @@ import { LeadRequestFields } from '../components/LeadRequestFields';
 import { ViewingForm, viewingInstant } from '../components/ViewingForm';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
+import { sourceLabel } from '../sourceLabel';
 import { useAuth } from '../auth';
 import { Avatar, hidesAvatar } from '../components/Avatar';
 import { stageLabel, t } from '../i18n';
@@ -186,7 +187,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             </View>
             {lead.createdByName || lead.source ? (
               <Text testID="lead-added-by" variant="caption" style={[styles.caption, { color: colors.muted }]}>
-                {[lead.createdByName ? `${t(lang, 'addedBy')} ${lead.createdByName}` : null, lead.source].filter(Boolean).join(' · ')}
+                {[lead.createdByName ? `${t(lang, 'addedBy')} ${lead.createdByName}` : null, lead.source ? sourceLabel(lead.source, lang) : null].filter(Boolean).join(' · ')}
               </Text>
             ) : null}
             <View style={styles.assignee}>

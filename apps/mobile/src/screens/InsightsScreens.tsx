@@ -425,7 +425,7 @@ export function WinLossScreen() {
         {d.brokers.map((g) => <StatRow key={g.key} label={g.name || '—'} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
       </SectionCard>
       <SectionCard title={t(lang, 'ixPerSource')}>
-        {d.sources.map((g) => <StatRow key={g.key} label={g.key} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
+        {d.sources.map((g) => <StatRow key={g.key} label={sourceLabel(g.key, lang)} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
       </SectionCard>
     </ScrollView>
   );

@@ -35,10 +35,13 @@ import { SegmentedControl } from '../components/Charts';
 import { LeadsCockpit } from '../components/LeadsCockpit';
 import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
+import { sourceLabel } from '../sourceLabel';
 import { toast } from '../components/Toast';
 
 const HOME_TABS: [LeadTab, StringKey][] = [['calls_today', 'kpiFollowUps'], ['overdue_calls', 'kpiLate'], ['viewings_today', 'homeViewingsToday'], ['overdue_viewings', 'homeViewingsOverdue']];
-const TABS: [LeadTab, StringKey][] = [['all', 'tabAll'], ['due_today', 'tabDue'], ['overdue', 'tabOverdue'], ['rotation', 'tabRotation'], ['no_answer', 'tabNoAnswer'], ['after_viewing', 'tabAfterViewing'], ['new', 'st_new'], ['contacted', 'st_contacted'], ['interested', 'st_interested'], ['viewing', 'st_viewing'], ['negotiation', 'st_negotiation'], ['reservation', 'st_reservation'], ['won', 'st_won'], ['lost', 'st_lost'], ['future_opportunity', 'st_future_opportunity'], ['junk', 'st_junk'], ['no_next_step', 'tabNoStep'], ['upcoming', 'tabUpcoming']];
+const TABS: [LeadTab, StringKey][] = [['all', 'tabAll'], ['new', 'st_new'], ['contacted', 'st_contacted'], ['interested', 'st_interested'], ['viewing', 'st_viewing'], ['negotiation', 'st_negotiation'], ['reservation', 'st_reservation'], ['won', 'st_won'], ['lost', 'st_lost'], ['future_opportunity', 'st_future_opportunity'], ['junk', 'st_junk'], ['overdue', 'tabOverdue'], ['due_today', 'tabDue'], ['upcoming', 'tabUpcoming'], ['no_next_step', 'tabNoStep'], ['rotation', 'tabRotation'], ['no_answer', 'tabNoAnswer'], ['after_viewing', 'tabAfterViewing']];
+// Stage chips get their icon from stageLabel; these are the follow-up chips.
+const TAB_ICON: Partial<Record<LeadTab, string>> = { all: '📋', overdue: '⏰', due_today: '📅', upcoming: '🗓️', no_next_step: '❓', rotation: '⚡', no_answer: '📵', after_viewing: '💬', calls_today: '📞', overdue_calls: '⏰', viewings_today: '🏠', overdue_viewings: '⏰' };
 const VIEW_MODE_KEY = 'wehdathub.leadsViewMode';
 
 /** A lead changed here: the lists, Home and the inbox show it. */
@@ -213,7 +216,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
           ) : null}
           {selection.highlight}
           {(params.tab && HOME_TABS.some(([value]) => value === params.tab) ? [...TABS, ...HOME_TABS] : TABS).map(([v, k]) => (
-            <FilterChip key={v} testID={`lead-filter-${v}`} onLayout={selection.measure(v)} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : t(lang, k)}
+            <FilterChip key={v} testID={`lead-filter-${v}`} onLayout={selection.measure(v)} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : `${TAB_ICON[v] ?? ''} ${t(lang, k)}`.trim()}
               count={tabCounts?.[v] === undefined ? undefined : `(${tabCounts[v]})`} selected={!queue && v === tab} highlightBehind={!queue && v === tab && Boolean(selection.highlight)} onPress={() => { setQueue(undefined); setTab(v); }} />
           ))}
         </ScrollView>
@@ -231,7 +234,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
             testID="lead-filter-source"
             label={t(lang, 'filterSource')}
             value={sourceFilter}
-            options={[{ value: '', label: t(lang, 'allSources') }, ...(filterMeta.data?.sources ?? []).map((s) => ({ value: s, label: s }))]}
+            options={[{ value: '', label: t(lang, 'allSources') }, ...(filterMeta.data?.sources ?? []).map((s) => ({ value: s, label: sourceLabel(s, lang) }))]}
             onChange={setSourceFilter}
           />
           <FilterPicker

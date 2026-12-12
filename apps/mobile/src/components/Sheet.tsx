@@ -5,6 +5,8 @@ import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
+import { useKeyboardLift } from './KeyboardLift';
+import { ToastHost } from './Toast';
 import { DURATION, SPRING } from '../motion';
 import { elevation, spacing, useTheme } from '../theme';
 
@@ -17,6 +19,7 @@ export function Sheet({ visible, onClose, title, children, testID }: { visible: 
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const reduce = useReducedMotion();
+  const kb = useKeyboardLift();
   const [mounted, setMounted] = useState(visible);
   const y = useSharedValue(reduce ? 0 : height);
   const fade = useSharedValue(0);
@@ -51,15 +54,19 @@ export function Sheet({ visible, onClose, title, children, testID }: { visible: 
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
           <Pressable testID={testID ? `${testID}-backdrop` : 'sheet-backdrop'} accessibilityRole="button" accessibilityLabel={title ?? 'Close'} style={styles.fill} onPress={onClose} />
         </Animated.View>
-        <View style={styles.bottom} pointerEvents="box-none">
-          <GestureDetector gesture={pan}>
+        <View style={[styles.bottom, { paddingBottom: kb.lift }]} onLayout={kb.onLayout} pointerEvents="box-none">
             <Animated.View testID={testID} style={[styles.panel, { backgroundColor: colors.bg, borderColor: colors.border, paddingBottom: insets.bottom + spacing.lg }, panelStyle]}>
-              <View style={[styles.handle, { backgroundColor: colors.border }]} />
-              {title ? <Text variant="heading" style={{ color: colors.text }}>{title}</Text> : null}
+              <GestureDetector gesture={pan}>
+                <View collapsable={false} style={styles.header}>
+                  <View style={[styles.handle, { backgroundColor: colors.border }]} />
+                  {title ? <Text variant="heading" style={{ color: colors.text }}>{title}</Text> : null}
+                </View>
+              </GestureDetector>
               {children}
             </Animated.View>
-          </GestureDetector>
         </View>
+        {/* The app's own toast sits under this modal, so a sheet shows its own. */}
+        <ToastHost />
       </GestureHandlerRootView>
     </Modal>
   );
@@ -88,6 +95,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   backdrop: { backgroundColor: elevation.lg.shadowColor, opacity: 0 },
   bottom: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
-  panel: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: spacing.xl, borderTopRightRadius: spacing.xl, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md },
+  header: { gap: spacing.md },
+  panel: { maxHeight: '92%', borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: spacing.xl, borderTopRightRadius: spacing.xl, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: spacing.xs },
 });

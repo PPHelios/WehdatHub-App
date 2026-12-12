@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiClientError, ltr } from '@wehdathub/shared';
+import { ltr } from '@wehdathub/shared';
 import type { DealsFilterOpts, Lang } from '@wehdathub/shared';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -17,28 +17,29 @@ import { Chips } from '../components/Chips';
 import { Chip } from '../components/Chip';
 import { DealForm } from '../components/DealForm';
 import { DealMoneySheet } from '../components/DealMoneySheet';
-import { CommissionCollections, CommissionCurrencies, commissionDisplay, currencyLines, FinanceAmountRow, fmtHomeMoney } from '../components/FinanceHighlights';
+import { CommissionCollections, CommissionCurrencies, commissionDisplay, FinanceAmountRow, fmtHomeMoney } from '../components/FinanceHighlights';
 import { BarBreakdown } from '../components/charts/BarBreakdown';
 import { Field } from '../components/Field';
 import { Section } from '../components/Section';
-import { KpiTile, SectionCard, StatusLine, UrgencyBadge } from '../components/SectionCard';
+import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
 import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import { SkeletonRow } from '../components/Skeleton';
-import { StatRow } from '../components/StatRow';
 import { VoiceBar } from '../components/VoiceBar';
 import { useRights } from '../rights';
 import { ErrorView, Loading } from '../components/StateViews';
 import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { dealStatusLabel, t } from '../i18n';
+import { sourceLabel } from '../sourceLabel';
+import { CommissionCard } from '../components/CommissionCard';
+import { MonthlyDealsChart } from '../components/MonthlyDealsChart';
+import { DealCard } from '../components/DealCard';
+import { DeveloperCommissionActions } from '../components/DeveloperCommissionActions';
 import { enter, layout } from '../motion';
 import type { RootStackParams } from '../navigation';
 import { spacing, useTheme } from '../theme';
 import { toast, toastError } from '../components/Toast';
 
-const commissionStatusLabel = (s: string, ar: boolean) => (ar
-  ? ({ expected: 'متوقعة', claimable: 'جاهزة للمطالبة', claimed: 'اتطالب بيها', partly_paid: 'اتدفع جزء', paid: 'اتدفعت', cancelled: 'اتلغت' } as Record<string, string>)[s]
-  : ({ expected: 'Expected', claimable: 'Claimable', claimed: 'Claimed', partly_paid: 'Partly paid', paid: 'Paid', cancelled: 'Cancelled' } as Record<string, string>)[s]) ?? s;
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('en-US'));
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const EMPTY_ROUTE = { params: {} };
@@ -211,58 +212,32 @@ export function DealsScreen() {
             </Card>
           ) : null}
           <View style={styles.statusFilters}>
+            <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'dlFilterKind')}</Text>
+            <Chips<string> testID="deal-kind" value={filters.dealType === 'rent' ? 'rent' : filters.market ?? ''}
+              onChange={(kind) => setFilters((f) => ({ ...f, market: kind === 'primary' || kind === 'resale' ? kind : undefined, dealType: kind === 'rent' ? 'rent' : kind === 'resale' ? 'sale' : undefined }))}
+              options={[{ value: '', label: t(lang, 'dlAll') }, { value: 'primary', label: t(lang, 'dlPrimaryMarket') }, { value: 'resale', label: t(lang, 'dlResale') }, { value: 'rent', label: t(lang, 'rent') }]} />
+          </View>
+          <View style={styles.statusFilters}>
             <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'dlFilterStatus')}</Text>
             <Chips animateFilter testID="deal-status" value={status} onChange={(value) => setStatus(status === value ? '' : value)}
               options={[{ value: '', label: t(lang, 'dlAnyStatus') }, ...firstPage.statuses
                 .filter((s) => !filters.closedOnly || s === 'signed' || s === 'paid') // only these can be counted
                 .map((value) => ({ value, label: dealStatusLabel(value, ar) }))]} />
           </View>
-          {firstPage.totals.length ? <Card variant="elevated" style={styles.cardGap}>
-            <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'dlMonthly')}</Text>
-            {firstPage.totals.map((m) => <StatRow key={str(m.month)} label={str(m.month)} value={`${num(m.deals)} ${t(lang, 'dlDeals')} · ${num(m.commission ?? m.mine)}`} pct={(Number(m.deals) / Math.max(1, ...firstPage.totals.map((x) => Number(x.deals)))) * 100} />)}
-          </Card> : null}
+          {firstPage.totals.length ? <View style={styles.cardGap}><MonthlyDealsChart totals={firstPage.totals} lang={lang} /></View> : null}
         </View>
       )}
       renderItem={({ item: x }) => {
-        const figure = x.commissionFigure;
-        const collection = figure?.collections;
-        const collectionTone = collection?.outstanding.original.length ? 'warn' : collection?.untracked.original.length ? 'neutral'
-          : collection?.collected.original.length ? 'ok' : undefined;
-        const label = collectionTone === 'warn' ? 'dlCashOutstanding' : collectionTone === 'ok' ? 'dlCashCollected' : 'dlCashUntracked';
-        const rowDate = str(filters.closedOnly ? x.counted_at : x.closed_at);
-        // Signed resale/rent not yet collected: the commission is expected, not received.
-        const expectedOnly = x.status === 'signed' && !x.counted_at;
         const allowed = Array.isArray(x.allowed) ? x.allowed as string[] : firstPage.statuses;
         return (
-          <View style={styles.dealItem}>
-            <Card tone={collectionTone} style={styles.dealCard} testID={`deal-${str(x.ref)}`}>
-              <View style={styles.dealHeading}>
-                <Text variant="body" weight="bold" style={{ color: colors.text }}>#{str(x.ref)} · {dealStatusLabel(str(x.status), ar, x.market !== 'primary')}</Text>
-                {collectionTone ? <StatusLine label={t(lang, label)} tone={collectionTone} /> : null}
-              </View>
-              {x.client_name || x.unit_code ? (
-                <Text style={{ color: colors.text }}>{[str(x.client_name), str(x.unit_code)].filter(Boolean).join(' · ')}</Text>
-              ) : null}
-              {rowDate ? <Text variant="caption" testID={`deal-date-${str(x.ref)}`} style={{ color: colors.muted }}>{dealFilterDate(rowDate)}</Text> : null}
-              {str(x.price) ? <FinanceAmountRow label={t(lang, 'dlPropertyPrice')} value={`${num(x.price)} EGP`} color={colors.muted} /> : null}
-              {figure ? <View style={[styles.dealMoney, { backgroundColor: colors.cardSubtle }]}>
-                <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>
-                  {t(lang, expectedOnly ? 'dlExpectedComm' : filters.shareOnly || !rights.manager && !rights.agencyOwner ? 'dlBrokerShare' : x.status === 'pending' || x.status === 'cancelled' ? 'dlAgreedCommission' : 'dlBookedCommission')}
-                </Text>
-                <Text variant={expectedOnly ? 'bodySm' : 'title'} weight="bold" style={{ color: expectedOnly ? colors.muted : colors.text }}>
-                  {figure.original.length ? figure.original.map(fmtHomeMoney).map(ltr).join('\n') : '—'}
-                </Text>
-                {currencyLines(figure, lang).filter((_, index) => !figure.original[index]?.endsWith(' EGP')).map((line) => (
-                  <Text key={line} variant="bodySm" style={{ color: colors.muted }}>{ltr(line)}</Text>
-                ))}
-                <CommissionCollections collections={collection} lang={lang} color={colors.muted} originalFirst />
-              </View> : null}
-              {x.closing_broker_name ? <FinanceAmountRow label={t(lang, 'dlCloser')} value={str(x.closing_broker_name)} color={colors.muted} /> : null}
-              {closingScope !== 'team' && !rights.dataEntry && ['signed', 'paid'].includes(str(x.status)) ? (
-                <Button variant="secondary" label={t(lang, 'dealMoneyTitle')}
-                  onPress={() => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`)} />
-              ) : null}
-              {closingScope !== 'team' && str(x.deal_type) === 'rent' && x.unit_code && !x.has_active_lease ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={() => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(str(x.closed_at))), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })} /> : null}
+        <View style={styles.dealItem}>
+          <DealCard deal={x} lang={lang} date={dealFilterDate(str(filters.closedOnly ? x.counted_at : x.closed_at))}
+            shareView={Boolean(filters.shareOnly) || !rights.manager && !rights.agencyOwner}
+            onMoney={closingScope !== 'team' && !rights.dataEntry && ['signed', 'paid'].includes(str(x.status))
+              ? () => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`) : undefined}
+            onLease={closingScope !== 'team' && str(x.deal_type) === 'rent' && x.unit_code && !x.has_active_lease
+              ? () => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(str(x.closed_at))), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })
+              : undefined}>
               {x.finance_draft && str(x.status) === 'pending' ? (
                 <Section title={t(lang, 'dealSaveDraft')}>
                   {x.commission_pending ? (
@@ -289,10 +264,10 @@ export function DealsScreen() {
               {!x.finance_draft && allowed.length ? <View style={styles.statusFilters}>
                 <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{t(lang, 'dlChangeStatus')}</Text>
                 <Chips value={str(x.status)} onChange={(s) => { askMove(x, s); }}
-                  options={allowed.map((s) => ({ value: s, label: dealStatusLabel(s, ar) }))} />
+                  options={allowed.map((s) => ({ value: s, label: dealStatusLabel(s, ar, x.market !== 'primary') }))} />
               </View> : null}
-            </Card>
-          </View>
+          </DealCard>
+        </View>
       ); }}
       ListFooterComponent={q.isFetchingNextPage ? <View style={styles.footer}><SkeletonRow /></View> : null}
     />
@@ -364,7 +339,7 @@ function MoneyOverview() {
               const currency = amount.split(' ').pop() ?? '';
               const rate = figure.egp.appliedRates?.[currency];
               const rows = figure.weekly.filter((row) => row.currency === currency);
-              return <View key={currency} style={[styles.dealMoney, { backgroundColor: colors.cardSubtle }]}>
+              return <View key={currency} style={[styles.moneyBox, { backgroundColor: colors.cardSubtle }]}>
                 <FinanceAmountRow label={currency} value={fmtHomeMoney(amount)} color={colors.text}
                   detail={rate && currency !== 'EGP' ? `1 ${currency} = ${rate} EGP`
                     : figure.egp.missing.includes(currency) ? t(lang, 'dlRateUnavailable') : undefined} />
@@ -400,62 +375,18 @@ function currentCairoMonth(): string {
 }
 
 /** Commissions: resale (from deals) or developer commissions with Claimable vs Overdue split and developer drill-through. */
-function DeveloperCommissionActions({ status, id, version, expected, paid }: { status: string; id: string; version: number; expected: number; paid: number }) {
-  const lang = currentLang();
-  const l = (en: string, ar: string) => lang === 'ar' ? ar : en;
-  const qc = useQueryClient();
-  const [action, setAction] = useState<'payment' | 'postpone' | 'remove_payment' | null>(null);
-  const [value, setValue] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [over, setOver] = useState(false); // the server said the amount is above the expected commission; one more tap confirms it
-  const save = async (confirmOver = false) => {
-    if (!action || busy) return;
-    setBusy(true);
-    try {
-      await api.commissionMove(id, { action, version, ...(action === 'payment' ? { amount: value, ...(confirmOver ? { confirm_over: '1' } : {}) } : action === 'remove_payment' ? { reason: value } : { remind_on: value }) });
-      setAction(null);
-      setOver(false);
-      await Promise.all([qc.invalidateQueries({ queryKey: ['commissions'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['dashboard'] }), qc.invalidateQueries({ queryKey: ['cashActivity'] })]);
-    } catch (error) {
-      if (error instanceof ApiClientError && error.code === 'over_expected') setOver(true);
-      toast(errorText(error, lang), true);
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (action) return (
-    <View style={styles.cardGap}>
-      <Field label={action === 'payment' ? l('Amount received (EGP)', 'المبلغ المستلم بالجنيه') : action === 'remove_payment' ? l('Why remove the last payment?', 'ليه تمسح آخر دفعة؟') : l('Follow-up date (YYYY-MM-DD)', 'تاريخ المتابعة (YYYY-MM-DD)')}
-        value={value} onChangeText={(v) => { setValue(v); setOver(false); }} keyboardType={action === 'payment' ? 'number-pad' : 'default'} />
-      {over ? <Button label={l('Confirm the bigger amount', 'أأكد المبلغ الأكبر')} variant="danger" loading={busy} onPress={() => save(true)} /> : <Button label={l('Save', 'حفظ')} loading={busy} disabled={!value.trim()} onPress={() => save()} />}
-      <Button label={l('Cancel', 'إلغاء')} variant="quiet" disabled={busy} onPress={() => { setAction(null); setOver(false); }} />
-    </View>
-  );
-  return (
-    <View style={styles.wrapRow}>
-      {status === 'paid' ? null : <Button size="sm" variant="secondary" label={l('Record collection', 'سجّل التحصيل')} onPress={() => {
-        setValue(Math.max(0, expected - paid) ? String(Math.max(0, expected - paid)) : '');
-        setAction('payment');
-      }} />}
-      {paid > 0 ? <Button size="sm" variant="quiet" label={l('Remove last payment', 'امسح آخر دفعة')} onPress={() => { setValue(''); setAction('remove_payment'); }} /> : null}
-      {status === 'paid' ? null : <Button size="sm" variant="quiet" label={l('Postpone follow-up', 'أجّل المتابعة')} onPress={() => {
-        setValue('');
-        setAction('postpone');
-      }} />}
-    </View>
-  );
-}
-
 export function CommissionsScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
-  const ar = lang === 'ar';
   const rights = useRights();
   const params = useRoute<RouteProp<RootStackParams, 'Commissions'>>().params;
   const [kind, setKind] = useState<'resale' | 'developers'>(params?.kind ?? 'resale');
   const [filter, setFilter] = useState<'all' | 'claimable' | 'overdue'>(params?.overdue ? 'overdue' : params?.claimable ? 'claimable' : 'all');
   const [developerId, setDeveloperId] = useState<string | undefined>(params?.developerId);
   const [developerName, setDeveloperName] = useState<string | undefined>(params?.developerName);
+  const [period, setPeriod] = useState<'week' | 'month' | 'all'>('month');
+  const [moneyRef, setMoneyRef] = useState<string | null>(null);
+  const resaleOpts = period === 'month' ? undefined : { period };
 
   useEffect(() => {
     if (!params) return;
@@ -469,11 +400,11 @@ export function CommissionsScreen() {
   const overdueArg = kind === 'developers' && filter === 'overdue';
   const devArg = kind === 'developers' ? developerId : undefined;
   const q = useInfiniteQuery({
-    queryKey: ['commissions', kind, filter, devArg, params?.from, params?.to, params?.tracked], placeholderData: keepPreviousData,
+    queryKey: ['commissions', kind, filter, devArg, params?.from, params?.to, params?.tracked, period], placeholderData: keepPreviousData,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => kind === 'developers'
       ? api.commissions(kind, statusArg, pageParam, { developer: devArg, overdue: overdueArg, period: 'all', from: params?.from, to: params?.to, tracked: params?.tracked })
-      : api.commissions(kind, statusArg, pageParam),
+      : resaleOpts ? api.commissions(kind, statusArg, pageParam, resaleOpts) : api.commissions(kind, statusArg, pageParam),
     getNextPageParam: (lastPage, allPages, lastPageParam) => {
       const loaded = allPages.reduce((sum, p) => sum + p.items.length, 0);
       return lastPage.items.length > 0 && loaded < (lastPage.total ?? 0) ? lastPageParam + 1 : undefined;
@@ -486,6 +417,7 @@ export function CommissionsScreen() {
   const devs = kind === 'developers' ? (d.byDeveloper ?? []) : [];
   const items = q.data.pages.flatMap((p) => p.items);
   return (
+    <>
     <FlashList
       testID="commissions-list"
       style={{ backgroundColor: colors.bg }}
@@ -544,24 +476,38 @@ export function CommissionsScreen() {
               ) : null}
             </>
           ) : null}
-          <Text style={{ color: colors.muted }}>{d.total}{d.period === 'all' ? '' : ` · ${d.period === 'month' ? t(lang, 'monthShort') : d.period === 'week' ? t(lang, 'weekShort') : ''}`}</Text>
+          {kind === 'resale' ? (
+            <>
+              <Chips<'week' | 'month' | 'all'> testID="comm-period" value={period} onChange={setPeriod}
+                options={[{ value: 'week', label: t(lang, 'weekShort') }, { value: 'month', label: t(lang, 'monthShort') }, { value: 'all', label: t(lang, 'dlAll') }]} />
+              {totals ? (
+                <View style={styles.kpiGrid}>
+                  <KpiTile testID="comm-collected" label={t(lang, 'dlCashCollected')} value={`${num(totals.amount ?? 0)} ${t(lang, 'egp')}`} tone="ok" />
+                  <KpiTile testID="comm-expected" label={t(lang, 'dlCashOutstanding')} value={`${num(totals.expected ?? 0)} ${t(lang, 'egp')}`} tone="warn" />
+                </View>
+              ) : null}
+            </>
+          ) : null}
+          <Text style={{ color: colors.muted }}>{`${d.total} ${t(lang, 'dlCommissionCount')}`}</Text>
         </View>
       )}
-      renderItem={({ item: x, index: i }) => (
-        <Animated.View style={styles.item} entering={enter(Math.min(i, 8))} layout={layout}>
-          <Card variant="elevated" style={styles.cardGap} testID={`comm-${str(x.id ?? i)}`}>
-            <Text variant="body" weight="bold" style={{ color: colors.text }}>{str(x.unit_code)} {x.developer_name ? `· ${str(x.developer_name)}` : ''}{x.status ? ` · ${commissionStatusLabel(str(x.status), ar)}` : ''}</Text>
-            <Text style={{ color: colors.text }}>{ltr(`${num(x.amount ?? x.commission_total ?? x.expected_amount ?? x.my_share ?? x.mine)} EGP`)}</Text>
-            {x.deal_ref || x.client_name || x.closed_at ? <Text variant="caption" style={{ color: colors.muted }}>{[x.deal_ref ? `D-${String(x.deal_ref).padStart(4, '0')}` : '', str(x.client_name), x.closed_at ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(str(x.closed_at))) : ''].filter(Boolean).join(' · ')}</Text> : null}
-            {kind === 'developers' && (rights.manager || rights.agencyOwner) && str(x.id) && x.version != null &&
-              ['expected', 'claimable', 'claimed', 'partly_paid', 'paid'].includes(str(x.status)) ? (
-                <DeveloperCommissionActions status={str(x.status)} id={str(x.id)} version={Number(x.version)} expected={Number(x.expected_amount)} paid={Number(x.paid_amount ?? 0)} />
-              ) : null}
-          </Card>
-        </Animated.View>
-      )}
+      renderItem={({ item: x, index: i }) => {
+        const ref = x.deal_ref ?? x.ref;
+        return (
+          <Animated.View style={styles.item} entering={enter(Math.min(i, 8))} layout={layout}>
+            <CommissionCard row={x} lang={lang} index={i} onOpen={ref && !rights.dataEntry ? () => setMoneyRef(`D-${String(ref).padStart(4, '0')}`) : undefined}>
+              {kind === 'developers' && (rights.manager || rights.agencyOwner) && str(x.id) && x.version != null &&
+                ['expected', 'claimable', 'claimed', 'partly_paid', 'paid'].includes(str(x.status)) ? (
+                  <DeveloperCommissionActions status={str(x.status)} id={str(x.id)} version={Number(x.version)} expected={Number(x.expected_amount)} paid={Number(x.paid_amount ?? 0)} />
+                ) : null}
+            </CommissionCard>
+          </Animated.View>
+        );
+      }}
       ListFooterComponent={q.isFetchingNextPage ? <View style={styles.footer}><SkeletonRow /></View> : null}
     />
+    {moneyRef ? <DealMoneySheet dealRef={moneyRef} onClose={() => setMoneyRef(null)} /> : null}
+    </>
   );
 }
 
@@ -592,7 +538,7 @@ export function SourcesScreen() {
             </Text>
             {d.rows.map((r) => (
               <Card variant="elevated" style={styles.cardGap} key={r.source} testID={`source-${r.source}`}>
-                <Text variant="body" weight="bold" style={{ color: colors.text }}>{r.source}</Text>
+                <Text variant="body" weight="bold" style={{ color: colors.text }}>{sourceLabel(r.source, lang)}</Text>
                 <Text style={{ color: colors.text }}>{r.leads} {t(lang, 'dlLeads')} · {r.deals} {t(lang, 'dlDeals')} · {num(r.commission)}</Text>
               </Card>
             ))}
@@ -748,7 +694,7 @@ const styles = StyleSheet.create({
   dealItem: { marginBottom: spacing.xl },
   dealCard: { gap: spacing.md },
   dealHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  dealMoney: { padding: spacing.md, borderRadius: 8, gap: spacing.xs },
+  moneyBox: { padding: spacing.md, borderRadius: 8, gap: spacing.xs },
   summaryBreakdown: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

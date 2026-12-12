@@ -6,6 +6,7 @@ import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
+import com.swmansion.rnscreens.fragment.restoration.RNScreensFragmentFactory
 
 class MainActivity : ReactActivity() {
 
@@ -14,6 +15,8 @@ class MainActivity : ReactActivity() {
    * rendering of the component.
    */
   override fun onCreate(savedInstanceState: Bundle?) {
+    // Android rebuilding a killed app must not restore react-native-screens fragments: it crashes at start.
+    supportFragmentManager.fragmentFactory = RNScreensFragmentFactory()
     super.onCreate(savedInstanceState)
     ShareStore.handle(this, intent)
   }

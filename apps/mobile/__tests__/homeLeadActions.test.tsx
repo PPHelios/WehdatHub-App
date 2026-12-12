@@ -7,9 +7,9 @@ import { toast } from '../src/components/Toast';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../src/api', () => ({ api: { distributeUnassigned: jest.fn(), nudgeOverdueBrokers: jest.fn(), config: jest.fn() } }));
-jest.mock('../src/usage', () => ({ usage: jest.fn() }));
-jest.mock('../src/components/Toast', () => ({ toast: jest.fn() }));
-jest.mock('../src/haptics', () => ({ sent: jest.fn(), failed: jest.fn(), tick: jest.fn() }));
+jest.mock('../src/usage', () => ({ usage: jest.fn(), ToastHost: () => null }));
+jest.mock('../src/components/Toast', () => ({ toast: jest.fn(), ToastHost: () => null }));
+jest.mock('../src/haptics', () => ({ sent: jest.fn(), failed: jest.fn(), tick: jest.fn(), ToastHost: () => null }));
 
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);

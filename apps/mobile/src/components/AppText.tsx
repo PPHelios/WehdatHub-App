@@ -1,21 +1,28 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { Text, TextInput } from 'react-native';
 import type { TextInputProps, TextProps } from 'react-native';
 import { withBrandFont } from '../fonts';
-import { typeScale } from '../theme';
+import { typeScale, useTheme } from '../theme';
 import type { TypeVariant } from '../theme';
 
 // In RN 0.88 Text and TextInput are function components, so a render patch or defaultProps cannot reach them.
 // These wrappers apply the brand font and cap the phone's text-size setting at 1.5x (callers can override).
 
+// Text nested in text inherits its parent's colour, so only the outer one gets the theme default.
+const InText = createContext(false);
+
 /** Text in the brand font. Phone text-size settings are followed, capped at 1.5x. `variant` sets size and line height from the type scale; `weight` overrides the variant's default weight. An explicit `style` wins. */
 export function AppText({ style, variant, weight, maxFontSizeMultiplier = 1.5, ref, ...rest }: TextProps & { variant?: TypeVariant; weight?: 'regular' | 'bold'; ref?: React.Ref<React.ComponentRef<typeof Text>> }) {
+  const { colors } = useTheme();
+  const nested = useContext(InText);
   let s: TextProps['style'] = style;
   if (variant) {
     const { fontSize, lineHeight, bold } = typeScale[variant];
     s = [{ fontSize, lineHeight, fontWeight: (weight ? weight === 'bold' : bold) ? '700' : '400' }, style];
   } else if (weight) s = [{ fontWeight: weight === 'bold' ? '700' : '400' }, style];
-  return <Text ref={ref} {...rest} maxFontSizeMultiplier={maxFontSizeMultiplier} style={withBrandFont(s)} />;
+  // Without a colour of its own, Android draws black text, unreadable in dark mode.
+  if (!nested) s = [{ color: colors.text }, s];
+  return <InText.Provider value><Text ref={ref} {...rest} maxFontSizeMultiplier={maxFontSizeMultiplier} style={withBrandFont(s)} /></InText.Provider>;
 }
 
 /** TextInput in the brand font, with the same text-size cap as AppText. */

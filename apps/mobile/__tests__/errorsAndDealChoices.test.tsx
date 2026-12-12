@@ -29,7 +29,7 @@ test('a paid deal offers only paid to a broker (the server lists the allowed sta
   await waitFor(() => expect(screen.getByTestId('deal-9')).toBeTruthy());
   const tree = JSON.stringify(screen.toJSON());
   const card = tree.slice(tree.indexOf('deal-9'));
-  expect(card).toContain('اتدفع');
+  expect(card).toContain('اتحصّلت');
   expect(card).not.toContain('مستني');
 });
 
