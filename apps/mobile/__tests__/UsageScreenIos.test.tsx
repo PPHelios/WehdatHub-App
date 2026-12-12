@@ -44,28 +44,17 @@ beforeEach(() => {
   } as never);
 });
 
-test('hides payment buttons on iOS and shows neutral web-management note', async () => {
+// Paying is on the website only (Google Play and App Store rules): the store apps show no prices, pay details, pay buttons or mention of payment.
+test.each(['ios', 'android'] as const)('%s: the plan page shows the plan but nothing about payment', async (os) => {
   const origOS = Platform.OS;
-  Platform.OS = 'ios';
+  Platform.OS = os;
   try {
     await render(wrap(<UsageScreen />));
     expect(await screen.findByTestId('plan-allowance')).toBeTruthy();
-    expect(screen.getByTestId('ios-billing-note')).toBeTruthy();
-    expect(screen.queryByTestId('pay-to-card')).toBeNull();
-    expect(screen.queryByTestId('payment-choices-card')).toBeNull();
-  } finally {
-    Platform.OS = origOS;
-  }
-});
-
-test('shows payment methods and choices on Android', async () => {
-  const origOS = Platform.OS;
-  Platform.OS = 'android';
-  try {
-    await render(wrap(<UsageScreen />));
-    expect(await screen.findByTestId('pay-to-card')).toBeTruthy();
-    expect(screen.getByTestId('payment-choices-card')).toBeTruthy();
-    expect(screen.queryByTestId('ios-billing-note')).toBeNull();
+    for (const id of ['pay-to-card', 'payment-choices-card', 'billing-delegation-card', 'plan-prices', 'ios-billing-note', 'pay-instapay']) {
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
+    expect(screen.queryByText(/InstaPay|bank|payment|pay|price|renew|upgrade|subscri/i)).toBeNull();
   } finally {
     Platform.OS = origOS;
   }
