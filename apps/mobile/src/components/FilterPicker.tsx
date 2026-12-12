@@ -133,6 +133,12 @@ function displayedDate(value?: string, exclusiveEnd = false) {
 }
 
 /** "Last 30 days", "Today" or "from → to" for a period choice. */
+/** "This year": 1 January to today, both Cairo days; sent as a custom range (the server takes up to five years). */
+export function thisYear(now: Date = new Date()): PeriodChoice {
+  const to = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return { days: 'custom', from: `${to.slice(0, 4)}-01-01`, to };
+}
+
 export function periodLabel(p: PeriodChoice, lang: Lang): string {
   if (p.days === 'custom' && p.from && p.to) return [displayedDate(p.from), displayedDate(p.to, true)].join(' → ');
   if (p.days === '1') return t(lang, 'pdToday');
@@ -214,6 +220,14 @@ export function PeriodPicker({
                 );
               })}
             </View>
+            <Pressable
+              testID={testID ? `${testID}-year` : undefined}
+              accessibilityRole="button"
+              onPress={() => { onChange(thisYear()); setOpen(false); }}
+              style={[styles.option, { borderColor: colors.border }]}
+            >
+              <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'pdThisYear')}</Text>
+            </Pressable>
             <View style={[styles.customBox, { borderTopColor: colors.border }]}>
               <Text variant="caption" weight="bold" style={{ color: colors.muted }}>{t(lang, 'pdOrCustom')}</Text>
               <View style={styles.dateRow}>

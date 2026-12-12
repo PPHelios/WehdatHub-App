@@ -158,6 +158,7 @@ export function DealsScreen() {
       keyExtractor={(x, i) => str(x.ref ?? i)}
       onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage(); }}
       onEndReachedThreshold={0.6}
+      ListEmptyComponent={<Text testID="deals-empty" style={{ color: colors.muted, padding: spacing.lg }}>{t(lang, 'dlEmptyList')}</Text>}
       ListHeaderComponent={(
         <View style={styles.head}>
           <Section testID="sec-new-deal" title={t(lang, 'newDeal')}><DealForm /></Section>

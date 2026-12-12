@@ -59,3 +59,15 @@ test('the menu mode has no section headings and no agency or plan cards', async 
   expect(screen.queryByTestId('settings-agency')).toBeNull();
   expect(screen.queryByTestId('settings-plan')).toBeNull();
 });
+
+test('the test switch lists the agency people and picking one acts as them', async () => {
+  const act = jest.fn().mockResolvedValue({ ok: true });
+  (api as unknown as { testAct: jest.Mock }).testAct = act;
+  rights.current = { manager: true, agencyOwner: true, team: true };
+  useAuth.setState({ status: 'signedIn', broker: { id: 'b', name: 'Test', role: 'owner', lang: 'en' } as never } as never);
+  m.me.mockResolvedValue({ broker: {}, agency: {}, rights: rights.current, testSwitch: { roles: ['owner', 'broker'], role: 'broker', canView: false, viewing: false, actingAs: null, people: [{ id: 'p1', name: 'Sara Adel', role: 'broker' }] } });
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MoreScreen mode="settings" onOpen={jest.fn()} /></QueryClientProvider>);
+  await fireEvent.press(await screen.findByText('Sara Adel'));
+  expect(act).toHaveBeenCalledWith('p1');
+  expect(screen.queryByText(/read only/i)).toBeNull();
+});

@@ -120,8 +120,8 @@ export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreSc
     await api.testRole(role).catch(() => {});
     await queries.invalidateQueries();
   };
-  const switchView = async (view: 'home' | 'other') => {
-    await api.testView(view).catch(() => {});
+  const switchAct = async (user: string) => {
+    await api.testAct(user).catch(() => {});
     await queries.invalidateQueries();
   };
 
@@ -269,9 +269,7 @@ export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreSc
         <Card variant="elevated" testID="test-switch" style={styles.groupPad}>
           <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrTestSwitch')}</Text>
           <Chips testID="test-role" value={ts.role} options={ts.roles.map((r) => ({ value: r, label: ROLE_LABELS[r]?.[lang] ?? r }))} onChange={(r) => { switchRole(r); }} />
-          {ts.canView ? (
-            <Chips testID="test-view" value={ts.viewing ? 'other' : 'home'} options={[{ value: 'home' as const, label: t(lang, 'mrTestAgency') }, { value: 'other' as const, label: t(lang, 'mrNchRead') }]} onChange={(v) => { switchView(v); }} />
-          ) : null}
+          <Chips testID="test-act" value={ts.actingAs ?? 'me'} options={[{ value: 'me', label: t(lang, 'hb_testMe') }, ...(ts.people ?? []).map((p) => ({ value: p.id, label: p.name }))]} onChange={(u) => { switchAct(u); }} />
         </Card>
       ) : null}
 
