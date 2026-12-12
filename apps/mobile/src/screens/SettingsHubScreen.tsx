@@ -10,6 +10,7 @@ import { BusySwitch } from '../components/BusySwitch';
 import { Button } from '../components/Button';
 import { AppSettings } from '../components/AppSettings';
 import { Chips } from '../components/Chips';
+import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { HubTabs, type HubTabItem } from '../components/HubTabs';
 import { toast } from '../components/Toast';
 import { APP_BUILD, APP_VERSION } from '../config';
@@ -99,6 +100,31 @@ export function SettingsHubScreen() {
     }
   };
 
+  const [deleteAsk, setDeleteAsk] = useState<ChoiceAsk | null>(null);
+  const owner = rights.agencyOwner;
+  const askDelete = () => setDeleteAsk({
+    title: t(lang, 'deleteAccountTitle'),
+    body: t(lang, owner ? 'deleteAgencyBody' : 'deleteAccountBody'),
+    actions: [{
+      label: t(lang, owner ? 'deleteAgencyConfirm' : 'deleteAccountConfirm'),
+      variant: 'danger',
+      testID: 'delete-account-confirm',
+      onPress: async () => {
+        setBusy(true);
+        let scope: 'account' | 'agency' | null = null;
+        try {
+          scope = (await api.deleteAccount()).scope;
+        } catch {
+          toast(t(lang, 'deleteAccountFailed'));
+        } finally {
+          setBusy(false);
+        }
+        if (scope === 'agency') toast(t(lang, 'deleteAgencyDone'));
+        else if (scope === 'account') await out();
+      },
+    }],
+  });
+
   const showPlanTab = nav ? (hasNavApp(nav, 'Plan') || hasNavApp(nav, 'Usage')) : (rights.manager || rights.agencyOwner);
   const tabs: readonly HubTabItem<SettingsHubTab>[] = [
     { id: 'app', label: t(lang, 'hb_appSettings'), testID: 'hub-tab-app' },
@@ -177,6 +203,17 @@ export function SettingsHubScreen() {
                 size="md"
               />
             </View>
+            <View style={{ marginTop: spacing.sm }}>
+              <Button
+                testID="delete-account"
+                label={t(lang, 'deleteAccount')}
+                onPress={askDelete}
+                disabled={busy}
+                variant="quiet"
+                size="md"
+              />
+            </View>
+            <ChoiceSheet ask={deleteAsk} onClose={() => setDeleteAsk(null)} cancelLabel={t(lang, 'cancel')} testID="delete-account-sheet" />
           </ScrollView>
         ) : null}
 
