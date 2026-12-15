@@ -1,0 +1,81 @@
+import React, { useEffect, useState } from 'react';
+import { Linking, Pressable, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQuery } from '@tanstack/react-query';
+import type { HomeScope, Lang, SearchShortcutGroup } from '@wehdathub/shared';
+import { api } from '../api';
+import { useAuth } from '../auth';
+import { t } from '../i18n';
+import type { RootStackParams } from '../navigation';
+import { spacing, useTheme } from '../theme';
+import { AppText as Text } from './AppText';
+import { HomeRow } from './HomeRow';
+import { Icon } from './Icon';
+
+const KEY = 'wehdathub.shortcutUse';
+
+/** Search shortcuts: the server's short questions by group, all closed, what was used last on top, greyed ones at the bottom. */
+export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang: Lang; scope?: HomeScope; onAsk: (q: string) => void; onFill: (q: string) => void; onReady?: () => void }) {
+  const { colors } = useTheme();
+  const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
+  const brokerId = useAuth((s) => s.broker?.id);
+  const storageKey = brokerId ? `${KEY}:${brokerId}` : null;
+  const [used, setUsed] = useState<Record<string, number>>({});
+  const [open, setOpen] = useState<string>();
+  useEffect(() => {
+    if (!storageKey) return undefined;
+    let active = true;
+    AsyncStorage.getItem(storageKey).then((raw) => { if (active && raw) setUsed(JSON.parse(raw)); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [storageKey]);
+  const list = useQuery({ queryKey: ['search-shortcuts', brokerId, lang, scope], queryFn: () => api.searchShortcuts(lang, scope), staleTime: 10 * 60_000 });
+  const hasData = Boolean(list.data);
+  useEffect(() => {
+    if (!list.isPending && hasData) onReady?.();
+  }, [list.isPending, hasData, onReady]);
+
+  // Saved outside the state update: running a question closes this list at once, and the update would never run.
+  const remember = (group: string, item: string) => {
+    const now = Date.now();
+    const next = { ...used, [group]: now, [`${group}:${item}`]: now };
+    setUsed(next);
+    if (storageKey) AsyncStorage.setItem(storageKey, JSON.stringify(next)).catch(() => undefined);
+  };
+  const press = (group: SearchShortcutGroup, item: SearchShortcutGroup['items'][number]) => {
+    if (item.need === 'client') return nav.navigate('NewLead');
+    if (item.need === 'unit') return nav.navigate('AddUnit');
+    remember(group.id, item.id);
+    // A command only fills the box: the names in it are examples to check before sending.
+    return group.command ? onFill(item[lang]) : onAsk(item[lang]);
+  };
+
+  if (list.isPending) return <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'shortcutsLoading')}</Text>;
+  if (!list.data) return <HomeRow testID="shortcuts-retry" title={t(lang, 'shortcutsFailed')} onPress={() => { list.refetch(); }} />;
+
+  const groups = [...list.data.groups].sort((a, b) => (used[b.id] ?? 0) - (used[a.id] ?? 0));
+  return <>{groups.map((group) => {
+    const items = [...group.items].sort((a, b) => Number(Boolean(a.need)) - Number(Boolean(b.need)) || (used[`${group.id}:${b.id}`] ?? 0) - (used[`${group.id}:${a.id}`] ?? 0));
+    const expanded = open === group.id;
+    return (
+      <React.Fragment key={group.id}>
+        <HomeRow testID={`shortcut-group-${group.id}`} title={group.title[lang]} expanded={expanded} onPress={() => setOpen(expanded ? undefined : group.id)} />
+        {expanded ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
+          {items.map((item) => (
+            <HomeRow key={item.id} testID={`shortcut-${group.id}-${item.id}`} title={item[lang]}
+              icon="send" subtle chevron={false}
+              detail={item.need ? t(lang, item.need === 'client' ? 'shortcutNeedsClient' : 'shortcutNeedsUnit') : null}
+              onPress={() => press(group, item)} />
+          ))}
+          <Pressable testID={`shortcut-all-${group.id}`} accessibilityRole="link" accessibilityLabel={t(lang, 'shortcutsAll')}
+            onPress={() => { Linking.openURL(group.helpUrl).catch(() => undefined); }}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.sm, opacity: pressed ? 0.65 : 1 })}>
+            <Icon name="link" size={16} color={colors.primaryInk} />
+            <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'shortcutsAll')}</Text>
+          </Pressable>
+        </View> : null}
+      </React.Fragment>
+    );
+  })}</>;
+}

@@ -12,7 +12,6 @@ import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { ContactRow } from '../components/ContactRow';
 import { Chevron, Icon } from '../components/Icon';
-import { InitialAvatar } from '../components/InitialAvatar';
 import { PhoneText } from '../components/PhoneText';
 import { Pill } from '../components/Pill';
 import { Section } from '../components/Section';
@@ -98,7 +97,6 @@ export function OwnersScreen() {
             <Pressable testID={`owner-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('Owner', { id: item.id, name: item.name || ot(lang, 'noName') })}
               style={({ pressed }) => [styles.card, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.84 : 1 }]}>
               <View style={styles.identity}>
-                <InitialAvatar name={item.name} />
                 <View style={styles.person}>
                   <Text variant="body" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : ot(lang, 'noName')}</Text>
                   <View style={styles.chips}>
@@ -222,7 +220,6 @@ export function OwnerScreen() {
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
       <View testID="owner-profile" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.identity}>
-          <InitialAvatar name={owner.name} />
           <View style={styles.person}>
             <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{owner.name ? (looksLikePhone(owner.name) ? ltr(owner.name) : owner.name) : ot(lang, 'noName')}</Text>
             <View style={styles.chips}>

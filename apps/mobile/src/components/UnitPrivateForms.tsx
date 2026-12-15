@@ -9,6 +9,7 @@ import { errorText } from '../errors';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
 import { Button } from './Button';
+import { DateField } from './DayPicker';
 import { Field } from './Field';
 import { Section } from './Section';
 import { ErrorView } from './StateViews';
@@ -62,7 +63,7 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
       {lease.isError && !lease.data ? <ErrorView message={errorText(lease.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { lease.refetch(); }} /> : null}
       {lease.data?.rent ? (
         <Section testID="sec-lease" title={t(lang, 'leaseTitle')}>
-          <Field label={t(lang, 'leaseStart')} value={f.startDate} onChangeText={(v) => setF({ ...f, startDate: v })} />
+          <DateField testID="lease-start" lang={lang} label={t(lang, 'leaseStart')} value={f.startDate} onChange={(v) => setF({ ...f, startDate: v })} />
           <Field label={t(lang, 'leaseMonths')} value={f.months} onChangeText={(v) => setF({ ...f, months: v })} keyboardType="number-pad" />
           <Field label={t(lang, 'leaseRent')} value={f.rent} onChangeText={(v) => setF({ ...f, rent: v })} keyboardType="number-pad" />
           <Field label={t(lang, 'leaseIncrease')} value={f.increasePct} onChangeText={(v) => setF({ ...f, increasePct: v })} keyboardType="decimal-pad" />

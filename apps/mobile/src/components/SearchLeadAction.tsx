@@ -9,7 +9,6 @@ import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { manyClients, newRequestId, type LeadCommand } from '../leadCommand';
-import { FollowUpPicker } from '../screens/LeadScreen';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -17,6 +16,7 @@ import { Chips } from './Chips';
 import { CommandExamples } from './CommandExamples';
 import { Field } from './Field';
 import { LeadPicker } from './LeadPicker';
+import { ViewingForm } from './ViewingForm';
 import { ErrorView, Loading } from './StateViews';
 
 const STAGES: LeadStage[] = ['contacted', 'interested', 'viewing', 'negotiation', 'reservation', 'won', 'lost', 'future_opportunity', 'junk'];
@@ -66,6 +66,7 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
 
   const candidates = answer?.candidates ?? [];
   const [pickedRef, setPickedRef] = useState<string>();
+  const [picking, setPicking] = useState(false);
   const [rejected, setRejected] = useState(false);
   // A name is never guessed. A code in the words is used when the server could not read them.
   const codeInText = read.isError ? /\bL-\d{1,8}\b/i.exec(text)?.[0].toUpperCase() : undefined;
@@ -135,7 +136,11 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
         {followUp ? row(`${t(lang, followUp.kind === 'viewing' ? 'fuViewing' : 'fuCall')} · ${rowDate(lang, followUp.at)}${followUp.unitCode ? ` · ${followUp.unitCode}` : ''}`) : null}
         {stage === 'lost' && change?.lostReason ? row(`${t(lang, 'lostReason')} · ${change.lostReason}`) : null}
         {stage === 'lost' && !change?.lostReason ? <Field testID="sla-reason" label={t(lang, 'lostReason')} value={reasonText} onChangeText={setReason} maxLength={200} /> : null}
-        {byTaps || problem ? <FollowUpPicker onSave={(f) => { submit.reset(); setFollow({ at: f.at.toISOString(), kind: f.kind }); }} /> : null}
+        {byTaps || problem ? (picking
+          ? <ViewingForm lead={lead} initialKind="call" onClose={() => setPicking(false)}
+              onCall={(at) => { submit.reset(); setFollow({ at: at.toISOString(), kind: 'call' }); return true; }}
+              onShowing={(at) => { submit.reset(); setFollow({ at: at.toISOString(), kind: 'viewing' }); }} />
+          : <Button testID="fu-pick" variant="secondary" label={t(lang, 'addFollowUp')} onPress={() => setPicking(true)} />) : null}
         {!allowed ? <Text style={{ color: colors.danger }}>{t(lang, 'slaNoPerm')}</Text> : null}
         {submit.isError && !refused ? <Text style={{ color: colors.danger }}>{submit.error instanceof ApiClientError && submit.error.status === 409 ? t(lang, 'leadChanged') : errorText(submit.error, lang)}</Text> : null}
         {allowed ? <Button testID="sla-confirm" label={t(lang, 'slaConfirm')} loading={submit.isPending} disabled={!ready || detail.isFetching} onPress={() => submit.mutate()} /> : null}

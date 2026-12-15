@@ -75,7 +75,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
 }
 
 const styles = StyleSheet.create({
-  base: { overflow: 'hidden', borderRadius: buttonRadius, borderWidth: 1, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  label: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
+  base: { overflow: 'hidden', borderRadius: buttonRadius, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  label: { fontSize: typeScale.body.fontSize, fontWeight: '700', textAlign: 'center', includeFontPadding: false, paddingHorizontal: 2 },
   fill: { position: 'absolute', start: 0, top: 0, bottom: 0, opacity: 0.22 },
 });

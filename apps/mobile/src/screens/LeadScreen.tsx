@@ -22,7 +22,7 @@ import { Field } from '../components/Field';
 import { Section } from '../components/Section';
 import { LeadActions } from '../components/LeadActions';
 import { LeadRequestFields } from '../components/LeadRequestFields';
-import { ViewingForm, viewingInstant } from '../components/ViewingForm';
+import { ViewingForm } from '../components/ViewingForm';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { sourceLabel } from '../sourceLabel';
@@ -37,38 +37,6 @@ import type { RootStackParams } from '../navigation';
 import { useRights } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
-
-type FollowUp = { at: Date; kind: 'call' | 'viewing' };
-const FU_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
-
-/** Any day (the next two weeks) and hour for the follow-up, as a call or a viewing: the same day and hour chips as a viewing. */
-export function FollowUpPicker({ onSave, children }: { onSave: (f: FollowUp) => Promise<boolean | void> | void; children?: React.ReactNode }) {
-  const lang = currentLang();
-  const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<FollowUp['kind']>('call');
-  const [day, setDay] = useState(1);
-  const [hour, setHour] = useState(10);
-  if (!open) return <Button testID="fu-pick" variant="secondary" label={t(lang, 'addFollowUp')} onPress={() => setOpen(true)} />;
-  const days = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    return { value: String(i), label: i === 0 ? t(lang, 'today') : d.toLocaleDateString(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
-  });
-  const save = async () => {
-    const saved = await onSave({ at: new Date(viewingInstant(day, hour)), kind });
-    if (saved !== false) setOpen(false);
-  };
-  return (
-    <View testID="fu-picker" style={styles.box}>
-      {children}
-      <Chips<FollowUp['kind']> testID="fu-kind" options={[{ value: 'call', label: t(lang, 'fuCall') }, { value: 'viewing', label: t(lang, 'fuViewing') }]} value={kind} onChange={setKind} />
-      <Chips testID="fu-day" options={days} value={String(day)} onChange={(v) => setDay(Number(v))} />
-      <Chips testID="fu-hour" options={FU_HOURS.map((h) => ({ value: String(h), label: `${h}:00` }))} value={String(hour)} onChange={(v) => setHour(Number(v))} />
-      <Button testID="fu-save" label={t(lang, 'save')} onPress={save} />
-      <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setOpen(false)} />
-    </View>
-  );
-}
 
 function LeadRequests({ lead, canWork }: { lead: ApiLead; canWork: boolean }) {
   const lang = currentLang();
@@ -115,6 +83,8 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const routeParams = useRoute<RouteProp<RootStackParams, 'Lead'>>().params;
   const routeRef = routeParams?.ref;
   const viewingAt = routeParams?.viewingAt;
+  const asked = routeParams?.schedule ?? (viewingAt ? 'viewing' : undefined);
+  const [scheduling, setScheduling] = useState(Boolean(asked));
   const ref = leadRef ?? routeRef ?? '';
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['lead', ref], queryFn: () => api.lead(ref) });
@@ -158,7 +128,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const { lead, timeline } = q.data;
   const canWork = q.data.canWork ?? true;
   const canCollaborate = canWork || q.data.canCollaborate;
-  const followUp = (f: FollowUp) => act.mutateAsync((l) => api.leadFollowUp(l.ref, l.version, f.at.toISOString(), f.kind)).then(() => true, () => false);
+  const followUp = (at: Date) => act.mutateAsync((l) => api.leadFollowUp(l.ref, l.version, at.toISOString(), 'call')).then(() => true, () => false);
   const stageOptions = LEAD_STAGES.map((s) => ({ value: s, label: stageLabel(lang, s) }));
 
   return (
@@ -221,16 +191,13 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           <Button testID="lead-note" size="sm" variant="secondary" label={t(lang, 'save')} onPress={async () => { if (await run((l) => api.leadNote(l.ref, l.version, note))) setNote(''); }} />
         </View>
 
-        <FollowUpPicker onSave={followUp}>
-          {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
-          {lead.followUpKind ? <Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'تمت المتابعة' : 'Complete follow-up'} loading={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version))} /> : null}
-        </FollowUpPicker>
-
-        {canWork ? (
-          <Section testID="sec-viewing" title={t(lang, 'addViewing')} startOpen={Boolean(viewingAt)}>
-            <ViewingForm lead={lead} initialAt={viewingAt} />
-          </Section>
-        ) : null}
+        {scheduling ? (
+          <View testID="fu-picker" style={styles.box}>
+            {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
+            {lead.followUpKind ? <Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'تمت المتابعة' : 'Complete follow-up'} loading={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version))} /> : null}
+            <ViewingForm lead={lead} initialAt={viewingAt} initialKind={asked ?? 'call'} canShow={canWork} onCall={followUp} onClose={() => setScheduling(false)} />
+          </View>
+        ) : <Button testID="fu-pick" variant="secondary" label={t(lang, 'addFollowUp')} onPress={() => setScheduling(true)} />}
 
       </> : null}
       {(q.data.canAssign ?? rights.team) ? (

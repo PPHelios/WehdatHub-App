@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, I18nManager, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { ApiClientError, codeSchema, phoneSchema, signupSchema } from '@wehdathub/shared';
 import { api } from '../api';
@@ -159,7 +159,10 @@ export function LoginScreen() {
     }
   };
 
-  const copyDirection = LANG === 'ar' ? styles.rtlCopy : styles.ltrCopy;
+  // React Native flips textAlign ('left' = start, 'right' = end) when I18nManager.isRTL is true.
+  const copyDirection = LANG === 'ar'
+    ? { textAlign: (I18nManager.isRTL ? 'left' : 'right') as 'left' | 'right', writingDirection: 'rtl' as const }
+    : { textAlign: (I18nManager.isRTL ? 'right' : 'left') as 'left' | 'right', writingDirection: 'ltr' as const };
   const input = [styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }];
   return (
     <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -270,8 +273,6 @@ const styles = StyleSheet.create({
   form: { gap: spacing.md },
   label: { fontSize: typeScale.bodySm.fontSize },
   hint: { fontSize: typeScale.bodySm.fontSize },
-  rtlCopy: { textAlign: 'right', writingDirection: 'rtl' },
-  ltrCopy: { textAlign: 'left', writingDirection: 'ltr' },
   input: { minHeight: 52, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, fontSize: typeScale.heading.fontSize, writingDirection: 'ltr', textAlign: 'left' },
   message: { fontSize: typeScale.body.fontSize, textAlign: 'center' },
   tierRow: { flexDirection: 'row', gap: spacing.sm },

@@ -7,14 +7,17 @@ import { looksLikePhone } from './PhoneText';
 import { CopyButton } from './CopyButton';
 import { errorText } from '../errors';
 import { waitDuration } from '../dates';
-import { t } from '../i18n';
+import { stageLabel, t } from '../i18n';
 import { sent, failed } from '../haptics';
 import { reminderLine } from '../reminderLine';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Avatar, hidesAvatar, useRoleRing } from './Avatar';
 import { Button } from './Button';
-import { Chevron, Icon } from './Icon';
+import { SegmentedControl } from './Charts';
+import { Chevron, Icon, type IconName } from './Icon';
+import { stageTone } from './LeadCard';
+import { Pill } from './Pill';
 import { CardBlock, SectionCard, UrgencyBadge, type BadgeTone } from './SectionCard';
 import { BarBreakdown } from './charts/BarBreakdown';
 import { Compare } from './charts/Compare';
@@ -63,9 +66,121 @@ function buildShareSummary(response: AssistantQueryResponse, lang: Lang): string
   return lines.filter(Boolean).join('\n');
 }
 
+function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassigned, nudged, busyRefs, rowErrors, onAssign, onNudge, onOpenQueue, onOpenLead }: {
+  card: Extract<AssistantCard, { kind: 'stuck_leads' }>;
+  lang: Lang; ar: boolean; collapsible: boolean; hideOpenList?: boolean;
+  num: (v: number) => string;
+  reassigned: Record<string, string>; nudged: Record<string, boolean>; busyRefs: Record<string, boolean>; rowErrors: Record<string, string>;
+  onAssign: (ref: string, brokerId: string, brokerName: string, version?: number) => void;
+  onNudge: (ref: string) => void; onOpenQueue?: (queue: LeadQueue) => void; onOpenLead: (ref: string) => void;
+}) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(!collapsible);
+  const title = card.title || t(lang, 'ac_stuckTitle');
+  const leadBg = collapsible ? colors.card : colors.cardSubtle;
+  const body = (
+    <>
+      {card.split ? (
+        <View testID="viewings-split" style={styles.splitBlock}>
+          <MetricGrid items={[
+            { key: 'booked', label: t(lang, 'vs_booked'), value: num(card.split.booked), tone: 'ok' },
+            { key: 'confirmed', label: t(lang, 'vs_confirmed'), value: num(card.split.confirmed), tone: 'neutral' },
+          ]} />
+        </View>
+      ) : null}
+      {card.queue && onOpenQueue && !hideOpenList ? (
+        <Button testID="card-open-list" size="sm" variant="secondary" label={t(lang, 'ac_openList')} onPress={() => onOpenQueue(card.queue as LeadQueue)} />
+      ) : null}
+      {card.items.length === 0 ? (
+        <Text style={{ color: colors.muted }}>{t(lang, 'ac_noneStuck')}</Text>
+      ) : (
+        <View style={styles.leadList}>
+          {card.items.map((item) => {
+            const recs = card.queue === 'unassigned' ? card.recommendedBrokers.filter((b) => b.id !== item.assigneeId).slice(0, 2) : [];
+            const doneTo = reassigned[item.ref];
+            const wasNudged = nudged[item.ref];
+            const busy = Boolean(busyRefs[item.ref]);
+            const rowError = rowErrors[item.ref];
+            const reminded = reminderLine(item.lastAutoReminderAt, lang);
+            const vState = item.viewingState;
+            const minutes = item.attentionSince ? Math.max(0, Math.floor((Date.now() - Date.parse(item.attentionSince)) / 60000)) : NaN;
+            const primaryName = item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : item.ref;
+            const hasActions = (card.canAssign && !doneTo && recs.length > 0) || (card.canNudge && Boolean(item.assigneeId));
+            return (
+              <View key={item.ref} style={[styles.leadCard, { borderColor: colors.border, backgroundColor: leadBg }]}>
+                <Pressable accessibilityRole="button" onPress={() => onOpenLead(item.ref)} style={styles.leadHead}>
+                  <View style={styles.rowLines}>
+                    <Text variant="body" weight="bold" numberOfLines={1} style={[styles.rowName, { color: colors.text }]}>{primaryName}</Text>
+                    {item.name && item.name !== item.ref ? (
+                      <Text variant="caption" style={[styles.refText, { color: colors.muted }]}>{item.ref}</Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.badgeRow}>
+                    {!card.split ? <Pill tone={stageTone(item.stage)} label={stageLabel(lang, item.stage)} /> : null}
+                    {vState && vState !== 'planned' ? <UrgencyBadge testID={`viewing-state-${item.ref}`} tone="ok" label={t(lang, vState === 'booked' ? 'vs_booked' : 'vs_confirmed')} /> : null}
+                  </View>
+                </Pressable>
+                <View style={styles.leadMeta}>
+                  {doneTo ? (
+                    <Pill tone="ok" label={`→ ${doneTo}`} />
+                  ) : item.assignee ? (
+                    <View style={styles.assigneeInline}>
+                      <Avatar name={item.assignee} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} />
+                      <Text variant="caption" weight="bold" numberOfLines={1} style={[styles.assigneeText, { color: colors.muted }]}>{item.assignee}</Text>
+                    </View>
+                  ) : !card.split ? (
+                    <Pill tone="warn" label={t(lang, 'ac_noBroker')} />
+                  ) : null}
+                  {Number.isFinite(minutes) ? (
+                    <Text testID={`assistant-wait-${item.ref}`} variant="caption" weight="bold" style={{ color: colors.warnInk }}>
+                      {fill(t(lang, card.queue === 'overdue' ? 'ac_queueLate' : 'ac_queueWaiting'), { age: waitDuration(minutes, lang) })}
+                    </Text>
+                  ) : null}
+                </View>
+                {rowError ? <Text variant="bodySm" testID={`assistant-row-error-${item.ref}`} style={{ color: colors.danger }}>{rowError}</Text> : null}
+                {hasActions ? (
+                  <View style={[styles.leadFooter, { borderTopColor: colors.border }]}>
+                    <View style={styles.actionsWrap}>
+                      {card.canAssign && !doneTo && recs.map((b) => (
+                        <Button key={b.id} size="sm" variant="secondary" testID={`assistant-reassign-${item.ref}-${b.id}`} disabled={busy}
+                          label={`→ ${b.name} (${num(b.open)})`} onPress={() => { if (!busy) onAssign(item.ref, b.id, b.name, item.version); }} />
+                      ))}
+                      {card.canNudge && item.assigneeId ? (
+                        <Button testID={`assistant-nudge-${item.ref}`} size="sm" variant="secondary" disabled={busy || Boolean(wasNudged)}
+                          label={t(lang, wasNudged ? 'ac_nudged' : 'ac_askUpdate')} onPress={() => { if (!busy && !wasNudged) onNudge(item.ref); }} />
+                      ) : null}
+                    </View>
+                    {card.canNudge && item.assigneeId && reminded ? <Text testID={`auto-reminded-${item.ref}`} variant="caption" style={{ color: colors.muted }}>{reminded}</Text> : null}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </>
+  );
+  if (!collapsible) {
+    return <CardBlock testID="card-stuck-leads" title={title}>{body}</CardBlock>;
+  }
+  return (
+    <View testID={`card-stuck-group-${card.queue ?? title}`} style={[styles.groupBox, { borderColor: colors.border, backgroundColor: colors.cardSubtle }]}>
+      <Pressable testID={`card-stuck-toggle-${card.queue ?? title}`} accessibilityRole="button" accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)} style={styles.groupHead}>
+        <Text variant="body" weight="bold" style={[styles.flex1, { color: colors.text }]}>{title}</Text>
+        <UrgencyBadge tone={card.total > 0 ? 'warn' : 'ok'} label={num(card.total)} />
+        <Chevron rtl={ar} expanded={open} color={colors.muted} />
+      </Pressable>
+      {open ? <View testID="card-stuck-leads" style={styles.groupBody}>{body}</View> : null}
+    </View>
+  );
+}
+
 function CardBody({
   card,
   ar,
+  collapsibleStuck,
+  hasBottomQueueLink,
   reassigned,
   nudged,
   nudgedBrokers,
@@ -75,7 +190,6 @@ function CardBody({
   onNudge,
   onNudgeBroker,
   onNudgeAll,
-  onBook,
   onOpenQueue,
   onOpenLead,
   onSelectOption,
@@ -83,6 +197,8 @@ function CardBody({
 }: {
   card: AssistantCard;
   ar: boolean;
+  collapsibleStuck?: boolean;
+  hasBottomQueueLink?: boolean;
   reassigned: Record<string, string>;
   nudged: Record<string, boolean>;
   nudgedBrokers: Record<string, boolean>;
@@ -92,7 +208,6 @@ function CardBody({
   onNudge: (ref: string) => void;
   onNudgeBroker?: (id: string) => void;
   onNudgeAll?: (ids: string[]) => void;
-  onBook?: (ref: string, at: string) => void;
   onOpenQueue?: (queue: LeadQueue) => void;
   onOpenLead: (ref: string) => void;
   onSelectOption?: (query: string) => void;
@@ -169,89 +284,36 @@ function CardBody({
 
   if (card.kind === 'stuck_leads') {
     return (
-      <CardBlock testID="card-stuck-leads" title={card.title || t(lang, 'ac_stuckTitle')} subtitle={`${num(card.total)}`}>
-        {card.split ? (
-          <Text testID="viewings-split" variant="bodySm" style={{ color: colors.muted }}>{fill(t(lang, 'ac_splitLine'), { b: num(card.split.booked), c: num(card.split.confirmed), p: num(card.split.planned) })}</Text>
-        ) : null}
-        {card.queue && onOpenQueue ? (
-          <Button testID="card-open-list" size="sm" variant="secondary" label={t(lang, 'ac_openList')} onPress={() => onOpenQueue(card.queue as LeadQueue)} />
-        ) : null}
-        {card.items.length === 0 ? (
-          <Text style={{ color: colors.muted }}>{t(lang, 'ac_noneStuck')}</Text>
-        ) : card.items.map((item, idx) => {
-          const recs = card.queue === 'unassigned' ? card.recommendedBrokers.filter((b) => b.id !== item.assigneeId).slice(0, 2) : [];
-          const doneTo = reassigned[item.ref];
-          const wasNudged = nudged[item.ref];
-          const busy = Boolean(busyRefs[item.ref]);
-          const rowError = rowErrors[item.ref];
-          const reminded = reminderLine(item.lastAutoReminderAt, lang);
-          const vState = item.viewingState;
-          const minutes = item.attentionSince ? Math.max(0, Math.floor((Date.now() - Date.parse(item.attentionSince)) / 60000)) : NaN;
-          return (
-            <View key={item.ref} style={[styles.rowItem, idx < card.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
-              <Pressable accessibilityRole="button" onPress={() => onOpenLead(item.ref)} style={styles.rowTop}>
-                <View style={styles.rowWho}>
-                  {item.assigneeId ? <Avatar name={item.assignee} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} /> : null}
-                  <Text variant="bodySm" weight="bold" style={[styles.rowName, { color: colors.text }]}>{item.ref}{item.name ? ` · ${looksLikePhone(item.name) ? ltr(item.name) : item.name}` : ''}</Text>
-                </View>
-                <UrgencyBadge tone="warn" label={doneTo ? `→ ${doneTo}` : (item.assignee || t(lang, 'ac_noBroker'))} />
-              </Pressable>
-              <View style={styles.badgeRow}>
-                <Text variant="bodySm" style={{ color: colors.muted }}>{item.stage}</Text>
-                {Number.isFinite(minutes) ? <Text testID={`assistant-wait-${item.ref}`} variant="bodySm" style={{ color: colors.muted }}>
-                  {fill(t(lang, card.queue === 'overdue' ? 'ac_queueLate' : 'ac_queueWaiting'), { age: waitDuration(minutes, lang) })}
-                </Text> : null}
-                {vState ? <UrgencyBadge testID={`viewing-state-${item.ref}`} tone={vState === 'planned' ? 'neutral' : 'ok'} label={t(lang, vState === 'booked' ? 'vs_booked' : vState === 'confirmed' ? 'vs_confirmed' : 'vs_planned')} /> : null}
-              </View>
-              {rowError ? <Text variant="bodySm" testID={`assistant-row-error-${item.ref}`} style={{ color: colors.danger }}>{rowError}</Text> : null}
-              <View style={styles.actionsWrap}>
-                {card.canAssign && !doneTo && recs.map((b) => (
-                  <Button
-                    key={b.id}
-                    size="sm"
-                    variant="secondary"
-                    testID={`assistant-reassign-${item.ref}-${b.id}`}
-                    disabled={busy}
-                    label={`→ ${b.name} (${num(b.open)})`}
-                    onPress={() => { if (!busy) onAssign(item.ref, b.id, b.name, item.version); }}
-                  />
-                ))}
-                {item.action?.kind === 'book_viewing' && onBook ? (
-                  <Button testID={`assistant-book-${item.ref}`} size="sm" label={t(lang, 'ac_bookIt')} onPress={() => onBook(item.ref, item.action!.at)} />
-                ) : null}
-                {card.canNudge && item.assigneeId ? (
-                  <Button
-                    testID={`assistant-nudge-${item.ref}`}
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy || Boolean(wasNudged)}
-                    label={t(lang, wasNudged ? 'ac_nudged' : 'ac_askUpdate')}
-                    onPress={() => { if (!busy && !wasNudged) onNudge(item.ref); }}
-                  />
-                ) : null}
-                {card.canNudge && item.assigneeId && reminded ? <Text testID={`auto-reminded-${item.ref}`} variant="caption" style={{ color: colors.muted }}>{reminded}</Text> : null}
-              </View>
-            </View>
-          );
-        })}
-      </CardBlock>
+      <StuckLeadsCard card={card} lang={lang} ar={ar} collapsible={Boolean(collapsibleStuck)} hideOpenList={!collapsibleStuck && Boolean(hasBottomQueueLink)} num={num}
+        reassigned={reassigned} nudged={nudged} busyRefs={busyRefs} rowErrors={rowErrors}
+        onAssign={onAssign} onNudge={onNudge} onOpenQueue={onOpenQueue} onOpenLead={onOpenLead} />
     );
   }
 
   if (card.kind === 'client_matches') {
     return (
-      <CardBlock testID="card-client-matches" title={card.title || undefined} subtitle={`${num(card.total)}`}>
-        {card.items.map((item, idx) => (
-          <Pressable key={item.ref} testID={`client-match-${item.ref}`} accessibilityRole="button" onPress={() => onOpenLead(item.ref)}
-            style={[styles.rowItem, idx < card.items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
-            <View style={styles.rowTop}>
-              <Text variant="bodySm" weight="bold" style={[styles.rowName, { color: colors.text }]}>{item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : item.ref}</Text>
-              {item.brokerName ? <View style={styles.rowWho}><Avatar name={item.brokerName} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} /><Text variant="caption" style={{ color: colors.muted }}>{item.brokerName}</Text></View> : null}
-            </View>
-            <Text variant="bodySm" style={{ color: colors.text }}>{item.wants}</Text>
-            <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{fill(t(lang, 'ac_matchUnits'), { n: num(item.matchCount) })}</Text>
-          </Pressable>
-        ))}
+      <CardBlock testID="card-client-matches" title={card.title || undefined} subtitle={card.title ? `${num(card.total)}` : undefined}>
+        <View style={styles.leadList}>
+          {card.items.map((item) => (
+            <Pressable key={item.ref} testID={`client-match-${item.ref}`} accessibilityRole="button" onPress={() => onOpenLead(item.ref)}
+              style={[styles.leadCard, { borderColor: colors.border, backgroundColor: colors.cardSubtle }]}>
+              <View style={styles.leadHead}>
+                <View style={styles.rowLines}>
+                  <Text variant="body" weight="bold" numberOfLines={1} style={[styles.rowName, { color: colors.text }]}>{item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : item.ref}</Text>
+                  {item.name && item.name !== item.ref ? <Text variant="caption" style={[styles.refText, { color: colors.muted }]}>{item.ref}</Text> : null}
+                </View>
+                <Pill tone="primary" label={fill(t(lang, 'ac_matchUnits'), { n: num(item.matchCount) })} />
+              </View>
+              <Text variant="bodySm" style={{ color: colors.text }}>{item.wants}</Text>
+              {item.brokerName ? (
+                <View style={styles.assigneeInline}>
+                  <Avatar name={item.brokerName} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} />
+                  <Text variant="caption" weight="bold" style={{ color: colors.muted }}>{item.brokerName}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ))}
+        </View>
       </CardBlock>
     );
   }
@@ -302,13 +364,14 @@ export function ChoiceButton({ testID, label, role, avatarUrl, onPress }: { test
 }
 
 /** A chooser row: a full-width tap target with a chevron. Used for choices, disambiguation and follow-up questions. */
-export function ChoiceRow({ testID, label, onPress }: { testID?: string; label: string; onPress: () => void }) {
+export function ChoiceRow({ testID, label, onPress, chevron = true, icon }: { testID?: string; label: string; onPress: () => void; chevron?: boolean; icon?: IconName }) {
   const { colors } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       style={({ pressed }) => [styles.choiceRow, { borderTopColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+      {icon ? <Icon name={icon} size={16} color={colors.primaryInk} /> : null}
       <Text variant="bodySm" weight="bold" style={[styles.choiceLabel, { color: colors.text }]}>{label}</Text>
-      <Chevron rtl={currentLang() === 'ar'} color={colors.muted} />
+      {chevron ? <Chevron rtl={currentLang() === 'ar'} color={colors.muted} /> : null}
     </Pressable>
   );
 }
@@ -374,15 +437,13 @@ export function AnswerFooter({ response, query, lang, onShareSummary, onChangeSe
             Share.share({ message: summary }).catch(() => undefined);
           }}>
           <Icon name="share" size={18} color={colors.primaryInk} />
-          <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'shareSummary')}</Text>
         </Pressable>
       ) : null}
       {canShare ? <CopyButton testID="assistant-copy-summary" text={summary} kind="assistant" /> : null}
       {canEdit ? (
-        <Pressable testID="assistant-change-search" accessibilityRole="button" style={styles.footAction}
+        <Pressable testID="assistant-change-search" accessibilityRole="button" accessibilityLabel={changeSearchAction?.label || t(lang, 'changeSearch')} style={styles.footAction}
           onPress={() => onChangeSearch?.(changeSearchAction?.query ?? query)}>
           <Icon name="edit" size={18} color={colors.primaryInk} />
-          <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{changeSearchAction?.label || t(lang, 'changeSearch')}</Text>
         </Pressable>
       ) : null}
       {footer ? <View style={styles.footEnd}>{footer}</View> : null}
@@ -398,7 +459,6 @@ export function AssistantCards({
   onAssignLead,
   onNudgeLead,
   onNudgeBroker,
-  onBookViewing,
   onOpenLead,
   onOpenUnit,
   onPivotPrimary,
@@ -419,7 +479,6 @@ export function AssistantCards({
   onAssignLead: (ref: string, brokerId: string, version?: number) => Promise<void>;
   onNudgeLead: (ref: string) => Promise<void>;
   onNudgeBroker?: (id: string) => Promise<void>;
-  onBookViewing?: (ref: string, at: string) => void;
   onOpenLead: (ref: string) => void;
   onOpenUnit: (code: string) => void;
   onPivotPrimary: (q: string) => void;
@@ -571,6 +630,14 @@ export function AssistantCards({
     toast(fill(t(lang, 'ac_nudgeAllDone'), { n: ok }) + (skipped ? fill(t(lang, 'ac_nudgeAllSkip'), { k: skipped }) : ''));
   };
 
+  const [priceType, setPriceType] = useState<'sale' | 'rent'>('sale');
+  const hasSaleCards = (response.cards ?? []).some((c) => (c.kind === 'price_range' || c.kind === 'bar_breakdown') && c.listingType === 'sale');
+  const hasRentCards = (response.cards ?? []).some((c) => (c.kind === 'price_range' || c.kind === 'bar_breakdown') && c.listingType === 'rent');
+  const showPriceSwitch = response.intent === 'crm_prices' && hasSaleCards && hasRentCards;
+  const visibleCards = showPriceSwitch
+    ? (response.cards ?? []).filter((c) => !('listingType' in c && c.listingType) || c.listingType === priceType)
+    : (response.cards ?? []);
+
   const Root: React.ElementType = embedded ? View : ScrollView;
   const rootProps = embedded ? { style: styles.embedded } : { keyboardShouldPersistTaps: 'handled', contentContainerStyle: styles.container };
 
@@ -597,11 +664,40 @@ export function AssistantCards({
           {response.windowLabel ? <Text variant="bodySm" style={{ color: colors.muted }}>{response.windowLabel}</Text> : null}
         </View>
 
-        {(response.cards ?? []).map((card, i) => (
+        {showPriceSwitch ? (
+          <View style={styles.priceSwitchWrap}>
+            <SegmentedControl testID="price-mode-switch" value={priceType} onChange={setPriceType}
+              options={[{ value: 'sale', label: t(lang, 'sale') }, { value: 'rent', label: t(lang, 'rent') }]} />
+          </View>
+        ) : null}
+
+        {(() => {
+          const stuck = visibleCards.filter((c): c is Extract<AssistantCard, { kind: 'stuck_leads' }> => c.kind === 'stuck_leads');
+          const num = (v: number) => v.toLocaleString(ar ? AR_LOCALE : 'en-US');
+          return stuck.length > 1 ? (
+            <View testID="stuck-leads-summary">
+              <MetricGrid items={stuck.map((c, i) => ({
+                key: c.queue ?? `g-${i}`,
+                label: c.title || t(lang, 'ac_stuckTitle'),
+                value: num(c.total),
+                tone: c.total > 0 ? 'warn' : 'ok',
+              }))} />
+            </View>
+          ) : null;
+        })()}
+
+        {visibleCards.map((card, i, all) => {
+          const hasBottomQueueLink = card.kind === 'stuck_leads' && Boolean(card.queue && (
+            queueActions.some((a) => a.queue === card.queue) ||
+            response.links?.some((l) => l.screen === 'LeadsList' && l.params?.queue === card.queue)
+          ));
+          return (
           <CardBody
             key={`${card.kind}-${i}`}
             card={card}
             ar={ar}
+            collapsibleStuck={all.filter((c) => c.kind === 'stuck_leads').length > 1}
+            hasBottomQueueLink={hasBottomQueueLink}
             reassigned={reassigned}
             nudged={nudged}
             nudgedBrokers={nudgedBrokers}
@@ -611,23 +707,23 @@ export function AssistantCards({
             onNudge={(ref) => { handleNudge(ref); }}
             onNudgeBroker={onNudgeBroker ? (id) => { handleNudgeBroker(id); } : undefined}
             onNudgeAll={onNudgeBroker ? (ids) => { handleNudgeAll(ids); } : undefined}
-            onBook={onBookViewing}
             onOpenQueue={onOpenQueue}
             onOpenLead={onOpenLead}
             onSelectOption={onSelectOption}
             onNavigate={onNavigateLink}
           />
-        ))}
+          );
+        })}
 
         <AssistantActions response={response} query={query} ar={ar} onViewAllMarkets={onViewAllMarkets} onPivotPrimary={onPivotPrimary} />
 
         {(queueActions.length || response.links?.length) ? (
           <View style={styles.actions}>
             {queueActions.map((a, i) => (
-              <Button key={`act-${i}`} variant="secondary" label={a.label} onPress={() => onOpenQueue(a.queue as LeadQueue)} />
+              <Button key={`act-${i}`} size="sm" variant="secondary" label={a.label} onPress={() => onOpenQueue(a.queue as LeadQueue)} />
             ))}
             {response.links?.map((l, i) => (
-              <Button key={`lnk-${i}`} variant="secondary" label={l.label} onPress={() => onNavigateLink(l.screen, l.params)} />
+              <Button key={`lnk-${i}`} size="sm" variant="secondary" label={l.label} onPress={() => onNavigateLink(l.screen, l.params)} />
             ))}
           </View>
         ) : null}
@@ -660,13 +756,29 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   rowWho: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
   rowName: { flexShrink: 1 },
+  rowLines: { flex: 1, minWidth: 0, gap: 2 },
+  leadList: { gap: spacing.sm },
+  leadCard: { padding: spacing.md, borderRadius: radius.md, borderWidth: 1, gap: spacing.xs + 2 },
+  leadHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  leadMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  assigneeInline: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+  assigneeText: { flexShrink: 1 },
+  refText: { fontVariant: ['tabular-nums'] },
+  leadFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingTop: spacing.xs + 2, borderTopWidth: StyleSheet.hairlineWidth },
+  splitBlock: { gap: spacing.xs },
+  splitRow: { paddingVertical: spacing.sm, gap: 2 },
   actionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingTop: spacing.xs },
-  actions: { gap: spacing.sm },
+  actions: { gap: spacing.sm, paddingTop: spacing.xs },
   choiceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingVertical: spacing.sm, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   choiceLabel: { flex: 1 },
   choiceButton: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm, borderWidth: 1, borderRadius: radius.md },
   footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
-  footAction: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.xs },
+  footAction: { alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44 },
   footEnd: { marginStart: 'auto' },
   unitList: { gap: spacing.sm },
+  priceSwitchWrap: { alignItems: 'center' },
+  flex1: { flex: 1 },
+  groupBox: { borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  groupBody: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
 });

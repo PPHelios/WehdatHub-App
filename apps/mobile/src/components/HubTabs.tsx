@@ -43,7 +43,8 @@ export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: Hu
               onPress={() => onSelect(tab.id)}
               style={styles.tab}
             >
-              <Text style={[styles.label, { color: selected ? colors.primaryInk : colors.muted }]}>{tab.label}</Text>
+              {/* A tab name stays on one line: Android otherwise drops the last word of some Arabic names to a hidden second line. */}
+              <Text numberOfLines={1} ellipsizeMode="clip" style={[styles.label, { color: selected ? colors.primaryInk : colors.muted }]}>{tab.label.replace(/ /g, '\u00A0')}</Text>
               {tab.count !== undefined ? (
                 <Text testID={`hub-tab-count-${tab.id}`} style={[styles.count, { color: selected ? colors.primaryInk : colors.muted }]}>
                   ({tab.count})
@@ -77,6 +78,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   label: {
+    paddingHorizontal: 4,
     fontSize: typeScale.bodySm.fontSize,
     fontWeight: '700',
   },

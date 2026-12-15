@@ -71,7 +71,9 @@ test('scheduling actions open their pickers without standalone messaging control
   await fireEvent.press(screen.getByTestId('fu-save'));
   await waitFor(() => expect(m.leadFollowUp).toHaveBeenCalledWith('L-0001', 3, expect.any(String), 'call'));
 
-  await fireEvent.press(screen.getByTestId('sec-viewing'));
+  // The same picker books a showing, behind the switch.
+  await fireEvent.press(await screen.findByTestId('fu-pick'));
+  await fireEvent.press(screen.getByText(t(currentLang(), 'fuViewing')));
   expect(screen.getByTestId('viewing-save')).toBeTruthy();
 });
 

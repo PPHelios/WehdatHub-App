@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usage } from '../usage';
 import { track } from '../analytics';
-import { BackHandler, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -15,7 +15,7 @@ import { ComposerPopover } from '../components/ComposerPopover';
 import { Icon } from '../components/Icon';
 import { useKeyboardVisible } from '../components/KeyboardLift';
 import type { LeadAction } from '../components/SearchLeadAction';
-import { CommandExamples } from '../components/CommandExamples';
+import { SearchShortcuts } from '../components/SearchShortcuts';
 import { manyClients, mayBeClientCommand, newRequestId, readLeadCommand } from '../leadCommand';
 import { parseSearchIntent } from '../searchCapabilities';
 import { forgetHeard } from '../voiceHeard';
@@ -57,6 +57,28 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const [practicing, setPracticing] = useState(false);
   const voiceFailedAt = useRef<number | null>(null);
   const micRef = useRef<React.ComponentRef<typeof View>>(null);
+  const inputRef = useRef<React.ComponentRef<typeof import('../components/AppText').AppTextInput>>(null);
+  const homeScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [homeViewportH, setHomeViewportH] = useState(0);
+  const toolsYRef = useRef(0);
+  const toolsReadyRef = useRef(false);
+  const pendingShortcutsScrollRef = useRef(false);
+  const scrollToShortcuts = useCallback(() => {
+    if (!pendingShortcutsScrollRef.current || toolsYRef.current <= 0) return;
+    if (toolsReadyRef.current) pendingShortcutsScrollRef.current = false;
+    requestAnimationFrame(() => {
+      homeScrollRef.current?.scrollTo?.({ y: Math.max(0, toolsYRef.current - spacing.sm), animated: true });
+    });
+  }, []);
+  const handleShortcutsReady = useCallback(() => {
+    toolsReadyRef.current = true;
+    scrollToShortcuts();
+  }, [scrollToShortcuts]);
+  const editSearch = (q: string) => {
+    setText(q);
+    slide.value = withTiming(0, { duration: 150 });
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
   useEffect(() => {
     if (!practiceKey) return;
     let active = true;
@@ -82,7 +104,6 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const credits = useSearchCredits();
   const [submitted, setSubmitted] = useState('');
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [commandsOpen, setCommandsOpen] = useState(false);
   const [action, setAction] = useState<LeadAction>();
   const [report, setReport] = useState<ReportKind | null>(null);
   const { rights, nav: appNav } = useRightsState();
@@ -217,7 +238,6 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     setSubmitted('');
     setReport(null);
     setToolsOpen(false);
-    setCommandsOpen(false);
     setAction(undefined);
     setPopoverOpen(false);
     setMode('auto');
@@ -295,26 +315,29 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   if (practicing) return <SearchPractice onClose={() => { Keyboard.dismiss(); setPracticing(false); }} />;
 
   const home = (
-    <SearchHome onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); sendFrom(prompt, 'chip', 'auto'); }}
+    <SearchHome scrollRef={homeScrollRef} onViewportHeight={setHomeViewportH} onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); sendFrom(prompt, 'chip', 'auto'); }}
       invitation={showInvitation ? <View style={styles.invitation}>
         <Button label={t(lang, 'tryPractice')} onPress={startPractice} variant="secondary" size="sm" testID="practice-start" />
         <Button label={t(lang, 'skipPractice')} onPress={dismissInvitation} variant="quiet" size="sm" testID="practice-skip" />
       </View> : null}>
-      <HomeRow testID="search-tools" title={t(lang, 'searchShortcuts')} icon="search" expanded={toolsOpen} onPress={() => setToolsOpen((value) => !value)} />
-      {toolsOpen ? <Animated.View entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(100).reduceMotion(ReduceMotion.System)} style={styles.tools}>
+      <HomeRow testID="search-tools" title={t(lang, 'searchShortcuts')} icon="search" expanded={toolsOpen} onPress={() => setToolsOpen((value) => {
+        const next = !value;
+        pendingShortcutsScrollRef.current = next;
+        toolsReadyRef.current = false;
+        if (!next) toolsYRef.current = 0;
+        return next;
+      })} />
+      {toolsOpen ? <Animated.View
+        onLayout={(e) => {
+          toolsYRef.current = e.nativeEvent.layout.y;
+          scrollToShortcuts();
+        }}
+        entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+        exiting={FadeOut.duration(100).reduceMotion(ReduceMotion.System)}
+        style={[styles.tools, homeViewportH > 0 && { minHeight: Math.max(0, homeViewportH - 90) }]}
+      >
+        <SearchShortcuts lang={lang} scope={homeScope} onAsk={(q) => sendFrom(q, 'chip', 'auto')} onFill={setText} onReady={handleShortcutsReady} />
         {!showInvitation ? <HomeRow title={t(lang, 'tryPractice')} onPress={startPractice} icon="help" testID="practice-replay" /> : null}
-        <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, recent.length ? 'searchRecent' : 'searchTry')}</Text>
-        {(recent.length ? recent : (['searchExample1', 'searchExample2', 'searchExample3'] as const).map((k) => t(lang, k))).map((q, i) => (
-          <HomeRow key={q} title={q} testID={recent.length ? `searchRecent${i + 1}` : `searchExample${i + 1}`} onPress={() => { setText(q); submit(q); }} />
-        ))}
-        {rights.leads ? <HomeRow testID="search-commands" title={t(lang, 'slaCommands')} icon="leads" expanded={commandsOpen} onPress={() => setCommandsOpen((value) => !value)} /> : null}
-        {rights.leads && commandsOpen ? <CommandExamples lang={lang} onPick={setText} /> : null}
-        {([{ value: 'deals', label: t(lang, 'closedDeals') },
-          ...(rights.leads ? [{ value: 'leads', label: t(lang, 'leadsTab') }] : []),
-          ...(rights.manager ? [{ value: 'dashboard', label: t(lang, 'dashboard') }, { value: 'ranking', label: t(lang, 'brokerRanking') }] : []),
-        ] as { value: 'leads' | 'deals' | 'dashboard' | 'ranking'; label: string }[]).map(({ value, label }) => (
-          <HomeRow key={value} title={label} onPress={() => openHomeReport(value)} />
-        ))}
       </Animated.View> : null}
     </SearchHome>
   );
@@ -323,7 +346,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const threadEl = (
     <ThreadView turns={turns} lang={lang} mode={mode} onScroll={onScroll} onSend={sendFrom} onRetry={(id) => { const asked = turns.find((x) => x.id === id)?.question; thread.retry(id).then((ok) => { if (ok && asked) setText((cur) => (cur.trim() === asked ? '' : cur)); }); }} onSelect={thread.select} onSearchAnyway={(id) => thread.retry(id, { drop: true })}
       onSeeAll={thread.openFull} onNewConversation={resetToHome} onChangeMode={setMode} onOpenQueue={(queue) => openHomeReport('leads', queue)} onRate={thread.rate} onOpenReport={openFullReport}
-      onChangeSearch={(q) => setText(q)} />
+      onChangeSearch={editSearch} />
   );
   const mainEl = (
       <Animated.View key={atHome ? 'brief' : 'results'} entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)} style={styles.flex}>
@@ -399,6 +422,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
           <VoiceBar
             compact
             micRef={micRef}
+            inputRef={inputRef}
             multiline
             hideLeadingWhenTyping
             actionDecoration={<SearchCreditRings data={credits.data} loading={credits.isPending} error={credits.isError} ar={ar} />}
@@ -430,15 +454,10 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   if (wide) {
     // Tablets: the chat (thread or suggestions, and the composer) is a panel on the end side; Home or the full results fill the rest.
     const results = Boolean(report || full);
-    const chips = (['searchExample1', 'searchExample2', 'searchExample3'] as const).map((k) => t(lang, k));
     const panel = (
       <View testID="chat-panel" style={[styles.panel, !results && styles.panelFixed, { backgroundColor: colors.bg, borderStartColor: colors.border }]}>
         {voiceErr}
-        {turns.length ? threadEl : (
-          <View testID="chat-empty" style={styles.chatEmpty}>
-            {chips.map((q, i) => <Button key={q} testID={`chat-chip-${i + 1}`} size="sm" variant="secondary" label={q} onPress={() => { setText(q); submit(q); }} />)}
-          </View>
-        )}
+        {turns.length ? threadEl : <View testID="chat-empty" style={styles.chatEmpty} />}
         {composer}
       </View>
     );
@@ -462,7 +481,7 @@ const styles = StyleSheet.create({
   wideRow: { flex: 1, flexDirection: 'row' },
   panel: { flex: 1, overflow: 'hidden', borderStartWidth: StyleSheet.hairlineWidth },
   panelFixed: { flex: 0, width: 380 },
-  chatEmpty: { flex: 1, justifyContent: 'center', alignItems: 'flex-start', padding: spacing.lg, gap: spacing.sm },
+  chatEmpty: { flex: 1 },
   invitation: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tools: { gap: spacing.sm },
   composerFrame: { overflow: 'hidden' },

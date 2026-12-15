@@ -123,20 +123,19 @@ describe('the range step', () => {
     expect((readChat as jest.Mock).mock.calls[0][1]).toMatchObject({ since: '2026-10-19', until: null });
   });
 
-  test('a custom date: Arabic digits are accepted; an invalid or empty date shows an error and never reads everything', async () => {
+  test('a custom date is picked from the calendar; with none picked it shows an error and never reads everything', async () => {
     await toRange();
     await act(async () => { fireEvent.press(screen.getByTestId('wa-range-custom')); });
     await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
     expect(screen.getByTestId('wa-range-error')).toBeTruthy();
-    await act(async () => { fireEvent.changeText(screen.getByTestId('wa-since-input'), '2026-02-31'); });
-    await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
-    expect(screen.getByTestId('wa-range-error')).toBeTruthy();
     expect(readChat).not.toHaveBeenCalled();
-    await act(async () => { fireEvent.changeText(screen.getByTestId('wa-since-input'), '٢٠٢٦-١٠-٢٠'); });
-    await act(async () => { fireEvent.changeText(screen.getByTestId('wa-until-input'), 'oops'); });
-    await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
-    expect(readChat).not.toHaveBeenCalled();
-    await act(async () => { fireEvent.changeText(screen.getByTestId('wa-until-input'), '2026-10-30'); });
+    const pick = async (field: string, day: string) => {
+      await act(async () => { fireEvent.press(screen.getByTestId(field)); });
+      for (let i = 0; i < 60 && !screen.queryByTestId(`${field}-${day}`); i++) await act(async () => { fireEvent.press(screen.getByTestId(`${field}-prev`)); });
+      await act(async () => { fireEvent.press(screen.getByTestId(`${field}-${day}`)); });
+    };
+    await pick('wa-since-input', '2026-10-20');
+    await pick('wa-until-input', '2026-10-30');
     await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });
     await waitFor(() => expect(screen.getByTestId('wa-summary')).toBeTruthy());
     expect((readChat as jest.Mock).mock.calls[0][1]).toMatchObject({ since: '2026-10-20', until: '2026-10-31' });

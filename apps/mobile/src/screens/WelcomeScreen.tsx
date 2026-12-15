@@ -141,18 +141,22 @@ export function WelcomeScreen() {
   const base = useSharedValue(0);
   // The current slide on the UI thread. The swipe reads it, so a swipe that ends on the same slide still snaps back.
   const at = useSharedValue(0);
+  const indexRef = useRef(0);
+  indexRef.current = index;
   const slideTo = useCallback((n: number) => {
+    const target = dir * n * width;
     at.value = n;
-    base.value = dir * n * width;
-    x.value = withTiming(base.value, { duration: reduced ? 0 : DURATION.slow });
+    base.value = target;
+    x.value = withTiming(target, { duration: reduced ? 0 : DURATION.slow });
     setIndex(n);
   }, [at, base, x, dir, width, reduced]);
   // A new width (rotation) re-anchors the strip without animating.
   useEffect(() => {
-    base.value = dir * at.value * width;
-    x.value = base.value;
-  }, [width, dir, at, base, x]);
-  const go = useCallback((by: number) => slideTo(Math.max(0, Math.min(SLIDES.length - 1, at.value + by))), [slideTo, at]);
+    const target = dir * indexRef.current * width;
+    base.value = target;
+    x.value = target;
+  }, [width, dir, base, x]);
+  const go = useCallback((by: number) => slideTo(Math.max(0, Math.min(SLIDES.length - 1, index + by))), [slideTo, index]);
   const pan = Gesture.Pan()
     .activeOffsetX([-16, 16])
     .failOffsetY([-16, 16])

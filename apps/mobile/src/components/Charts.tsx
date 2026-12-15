@@ -132,6 +132,7 @@ export function VerticalBarChart({
   textColor: string;
   highlightIndex?: number;
 }) {
+  const { chart } = useTheme();
   const max = Math.max(1, ...values);
   return (
     <View style={styles.vChartWrap}>
@@ -144,15 +145,21 @@ export function VerticalBarChart({
               <Text variant="micro" weight="bold" style={[styles.vVal, { color: active ? barColor : mutedColor }]}>
                 {v > 0 ? v : ''}
               </Text>
-              <View style={styles.vTrack}>
+              <View style={[styles.vTrack, { backgroundColor: chart.track }]}>
                 <Svg width={14} height="100%" viewBox="0 0 14 100" preserveAspectRatio="none">
+                  <Defs>
+                    <LinearGradient id={`vb-${i}`} x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0%" stopColor={chart.svgTop} stopOpacity={active ? 0.92 : 0.55} />
+                      <Stop offset="100%" stopColor={chart.svgBottom} stopOpacity={active ? 0.28 : 0.14} />
+                    </LinearGradient>
+                  </Defs>
                   <Rect
                     x={0}
                     y={100 - pct}
                     width={14}
                     height={pct}
                     rx={7}
-                    fill={active ? barColor : `${barColor}55`}
+                    fill={`url(#vb-${i})`}
                   />
                 </Svg>
               </View>
@@ -240,7 +247,7 @@ const styles = StyleSheet.create({
   vChartWrap: { paddingTop: spacing.xs },
   vChartBars: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.xs },
   vBarCol: { flex: 1, alignItems: 'center', gap: 4, height: '100%' },
-  vTrack: { flex: 1, width: 14, justifyContent: 'flex-end' },
+  vTrack: { flex: 1, width: 14, borderRadius: 7, overflow: 'hidden', justifyContent: 'flex-end' },
   vVal: { fontVariant: ['tabular-nums'], minHeight: 14 },
   vLabel: { fontVariant: ['tabular-nums'] },
 });
