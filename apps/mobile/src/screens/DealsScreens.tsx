@@ -30,7 +30,8 @@ import { ErrorView, Loading } from '../components/StateViews';
 import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { dealStatusLabel, t } from '../i18n';
-import { sourceLabel } from '../sourceLabel';
+import { sourceName } from '../sourceLabel';
+import { monthPeriod, PeriodPicker, type PeriodChoice } from '../components/FilterPicker';
 import { CommissionCard } from '../components/CommissionCard';
 import { MonthlyDealsChart } from '../components/MonthlyDealsChart';
 import { DealCard } from '../components/DealCard';
@@ -83,7 +84,7 @@ export function DealsScreen() {
     if (route.params?.moneyRef) setMoneyRef(route.params.moneyRef);
   }, [route.params?.moneyRef]);
   const [status, setStatus] = useState('');
-  const { from, to, brokerId, brokerRole, market, area, closedOnly, dealType, closingScope, bookedOnly, shareOnly } = route.params ?? {};
+  const { from, to, brokerId, brokerRole, market, area, closedOnly, dealType, closingScope, bookedOnly, shareOnly, source } = route.params ?? {};
   const [filters, setFilters] = useState<DealsFilterOpts>(() => ({
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -91,6 +92,7 @@ export function DealsScreen() {
     ...(brokerRole ? { brokerRole } : {}),
     ...(market ? { market } : {}),
     ...(area ? { area } : {}),
+    ...(source ? { source } : {}),
     ...(closedOnly ? { closedOnly } : {}),
     ...(dealType ? { dealType } : {}),
     ...(closingScope ? { closingScope } : {}),
@@ -105,6 +107,7 @@ export function DealsScreen() {
       ...(brokerRole ? { brokerRole } : {}),
       ...(market ? { market } : {}),
       ...(area ? { area } : {}),
+      ...(source ? { source } : {}),
     ...(closedOnly ? { closedOnly } : {}),
       ...(dealType ? { dealType } : {}),
       ...(closingScope ? { closingScope } : {}),
@@ -112,8 +115,8 @@ export function DealsScreen() {
       ...(shareOnly ? { shareOnly } : {}),
     });
     setStatus('');
-  }, [from, to, brokerId, brokerRole, market, area, closedOnly, dealType, closingScope, bookedOnly, shareOnly]);
-  const hasFilters = Boolean(filters.shareOnly || filters.bookedOnly || filters.closingScope || filters.dealType || filters.closedOnly || filters.from || filters.to || filters.brokerId || filters.market || filters.area);
+  }, [from, to, brokerId, brokerRole, market, area, source, closedOnly, dealType, closingScope, bookedOnly, shareOnly]);
+  const hasFilters = Boolean(filters.shareOnly || filters.bookedOnly || filters.closingScope || filters.dealType || filters.closedOnly || filters.from || filters.to || filters.brokerId || filters.market || filters.area || filters.source);
   const queryKey = hasFilters ? ['deals', status, filters] : ['deals', status];
   const q = useInfiniteQuery({
     queryKey,
@@ -174,6 +177,9 @@ export function DealsScreen() {
               ) : null}
               {filters.area ? (
                 <Chip appearance="filter" selected={false} testID="deals-filter-area" label={`${t(lang, 'dlArea')}: ${filters.area} ×`} onPress={() => setFilters((f) => ({ ...f, area: undefined }))} />
+              ) : null}
+              {filters.source ? (
+                <Chip appearance="filter" selected={false} testID="deals-filter-source" label={`${t(lang, 'filterSource')}: ${sourceName(filters.source, lang)} ×`} onPress={() => setFilters((f) => ({ ...f, source: undefined }))} />
               ) : null}
               {filters.closedOnly ? (
                 <Chip appearance="filter" selected={false} testID="deals-filter-closed" label={`${t(lang, 'dlCountedOnly')} ×`} onPress={() => setFilters((f) => ({ ...f, closedOnly: undefined }))} />
@@ -363,17 +369,6 @@ function MoneyOverview() {
   );
 }
 
-function shiftMonth(ym: string, delta: number): string {
-  const [y, m] = ym.split('-').map(Number);
-  if (!y || !m) return ym;
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-}
-
-function currentCairoMonth(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
-}
-
 /** Commissions: resale (from deals) or developer commissions with Claimable vs Overdue split and developer drill-through. */
 export function CommissionsScreen() {
   const { colors } = useTheme();
@@ -515,33 +510,41 @@ export function CommissionsScreen() {
 export function SourcesScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
-  const maxMonth = currentCairoMonth();
-  const [month, setMonth] = useState<string | undefined>(undefined);
+  const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
+  const [period, setPeriod] = useState<PeriodChoice>(() => monthPeriod(0));
   const q = useQuery({
-    queryKey: ['sources', month ?? 'current'], placeholderData: keepPreviousData,
-    queryFn: () => month ? api.sources(month) : api.sources(),
+    queryKey: ['sources', period], placeholderData: keepPreviousData,
+    queryFn: () => api.sources(period),
   });
   return (
     <Gate q={q}>
       {(d) => {
-        const activeMonth = d.month.slice(0, 7);
-        const canNext = activeMonth < maxMonth;
+        // The lists take the report's own instants, so they hold the same rows as the number tapped.
+        const window = { from: d.since, to: d.until };
         return (
           <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
-            <View style={styles.rowBetween}>
-              <Button testID="sources-prev-month" size="sm" variant="secondary" label={t(lang, 'dlPrev')} onPress={() => setMonth(shiftMonth(activeMonth, -1))} />
-              <Text testID="sources-month-label" variant="body" weight="bold" style={{ color: colors.text }}>{activeMonth}</Text>
-              <Button testID="sources-next-month" size="sm" variant="secondary" label={t(lang, 'dlNext')} disabled={!canNext} onPress={() => setMonth(shiftMonth(activeMonth, 1))} />
-            </View>
+            <PeriodPicker testID="sources-period" value={period} onChange={setPeriod} />
             <Text testID="sources-cohort-note" style={{ color: colors.muted }}>
               {t(lang, 'dlNoteSigned')}
             </Text>
-            {d.rows.map((r) => (
-              <Card variant="elevated" style={styles.cardGap} key={r.source} testID={`source-${r.source}`}>
-                <Text variant="body" weight="bold" style={{ color: colors.text }}>{sourceLabel(r.source, lang)}</Text>
-                <Text style={{ color: colors.text }}>{r.leads} {t(lang, 'dlLeads')} · {r.deals} {t(lang, 'dlDeals')} · {num(r.commission)}</Text>
-              </Card>
+            {d.rows.filter((r) => r.leads || r.deals).map((r) => (
+              <SectionCard key={r.source} testID={`source-${r.source}`} title={sourceName(r.source, lang)}>
+                <View style={styles.kpiGrid}>
+                  <KpiTile testID={`source-leads-${r.source}`} icon="leads" label={t(lang, 'dlSourceLeads')} value={num(r.leads)} keepZero
+                    onPress={r.leads ? () => nav.navigate('LeadsList', { tab: 'all', source: r.source, period: { days: 'custom', ...window } }) : undefined} />
+                  <KpiTile testID={`source-deals-${r.source}`} icon="deal" label={t(lang, 'dlSourceDeals')} value={num(r.deals)} keepZero
+                    onPress={r.deals ? () => nav.navigate('Deals', { ...window, closedOnly: true, source: r.source }) : undefined} />
+                </View>
+                {r.deals ? <FinanceAmountRow label={t(lang, 'dlSourceCommission')} value={`${num(r.commission)} EGP`} color={colors.text} /> : null}
+              </SectionCard>
             ))}
+            {d.rows.some((r) => !r.leads && !r.deals) ? (
+              <SectionCard testID="sources-empty" title={t(lang, 'dlSourceNone')}>
+                <View style={styles.wrapRow}>
+                  {d.rows.filter((r) => !r.leads && !r.deals).map((r) => <UrgencyBadge key={r.source} testID={`source-${r.source}`} label={sourceName(r.source, lang)} />)}
+                </View>
+              </SectionCard>
+            ) : null}
           </ScrollView>
         );
       }}

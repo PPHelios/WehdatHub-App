@@ -77,14 +77,17 @@ test('new campaign: a bad cost is refused before sending; a good one is sent as 
   await wrap(<CampaignDetailScreen />);
   await fireEvent.changeText(await screen.findByTestId('campaign-name'), 'Spring push');
   await fireEvent.press(screen.getByText('فيسبوك'));
-  await fireEvent.changeText(screen.getByTestId('campaign-end'), '2099-01-01');
+  // The end date is picked from the calendar, which opens on today and allows nothing before the start.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  await fireEvent.press(screen.getByTestId('campaign-end'));
+  await fireEvent.press(screen.getByTestId(`campaign-end-${today}`));
   await fireEvent.changeText(screen.getByTestId('campaign-cost'), '12abc');
   await fireEvent.press(screen.getByTestId('campaign-save'));
   expect(await screen.findByTestId('campaign-msg')).toBeTruthy();
   expect(m.createCampaign).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByTestId('campaign-cost'), '12,000');
   await fireEvent.press(screen.getByTestId('campaign-save'));
-  await waitFor(() => expect(m.createCampaign).toHaveBeenCalledWith(expect.objectContaining({ name: 'Spring push', platform: 'Facebook', cost: '12000', endDate: '2099-01-01' })));
+  await waitFor(() => expect(m.createCampaign).toHaveBeenCalledWith(expect.objectContaining({ name: 'Spring push', platform: 'Facebook', cost: '12000', endDate: today })));
   await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
 });
 

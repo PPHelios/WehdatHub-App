@@ -29,13 +29,12 @@ import { queueLabel as queueName, stageLabel, t, type StringKey } from '../i18n'
 import type { RootStackParams } from '../navigation';
 import { Split, useColumns, useWide } from '../layout';
 import { LeadScreen } from './LeadScreen';
-import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { SegmentedControl } from '../components/Charts';
 import { LeadsCockpit } from '../components/LeadsCockpit';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
-import { sourceLabel } from '../sourceLabel';
+import { sourceName } from '../sourceLabel';
 import { toast } from '../components/Toast';
 
 const HOME_TABS: [LeadTab, StringKey][] = [['calls_today', 'kpiFollowUps'], ['overdue_calls', 'kpiLate'], ['viewings_today', 'homeViewingsToday'], ['overdue_viewings', 'homeViewingsOverdue']];
@@ -60,12 +59,12 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const params = (useRoute().params ?? {}) as { tab?: LeadTab; performer?: string; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice; label?: string };
+  const params = (useRoute().params ?? {}) as { tab?: LeadTab; performer?: string; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice; label?: string; source?: string };
   // The dashboard's period, shown as a removable pill so the list matches the number tapped.
   const [period, setPeriod] = useState<PeriodChoice | undefined>(params.period);
   const created = period ? (period.days === 'custom' ? { from: period.from, to: period.to } : { days: period.days }) : {};
   const [tab, setTab] = useState<LeadTab>(params.tab ?? 'all');
-  const explicitFilter = Boolean(params.tab || params.queue || params.period || params.broker || params.team);
+  const explicitFilter = Boolean(params.tab || params.queue || params.period || params.broker || params.team || params.source);
   // null until the saved choice is read, so the list does not flash before the cockpit.
   const [viewMode, setViewMode] = useState<'grid' | 'list' | null>(explicitFilter ? 'list' : null);
   useEffect(() => {
@@ -75,7 +74,6 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   // A queue tile (unassigned, waiting, ...) is its own filter: no tab is selected while it is on, and its pill clears it.
   const [queue, setQueue] = useState<LeadQueue | undefined>(params.queue);
   const queueLabel = params.label ?? (queue ? queueName(lang, queue) : '');
-  const selection = useSelectionHighlight(queue ? undefined : tab, greenGradient);
   const brokerFilter = params.broker;
   const teamFilter = params.team;
   const queueFilter = queue;
@@ -84,7 +82,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   // Managers and team leads both distribute leads (the website allows the same).
   const manager = rights.manager || rights.teamLead;
   const [unassigned, setUnassigned] = useState(false);
-  const [sourceFilter, setSourceFilter] = useState('');
+  const [sourceFilter, setSourceFilter] = useState(params.source ?? '');
   const [creatorFilter, setCreatorFilter] = useState('');
   const [quickAsk, setQuickAsk] = useState<ChoiceAsk | null>(null);
   const [selecting, setSelecting] = useState(false);
@@ -214,10 +212,9 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
           {manager ? (
             <FilterChip testID="chip-unassigned" label={t(lang, 'unassigned')} selected={unassigned} onPress={() => setUnassigned((u) => !u)} />
           ) : null}
-          {selection.highlight}
           {(params.tab && HOME_TABS.some(([value]) => value === params.tab) ? [...TABS, ...HOME_TABS] : TABS).map(([v, k]) => (
-            <FilterChip key={v} testID={`lead-filter-${v}`} onLayout={selection.measure(v)} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : `${TAB_ICON[v] ?? ''} ${t(lang, k)}`.trim()}
-              count={tabCounts?.[v] === undefined ? undefined : `(${tabCounts[v]})`} selected={!queue && v === tab} highlightBehind={!queue && v === tab && Boolean(selection.highlight)} onPress={() => { setQueue(undefined); setTab(v); }} />
+            <FilterChip key={v} testID={`lead-filter-${v}`} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : `${TAB_ICON[v] ?? ''} ${t(lang, k)}`.trim()}
+              count={tabCounts?.[v] === undefined ? undefined : `(${tabCounts[v]})`} selected={!queue && v === tab} onPress={() => { setQueue(undefined); setTab(v); }} />
           ))}
         </ScrollView>
       </View>
@@ -234,7 +231,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
             testID="lead-filter-source"
             label={t(lang, 'filterSource')}
             value={sourceFilter}
-            options={[{ value: '', label: t(lang, 'allSources') }, ...(filterMeta.data?.sources ?? []).map((s) => ({ value: s, label: sourceLabel(s, lang) }))]}
+            options={[{ value: '', label: t(lang, 'allSources') }, ...[...new Set([...(params.source ? [params.source] : []), ...(filterMeta.data?.sources ?? [])])].map((s) => ({ value: s, label: sourceName(s, lang) }))]}
             onChange={setSourceFilter}
           />
           <FilterPicker

@@ -12,7 +12,7 @@ import { Button } from '../components/Button';
 import { ChoiceSheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Icon } from '../components/Icon';
-import { CardBlock } from '../components/SectionCard';
+import { SectionCard } from '../components/SectionCard';
 import { SaveSearchButton } from '../components/SaveSearchButton';
 import { SkeletonCard } from '../components/Skeleton';
 import { UnitHeroCard, HERO_CARD_WIDTH } from '../components/UnitHeroCard';
@@ -117,7 +117,7 @@ function UnitResults({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandler
       ) : null}
       {units.total > TOO_MANY && !hasSuggestions ? (
         <View testID="narrowing-chips">
-          {NARROWING.map((k) => <ChoiceRow key={k} label={t(lang, k)} onPress={() => h.onSend(`${turn.question} ${t(lang, k)}`, 'chip')} />)}
+          {NARROWING.map((k) => <ChoiceRow key={k} label={t(lang, k)} icon="send" chevron={false} onPress={() => h.onSend(`${turn.question} ${t(lang, k)}`, 'chip')} />)}
         </View>
       ) : null}
       <AssistantActions response={r} query={turn.question} ar={lang === 'ar'} onViewAllMarkets={h.cards.onViewAllMarkets} onPivotPrimary={h.cards.onPivotPrimary} />
@@ -125,12 +125,12 @@ function UnitResults({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandler
   );
 }
 
-/** Follow-up questions under a small heading, as a list of rows. */
+/** Follow-up questions in their own card below the answer, as direct-action rows. */
 function Suggestions({ items, onSend, intent, lang }: { items: AssistantSuggestion[]; onSend: TurnHandlers['onSend']; intent: string; lang: Lang }) {
   return (
-    <CardBlock testID="suggestions" title={t(lang, 'askNext')}>
-      {items.map((s, i) => <ChoiceRow key={`${s.q}-${i}`} label={s.label} onPress={() => { track('suggestion_tapped', { intent }); onSend(s.q, 'chip'); }} />)}
-    </CardBlock>
+    <SectionCard testID="suggestions" title={t(lang, 'askNext')}>
+      {items.map((s, i) => <ChoiceRow key={`${s.q}-${i}`} label={s.label} icon="send" chevron={false} onPress={() => { track('suggestion_tapped', { intent }); onSend(s.q, 'chip'); }} />)}
+    </SectionCard>
   );
 }
 
@@ -221,17 +221,20 @@ function Answer({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandlers }) 
       {r.choices.map((choice) => <ChoiceButton key={choice.id} testID={`answer-choice-${choice.id}`} label={choice.label} role={choice.role} avatarUrl={choice.avatarUrl} onPress={() => h.onSelect?.(turn.id, choice.id)} />)}
     </View>
   ) : null;
+  const suggestions = r.clarifyKind !== 'units_or_clients' && r.suggestions?.length
+    ? <Suggestions items={r.suggestions} onSend={(q, source) => h.onSend(q, source, turn)} intent={r.intent} lang={lang} />
+    : null;
   const followUps = (
     <>
       {choices}
       {r.preview && r.actionId ? <CommandConfirmation actionId={r.actionId} kind={r.preview.kind} lang={lang} /> : null}
       {r.clarifyKind === 'units_or_clients' && r.suggestions?.length === 2
         ? <ClarifyChoice items={r.suggestions} onSend={h.onSend} />
-        : r.suggestions?.length ? <Suggestions items={r.suggestions} onSend={(q, source) => h.onSend(q, source, turn)} intent={r.intent} lang={lang} /> : null}
+        : null}
     </>
   );
   const askResults = primary || projects ? <AskResults showStatus hideAnswerLine={Boolean(projects)} q={turn.question} initial={projects} onOpenProject={(id, name) => h.onOpenProject(id, name)} /> : null;
-  const hasFollowUps = Boolean(choices || (r.preview && r.actionId) || r.suggestions?.length);
+  const hasFollowUps = Boolean(choices || (r.preview && r.actionId) || (r.clarifyKind === 'units_or_clients' && r.suggestions?.length === 2));
   return (
     <View style={styles.answer}>
       {quickReader ? (
@@ -246,18 +249,22 @@ function Answer({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandlers }) 
           <UnitResults turn={turn} lang={lang} h={h} />
           {followUps}
           <AnswerFooter response={r} query={turn.question} lang={lang} unitList onChangeSearch={h.cards.onChangeSearch} footer={feedback} />
+          {suggestions}
         </>
       ) : (
-        <AssistantCards
-          {...h.cards}
-          embedded
-          leadLine={line}
-          response={r.intent === 'unit_search' ? { ...r, units: undefined } : r.choices?.length ? { ...r, cards: r.cards.filter((card) => card.kind !== 'disambiguate') } : r}
-          query={turn.question}
-          ar={lang === 'ar'}
-          extraFooter={askResults || hasFollowUps ? <>{askResults}{followUps}</> : undefined}
-          footer={feedback}
-        />
+        <>
+          <AssistantCards
+            {...h.cards}
+            embedded
+            leadLine={line}
+            response={r.intent === 'unit_search' ? { ...r, units: undefined } : r.choices?.length ? { ...r, cards: r.cards.filter((card) => card.kind !== 'disambiguate') } : r}
+            query={turn.question}
+            ar={lang === 'ar'}
+            extraFooter={askResults || hasFollowUps ? <>{askResults}{followUps}</> : undefined}
+            footer={feedback}
+          />
+          {suggestions}
+        </>
       )}
     </View>
   );

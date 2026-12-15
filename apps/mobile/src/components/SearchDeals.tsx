@@ -16,17 +16,18 @@ import { AR_LOCALE } from '@wehdathub/shared';
 
 type Period = 'recent' | 'last';
 
-function Bar({ ratio, color }: { ratio: number; color: string }) {
+function Bar({ ratio, active }: { ratio: number; active: boolean }) {
+  const { colors, chart } = useTheme();
   const scale = useSharedValue(0);
   useEffect(() => {
     scale.value = withTiming(ratio, { duration: 230, reduceMotion: ReduceMotion.System });
   }, [ratio, scale]);
   const motion = useAnimatedStyle(() => ({ transform: [{ scaleY: scale.value }] }));
-  return <Animated.View style={[styles.bar, { backgroundColor: color }, motion]} />;
+  return <Animated.View style={[styles.bar, active ? chart.barVerticalHighlight : { backgroundColor: colors.border, opacity: 0.45 }, motion]} />;
 }
 
 export function SearchDeals({ initialPeriod }: { initialPeriod: Period }) {
-  const { colors } = useTheme();
+  const { colors, chart } = useTheme();
   const reduceMotion = useReducedMotion();
   const lang = currentLang();
   const [period, setPeriod] = useState(initialPeriod);
@@ -69,8 +70,8 @@ export function SearchDeals({ initialPeriod }: { initialPeriod: Period }) {
               const range = count.format(i * 7 + 1) + '–' + count.format(Math.min(i * 7 + 7, lastDay));
               return <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: week === i, disabled: query.isPlaceholderData }} disabled={query.isPlaceholderData} accessibilityLabel={range + '، ' + count.format(n)} onPress={() => setWeek(i === week ? undefined : i)} style={styles.column}>
                 <Text style={[styles.number, { color: colors.text }]}>{count.format(n)}</Text>
-                <View style={[styles.track, { backgroundColor: colors.bg }]}>
-                  <Bar ratio={n / maximum} color={week === undefined || week === i ? colors.chartBar : colors.border} />
+                <View style={[styles.track, { backgroundColor: chart.track }]}>
+                  <Bar ratio={n / maximum} active={week === undefined || week === i} />
                 </View>
                 <Text variant="caption" style={[styles.label, { color: colors.muted }]}>{'‎' + range + '‎'}</Text>
               </Pressable>;

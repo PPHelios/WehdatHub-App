@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommissionsScreen, DealsScreen, SourcesScreen } from '../src/screens/DealsScreens';
 import { ReportsHubScreen } from '../src/screens/ReportsHubScreen';
 import { api } from '../src/api';
+import { monthPeriod } from '../src/components/FilterPicker';
 
 const mockNavigate = jest.fn();
 const mockDispatch = jest.fn();
@@ -62,9 +63,11 @@ test('counted-only shows the counted date, otherwise the closed date', async () 
   await waitFor(() => expect(screen.getByTestId('deal-date-9')).toHaveTextContent('2026-11-20'));
 });
 
-test('sources show a row per source with leads, deals and commission, and a month switcher; no spend inputs', async () => {
+test('sources: this month by default; a tapped number opens the same source and window; no spend inputs', async () => {
+  const since = '2026-10-31T22:00:00.000Z';
+  const until = '2026-11-30T22:00:00.000Z';
   m.sources.mockResolvedValue({
-    month: '2026-11',
+    month: '2026-11-01', since, until,
     rows: [
       { source: 'facebook', leads: 4, deals: 1, commission: 1000 },
       { source: 'tiktok', leads: 0, deals: 0, commission: 0 },
@@ -75,9 +78,20 @@ test('sources show a row per source with leads, deals and commission, and a mont
   await waitFor(() => expect(screen.getByTestId('source-facebook')).toBeTruthy());
   expect(screen.getByTestId('sources-cohort-note')).toBeTruthy();
   expect(screen.queryByTestId('sources-save')).toBeNull();
+  expect(m.sources).toHaveBeenCalledWith(monthPeriod(0));
 
-  await fireEvent.press(screen.getByTestId('sources-prev-month'));
-  await waitFor(() => expect(m.sources).toHaveBeenCalledWith('2026-10'));
+  await fireEvent.press(screen.getByTestId('source-leads-facebook'));
+  expect(mockNavigate).toHaveBeenLastCalledWith('LeadsList', { tab: 'all', source: 'facebook', period: { days: 'custom', from: since, to: until } });
+  await fireEvent.press(screen.getByTestId('source-deals-facebook'));
+  expect(mockNavigate).toHaveBeenLastCalledWith('Deals', { from: since, to: until, closedOnly: true, source: 'facebook' });
+  // The number under the tiles says what it is; a source with nothing has no card, only its name.
+  expect(screen.getByText(/عمولة الشركة من الصفقات دي|Agency commission from these deals/)).toBeTruthy();
+  expect(screen.getByTestId('sources-empty')).toBeTruthy();
+  expect(screen.queryByTestId('source-leads-tiktok')).toBeNull();
+
+  await fireEvent.press(screen.getByTestId('sources-period'));
+  await fireEvent.press(screen.getByTestId('sources-period-last-month'));
+  await waitFor(() => expect(m.sources).toHaveBeenLastCalledWith(monthPeriod(1)));
 });
 
 test('commissions show Claimable vs Overdue split and drill into developer', async () => {

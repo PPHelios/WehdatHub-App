@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
+import { DateField } from './DayPicker';
 import { Field } from './Field';
 import { Chevron, Icon } from './Icon';
 import { Sheet } from './Sheet';
@@ -139,8 +140,23 @@ export function thisYear(now: Date = new Date()): PeriodChoice {
   return { days: 'custom', from: `${to.slice(0, 4)}-01-01`, to };
 }
 
+/** This month so far, or the whole of last month (`back` 1), as Cairo days. */
+export function monthPeriod(back: 0 | 1, now: Date = new Date()): PeriodChoice {
+  const today = cairoDate.format(now);
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7)) - 1;
+  const day = (month: number, d: number) => new Date(Date.UTC(y, month, d)).toISOString().slice(0, 10);
+  return { days: 'custom', from: day(m - back, 1), to: back ? day(m, 0) : today };
+}
+
 export function periodLabel(p: PeriodChoice, lang: Lang): string {
-  if (p.days === 'custom' && p.from && p.to) return [displayedDate(p.from), displayedDate(p.to, true)].join(' → ');
+  if (p.days === 'custom' && p.from && p.to) {
+    for (const back of [0, 1] as const) {
+      const month = monthPeriod(back);
+      if (month.from === p.from && month.to === p.to) return t(lang, back ? 'pdLastMonth' : 'pdThisMonth');
+    }
+    return [displayedDate(p.from), displayedDate(p.to, true)].join(' → ');
+  }
   if (p.days === '1') return t(lang, 'pdToday');
   if (p.days === '7') return t(lang, 'pd7');
   if (p.days === '30') return t(lang, 'pd30');
@@ -150,7 +166,7 @@ export function periodLabel(p: PeriodChoice, lang: Lang): string {
 }
 
 /**
- * Period filter pill supporting Today, 7/30/90/365 days, and a Custom YYYY-MM-DD date range.
+ * Period filter pill: Today, 7/30/90/365 days, this month, last month, this year, or two dates from the calendar.
  */
 export function PeriodPicker({
   value,
@@ -166,19 +182,18 @@ export function PeriodPicker({
   const [open, setOpen] = useState(false);
   const [fromDraft, setFromDraft] = useState(displayedDate(value.from));
   const [toDraft, setToDraft] = useState(displayedDate(value.to, true));
+  const today = cairoDate.format(new Date());
   const [err, setErr] = useState<string | null>(null);
 
   const labelFor = (p: PeriodChoice) => periodLabel(p, lang);
 
   const applyCustom = () => {
-    const f = fromDraft.trim();
-    const end = toDraft.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || f > end) {
+    if (!fromDraft || !toDraft || fromDraft > toDraft) {
       setErr(t(lang, 'pdBadRange'));
       return;
     }
     setErr(null);
-    onChange({ days: 'custom', from: f, to: end });
+    onChange({ days: 'custom', from: fromDraft, to: toDraft });
     setOpen(false);
   };
 
@@ -201,6 +216,7 @@ export function PeriodPicker({
       </Pressable>
 
       <Sheet visible={open} onClose={() => setOpen(false)} title={t(lang, 'pdSelect')}>
+            <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             <View style={styles.presets}>
               {PRESET_DAYS.map((d) => {
                 const active = value.days === d;
@@ -220,6 +236,12 @@ export function PeriodPicker({
                 );
               })}
             </View>
+            {([0, 1] as const).map((back) => (
+              <Pressable key={back} testID={testID ? `${testID}-${back ? 'last-month' : 'month'}` : undefined} accessibilityRole="button"
+                onPress={() => { onChange(monthPeriod(back)); setOpen(false); }} style={[styles.option, { borderColor: colors.border }]}>
+                <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, back ? 'pdLastMonth' : 'pdThisMonth')}</Text>
+              </Pressable>
+            ))}
             <Pressable
               testID={testID ? `${testID}-year` : undefined}
               accessibilityRole="button"
@@ -230,17 +252,12 @@ export function PeriodPicker({
             </Pressable>
             <View style={[styles.customBox, { borderTopColor: colors.border }]}>
               <Text variant="caption" weight="bold" style={{ color: colors.muted }}>{t(lang, 'pdOrCustom')}</Text>
-              <View style={styles.dateRow}>
-                <View style={styles.dateCol}>
-                  <Field label={t(lang, 'pdFrom')} placeholder="2026-11-01" value={fromDraft} onChangeText={setFromDraft} />
-                </View>
-                <View style={styles.dateCol}>
-                  <Field label={t(lang, 'pdTo')} placeholder="2026-11-26" value={toDraft} onChangeText={setToDraft} />
-                </View>
-              </View>
+              <DateField testID={`${testID ?? 'period'}-from`} lang={lang} label={t(lang, 'pdFrom')} value={fromDraft} max={toDraft || today} onChange={setFromDraft} />
+              <DateField testID={`${testID ?? 'period'}-to`} lang={lang} label={t(lang, 'pdTo')} value={toDraft} min={fromDraft} max={today} onChange={setToDraft} />
               {err ? <Text variant="caption" style={{ color: colors.danger }}>{err}</Text> : null}
-              <Button label={t(lang, 'pdApply')} onPress={applyCustom} />
+              <Button testID={`${testID ?? 'period'}-apply`} label={t(lang, 'pdApply')} onPress={applyCustom} />
             </View>
+            </ScrollView>
       </Sheet>
     </>
   );
@@ -274,7 +291,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   optionCopy: { flex: 1, gap: 2 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  body: { gap: spacing.md },
   customBox: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md, gap: spacing.sm },
-  dateRow: { flexDirection: 'row', gap: spacing.sm },
-  dateCol: { flex: 1 },
 });

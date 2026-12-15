@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -18,7 +17,7 @@ import { useColumns, useWide } from '../layout';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
-import { Chevron, Icon, type IconName } from './Icon';
+import { Chevron, Icon } from './Icon';
 import { Card } from './Card';
 import { ColdCallOutputCards } from './ColdCallOutputs';
 import { CommissionCollections, CommissionCurrencies, commissionDisplay, currencyLines, FinanceHighlights } from './FinanceHighlights';
@@ -27,21 +26,14 @@ import { MonthlyTargetCard } from './MonthlyTargetCard';
 import { HeroMetricCard, SegmentedControl, Sparkline } from './Charts';
 import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
-import { KpiTile, SectionCard, UrgencyBadge } from './SectionCard';
+import { KpiTile, UrgencyBadge } from './SectionCard';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { OldUnitActions } from './TodayCards';
 import { StarterCard, useStarterDismissed } from './StarterCard';
 import { DecisionCard } from './DecisionCard';
 import { HomeLeadActions } from './HomeLeadActions';
-import { allClearLine, formatPriority, nextStepForRole, priorityPrompt, priorityTitle, type PriorityView } from '../assistant/priorityCopy';
+import { allClearLine, formatPriority, nextStepForRole, type PriorityView } from '../assistant/priorityCopy';
 import { TodayCall, TodayDetails } from './TodayDetails';
-
-interface DiscoveryTip {
-  id: string;
-  label: string;
-  query: string;
-  icon: IconName;
-}
 
 function ageLabel(iso: string | null | undefined, lang: Lang): string | undefined {
   if (!iso) return undefined;
@@ -54,45 +46,10 @@ function ageLabel(iso: string | null | undefined, lang: Lang): string | undefine
   return lang === 'ar' ? `منذ ${days} يوم` : `${days}d ago`;
 }
 
-const TIPS_STORAGE_PREFIX = 'wehdathub.learnedTips';
-
-function tipsForRole(
-  role: string | undefined,
-  lang: Lang,
-  gates: { canTeam: boolean; canSources: boolean; canWinLoss: boolean; isSolo: boolean },
-): DiscoveryTip[] {
-  const r = (role ?? '').toLowerCase();
-  if (r === 'data_entry') {
-    return [
-      { id: 'de-confirm', icon: 'units', label: t(lang, 'sh_tipConfirm'), query: t(lang, 'sh_qConfirm') },
-    ];
-  }
-  if (r === 'owner' || r === 'manager' || r === 'admin') {
-    return [
-      { id: 'mgr-overdue', icon: 'bell', label: priorityTitle('overdue', lang), query: priorityPrompt('overdue', lang) ?? '' },
-      ...(gates.canTeam && !gates.isSolo ? [{ id: 'mgr-team', icon: 'team' as const, label: t(lang, 'sh_tipTeam'), query: t(lang, 'sh_qTeam') }] : []),
-      { id: 'mgr-dashboard', icon: 'dashboard', label: t(lang, gates.isSolo ? 'sh_tipStats' : 'sh_tipAgency'), query: t(lang, gates.isSolo ? 'sh_qStats' : 'sh_qAgency') },
-      ...(gates.canSources && !gates.isSolo ? [{ id: 'mgr-sources', icon: 'link' as const, label: t(lang, 'sh_tipSources'), query: t(lang, 'sh_qSources') }] : []),
-      ...(gates.canWinLoss && !gates.isSolo ? [{ id: 'mgr-losses', icon: 'chart' as const, label: t(lang, 'sh_tipLosses'), query: t(lang, 'sh_qLosses') }] : []),
-    ];
-  }
-  if (r === 'team_lead') {
-    return [
-      { id: 'tl-overdue', icon: 'bell', label: priorityTitle('overdue', lang), query: priorityPrompt('overdue', lang) ?? '' },
-      { id: 'tl-uncontacted', icon: 'leads', label: t(lang, 'pq_newLeads'), query: priorityPrompt('new-leads', lang) ?? '' },
-      { id: 'tl-resale', icon: 'search', label: t(lang, 'sh_tipVilla'), query: t(lang, 'sh_qVilla') },
-    ];
-  }
-  return [
-    { id: 'brk-today', icon: 'chat', label: t(lang, 'sh_tipFollow'), query: t(lang, 'sh_qFollow') },
-    { id: 'brk-resale', icon: 'search', label: t(lang, 'sh_tipApt'), query: t(lang, 'sh_qApt') },
-  ];
-}
-
 /** Whose numbers Home starts with: owner/manager Agency, team lead Team, broker Me (the server clamps to what the role may see). */
 export const defaultHomeScope = (role?: string): HomeScope => (role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(role ?? '') ? 'agency' : 'me');
 
-export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope }: {
+export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope, scrollRef, onViewportHeight }: {
   // Held by the parent: Home is unmounted while a chat shows and must come back with the same window and scope.
   leadWindow: HomeWindow; setLeadWindow: (value: HomeWindow) => void;
   scope: HomeScope; setScope: (value: HomeScope) => void;
@@ -101,6 +58,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   onTryPrompt?: (prompt: string) => void;
   invitation?: React.ReactNode;
   children?: React.ReactNode;
+  scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
+  onViewportHeight?: (height: number) => void;
 }) {
   const { colors } = useTheme();
   const broker = useAuth((s) => s.broker);
@@ -115,34 +74,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const queries = useQueryClient();
   const grid = useColumns() >= 2;
   const wide = useWide();
-
-  const tipsKey = broker?.id ? `${TIPS_STORAGE_PREFIX}:${broker.id}:${broker.role}` : null;
-  const [learnedTips, setLearnedTips] = useState<string[] | null>(null);
-  useEffect(() => {
-    let active = true;
-    if (!tipsKey) {
-      setLearnedTips(null);
-      return;
-    }
-    AsyncStorage.getItem(tipsKey)
-      .then((raw) => {
-        if (!active) return;
-        const parsed = raw ? JSON.parse(raw) : [];
-        setLearnedTips(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []);
-      })
-      .catch(() => {
-        if (active) setLearnedTips([]);
-      });
-    return () => { active = false; };
-  }, [tipsKey]);
-
-  const markTipLearned = (tipId: string) => {
-    setLearnedTips((prev) => {
-      const next = prev ? (prev.includes(tipId) ? prev : [...prev, tipId]) : [tipId];
-      if (tipsKey) AsyncStorage.setItem(tipsKey, JSON.stringify(next)).catch(() => undefined);
-      return next;
-    });
-  };
 
   // One window for the three tiles and the chart: a tap on a tile opens the list with this same window.
   const financeKey = broker?.id ? `home-commission-expanded:${broker.id}` : null;
@@ -214,7 +145,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   });
   const manager = ['owner', 'manager', 'admin'].includes(broker?.role ?? '');
   const teamLead = broker?.role === 'team_lead';
-  const { rights, nav: serverNav, workspace } = useRightsState();
+  const { rights, workspace } = useRightsState();
   const isSolo = Boolean(workspace?.solo || workspace?.mode === 'solo');
   const total = all ? overdue.data?.pages[0]?.total ?? data?.units?.total ?? 0 : data?.units?.total ?? 0;
 
@@ -335,10 +266,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   };
   if (!entry && !splitMine) decisions.forEach((x) => rows.push(card(x)));
 
-  const hasNavApp = (app: string) => Boolean(serverNav && (serverNav.tabs.some((x) => x.app === app) || serverNav.groups.some((g) => g.items.some((i) => i.app === app))));
-  const canTeam = !isSolo && (rights.team || hasNavApp('Team'));
-  const canSources = !isSolo && hasNavApp('Sources');
-  const canWinLoss = !isSolo && hasNavApp('WinLoss');
 
   const urgentCount = allDecisions.filter(({ p }) => p.urgency === 'high').length;
   const hasPriority = (id: string) => allDecisions.some(({ p }) => p.id === id);
@@ -369,12 +296,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     else if (nextStep.action === 'share-unit') nav.navigate('UnitsList', {});
     else nav.navigate('LeadsList', { tab: 'all' });
   };
-
-  const untriedTips = useMemo(() => {
-    if (!onTryPrompt || learnedTips === null) return [];
-    const learned = new Set(learnedTips);
-    return tipsForRole(broker?.role, lang, { canTeam, canSources, canWinLoss, isSolo }).filter((tip) => !learned.has(tip.id)).slice(0, 2);
-  }, [onTryPrompt, learnedTips, broker?.role, lang,canTeam, canSources, canWinLoss, isSolo]);
 
   const heading = t(lang, entry ? 'sh_headEntry' : 'sh_headPrio');
   const completed = data?.completed;
@@ -431,7 +352,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   } : null;
 
   return (
-    <ScrollView testID="search-home" keyboardShouldPersistTaps="handled" alwaysBounceVertical contentContainerStyle={styles.content}
+    <ScrollView ref={scrollRef} testID="search-home" keyboardShouldPersistTaps="handled" alwaysBounceVertical contentContainerStyle={styles.content}
+      onLayout={(e) => onViewportHeight?.(e.nativeEvent.layout.height)}
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullRefresh} />}>
       <View style={styles.topRow}>
         <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{date}</Text>
@@ -651,46 +573,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
           }}
         />
       ) : null}
-      {!all && untriedTips.length && onTryPrompt ? (
-        <Animated.View entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}>
-          <SectionCard
-            testID="try-asking-card"
-            title={t(lang, 'sh_tryAsking')}
-            subtitle={t(lang, 'sh_tryAskingHint')}
-          >
-            {untriedTips.map((tip) => (
-              <View key={tip.id} style={styles.tipRow}>
-                <Pressable
-                  testID={`try-tip-${tip.id}`}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    usage('home_tip_tapped', true);
-                    markTipLearned(tip.id);
-                    onTryPrompt(tip.query);
-                  }}
-                  style={({ pressed }) => [styles.tipBtn, { backgroundColor: colors.cardSubtle, borderColor: colors.border, opacity: pressed ? 0.78 : 1 }]}
-                >
-                  <Icon name={tip.icon} size={16} color={colors.primaryInk} />
-                  <Text variant="bodySm" weight="bold" style={[styles.tipText, { color: colors.text }]}>{tip.label}</Text>
-                </Pressable>
-                <Pressable
-                  testID={`try-tip-dismiss-${tip.id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(lang, 'sh_dismissTip')}
-                  hitSlop={6}
-                  onPress={() => {
-                    usage('home_tip_dismissed', true);
-                    markTipLearned(tip.id);
-                  }}
-                  style={({ pressed }) => [styles.tipDismiss, { opacity: pressed ? 0.6 : 1 }]}
-                >
-                  <Icon name="cross" size={14} color={colors.muted} />
-                </Pressable>
-              </View>
-            ))}
-          </SectionCard>
-        </Animated.View>
-      ) : null}
       {!all ? children : null}
       {breakdownAsk ? <ChoiceSheet ask={breakdownAsk} onClose={() => setBreakdown(null)} cancelLabel={t(lang, 'cancel')} testID="home-breakdown" /> : null}
     </ScrollView>
@@ -715,8 +597,4 @@ const styles = StyleSheet.create({
   metricCell: { flexBasis: '48%', flexGrow: 1 },
   clear: { gap: spacing.sm, alignItems: 'flex-start' },
   nextBtn: { minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  tipRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  tipBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: 44 },
-  tipText: { flex: 1 },
-  tipDismiss: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
 });

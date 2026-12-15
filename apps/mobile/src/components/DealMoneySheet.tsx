@@ -9,6 +9,7 @@ import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
 import { Chips } from './Chips';
+import { DateField } from './DayPicker';
 import { Field } from './Field';
 import { MoneyRow, PersonRow } from './MoneyParts';
 import { SectionCard, StatusLine } from './SectionCard';
@@ -139,6 +140,10 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
     <Field label={label} value={form?.[name] ?? ''} keyboardType={decimalPad ? 'decimal-pad' : 'default'} autoCapitalize="none"
       onChangeText={(value) => setForm((prev) => prev ? { ...prev, [name]: value } : prev)} />
   );
+  const date = (name: string, label: string, required = false) => (
+    <DateField testID={`money-${name}`} lang={lang} label={label} value={form?.[name] ?? ''} required={required}
+      onChange={(value) => setForm((prev) => prev ? { ...prev, [name]: value } : prev)} />
+  );
   const save = async () => {
     if (!form || saving.current) return;
     saving.current = true;
@@ -201,9 +206,9 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
                 {field('rate', l('Broker rate (%)', 'نسبة البروكر (%)'), true)}
                 {field('reason', l('Reason', 'السبب'))}
               </> : form.action === 'link_developer' ? <Text>{l('Payouts follow the developer commission and its recorded receipts.', 'الصرف هيتحسب على عمولة المطور والتحصيل المسجل.')}</Text>
-                : form.action === 'postpone' ? field('remindOn', l('Follow-up date (YYYY-MM-DD)', 'تاريخ المتابعة (YYYY-MM-DD)'))
-                  : form.action === 'set_due_date' ? field('dueOn', l('Due date (YYYY-MM-DD)', 'ميعاد التحصيل (YYYY-MM-DD)'))
-                    : form.action === 'schedule_payout' ? field('scheduledOn', l('Payout date (YYYY-MM-DD)', 'ميعاد الدفع (YYYY-MM-DD)'))
+                : form.action === 'postpone' ? date('remindOn', l('Follow-up date', 'تاريخ المتابعة'), true)
+                  : form.action === 'set_due_date' ? date('dueOn', l('Due date', 'ميعاد التحصيل'))
+                    : form.action === 'schedule_payout' ? date('scheduledOn', l('Payout date', 'ميعاد الدفع'))
                       : field('amount', l('Amount', 'المبلغ'), true)}
             {form.action === 'collect'
               ? <SharePreview row={rows.find((r) => r.id === form.balanceId)} amount={form.amount ?? ''} allocations={q.data?.allocations ?? []} l={l} /> : null}

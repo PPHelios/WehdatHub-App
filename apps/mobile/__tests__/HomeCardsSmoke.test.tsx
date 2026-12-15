@@ -2,9 +2,10 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { HomeMoneyFigure } from '@wehdathub/shared';
 import { FinanceHighlights } from '../src/components/FinanceHighlights';
-import { LeadStageBreakdown } from '../src/components/LeadStageBreakdown';
+import { LeadStageBreakdown, roundedShares } from '../src/components/LeadStageBreakdown';
 import { MonthlyTargetCard } from '../src/components/MonthlyTargetCard';
 import { useToastStore } from '../src/components/Toast';
+import { themeFor } from '../src/theme';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
@@ -48,17 +49,30 @@ test('booked commission and developer rows render in Arabic', async () => {
   expect(screen.getByText('عمولات جاهزة للمطالبة')).toBeTruthy();
 });
 
-test('stage breakdown explains the open pipeline by default', async () => {
+test('stage breakdown shows total, preserves 0-count open pipeline rows, and hides 0-count cohort rows', async () => {
   const stages = {
     from: '2026-11-01T00:00:00Z', to: '2026-11-30T23:59:59Z',
-    pipeline: [{ stage: 'new' as const, count: 4 }, { stage: 'won' as const, count: 1 }],
-    cohort: [{ stage: 'contacted' as const, count: 2 }],
+    pipeline: [{ stage: 'new' as const, count: 4 }, { stage: 'reservation' as const, count: 0 }, { stage: 'won' as const, count: 1 }],
+    cohort: [{ stage: 'contacted' as const, count: 2 }, { stage: 'reservation' as const, count: 0 }],
   };
   await render(<LeadStageBreakdown lang="en" stages={stages} open={jest.fn()} />);
   expect(screen.getByText('Leads by stage')).toBeTruthy();
+  expect(screen.getByTestId('stage-total').props.children).toBe('5');
   expect(screen.getByText('Open pipeline')).toBeTruthy();
-  fireEvent.press(screen.getByLabelText('About leads by stage'));
+  expect(screen.getByTestId('bar-reservation')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('About leads by stage'));
   expect(useToastStore.getState().text).toContain('All currently open agency leads');
+  await fireEvent.press(screen.getByText('New leads'));
+  expect(screen.getByTestId('stage-total').props.children).toBe('2');
+  expect(screen.queryByTestId('bar-reservation')).toBeNull();
+});
+
+test('roundedShares keeps positive stage percentages summing to 100 and chart series covers all 10 stages', () => {
+  const shares = roundedShares([10, 15, 16, 11, 14, 0, 14]);
+  expect(shares).toEqual([12, 19, 20, 14, 18, 0, 17]);
+  expect(shares.reduce((a, b) => a + b, 0)).toBe(100);
+  expect(new Set(themeFor('light').chart.series).size).toBe(10);
+  expect(new Set(themeFor('dark').chart.series).size).toBe(10);
 });
 
 test('monthly target card shows its goals and explains the period rule on tap', async () => {

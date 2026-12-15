@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import type { AssistantCard } from '@wehdathub/shared';
 import { spacing, typeScale, useTheme } from '../../theme';
 import { AppText as Text } from '../AppText';
@@ -18,7 +18,7 @@ const PAD = 6;
 
 /** Sparkline with an area: the line draws in, the area fades in, the last point gets a dot. */
 export function Trend({ card, onNavigate }: { card: Card; onNavigate?: (s: string, p?: Record<string, unknown>) => void }) {
-  const { colors } = useTheme();
+  const { colors, chart } = useTheme();
   const [w, setW] = useState(280);
   const grow = useGrow(600);
   const vals = card.points.map((p) => p.value);
@@ -40,11 +40,20 @@ export function Trend({ card, onNavigate }: { card: Card; onNavigate?: (s: strin
       </View> : null}
       <View onLayout={(e) => setW(Math.max(120, Math.round(e.nativeEvent.layout.width)))}>
         <Animated.View style={[StyleSheet.absoluteFill, areaStyle]}>
-          <Svg width={w} height={H}><Path d={area} fill={colors.chartBar} fillOpacity={0.12} /></Svg>
+          <Svg width={w} height={H}>
+            <Defs>
+              <LinearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor={chart.svgTop} stopOpacity={0.36} />
+                <Stop offset="100%" stopColor={chart.svgBottom} stopOpacity={0.02} />
+              </LinearGradient>
+            </Defs>
+            <Path d={area} fill="url(#trendGrad)" />
+          </Svg>
         </Animated.View>
         <Svg width={w} height={H}>
-          <AnimatedPath d={line} stroke={colors.chartBar} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={len} animatedProps={lineProps} />
-          <Circle cx={x(last)} cy={y(vals[last])} r={4.5} fill={colors.chartBar} />
+          <AnimatedPath d={line} stroke={chart.svgTop} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={len} animatedProps={lineProps} />
+          <Circle cx={x(last)} cy={y(vals[last])} r={8} fill={chart.svgTop} fillOpacity={0.22} />
+          <Circle cx={x(last)} cy={y(vals[last])} r={4.5} fill={chart.svgTop} />
         </Svg>
       </View>
       <View style={styles.axis}>

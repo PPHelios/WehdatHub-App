@@ -31,7 +31,17 @@ export function ReportInline({ report, lang, onOpenFull }: { report: ReportSpec;
   const stages = leads.data?.counts;
   const d = board.data;
   const rows: { label: string; value: number; text?: string }[] = [];
-  if (report.kind === 'deals') weeks.forEach((n, i) => rows.push({ label: `${t(lang, 'ixWeek')} ${number.format(i + 1)}`, value: n }));
+  // The server's weeks are day blocks of one month (1–7, 8–14, …), so name the days, not "week 2".
+  const from = deals.data?.summary ? new Date(deals.data.summary.from) : null;
+  const to = deals.data?.summary ? Date.parse(deals.data.summary.to) : 0;
+  const month = from ? new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(from) : '';
+  const monthName = from ? new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-EG', { month: 'long', timeZone: 'UTC' }).format(from) : '';
+  if (report.kind === 'deals' && from) weeks.forEach((n, i) => {
+    const start = from.getTime() + i * 7 * 86400000;
+    if (start > Date.now()) return; // a week that has not started would read as "no deals"
+    const last = new Date(Math.min(start + 7 * 86400000, to) - 86400000).getUTCDate();
+    rows.push({ label: `\u200e${number.format(i * 7 + 1)}–${number.format(last)}\u200e ${monthName}`, value: n });
+  });
   else if (report.kind === 'leads' && stages) LEAD_STAGES.forEach((s) => rows.push({ label: t(lang, `st_${s}`), value: stages[s] ?? 0 }));
   else if (report.kind === 'ranking' && d) [...d.board].sort((a, b) => (b.deals ?? 0) - (a.deals ?? 0) || (b.value ?? 0) - (a.value ?? 0)).slice(0, 3).forEach((r) => rows.push({
     label: r.name,
@@ -47,6 +57,7 @@ export function ReportInline({ report, lang, onOpenFull }: { report: ReportSpec;
     <Card testID="report-inline" style={styles.card}>
       {active && q.isPending ? <Loading label={t(lang, 'loading')} /> : null}
       {active && q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /> : null}
+      {report.kind === 'deals' && from ? <Text style={{ color: colors.muted }}>{`${t(lang, 'dealsClosedIn')} · ${month}`}</Text> : null}
       {report.kind === 'deals' && weeks.length ? <Text variant="display" style={{ color: colors.text }}>{number.format(weeks.reduce((a, b) => a + b, 0))}</Text> : null}
       {rows.map((r) => <StatRow key={r.label} label={r.label} value={r.text ?? number.format(r.value)} pct={r.value / max * 100} />)}
       <Button testID="report-open-full" variant="secondary" label={t(lang, 'openFullReport')} onPress={onOpenFull} />

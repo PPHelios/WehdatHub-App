@@ -61,7 +61,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   const initialRange = useRoute().params as RootStackParams['Dashboard'];
   const [period, setPeriod] = useState<PeriodChoice>(initialRange?.from && initialRange.to ? { days: 'custom', from: initialRange.from, to: initialRange.to } : { days: '30' });
   const [tab, setTab] = useState<DashboardTab>(initialRange?.tab ?? 'overview');
-  const [metric, setMetric] = useState<'deals' | 'commission' | 'responseMin' | 'updates'>('deals');
+  const [metric, setMetric] = useState<'deals' | 'commission' | 'leads' | 'responseMin' | 'updates'>('deals');
   const [scope, setScope] = useState(initialRange?.scope ?? '');
   const { from: linkedFrom, to: linkedTo, tab: linkedTab, scope: linkedScope } = initialRange ?? {};
   useEffect(() => {
@@ -118,7 +118,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   const boardRows = (metric === 'deals' ? [...d.board] : [...d.board].sort((a, b) => {
     const x = metricVal(a), y = metricVal(b);
     if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
-    return metric === 'commission' ? y - x : x - y || (b.noNextStep ?? 0) - (a.noNextStep ?? 0);
+    return metric === 'commission' || metric === 'leads' ? y - x : x - y || (b.noNextStep ?? 0) - (a.noNextStep ?? 0);
   })).filter((b) => !show || (show === 'telegram-off' ? b.telegramLinked === false : b.discipline === show));
   const maximum = Math.max(1, ...ranked.map((row) => Number(metricVal(row) ?? 0)));
   const title = ranking ? t(lang, 'ixRank') : personal ? t(lang, 'ixMine') : d.mode === 'team' ? t(lang, 'ixTeamDash') : t(lang, 'ixAgencyDash');
@@ -309,6 +309,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           <FilterPicker testID="board-sort" label={t(lang, 'ixRankBy')} value={metric} onChange={setMetric} options={[
             { value: 'deals', label: t(lang, 'ixDealsClosed'), hint: t(lang, 'ixSortDealsHint') },
             { value: 'commission', label: t(lang, 'ixCommission') },
+            { value: 'leads', label: t(lang, 'ixSLeads') },
             { value: 'responseMin', label: t(lang, 'ixMedianResp'), hint: t(lang, 'ixSortFastestHint') },
             { value: 'updates', label: t(lang, 'ixFewestUpdates'), hint: t(lang, 'ixSortUpdatesHint') },
           ]} />
@@ -375,13 +376,22 @@ export function PricesScreen() {
   const kinds: ('sale' | 'rent')[] = ['sale', 'rent'];
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
-      <Text style={{ color: colors.muted }}>{t(lang, 'ixPricesHint').replace('{n}', String(q.data.minUnits))}</Text>
+      <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'ixPricesHint').replace('{n}', String(q.data.minUnits))}</Text>
       {kinds.map((k) => {
         const rows = q.data.items.filter((r) => r.listing_type === k);
         return (
           <SectionCard key={k} title={k === 'sale' ? t(lang, 'ixSale') : t(lang, 'ixRent')} action={<Icon name={k === 'sale' ? 'tag' : 'key'} color={colors.muted} size={20} />}>
-            {rows.length ? rows.map((r) => (
-              <Text key={r.place} testID={`price-${k}-${r.place}`} style={{ color: colors.text }}>{r.place} · {ltr(num(r.units))} · <Text weight="bold">{num(r.median)}</Text> ({ltr(`${num(r.low)}–${num(r.high)}`)})</Text>
+            {rows.length ? rows.map((r, idx) => (
+              <View key={r.place} testID={`price-${k}-${r.place}`} style={[styles.priceRow, idx < rows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
+                <View style={styles.priceTop}>
+                  <Text variant="body" weight="bold" style={[styles.pricePlace, { color: colors.text }]}>{r.place}</Text>
+                  <Text variant="body" weight="bold" style={[styles.priceNum, { color: colors.primaryInk }]}>{num(r.median)}</Text>
+                </View>
+                <View style={styles.priceTop}>
+                  <Text variant="caption" style={[styles.priceNum, { color: colors.muted }]}>{ltr(`${num(r.low)} – ${num(r.high)}`)}</Text>
+                  <Text variant="caption" style={[styles.priceNum, { color: colors.muted }]}>{ltr(num(r.units))} {lang === 'ar' ? 'وحدة' : 'units'}</Text>
+                </View>
+              </View>
             )) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNone')}</Text>}
           </SectionCard>
         );
@@ -482,6 +492,10 @@ export function ReportScreen() {
 
 const styles = StyleSheet.create({
   pad: { padding: spacing.lg, gap: spacing.md },
+  priceRow: { paddingVertical: spacing.sm, gap: 4 },
+  priceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  pricePlace: { flex: 1 },
+  priceNum: { fontVariant: ['tabular-nums'] },
   embeddedPad: { paddingBottom: 90 },
   // ScreenHeader brings its own side padding; cancel the page's.
   headerBlock: { marginHorizontal: -spacing.lg },

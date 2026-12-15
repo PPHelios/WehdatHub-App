@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { useQueryClient } from '@tanstack/react-query';
-import { AR_LOCALE, ApiClientError } from '@wehdathub/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiClientError } from '@wehdathub/shared';
 import type { ApiLead, ViewingSet } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -13,12 +13,19 @@ import { leadLang } from '../prefs';
 import { newRequestId } from '../leadCommand';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Button } from './Button';
-import { Chips } from './Chips';
+import { SegmentedControl } from './Charts';
+import { DayPicker } from './DayPicker';
 import { Field } from './Field';
 import { toastError } from './Toast';
 import { sx } from '../sharedStyles';
 
-const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
+/** How far ahead a day can be picked. */
+const MAX_DAYS = 365;
+/** A booking has only a start time: a showing is taken to block one hour. A call blocks nothing. */
+const SHOWING_MS = 3600_000;
+
+export type ScheduleKind = 'call' | 'viewing';
 
 const CAIRO = 'Africa/Cairo';
 
@@ -40,22 +47,32 @@ export function viewingInstant(dayOffset: number, hour: number, now = new Date()
   return new Date(instant).toISOString();
 }
 
-/** Schedules a viewing and shows its confirmation text on request. */
-/** Day offset (0-7) and hour (9-20) of a planned time, to prefill the form. */
+/** Day offset from today and hour (9-23) of a planned time, to prefill the form. */
 export function prefillSlot(at: string | undefined, now = new Date()): { day: number; hour: number } | null {
   const d = at ? new Date(at) : null;
   if (!d || Number.isNaN(d.getTime())) return null;
   // Cairo day and hour, the same clock viewingInstant writes.
   const cairoDay = (ms: number) => { const w = new Date(cairoWallMs(ms)); return Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate()); };
   const day = Math.round((cairoDay(d.getTime()) - cairoDay(now.getTime())) / 86400000);
-  return { day: Math.min(7, Math.max(0, day)), hour: Math.min(20, Math.max(9, new Date(cairoWallMs(d.getTime())).getUTCHours())) };
+  return { day: Math.min(MAX_DAYS, Math.max(0, day)), hour: Math.min(23, Math.max(9, new Date(cairoWallMs(d.getTime())).getUTCHours())) };
 }
 
-export function ViewingForm({ lead, unitCode = '', initialAt }: { lead: ApiLead; unitCode?: string; initialAt?: string }) {
+/**
+ * Pick a day and a time slot. The signed-in person's booked times are coloured, and picking one says who it is with. With `onCall` a switch chooses
+ * between a call follow-up and a showing; without it this books a showing only. A taken slot warns and still allows it.
+ */
+export function ViewingForm({ lead, unitCode = '', initialAt, initialKind = 'viewing', canShow = true, onCall, onShowing, onClose }: {
+  lead: ApiLead; unitCode?: string; initialAt?: string; initialKind?: ScheduleKind; canShow?: boolean;
+  onCall?: (at: Date) => Promise<boolean> | boolean; onClose?: () => void;
+  /** Only picks the time: the caller saves it later (no unit or place here). */
+  onShowing?: (at: Date) => void;
+}) {
   const { colors } = useTheme();
   const lang = currentLang();
   const qc = useQueryClient();
   const slot = prefillSlot(initialAt);
+  const [picked, setPicked] = useState<ScheduleKind>(initialKind);
+  const kind: ScheduleKind = !onCall ? 'viewing' : canShow ? picked : 'call';
   const [day, setDay] = useState(slot?.day ?? 1);
   const [hour, setHour] = useState(slot?.hour ?? 11);
   const [place, setPlace] = useState('');
@@ -66,13 +83,38 @@ export function ViewingForm({ lead, unitCode = '', initialAt }: { lead: ApiLead;
   // One save key per booking: a retry after a lost answer gets a fresh client link instead of a conflict.
   const saveKey = useRef(newRequestId());
 
-  const days = Array.from({ length: 8 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    return { value: String(i), label: i === 0 ? t(lang, 'today') : d.toLocaleDateString(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
-  });
+  const booked = useQuery({
+    queryKey: ['slots', day], retry: false,
+    queryFn: () => api.slots(viewingInstant(day, 0), viewingInstant(day + 1, 0)),
+  }).data?.items ?? [];
+  const wallNow = new Date(cairoWallMs(Date.now()));
+  const today = Date.UTC(wallNow.getUTCFullYear(), wallNow.getUTCMonth(), wallNow.getUTCDate());
+  /** What is already in this hour, leaving out this client's own booking (saving moves it). */
+  const inSlot = (h: number) => {
+    const start = Date.parse(viewingInstant(day, h));
+    return booked.filter((b) => {
+      const at = Date.parse(b.at);
+      if (b.leadRef === lead.ref) return false;
+      return b.kind === 'showing' ? Math.abs(at - start) < SHOWING_MS : at >= start && at < start + SHOWING_MS;
+    });
+  };
+  const chosen = inSlot(hour);
+  const clash = chosen.filter((b) => b.kind === 'showing');
+  const who = (b: (typeof booked)[number]) => `${t(lang, b.kind === 'showing' ? 'fuViewing' : 'fuCall')} · ${b.leadName || b.leadRef}`;
   const save = async () => {
     setError(null);
+    if (kind === 'call') {
+      if (await onCall!(new Date(viewingInstant(day, hour)))) {
+        void qc.invalidateQueries({ queryKey: ['slots'] });
+        onClose?.();
+      }
+      return;
+    }
+    if (onShowing) {
+      onShowing(new Date(viewingInstant(day, hour)));
+      onClose?.();
+      return;
+    }
     try {
       const cur = (qc.getQueryData(['lead', lead.ref]) as { lead: ApiLead } | undefined)?.lead ?? lead;
       const r = await api.setViewing(lead.ref, { version: cur.version, at: viewingInstant(day, hour), unitCode: unit.trim() || undefined, place: place.trim() || undefined, lang: leadLang(cur), requestId: saveKey.current });
@@ -84,19 +126,47 @@ export function ViewingForm({ lead, unitCode = '', initialAt }: { lead: ApiLead;
       return;
     }
     // The viewing is saved at this point: a refresh failure must not show it as failed (a retry would book a second one).
-    void Promise.all([qc.invalidateQueries({ queryKey: ['lead', lead.ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['viewings'] })]).catch(() => undefined);
+    void Promise.all([qc.invalidateQueries({ queryKey: ['lead', lead.ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['viewings'] }), qc.invalidateQueries({ queryKey: ['slots'] })]).catch(() => undefined);
   };
 
   return (
     <View style={styles.box}>
+      {onCall && canShow ? (
+        <SegmentedControl testID="schedule-kind" value={kind} onChange={setPicked} options={[
+          { value: 'call', label: t(lang, 'fuCall') },
+          { value: 'viewing', label: t(lang, 'fuViewing') },
+        ]} />
+      ) : null}
       <Text style={{ color: colors.muted }}>{t(lang, 'viewingDay')}</Text>
-      <Chips options={days} value={String(day)} onChange={(v) => setDay(Number(v))} />
+      <DayPicker today={today} value={day} onChange={setDay} lang={lang} />
       <Text style={{ color: colors.muted }}>{t(lang, 'viewingTime')}</Text>
-      <Chips options={HOURS.map((h) => ({ value: String(h), label: `${h}:00` }))} value={String(hour)} onChange={(v) => setHour(Number(v))} />
-      <Field testID="viewing-unit" label={t(lang, 'viewingUnit')} value={unit} onChangeText={setUnit} autoCapitalize="characters" autoCorrect={false} />
-      <Field testID="viewing-place" label={t(lang, 'viewingPlace')} value={place} onChangeText={setPlace} />
+      <View testID="fu-hour" style={styles.hours}>
+        {HOURS.map((h) => {
+          const here = inSlot(h);
+          const showing = here.some((b) => b.kind === 'showing');
+          const on = h === hour;
+          return (
+            <Pressable key={h} testID={`hour-${h}`} accessibilityRole="button" accessibilityState={{ selected: on }}
+              accessibilityLabel={[`${h}:00`, ...here.map(who)].join(', ')} onPress={() => setHour(h)}
+              style={[styles.hour, { borderColor: showing ? colors.danger : here.length ? colors.primaryInk : colors.border, backgroundColor: showing ? colors.badSoft : here.length ? colors.primarySoft : colors.card }, on && styles.hourOn, on && { borderColor: colors.text }]}>
+              <Text style={{ color: showing ? colors.danger : colors.text }}>{`${h}:00`}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {chosen.length ? (
+        <View testID={clash.length ? 'slot-taken' : 'slot-details'}>
+          {clash.length ? <Text style={{ color: colors.danger }}>{t(lang, 'slotTaken')} {clash.map((b) => b.leadName || b.leadRef).join('، ')}</Text> : null}
+          {chosen.filter((b) => b.kind === 'call').map((b) => <Text key={`${b.leadRef}${b.at}`} style={{ color: colors.muted }}>{who(b)}</Text>)}
+        </View>
+      ) : null}
+      {kind === 'viewing' && !onShowing ? <>
+        <Field testID="viewing-unit" label={t(lang, 'viewingUnit')} value={unit} onChangeText={setUnit} autoCapitalize="characters" autoCorrect={false} />
+        <Field testID="viewing-place" label={t(lang, 'viewingPlace')} value={place} onChangeText={setPlace} />
+      </> : null}
       {error ? <Text testID="viewing-error" style={{ color: colors.danger }}>{error}</Text> : null}
-      <Button testID="viewing-save" label={t(lang, 'saveViewing')} onPress={save} />
+      <Button testID={kind === 'call' ? 'fu-save' : 'viewing-save'} label={t(lang, clash.length ? 'bookAnyway' : kind === 'call' || onShowing ? 'save' : 'saveViewing')} onPress={save} />
+      {onClose ? <Button testID="fu-cancel" variant="secondary" label={t(lang, 'cancel')} onPress={onClose} /> : null}
       {done ? (
         <View testID="viewing-done" style={[styles.result, { borderColor: colors.border }]}>
           <View style={styles.row}>
@@ -119,4 +189,7 @@ const styles = StyleSheet.create({
   result: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1 },
+  hours: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  hour: { width: '22%', minHeight: 44, borderWidth: 1, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  hourOn: { borderWidth: 3 },
 });

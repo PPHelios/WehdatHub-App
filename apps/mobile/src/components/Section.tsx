@@ -24,6 +24,6 @@ export function Section({ title, testID, startOpen = false, children }: { title:
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.md, minHeight: 48 },
-  title: { flexShrink: 1, fontSize: typeScale.body.fontSize, fontWeight: '700' },
+  title: { flex: 1, fontSize: typeScale.body.fontSize, fontWeight: '700' },
   body: { padding: spacing.lg, gap: spacing.md },
 });
