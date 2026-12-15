@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 const mockNavigate = jest.fn();
-jest.mock('../src/api', () => ({ api: { me: jest.fn(), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), voiceToText: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assignLead: jest.fn(), nudgeLead: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }) } }));
+jest.mock('../src/api', () => ({ api: { me: jest.fn().mockResolvedValue({}), plan: jest.fn().mockResolvedValue({}), searchShortcuts: jest.fn().mockResolvedValue({ groups: [] }), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), voiceToText: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assignLead: jest.fn(), nudgeLead: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }) } }));
 jest.mock('../src/voice', () => ({ ensureMic: jest.fn(), startRecording: jest.fn(), stopRecording: jest.fn(), cancelRecording: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useIsFocused: () => true }));
 
@@ -21,6 +21,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   jest.clearAllMocks();
   mockNavigate.mockReset();
+  jest.mocked(api.searchHome).mockReset().mockResolvedValue({ hour: 9 });
 });
 
 test('data entry with no units to update sees no zero unit tile and no all-clear card', async () => {
@@ -59,6 +60,7 @@ test('owner home: agency and mine sections, and zero-count cards are hidden', as
     expect(screen.queryByTestId('home-waiting-1h')).toBeNull();
     expect(screen.getAllByText('Follow-up past due').length).toBeGreaterThan(0);
     expect(screen.getByText(/Due:/)).toBeTruthy();
+    await settle();
     await result.unmount();
   } finally {
     useAuth.setState({ broker: previous });
@@ -76,6 +78,7 @@ test('owner home: a section with nothing in it is not shown', async () => {
     const result = await wrap();
     await screen.findByTestId('home-section-agency');
     expect(screen.queryByTestId('home-section-mine')).toBeNull();
+    await settle();
     await result.unmount();
   } finally {
     useAuth.setState({ broker: previous });
@@ -94,13 +97,52 @@ test('a lead queue card with a per-broker count opens a breakdown, and a broker 
   });
   try {
     const result = await wrap();
-    fireEvent.press(await screen.findByTestId('home-unassigned'));
+    await fireEvent.press(await screen.findByTestId('home-unassigned'));
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(await screen.findByTestId('breakdown-b1')).toBeTruthy();
     expect(screen.getByText('Ali · 2')).toBeTruthy();
     expect(screen.getByText('Sara · 1')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('breakdown-b1'));
+    await fireEvent.press(screen.getByTestId('breakdown-b1'));
     expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned', broker: 'b1', label: 'Unassigned leads · Ali' });
+    await settle();
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
+test('Home caps Needs attention to top 3 with See all N and syncs solo owner scope to server data.scope', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'owner-top3', role: 'owner', name: 'Yasser', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValue({
+    hour: 10,
+    scope: 'me',
+    priorities: [
+      { id: 'overdue', urgency: 'high', count: 2, action: { kind: 'leads_tab', tab: 'overdue_calls', mine: true } },
+      { id: 'waiting-over-1h', urgency: 'high', count: 1, action: { kind: 'queue', queue: 'waiting-over-1h', mine: true } },
+      { id: 'calls', urgency: 'medium', count: 3, action: { kind: 'leads_tab', tab: 'calls_today', mine: true } },
+      { id: 'new-leads', urgency: 'medium', count: 4, action: { kind: 'queue', queue: 'new-under-1h', mine: true } },
+      { id: 'leases-soon', urgency: 'low', count: 1, action: { kind: 'screen', screen: 'Leases', soon: true } },
+    ],
+    mine: [],
+  });
+  try {
+    const result = await wrap();
+    expect(await screen.findByTestId('home-late')).toBeTruthy();
+    expect(screen.getByTestId('priorities-right-now')).toBeTruthy();
+    expect(screen.queryByTestId('home-scope')).toBeNull();
+    expect(screen.getByTestId('home-waiting-1h')).toBeTruthy();
+    expect(screen.getByTestId('home-calls')).toBeTruthy();
+    expect(screen.queryByTestId('home-new-leads')).toBeNull();
+    expect(screen.queryByTestId('home-leases')).toBeNull();
+    expect(screen.getByTestId('home-see-all-priorities')).toBeTruthy();
+    expect(screen.getByText('See all 5')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('home-see-all-priorities'));
+    expect(await screen.findByTestId('home-new-leads')).toBeTruthy();
+    expect(screen.getByTestId('home-leases')).toBeTruthy();
+    expect(screen.getByText('Show fewer')).toBeTruthy();
+    await settle();
     await result.unmount();
   } finally {
     useAuth.setState({ broker: previous });

@@ -354,7 +354,10 @@ test('Search home shows each shared priority once and keeps its actions and othe
     moreTasks: 0,
   });
   await wrap();
-  await screen.findByTestId('home-viewing');
+  await screen.findByTestId('home-see-all-priorities');
+  expect(screen.queryByTestId('home-viewing')).toBeNull();
+  await fireEvent.press(screen.getByTestId('home-see-all-priorities'));
+  expect(screen.getByTestId('home-viewing')).toBeTruthy();
   expect(screen.getAllByText(/Fixture viewing/)).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Call' })).toBeTruthy();
   expect(screen.getByTestId('home-late')).toBeTruthy();
@@ -467,6 +470,9 @@ test('owner Search home renders server priorities in order, deduplicates Today c
     expect(screen.getByText('Includes 1 over 24h')).toBeTruthy();
     expect(screen.getByTestId('home-intake')).toBeTruthy();
     expect(screen.getByTestId('home-approvals')).toBeTruthy();
+    expect(screen.queryByTestId('home-owner-names')).toBeNull();
+    expect(screen.getByTestId('home-see-all-priorities')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('home-see-all-priorities'));
     expect(screen.getByTestId('home-owner-names')).toBeTruthy();
     expect(screen.getByTestId('home-commissions')).toBeTruthy();
     expect(screen.getByTestId('home-leases')).toBeTruthy();

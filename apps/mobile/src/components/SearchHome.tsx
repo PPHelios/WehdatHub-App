@@ -69,6 +69,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const locale = lang === 'ar' ? AR_LOCALE : 'en-GB';
   const n = (value: number) => value.toLocaleString(locale);
   const [all, setAll] = useState(false);
+  const [expandedScope, setExpandedScope] = useState<HomeScope | null>(null);
   const [breakdown, setBreakdown] = useState<{ p: SearchHomePriority; v: PriorityView } | null>(null);
   const [pulling, setPulling] = useState(false);
   const queries = useQueryClient();
@@ -229,7 +230,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const mine = (manager || teamLead) && !isSolo ? data?.mine : undefined;
   const personalDecisions = Array.isArray(mine) ? viewsOf(mine) : null;
   const splitMine = data?.scope ? null : personalDecisions;
-  const decisions = data?.scope === 'me' && personalDecisions ? personalDecisions : mappedDecisions;
+  const decisions = data?.scope === 'me' && personalDecisions?.length ? personalDecisions : mappedDecisions;
   const allDecisions = [...decisions, ...(splitMine ?? [])];
 
   if (entry) {
@@ -264,13 +265,15 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       />
     );
   };
-  if (!entry && !splitMine) decisions.forEach((x) => rows.push(card(x)));
-
+  // Each tile is the list count behind its tap, with the same scope and window. The four never overlap.
+  const effectiveScope = data?.scope ?? scope;
+  const showAllPriorities = expandedScope === effectiveScope;
+  const TOP_PRIORITIES = 3;
+  const visibleDecisions = showAllPriorities ? decisions : decisions.slice(0, TOP_PRIORITIES);
+  const visibleSplitMine = splitMine ? (showAllPriorities ? splitMine : splitMine.slice(0, TOP_PRIORITIES)) : null;
 
   const urgentCount = allDecisions.filter(({ p }) => p.urgency === 'high').length;
   const hasPriority = (id: string) => allDecisions.some(({ p }) => p.id === id);
-  // Each tile is the list count behind its tap, with the same scope and window. The four never overlap.
-  const effectiveScope = data?.scope ?? scope;
   const selectedSeries = data?.newLeadsSeries?.[leadWindow];
   const from = selectedSeries?.from;
   const to = selectedSeries?.to;
@@ -452,8 +455,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
           onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', from: series.from, to: series.to } })}
         />;
       })() : null}
-      {!all && ((broker?.role === 'owner' && !isSolo) || broker?.role === 'team_lead') ? (
-        <SegmentedControl testID="home-scope" value={scope} onChange={setScope}
+      {!all && ((broker?.role === 'owner' && !isSolo && !(scope === 'agency' && data?.scope === 'me')) || broker?.role === 'team_lead') ? (
+        <SegmentedControl testID="home-scope" value={effectiveScope} onChange={setScope}
           options={broker?.role === 'owner'
             ? [{ value: 'agency', label: t(lang, 'scopeAgency') }, { value: 'me', label: t(lang, 'scopeMe') }]
             : [{ value: 'team', label: t(lang, 'scopeTeam') }, { value: 'me', label: t(lang, 'scopeMe') }]} />
@@ -491,17 +494,22 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         }} />
       ) : null}
       {!all && !loading && !failed && metrics.length ? (
-        <View testID="home-metrics" style={styles.metrics}>
-          {metrics.map((m) => (
-            <View key={m.key} style={styles.metricCell}>
-              <Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + m.label} hitSlop={8}
-                onPress={() => toast(m.label + '\n' + m.hint + t(lang, 'hxLiveCount'))}>
-                <Text style={{ color: colors.primaryText, alignSelf: 'flex-end' }}>ⓘ</Text>
-              </Pressable>
-              <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={m.open}
-              tone={(m.key === 'late' || m.key === 'waiting') && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint}
-              icon={m.key === 'calls' || m.key === 'viewings' ? 'bell' : undefined} /></View>
-          ))}
+        <View testID="home-metrics-wrap" style={styles.section}>
+          <View style={styles.sectionHead}>
+            <UrgencyBadge testID="metrics-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />
+          </View>
+          <View testID="home-metrics" style={styles.metrics}>
+            {metrics.map((m) => (
+              <View key={m.key} style={styles.metricCell}>
+                <Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + m.label} hitSlop={8}
+                  onPress={() => toast(m.label + '\n' + m.hint + t(lang, 'hxLiveCount'))}>
+                  <Text style={{ color: colors.primaryText, alignSelf: 'flex-end' }}>ⓘ</Text>
+                </Pressable>
+                <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={m.open}
+                tone={(m.key === 'late' || m.key === 'waiting') && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint}
+                icon={m.key === 'calls' || m.key === 'viewings' ? 'bell' : undefined} /></View>
+            ))}
+          </View>
         </View>
       ) : null}
       {!all && data ? <FinanceHighlights lang={lang} cash={data.cash} developer={data.developer} /> : null}
@@ -529,21 +537,34 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         {!entry || loading || failed ? (
           <View style={styles.sectionHead}>
             <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{heading}</Text>
-            {priorityCount > 0 ? <UrgencyBadge testID="home-urgent-badge" tone="neutral" label={priorityLabel} /> : null}
+            <View style={styles.badgeRow}>
+              <UrgencyBadge testID="priorities-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />
+              {priorityCount > 0 ? <UrgencyBadge testID="home-urgent-badge" tone="neutral" label={priorityLabel} /> : null}
+            </View>
           </View>
         ) : null}
         {loading ? <Card style={styles.loading}><ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /></Card> :
           failed ? row('home-retry', t(lang, 'sh_retry'), () => { refresh.refetch(); }) :
-          hasRows ? (splitMine ? <>
-            {decisions.length ? <View testID={`home-section-${teamLead ? 'team' : 'agency'}`} style={styles.section}>
-              <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, teamLead ? 'sh_secTeam' : 'sh_secAgency')}</Text>
-              {cells(decisions.map(card))}
-            </View> : null}
-            {splitMine.length ? <View testID="home-section-mine" style={styles.section}>
-              <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'sh_secMine')}</Text>
-              {cells(splitMine.map(card))}
-            </View> : null}
-          </> : cells(rows)) :
+          hasRows ? <>
+            {splitMine ? <>
+              {visibleDecisions.length ? <View testID={`home-section-${teamLead ? 'team' : 'agency'}`} style={styles.section}>
+                <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, teamLead ? 'sh_secTeam' : 'sh_secAgency')}</Text>
+                {cells(visibleDecisions.map(card))}
+              </View> : null}
+              {visibleSplitMine?.length ? <View testID="home-section-mine" style={styles.section}>
+                <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'sh_secMine')}</Text>
+                {cells(visibleSplitMine.map(card))}
+              </View> : null}
+            </> : cells(entry ? rows : visibleDecisions.map(card))}
+            {!entry && (decisions.length > TOP_PRIORITIES || (splitMine?.length ?? 0) > TOP_PRIORITIES) ? (
+              <HomeRow
+                testID="home-see-all-priorities"
+                subtle
+                title={showAllPriorities ? t(lang, 'sh_showLess') : t(lang, 'seeAllN').replace('{n}', n(allDecisions.length))}
+                onPress={() => setExpandedScope((s) => (s === effectiveScope ? null : effectiveScope))}
+              />
+            ) : null}
+          </> :
           entry ? null :
             <Card testID="home-all-clear" style={styles.clear}>
               <Icon name="check" size={20} color={colors.primaryInk} />
@@ -562,6 +583,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       {!all ? (
         <TodayDetails
           suppressLoading={loading}
+          entry={entry}
+          scope={effectiveScope}
           brief={failed ? undefined : {
             ops: Boolean(data?.ops) || hasPriority('waiting-over-1h') || hasPriority('overdue'),
             units: entry && Boolean(data?.units),
@@ -589,6 +612,7 @@ const styles = StyleSheet.create({
   brief: { marginTop: spacing.md, gap: spacing.sm },
   section: { gap: spacing.sm },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
   sectionTitle: { paddingVertical: spacing.xs },
   loading: { minHeight: 52, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
