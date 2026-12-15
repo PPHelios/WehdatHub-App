@@ -109,3 +109,35 @@ test('shows cold-call due count and campaign cards; due card opens the sheet', a
   await fireEvent.press(screen.getByTestId('today-cold-due'));
   expect(mockNavigate).toHaveBeenCalledWith('ColdCallSheet', { id: 'all-due', title: 'مكالماتي المستحقة' });
 });
+
+test('Home agenda mode renders My agenda today with All/Calls/Viewings filters, next-viewing highlight and paging', async () => {
+  mocked.today.mockReset()
+    .mockResolvedValueOnce({
+      counts: { followUpsToday: 2, viewings: 1, newLeads: 0 },
+      tasks: [
+        { ref: 'L-10', name: 'Yara Viewing', kind: 'viewing', at: '2026-12-15T14:00:00Z', unitCode: 'MV-101', phone: '201012345678', matches: null, nextViewing: true },
+        { ref: 'L-11', name: 'Omar Call', kind: 'call', at: '2026-12-15T15:30:00Z', unitCode: null, phone: '201112345678', matches: null },
+      ],
+      moreTasks: 3,
+    })
+    .mockResolvedValueOnce({
+      counts: { followUpsToday: 2, viewings: 1, newLeads: 0 },
+      tasks: [{ ref: 'L-11', name: 'Omar Call', kind: 'call', at: '2026-12-15T15:30:00Z', unitCode: null, phone: '201112345678', matches: null }],
+      moreTasks: 0,
+    });
+  const result = await render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <TodayDetails scope="me" brief={{ ops: false, units: false, viewing: null }} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByTestId('home-agenda')).toBeTruthy();
+  expect(screen.getByTestId('agenda-right-now')).toBeTruthy();
+  expect(screen.getByTestId('agenda-next-viewing')).toBeTruthy();
+  expect(screen.getByText('Yara Viewing')).toBeTruthy();
+  expect(screen.getByTestId('home-agenda-next')).toBeTruthy();
+  expect(mocked.today).toHaveBeenCalledWith({ agenda: 'all', scope: 'me', offset: 0, limit: 8 });
+
+  await fireEvent.press(screen.getByText(/Calls|مكالمات/));
+  await waitFor(() => expect(mocked.today).toHaveBeenCalledWith({ agenda: 'calls', scope: 'me', offset: 0, limit: 8 }));
+  await result.unmount();
+});

@@ -75,7 +75,8 @@ export interface ApiUnitDetail extends ApiUnit {
   images:{ id: string; url: string; position: number }[];
 }
 export type TodayTaskKind = 'late' | 'viewing' | 'hot' | 'call' | 'matches';
-export interface TodayTask { ref: string; name: string | null; kind: TodayTaskKind; at: string | null; unitCode: string | null; phone: string | null; matches: number | null }
+export type TodayAgendaFilter = 'all' | 'calls' | 'viewings';
+export interface TodayTask { ref: string; name: string | null; kind: TodayTaskKind; at: string | null; unitCode: string | null; phone: string | null; matches: number | null; nextViewing?: boolean }
 export interface TodayOldUnit { code: string; line: string; days: number; hidden: boolean }
 /** The cards under the task list, by role. A card with nothing in it is null. */
 export interface TodayCards {
@@ -172,6 +173,8 @@ export interface SearchHomeData {
   overdue?: number;
   calls?: number;
   newLeads?: number;
+  uncontacted?: number;
+  noNextStep?: number;
   unassigned?: number;
   scope?: HomeScope;
   closings?: Record<"primary" | "resale" | "leases", { total: number; values: number[]; previous?: number }> | null;
@@ -1359,7 +1362,7 @@ export function createApiClient(opts: ApiClientOptions) {
     },
     searchHome: (window: HomeWindow = 'week', scope: HomeScope = 'me') => request<SearchHomeData>('GET', '/today/home', undefined, { window, scope }),
     overdueUnits: (offset: number) => request<{ total: number; items: TodayOldUnit[] }>('GET', '/today/overdue-units', undefined, { offset }),
-    today: () => request<TodayData>('GET', '/today'),
+    today: (opts?: { agenda?: TodayAgendaFilter; scope?: HomeScope; offset?: number; limit?: number }) => request<TodayData>('GET', '/today', undefined, opts),
     unit: (code: string) => request<ApiUnitDetail>('GET', `/units/${encodeURIComponent(code)}`),
     unitContact: (code: string) => request<{ name: string | null; phone: string | null }>('GET', `/units/${encodeURIComponent(code)}/contact`),
     /** `to` is a lead ref (L-0042) or a mobile number; leave it out to share without a client. */
