@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { I18nManager, useColorScheme } from 'react-native';
 import { COLORS, SHAPE } from '@wehdathub/shared';
 import { usePrefs } from './prefs';
 
@@ -75,6 +75,41 @@ export const softGreenGradient = {
 
 export type Scheme = 'light' | 'dark';
 
+export function chartPalette(scheme: Scheme, rtl = I18nManager.isRTL) {
+  const dark = scheme === 'dark';
+  const deg = rtl ? '270deg' : '90deg';
+  const cap = dark ? GREEN_PALETTE.emerald : GREEN_PALETTE.primary;
+  return {
+    track: dark ? 'rgba(52, 211, 153, 0.08)' : 'rgba(15, 82, 62, 0.06)',
+    barHorizontal: dark
+      ? { backgroundColor: 'rgba(52, 211, 153, 0.32)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(52, 211, 153, 0.14) 0%, rgba(52, 211, 153, 0.62) 100%)`, borderEndWidth: 2, borderEndColor: cap }
+      : { backgroundColor: 'rgba(15, 82, 62, 0.30)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(15, 82, 62, 0.14) 0%, rgba(22, 107, 82, 0.62) 100%)`, borderEndWidth: 2, borderEndColor: cap },
+    barHorizontalHighlight: dark
+      ? { backgroundColor: 'rgba(52, 211, 153, 0.55)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(52, 211, 153, 0.26) 0%, rgba(52, 211, 153, 0.90) 100%)`, borderEndWidth: 2, borderEndColor: cap }
+      : { backgroundColor: 'rgba(15, 82, 62, 0.55)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(15, 82, 62, 0.26) 0%, rgba(22, 107, 82, 0.90) 100%)`, borderEndWidth: 2, borderEndColor: cap },
+    segmentLead: dark
+      ? { backgroundColor: 'rgba(52, 211, 153, 0.55)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(52, 211, 153, 0.26) 0%, rgba(52, 211, 153, 0.90) 100%)` }
+      : { backgroundColor: 'rgba(15, 82, 62, 0.55)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(15, 82, 62, 0.26) 0%, rgba(22, 107, 82, 0.90) 100%)` },
+    barVertical: dark
+      ? { backgroundColor: 'rgba(52, 211, 153, 0.34)', experimental_backgroundImage: 'linear-gradient(180deg, rgba(52, 211, 153, 0.62) 0%, rgba(52, 211, 153, 0.14) 100%)', borderTopWidth: 2, borderTopColor: cap }
+      : { backgroundColor: 'rgba(15, 82, 62, 0.32)', experimental_backgroundImage: 'linear-gradient(180deg, rgba(22, 107, 82, 0.62) 0%, rgba(15, 82, 62, 0.14) 100%)', borderTopWidth: 2, borderTopColor: cap },
+    barVerticalHighlight: dark
+      ? { backgroundColor: 'rgba(52, 211, 153, 0.58)', experimental_backgroundImage: 'linear-gradient(180deg, rgba(52, 211, 153, 0.92) 0%, rgba(52, 211, 153, 0.26) 100%)', borderTopWidth: 2, borderTopColor: cap }
+      : { backgroundColor: 'rgba(15, 82, 62, 0.58)', experimental_backgroundImage: 'linear-gradient(180deg, rgba(22, 107, 82, 0.92) 0%, rgba(15, 82, 62, 0.26) 100%)', borderTopWidth: 2, borderTopColor: cap },
+    svgTop: dark ? '#34D399' : '#166B52',
+    svgBottom: dark ? '#34D399' : '#0F523E',
+    series: dark
+      ? [
+          'rgba(52, 211, 153, 0.88)', 'rgba(79, 179, 148, 0.68)', 'rgba(96, 165, 250, 0.78)', 'rgba(251, 191, 36, 0.78)', 'rgba(148, 163, 184, 0.65)',
+          'rgba(248, 113, 113, 0.78)', 'rgba(167, 139, 250, 0.80)', 'rgba(34, 211, 238, 0.78)', 'rgba(251, 146, 60, 0.80)', 'rgba(244, 114, 182, 0.76)',
+        ]
+      : [
+          'rgba(22, 107, 82, 0.88)', 'rgba(46, 139, 110, 0.62)', 'rgba(37, 99, 235, 0.72)', 'rgba(217, 119, 6, 0.75)', 'rgba(100, 116, 139, 0.62)',
+          'rgba(220, 38, 38, 0.72)', 'rgba(124, 58, 237, 0.72)', 'rgba(8, 145, 178, 0.74)', 'rgba(234, 88, 12, 0.76)', 'rgba(219, 39, 119, 0.72)',
+        ],
+  } as const;
+}
+
 /** Every theme colour for one scheme. Pure, so the contrast tests can check each pair. */
 export function themeFor(scheme: Scheme) {
   const c = COLORS[scheme];
@@ -85,6 +120,7 @@ export function themeFor(scheme: Scheme) {
   return {
     scheme,
     elev,
+    chart: chartPalette(scheme),
     colors: {
       ...surfaces,
       text: c.ink,

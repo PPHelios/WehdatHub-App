@@ -26,7 +26,10 @@ const RANGES = ['pmin', 'pmax', 'amin', 'amax', 'dmax'] as const;
 type Range = (typeof RANGES)[number];
 
 /** A chip's value as one line: a plain value, or the numbers of the filter it stands for. */
-export const chipText = (v: unknown): string => (v && typeof v === 'object' ? Object.values(v as Record<string, unknown>).flat().filter((x) => x !== null && x !== '').join(' · ') : String(v ?? ''));
+// A place arrives as { kind, key }: show its key, and each word once.
+export const chipText = (v: unknown): string => (v && typeof v === 'object'
+  ? [...new Set(Object.values(v as Record<string, unknown>).flat().map((x) => (x && typeof x === 'object' ? (x as { key?: unknown }).key : x)).filter((x) => x !== null && x !== undefined && x !== ''))].join(' · ')
+  : String(v ?? ''));
 /** A bare number does not say what it is: installment years and a down payment percent carry their words. */
 const chipLabel = (c: { key: string; value: unknown }, lang: 'ar' | 'en'): string => {
   const v = (c.value ?? {}) as Record<string, unknown>;

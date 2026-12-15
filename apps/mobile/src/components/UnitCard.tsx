@@ -1,7 +1,7 @@
 import React, { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
-import { formatEgp, formatUnitPrice } from '@wehdathub/shared';
+import { currencyLabel, formatEgp, formatUnitPrice } from '@wehdathub/shared';
 import type { ApiUnit, ApiUnitListItem, Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { featureChip } from '../featureLabels';
@@ -89,12 +89,31 @@ export function visibleFeatureCount(widths: number[], more: number, box: number)
   return n;
 }
 
-/** The chips on a unit card, in order: finishing, furnishing (when set), private garden (apartments and chalets only). */
-export function cardChips(unit: Pick<ApiUnitListItem, 'finishing' | 'furnishing' | 'propertyType'> & { features?: string[] }, lang: Lang): string[] {
+/** The chips on a unit card, in logical order: finishing, furnishing, installments, delivery, private garden (apartments and chalets only). */
+export function cardChips(
+  unit: Pick<ApiUnitListItem, 'finishing' | 'furnishing' | 'propertyType'> & {
+    features?: string[];
+    downPayment?: number | null;
+    installmentYears?: number | null;
+    installmentValue?: number | null;
+    isReady?: boolean | null;
+    delivery?: { year: number; quarter: number | null } | null;
+  },
+  lang: Lang,
+): string[] {
+  const ar = lang === 'ar';
+  const hasInstallments = Boolean(unit.downPayment || unit.installmentYears || unit.installmentValue);
+  const delivery = unit.isReady === true
+    ? t(lang, 'iC_readyMove')
+    : unit.delivery?.year
+      ? (ar ? `استلام ${unit.delivery.year}` : `${unit.delivery.year}`)
+      : null;
   const garden = (unit.propertyType === 'apartment' || unit.propertyType === 'chalet') && unit.features?.includes('private_garden');
   return [
     unit.finishing ? labelOf(FINISHING, unit.finishing, lang) : null,
     unit.furnishing ? labelOf(FURNISHING, unit.furnishing, lang) : null,
+    hasInstallments ? t(lang, 'installmentsPill') : null,
+    delivery,
     garden ? featureChip('private_garden', lang).label : null,
   ].filter((x): x is string => Boolean(x));
 }
@@ -166,6 +185,9 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
   const shown = (reasons ?? []).slice(0, 2);
   const typeLabel = unit.propertyType ? labelOf(ALL_TYPES, unit.propertyType, lang) : null;
   const deal = unit.dealType === 'sale' || unit.dealType === 'rent' ? t(lang, unit.dealType) : null;
+  const perSqm = unit.dealType === 'sale' && unit.price && unit.area && unit.area > 0
+    ? `${formatEgp(Math.round(unit.price / unit.area))} ${currencyLabel(unit.currency, lang)}/${t(lang, 'sqm')}`
+    : null;
   const lead = cardChips(unit, lang);
 
   return (
@@ -187,22 +209,24 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
         </View>
 
         <View style={styles.content}>
-          {deal || typeLabel ? (
+          <View style={styles.top}>
             <View style={styles.tags}>
               {deal ? <Pill testID={`deal-${unit.code}`} label={deal} /> : null}
               {typeLabel ? <Pill testID={`type-${unit.code}`} label={typeLabel} /> : null}
             </View>
-          ) : null}
-          <View style={styles.top}>
-            <View style={styles.priceBox}><PriceLine unit={unit} lang={lang} /></View>
             <View style={styles.tags}>
               <SideTag label={unit.code} testID={`code-${unit.code}`} />
               {unit.mine ? <SideTag label={t(lang, 'mine')} testID={`owner-${unit.code}`} check /> : null}
             </View>
           </View>
-          <Text testID={`title-${unit.code}`} variant="bodySm" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{name}</Text>
-          {place ? <Text testID={`place-${unit.code}`} variant="caption" style={{ color: colors.muted }} numberOfLines={1}>{place}</Text> : null}
-          {lead.length ? <FeatureChips lead={lead} testID={`feats-${unit.code}`} /> : null}
+          <View style={styles.priceRow}>
+            <View style={styles.priceBox}><PriceLine unit={unit} lang={lang} /></View>
+            {perSqm ? <Text testID={`persqm-${unit.code}`} variant="caption" style={[styles.num, { color: colors.muted }]}>{perSqm}</Text> : null}
+          </View>
+          <View style={styles.titleGroup}>
+            <Text testID={`title-${unit.code}`} variant="bodySm" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{name}</Text>
+            {place ? <Text testID={`place-${unit.code}`} variant="caption" style={{ color: colors.muted }} numberOfLines={1}>{place}</Text> : null}
+          </View>
           {facts.length ? (
             <View style={[styles.facts, { borderTopColor: colors.border }]}>
               {facts.map((f) => (
@@ -213,6 +237,7 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
               ))}
             </View>
           ) : null}
+          {lead.length ? <FeatureChips lead={lead} testID={`feats-${unit.code}`} /> : null}
           {shown.length || updateInfo(unit, lang) ? (
             <View style={styles.bottom}>
               {shown.map((r) => <Pill key={r} tone="primary" label={r} />)}
@@ -232,8 +257,10 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: '100%' },
   none: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.sm },
   content: { flex: 1, minWidth: 0, padding: spacing.md, gap: spacing.xs, justifyContent: 'center' },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.xs },
   priceBox: { flexShrink: 1, minWidth: 0 },
+  titleGroup: { gap: 2 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   chip: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 2 },

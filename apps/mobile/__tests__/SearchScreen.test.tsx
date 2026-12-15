@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 const mockNavigate = jest.fn();
-jest.mock('../src/api', () => ({ api: { me: jest.fn().mockResolvedValue({}), assistantCancel: jest.fn().mockResolvedValue({ ok: true }), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), voiceToText: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assignLead: jest.fn(), nudgeLead: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }) } }));
+jest.mock('../src/api', () => ({ api: { searchShortcuts: jest.fn().mockResolvedValue({ groups: [] }), me: jest.fn().mockResolvedValue({}), assistantCancel: jest.fn().mockResolvedValue({ ok: true }), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), voiceToText: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assignLead: jest.fn(), nudgeLead: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }) } }));
 jest.mock('../src/voice', () => ({ ensureMic: jest.fn(), startRecording: jest.fn(), stopRecording: jest.fn(), cancelRecording: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useIsFocused: () => true }));
 const mocked = api as unknown as { search: jest.Mock; voiceToText: jest.Mock; ask: jest.Mock; askResults: jest.Mock; assistantQuery: jest.Mock; assignLead: jest.Mock; nudgeLead: jest.Mock };
@@ -133,8 +134,14 @@ test('hold, release, then approve the heard text before searching', async () => 
   await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'شقة في التجمع' })));
 });
 
+/** One Search shortcut group holding these questions (English text is used for both languages). */
+const shortcuts = (id: string, items: string[], o: { command?: boolean; need?: 'client' | 'unit' } = {}) => ({
+  id, title: { ar: id, en: id }, command: Boolean(o.command), helpUrl: `https://example.test/app/guide#q-${id}`,
+  items: items.map((q) => ({ id: q, ar: q, en: q, need: o.need ?? null })),
+});
+
 test.each(['villa', 'Primary apartments'])('a recent search supersedes pending transcription (%s)', async (query) => {
-  await AsyncStorage.setItem('wehdathub.recentSearches:search-test', JSON.stringify([query]));
+  jest.mocked(api.searchShortcuts).mockResolvedValue({ groups: [shortcuts('units', [query])] });
   v.ensureMic.mockResolvedValue(true);
   v.stopRecording.mockResolvedValue({ uri: 'file:///a.m4a', name: 'search.m4a', type: 'audio/mp4' });
   let finishTranscription!: (result: { q: string }) => void;
@@ -149,7 +156,8 @@ test.each(['villa', 'Primary apartments'])('a recent search supersedes pending t
   await up();
   await waitFor(() => expect(mocked.voiceToText).toHaveBeenCalled());
   await fireEvent.press(screen.getByTestId('search-tools'));
-  await fireEvent.press(await screen.findByTestId('searchRecent1'));
+  await fireEvent.press(await screen.findByTestId('shortcut-group-units'));
+  await fireEvent.press(screen.getByTestId(`shortcut-units-${query}`));
   await screen.findByText(query === 'villa' ? /No results/ : 'Matching projects');
   await act(async () => finishTranscription({ q: 'stale transcript' }));
 
@@ -289,23 +297,25 @@ test('no credits note when the AI simply was not needed', async () => {
   expect(screen.queryByTestId('quick-reader-note')).toBeNull();
 });
 
-test('samples show when there are no recent searches, then the last searches replace them', async () => {
+test('shortcuts start closed, run a question, grey what has no data and move the last used group up', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  jest.mocked(api.searchShortcuts).mockResolvedValue({ groups: [shortcuts('units', ['villa']), shortcuts('leads', ['new leads today'], { need: 'client' }), shortcuts('deals', ['deals this month'])] });
   mocked.assistantQuery.mockResolvedValue(unitAnswer({ status: 'none', source: 'parser', total: 0, items: [] }));
-  await AsyncStorage.removeItem('wehdathub.recentSearches:search-test'); // earlier tests searched too
-  const first = await wrap();
+  await AsyncStorage.removeItem('wehdathub.shortcutUse:search-test');
+  const view = await wrap();
   await fireEvent.press(screen.getByTestId('search-tools'));
-  expect(screen.getByTestId('searchExample1')).toBeTruthy();
-  await fireEvent.changeText(screen.getByTestId('search-input'), ' villa ');
-  await fireEvent.press(screen.getByTestId('search-go'));
-  await screen.findByText(/No results|مفيش نتايج/);
-  await first.unmount();
-  await wrap();
-  // The conversation comes back after a restart; a new one shows the home again.
-  await fireEvent.press(await screen.findByTestId('new-conversation'));
-  await fireEvent.press(screen.getByTestId('search-tools'));
-  await waitFor(() => expect(screen.getByTestId('searchRecent1')).toBeTruthy());
-  expect(screen.getByText('villa')).toBeTruthy();
-  expect(screen.queryByTestId('searchExample1')).toBeNull();
+  await screen.findByTestId('shortcut-group-units');
+  expect(screen.queryByTestId('shortcut-units-villa')).toBeNull();
+  await fireEvent.press(screen.getByTestId('shortcut-group-leads'));
+  expect(screen.getByText(/Add a client first|ضيف عميل الأول/)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('shortcut-all-leads'));
+  expect(open).toHaveBeenCalledWith('https://example.test/app/guide#q-leads');
+  await fireEvent.press(screen.getByTestId('shortcut-group-deals'));
+  await fireEvent.press(screen.getByTestId('shortcut-deals-deals this month'));
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'deals this month' })));
+  expect(JSON.parse((await AsyncStorage.getItem('wehdathub.shortcutUse:search-test')) ?? '{}')).toHaveProperty('deals');
+  await view.unmount();
+  open.mockRestore();
 });
 
 test('clear chat resets the composer and removes local recent searches', async () => {
@@ -344,7 +354,10 @@ test('Search home shows each shared priority once and keeps its actions and othe
     moreTasks: 0,
   });
   await wrap();
-  await screen.findByTestId('home-viewing');
+  await screen.findByTestId('home-see-all-priorities');
+  expect(screen.queryByTestId('home-viewing')).toBeNull();
+  await fireEvent.press(screen.getByTestId('home-see-all-priorities'));
+  expect(screen.getByTestId('home-viewing')).toBeTruthy();
   expect(screen.getAllByText(/Fixture viewing/)).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Call' })).toBeTruthy();
   expect(screen.getByTestId('home-late')).toBeTruthy();
@@ -457,6 +470,9 @@ test('owner Search home renders server priorities in order, deduplicates Today c
     expect(screen.getByText('Includes 1 over 24h')).toBeTruthy();
     expect(screen.getByTestId('home-intake')).toBeTruthy();
     expect(screen.getByTestId('home-approvals')).toBeTruthy();
+    expect(screen.queryByTestId('home-owner-names')).toBeNull();
+    expect(screen.getByTestId('home-see-all-priorities')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('home-see-all-priorities'));
     expect(screen.getByTestId('home-owner-names')).toBeTruthy();
     expect(screen.getByTestId('home-commissions')).toBeTruthy();
     expect(screen.getByTestId('home-leases')).toBeTruthy();
@@ -525,51 +541,6 @@ test('Search home all-clear shows a next best action for the role', async () => 
   }
 });
 
-test('progressive Try asking tips adapt by role, execute, and retire once tried or dismissed', async () => {
-  const previous = useAuth.getState().broker;
-  useAuth.setState({ broker: { id: 'tips-mgr', role: 'manager', name: 'Nour', lang: 'en' } });
-  await AsyncStorage.removeItem('wehdathub.learnedTips:tips-mgr:manager');
-  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-  client.setQueryData(['me'], {
-    rights: { addUnits: true, editUnits: true, leads: true, search: true, team: true, owners: true, manager: true, agencyOwner: false, dataEntry: false, teamLead: false },
-    nav: {
-      role: 'manager',
-      tabs: [],
-      groups: [{ key: 'reports', label: { ar: '', en: '' }, items: [{ key: 'sources', app: 'Sources', icon: 'funnel', label: { ar: '', en: 'Sources' } }] }],
-    },
-  });
-  try {
-    const first = await wrap(client);
-    expect(await screen.findByTestId('try-asking-card')).toBeTruthy();
-    expect(screen.getByTestId('try-tip-mgr-overdue')).toBeTruthy();
-    expect(screen.getByTestId('try-tip-mgr-team')).toBeTruthy();
-
-    await fireEvent.press(screen.getByTestId('try-tip-dismiss-mgr-overdue'));
-    await waitFor(() => expect(screen.queryByTestId('try-tip-mgr-overdue')).toBeNull());
-    // Next role tip rotates in once one is dismissed (mgr-dashboard always available, mgr-sources when allowed).
-    expect(screen.getByTestId('try-tip-mgr-dashboard')).toBeTruthy();
-
-    mocked.assistantQuery.mockResolvedValueOnce({ intent: 'crm_team', headline: 'Team activity', aiUsed: false, cards: [] });
-    await fireEvent.press(screen.getByTestId('try-tip-mgr-team'));
-    await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'team workload', mode: 'auto', lang: 'en' })));
-    await first.unmount();
-
-    // Solo/team without Sources nav should omit plan-gated Sources tip.
-    const gatedClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
-    gatedClient.setQueryData(['me'], {
-      rights: { addUnits: true, editUnits: true, leads: true, search: true, team: false, owners: false, manager: true, agencyOwner: false, dataEntry: false, teamLead: false },
-      nav: { role: 'owner', tabs: [], groups: [] },
-    });
-    await AsyncStorage.removeItem('wehdathub.thread.v1:tips-mgr'); // the earlier conversation would come back otherwise
-    const gated = await wrap(gatedClient);
-    await screen.findByTestId('try-asking-card');
-    expect(screen.queryByTestId('try-tip-mgr-sources')).toBeNull();
-    expect(screen.queryByTestId('try-tip-mgr-losses')).toBeNull();
-    await gated.unmount();
-  } finally {
-    useAuth.setState({ broker: previous });
-  }
-});
 
 test('composer supports multiline, hides mode trigger while typing, opens ComposerPopover with gated shortcuts & mode lock', async () => {
   const previous = useAuth.getState().broker;
@@ -886,9 +857,6 @@ test('Solo owner ComposerPopover and SearchHome keep personal shortcuts/My stats
   });
   try {
     const view = await wrap(client);
-    await screen.findByTestId('try-asking-card');
-    expect(screen.queryByTestId('try-tip-mgr-team')).toBeNull();
-    expect(screen.queryByTestId('try-tip-mgr-sources')).toBeNull();
     expect(screen.queryByText(/Agency dashboard/)).toBeNull();
 
     await fireEvent.press(screen.getByTestId('search-mode-trigger'));
@@ -1189,7 +1157,7 @@ test('a unit-results turn still shows the server change_search action', async ()
   await fireEvent.press(await screen.findByTestId('popover-mode-resale'));
   await fireEvent.changeText(screen.getByTestId('search-input'), 'apartments in zayed');
   await fireEvent.press(screen.getByTestId('search-go'));
-  expect(await screen.findByText('Edit my search')).toBeTruthy();
+  expect(await screen.findByLabelText('Edit my search')).toBeTruthy();
 });
 
 test('owner stays in Search as assignment refreshes queues and a nudge leaves the lead waiting', async () => {

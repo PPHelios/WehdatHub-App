@@ -11,14 +11,14 @@ type Card = Extract<AssistantCard, { kind: 'share' }>;
 
 /** One stacked horizontal bar for the parts of a whole, with a legend below. */
 export function Share({ card, num, onNavigate }: { card: Card; num: (n: number) => string; onNavigate?: (s: string, p?: Record<string, unknown>) => void }) {
-  const { colors } = useTheme();
+  const { colors, chart } = useTheme();
   const grow = useGrow();
   const style = useAnimatedStyle(() => ({ transform: [{ scaleX: grow.value }] }));
-  const palette = [colors.chartBar, colors.accent, colors.warnInk, colors.muted, colors.ok, colors.badInk];
+  const palette = chart.series;
   return (
     <ChartFrame testID="card-share" title={card.title} summary={card.summary} link={card.link} onNavigate={onNavigate}>
-      <Animated.View style={[styles.bar, { transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, style]}>
-        {card.parts.map(({ key, value }, i) => <View key={key} style={{ flexGrow: value, backgroundColor: palette[i % palette.length] }} />)}
+      <Animated.View style={[styles.bar, { backgroundColor: chart.track, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, style]}>
+        {card.parts.map(({ key, value }, i) => <View key={key} style={[{ flexGrow: value }, i === 0 ? chart.segmentLead : { backgroundColor: palette[i % palette.length] }]} />)}
       </Animated.View>
       <View style={styles.legend}>
         {card.parts.map((p, i) => (

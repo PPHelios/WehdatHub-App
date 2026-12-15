@@ -8,7 +8,7 @@ import { AppText as Text } from '../components/AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ApiClientError, currencyLabel, formatUnitPrice, looksLikePhone } from '@wehdathub/shared';
+import { ApiClientError, currencyLabel, formatEgp, formatUnitPrice, looksLikePhone } from '@wehdathub/shared';
 import type { ApiUnitDetail, UnitStatus } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
@@ -40,7 +40,7 @@ import { featureChip } from '../featureLabels';
 import { ALL_TYPES, FINISHING, FURNISHING, labelOf } from '../unitOptions';
 import type { RootStackParams } from '../navigation';
 import { wantsRtl } from '../direction';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { clientLang } from '../prefs';
 import { toast } from '../components/Toast';
 
@@ -249,13 +249,25 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     { label: t(lang, 'fArea'), value: u.area == null ? null : String(Math.round(u.area)), icon: 'area' },
   ];
   const availableFacts = facts.filter((fact) => fact.value !== null);
+  const hasInstallments = Boolean(u.downPayment || u.installmentYears || u.installmentValue);
+  const installmentPill = hasInstallments ? t(lang, 'installmentsPill') : null;
+  const deliveryPill = u.isReady === true
+    ? t(lang, 'iC_readyMove')
+    : u.delivery?.year
+      ? (ar ? `استلام ${u.delivery.year}` : `Delivery ${u.delivery.year}`)
+      : null;
+  const cur = currencyLabel(u.currency, lang);
+  const paymentFacts = [
+    u.downPayment ? { label: t(lang, 'fDown'), value: `${formatEgp(u.downPayment)} ${cur}` } : null,
+    u.installmentValue ? { label: t(lang, 'installmentOne'), value: `${formatEgp(u.installmentValue)} ${cur}` } : null,
+    u.installmentYears ? { label: t(lang, 'installmentTerm'), value: `${u.installmentYears} ${t(lang, 'iA_plYrs')}` } : null,
+  ].filter((x): x is { label: string; value: string } => x !== null);
   const phone = contact.data?.phone;
   const contactName = contact.data?.name?.trim();
   const nameIsPhone = Boolean(contactName && looksLikePhone(contactName));
   const ownerName = nameIsPhone ? undefined : contactName;
   const ownerNumber = phone || (nameIsPhone ? contactName : undefined);
   const ownerTextDirection = ar ? styles.ownerTextAr : styles.ownerTextEn;
-  const ownerInitials = ownerName?.split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase();
   const openClientLink = () => { setClientErr(null); setPickClient(true); };
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.body}>
@@ -275,22 +287,19 @@ export function UnitScreen({ code }: { code?: string } = {}) {
       <View style={[styles.info, { backgroundColor: colors.bg, borderColor: colors.border }]}>
         {ownerNumber || ownerName ? (
           <View testID="unit-owner" style={[styles.owner, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
-            <View style={[styles.circle, greenGradient]}>
-              {ownerInitials ? <Text variant="bodySm" weight="bold" style={{ color: colors.onPrimary }} numberOfLines={1}>{ownerInitials}</Text> : <Icon name="owners" color={colors.onPrimary} size={20} />}
-            </View>
+            {phone ? (
+              <Pressable testID="whatsapp-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'whatsappOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft }]} onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'owner' }); Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined); }}>
+                <Icon name="chat" color={colors.primaryInk} size={20} />
+              </Pressable>
+            ) : null}
             <View style={styles.flex}>
-              <Text variant="bodySm" weight="bold" style={[ownerTextDirection, { color: colors.text }]}>{ownerName || t(lang, 'unitOwnerGeneric')}</Text>
-              {ownerNumber ? <PhoneText testID="owner-phone" copyable value={ownerNumber} style={[styles.caption, ownerTextDirection, { color: colors.muted }]} /> : null}
+              <Text variant="bodySm" weight="bold" style={[ownerTextDirection, phone && styles.centered, { color: colors.text }]}>{ownerName || t(lang, 'unitOwnerGeneric')}</Text>
+              {ownerNumber ? <PhoneText testID="owner-phone" copyable value={ownerNumber} style={[styles.caption, ownerTextDirection, phone && styles.centered, { color: colors.muted }]} /> : null}
             </View>
             {phone ? (
-              <>
-                <Pressable testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => undefined); }}>
-                  <Icon name="phone" color={colors.primaryInk} size={20} />
-                </Pressable>
-                <Pressable testID="whatsapp-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'whatsappOwner')} style={[styles.circle, greenGradient]} onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'owner' }); Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined); }}>
-                  <Icon name="chat" color={colors.onPrimary} size={20} />
-                </Pressable>
-              </>
+              <Pressable testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => undefined); }}>
+                <Icon name="phone" color={colors.primaryInk} size={20} />
+              </Pressable>
             ) : null}
           </View>
         ) : null}
@@ -302,6 +311,8 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             {propertyType ? <Pill testID="unit-type" tone="primary" label={propertyType} /> : null}
             {title !== u.code ? <Pill testID="unit-code" tone="primary" label={u.code} copy="unit_code" /> : null}
             {finishing ? <Pill testID="unit-finishing" tone="primary" label={finishing} /> : null}
+            {installmentPill ? <Pill testID="unit-installments" tone="primary" label={installmentPill} /> : null}
+            {deliveryPill ? <Pill testID="unit-delivery" tone="primary" label={deliveryPill} /> : null}
           </View>
           <Text variant="title" accessibilityRole="header" testID="unit-place" style={{ color: colors.text }}>{title}</Text>
           {place ? <View style={styles.place}>
@@ -309,12 +320,29 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             <Text variant="caption" style={[styles.flex, { color: colors.muted }]}>{place}</Text>
           </View> : null}
           {price ? <Text variant="title" testID="unit-price" style={{ color: colors.primaryInk, fontVariant: ['tabular-nums'] }}>{price}</Text> : null}
+          {u.priceComparison?.diffPct != null && (u.priceComparison.diffPct <= -40 || u.priceComparison.diffPct >= 60) ? (
+            <View testID="unit-price-warning" style={{ backgroundColor: colors.warnSoft, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm, alignSelf: 'flex-start' }}>
+              <Text variant="caption" weight="bold" style={{ color: colors.warnInk }}>
+                {ar
+                  ? `سعر المتر ${u.priceComparison.diffPct < 0 ? 'أقل' : 'أعلى'} بـ ${Math.abs(u.priceComparison.diffPct)}% من متوسط ${u.priceComparison.place} — راجع السعر`
+                  : `Price/m² is ${Math.abs(u.priceComparison.diffPct)}% ${u.priceComparison.diffPct < 0 ? 'below' : 'above'} ${u.priceComparison.place} median — check price`}
+              </Text>
+            </View>
+          ) : null}
         </View>
         {availableFacts.length ? <View testID="unit-facts" style={[styles.facts, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
           {availableFacts.map(({ icon, label, value }, i) => (
             <View key={icon} style={[styles.fact, i > 0 && { borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: colors.border }]}>
               <Icon name={icon} color={colors.primaryInk} size={18} />
               <Text variant="bodySm" weight="bold" style={[styles.centered, { color: colors.text, fontVariant: ['tabular-nums'] }]}>{value}</Text>
+              <Text variant="caption" style={[styles.centered, { color: colors.muted }]}>{label}</Text>
+            </View>
+          ))}
+        </View> : null}
+        {paymentFacts.length ? <View testID="unit-payment" style={[styles.facts, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
+          {paymentFacts.map(({ label, value }, i) => (
+            <View key={label} style={[styles.fact, i > 0 && { borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: colors.border }]}>
+              <Text variant="bodySm" weight="bold" style={[styles.centered, { color: colors.primaryInk, fontVariant: ['tabular-nums'] }]}>{value}</Text>
               <Text variant="caption" style={[styles.centered, { color: colors.muted }]}>{label}</Text>
             </View>
           ))}

@@ -5,7 +5,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteD
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AR_LOCALE, ApiClientError } from '@wehdathub/shared';
+import { ApiClientError } from '@wehdathub/shared';
 import type { ColdCallRow, ColdCallSheetPage, ColdCallStatus, ColdCallUnitFields, Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -26,6 +26,7 @@ import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { toast } from '../components/Toast';
 import { viewingInstant } from '../components/ViewingForm';
+import { cairoToday, DayPicker } from '../components/DayPicker';
 import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { tick } from '../haptics';
@@ -402,19 +403,6 @@ export function ColdCallSheetScreen() {
     setCallbackRow(row);
   }, []);
 
-  const days = useMemo(
-    () =>
-      Array.from({ length: 14 }, (_, i) => {
-        const d = new Date();
-        d.setDate(d.getDate() + i);
-        return {
-          value: String(i),
-          label: i === 0 ? t(lang, 'today') : d.toLocaleDateString(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
-        };
-      }),
-    [lang],
-  );
-
   const renderRow = useCallback(
     ({ item }: { item: ColdCallRow }) => {
       const statusLocked = ['converted', 'existing_lead', 'need_unit', 'unit_collected'].includes(item.status);
@@ -775,7 +763,7 @@ export function ColdCallSheetScreen() {
       </Sheet>
       <Sheet visible={Boolean(callbackRow)} onClose={() => setCallbackRow(null)} title={t(lang, 'cc_callbackWhen')} testID="cc-callback-modal">
         <View style={styles.modalBody}>
-          <Chips testID="cc-cb-day" options={days} value={String(cbDay)} onChange={(v) => setCbDay(Number(v))} />
+          <DayPicker testID="cc-cb-day" today={cairoToday()} value={cbDay} onChange={setCbDay} lang={lang} />
           <Chips testID="cc-cb-hour" options={CB_HOURS.map((h) => ({ value: String(h), label: `${h}:00` }))} value={String(cbHour)} onChange={(v) => setCbHour(Number(v))} />
           <Field label={t(lang, 'cc_notesPh')} value={cbNotes} onChangeText={setCbNotes} multiline />
           <Button

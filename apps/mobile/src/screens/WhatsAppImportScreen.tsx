@@ -22,6 +22,7 @@ import { Chevron, Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { enter, layout } from '../motion';
+import { DateField } from '../components/DayPicker';
 import { Field } from '../components/Field';
 import { SmartImage } from '../components/SmartImage';
 import { placeLabel } from '../unitBoxRules';
@@ -709,8 +710,8 @@ export function WhatsAppImportScreen() {
         </View>
         {kind === 'custom' ? (
           <View style={styles.gap}>
-            <Field testID="wa-since-input" label={W.sinceInput} value={sinceText} onChangeText={(v: string) => { setSinceText(v); setRangeError(null); }} autoCapitalize="none" keyboardType="numbers-and-punctuation" />
-            <Field testID="wa-until-input" label={W.untilInput} value={untilText} onChangeText={(v: string) => { setUntilText(v); setRangeError(null); }} autoCapitalize="none" keyboardType="numbers-and-punctuation" />
+            <DateField testID="wa-since-input" lang={lang} label={W.sinceInput} value={sinceText} max={untilText || utcDay(info.lastAt)} onChange={(v: string) => { setSinceText(v); setRangeError(null); }} />
+            <DateField testID="wa-until-input" lang={lang} label={W.untilInput} value={untilText} min={sinceText} onChange={(v: string) => { setUntilText(v); setRangeError(null); }} />
           </View>
         ) : null}
         {err ? <Text accessibilityRole="alert" testID="wa-range-error" style={{ color: colors.danger }}>{err}</Text> : null}

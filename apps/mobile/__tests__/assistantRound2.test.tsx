@@ -3,6 +3,8 @@ import { Linking } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiClientError, type AssistantQueryResponse, type SearchHomePriority } from '@wehdathub/shared';
+import { BarBreakdown } from '../src/components/charts/BarBreakdown';
+import { shouldUseAssistantEndpoint } from '../src/assistant/routing';
 import { AssistantCards } from '../src/components/AssistantCards';
 import { HomeLeadActions } from '../src/components/HomeLeadActions';
 import { TurnView, type TurnHandlers } from '../src/assistant/TurnView';
@@ -23,14 +25,13 @@ const toastText = () => useToastStore.getState().text;
 beforeEach(() => { jest.clearAllMocks(); useToastStore.setState({ text: null, bad: false, n: 0 }); });
 
 const AT = '2026-11-27T10:00:00.000Z';
-const viewings = (extra: Record<string, unknown> = {}, split: unknown = { booked: 2, confirmed: 1, planned: 1 }): AssistantQueryResponse => ({
+const viewings = (extra: Record<string, unknown> = {}, split: unknown = { booked: 2, confirmed: 1 }): AssistantQueryResponse => ({
   intent: 'crm_viewings', headline: '3 viewings', aiUsed: false,
   cards: [{
-    kind: 'stuck_leads', queue: 'viewings', total: 3, canAssign: false, canNudge: true, recommendedBrokers: [], ...(split ? { split } : {}), ...extra,
+    kind: 'stuck_leads', queue: 'viewings', total: 2, canAssign: false, canNudge: true, recommendedBrokers: [], ...(split ? { split } : {}), ...extra,
     items: [
       { ref: 'L-1', name: 'Sara', stage: 'viewing', assignee: 'Nour', assigneeId: 'b1', createdAt: null, viewingState: 'booked', at: AT, lastAutoReminderAt: AT },
       { ref: 'L-2', name: 'Omar', stage: 'viewing', assignee: 'Nour', assigneeId: 'b1', createdAt: null, viewingState: 'confirmed', at: AT, lastAutoReminderAt: null },
-      { ref: 'L-3', name: 'Mona', stage: 'viewing', assignee: 'Nour', assigneeId: 'b1', createdAt: null, viewingState: 'planned', at: AT, action: { kind: 'book_viewing', ref: 'L-3', at: AT } },
     ],
   }] as never,
 });
@@ -39,17 +40,42 @@ const cards = (response: AssistantQueryResponse, props: Partial<React.ComponentP
     onPivotPrimary={jest.fn()} onNavigateLink={jest.fn()} onOpenQueue={jest.fn()} {...props} />,
 );
 
-test('viewings card: split line, a state pill per item, Book it only for planned, no warning', async () => {
-  const onBookViewing = jest.fn();
-  await cards(viewings(), { onBookViewing });
-  expect(screen.getByTestId('viewings-split')).toHaveTextContent('2 on the calendar (1 confirmed by client) · 1 follow-up only');
+test('viewings card: booked split, a state pill per item, no follow-up rows, no book action', async () => {
+  await cards(viewings());
+  expect(screen.getByTestId('viewings-split')).toHaveTextContent('On calendar2Client confirmed1');
   expect(screen.getByTestId('viewing-state-L-1')).toHaveTextContent('On calendar');
   expect(screen.getByTestId('viewing-state-L-2')).toHaveTextContent('Client confirmed');
-  expect(screen.getByTestId('viewing-state-L-3')).toHaveTextContent('Follow-up only');
+  expect(screen.getAllByTestId('avatar')).toHaveLength(2);
+  expect(screen.queryByText(/follow-up only/i)).toBeNull();
   expect(screen.queryByTestId('assistant-book-L-1')).toBeNull();
   expect(screen.queryByText(/not confirmed/i)).toBeNull();
-  await fireEvent.press(screen.getByTestId('assistant-book-L-3'));
-  expect(onBookViewing).toHaveBeenCalledWith('L-3', AT);
+});
+
+test('viewings card hides owner avatars when avatarHidden is true and BarBreakdown renders broker initials without photo', async () => {
+  const hiddenOwner = viewings();
+  (hiddenOwner.cards[0] as { items: Record<string, unknown>[] }).items = [
+    { ref: 'L-1', name: 'Sara', stage: 'viewing', assignee: 'Owner', assigneeId: 'o1', avatarHidden: true, avatarUrl: null, createdAt: null },
+    { ref: 'L-2', name: 'Omar', stage: 'viewing', assignee: 'Nour', assigneeId: 'b1', avatarHidden: false, avatarUrl: null, createdAt: null },
+  ];
+  await cards(hiddenOwner);
+  expect(screen.getAllByTestId('avatar')).toHaveLength(1);
+
+  await render(
+    <BarBreakdown
+      num={String}
+      card={{
+        kind: 'bar_breakdown',
+        title: 'By broker',
+        rows: [
+          { key: 'b1', label: 'Nour', count: 2, avatarUrl: null, avatarHidden: false },
+          { key: 'o1', label: 'Owner', count: 1, avatarUrl: null, avatarHidden: true },
+          { key: 'none', label: 'Unassigned', count: 1 },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getAllByTestId('avatar')).toHaveLength(1);
+  expect(shouldUseAssistantEndpoint("today's viewings", 'auto')).toBe(true);
 });
 
 test('old server viewings payload (no split, states, reminders) still renders', async () => {

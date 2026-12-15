@@ -11,6 +11,7 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { Chips } from '../components/Chips';
+import { DateField } from '../components/DayPicker';
 import { Field } from '../components/Field';
 import { KpiTile, UrgencyBadge, type BadgeTone } from '../components/SectionCard';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
@@ -248,8 +249,8 @@ function CampaignForm({ id, d, platforms, onDone }: { id?: string; d?: CampaignD
       <Field label={t(lang, 'cp_name')} value={name} onChangeText={setName} maxLength={80} testID="campaign-name" required />
       <Text style={{ color: colors.muted }}>{t(lang, 'cp_platform')}</Text>
       <Chips<string> testID="campaign-platform" options={platforms.map((p) => ({ value: p, label: sourceLabel(p, lang) }))} value={platform} onChange={setPlatform} />
-      <Field label={t(lang, 'cp_from')} value={startDate} onChangeText={setStartDate} keyboardType="numbers-and-punctuation" testID="campaign-start" required />
-      <Field label={t(lang, 'cp_to')} value={endDate} onChangeText={setEndDate} keyboardType="numbers-and-punctuation" testID="campaign-end" required />
+      <DateField lang={lang} label={t(lang, 'cp_from')} value={startDate} onChange={setStartDate} testID="campaign-start" required />
+      <DateField lang={lang} label={t(lang, 'cp_to')} value={endDate} onChange={setEndDate} min={startDate} testID="campaign-end" required />
       <Field label={t(lang, 'cp_cost')} value={cost} onChangeText={setCost} keyboardType="numeric" testID="campaign-cost" required />
       <Field label={t(lang, 'cp_note')} value={note} onChangeText={setNote} maxLength={300} testID="campaign-note" />
       {message ? <Text testID="campaign-msg" style={{ color: colors.danger }}>{message}</Text> : null}

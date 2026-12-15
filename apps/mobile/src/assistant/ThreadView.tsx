@@ -59,7 +59,6 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSelect, onSea
       onAssignLead: (ref, brokerId, version) => assignLead(queries, ref, brokerId, version),
       onNudgeLead: nudgeLead,
       onNudgeBroker: nudgeBroker,
-      onBookViewing: (ref, at) => nav.navigate('Lead', { ref, viewingAt: at }),
       onOpenLead: (ref) => nav.navigate('Lead', { ref }),
       onOpenUnit: openUnit,
       onPivotPrimary: (q) => {
@@ -82,6 +81,7 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSelect, onSea
       },
       onShareSummary: () => usage('assistant_action_tapped', true, undefined, { action: 'share_summary' }),
       onNavigateLink: (target, params) => {
+        if (target === 'Search' && typeof params?.q === 'string') { onSend(params.q, 'chip'); return; }
         if (ASSISTANT_NAV_SCREENS.has(target)) nav.navigate(...(params ? [target, params] : [target]) as never);
       },
       onSelectOption: (q) => onSend(q, 'chip'),

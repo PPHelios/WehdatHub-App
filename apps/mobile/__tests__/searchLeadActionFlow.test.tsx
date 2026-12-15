@@ -9,7 +9,7 @@ import { readLeadCommand } from '../src/leadCommand';
 import { useAuth } from '../src/auth';
 import { api } from '../src/api';
 
-jest.mock('../src/api', () => ({ api: { me: jest.fn(), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assistantConfirm: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn(), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }), lead: jest.fn(), leadUpdate: jest.fn(), leadCommand: jest.fn(), voiceToText: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { searchShortcuts: jest.fn().mockResolvedValue({ groups: [{ id: 'do', title: { ar: 'do', en: 'do' }, command: true, helpUrl: '', items: [{ id: 'move', ar: 'Move Mona to showing', en: 'Move Mona to showing', need: null }] }] }), me: jest.fn(), searchCredits: jest.fn().mockResolvedValue({ personal: { limit: null, remaining: null, used: 0 } }), search: jest.fn(), ask: jest.fn(), askResults: jest.fn(), assistantQuery: jest.fn(), assistantConfirm: jest.fn(), searchHome: jest.fn().mockResolvedValue({ hour: 9 }), overdueUnits: jest.fn(), today: jest.fn().mockResolvedValue({ counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0 }), leads: jest.fn(), leadCounts: jest.fn().mockResolvedValue({ counts: {} }), team: jest.fn().mockResolvedValue({ items: [] }), lead: jest.fn(), leadUpdate: jest.fn(), leadCommand: jest.fn(), voiceToText: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useIsFocused: () => true }));
 jest.mock('../src/voice', () => ({ ensureMic: jest.fn(), startRecording: jest.fn(), stopRecording: jest.fn(), cancelRecording: jest.fn() }));
 
@@ -157,13 +157,13 @@ test('two codes: asked to send one at a time, with no server read', async () => 
   expect(screen.queryByTestId('sla-confirm')).toBeNull();
 });
 
-test('Home search shows fixed prices, command examples, and manual client update', async () => {
+test('Home search shows fixed prices, a command shortcut, and manual client update', async () => {
   m.assistantQuery.mockResolvedValue({ intent: 'unit_search', headline: '', cards: [], units: { status: 'none', source: 'parser', total: 0, items: [] }, aiUsed: false });
   m.leadCommand.mockResolvedValue({ kind: 'command', change: {}, candidates: [] });
   await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
   expect(screen.getByText('Voice costs 3 credits')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('search-tools'));
-  await fireEvent.press(screen.getByTestId('search-commands'));
+  await fireEvent.press(await screen.findByTestId('shortcut-group-do'));
   await fireEvent.press(screen.getByText('Move Mona to showing'));
   expect(screen.getByTestId('search-input').props.value).toBe('Move Mona to showing');
   expect(screen.getByText('Sending costs 1 credit')).toBeTruthy();

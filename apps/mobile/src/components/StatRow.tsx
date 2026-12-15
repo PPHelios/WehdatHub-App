@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
 import { I18nManager, StyleSheet, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { AppText as Text } from './AppText';
-import { radius, spacing, useTheme } from '../theme';
+import { spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 import type { CopyKind } from '../clipboard';
 import { currentLang } from '../auth';
@@ -11,8 +12,8 @@ import { CopyButton } from './CopyButton';
 
 /** One line of a stats card: the label on one side, the value on the other, and an optional thin bar (0 to 100) under them. `copy` adds a copy button for the value. */
 export function StatRow({ label, value, pct, testID, animate = false, color, copy }: { label: string; value: string; pct?: number; testID?: string; animate?: boolean; color?: string; copy?: CopyKind }) {
-  const { colors } = useTheme();
-  const barColor = color ?? colors.chartBar;
+  const { colors, chart } = useTheme();
+  const barStyle = color ? { backgroundColor: color } : chart.barHorizontal;
   return (
     <View testID={testID} style={[{ paddingVertical: spacing.xs }, sx.gap4]}>
       <View style={[{ gap: spacing.md }, copy ? styles.center : null, sx.flexDirectionRow_justifyContentSpaceBetween]}>
@@ -25,15 +26,15 @@ export function StatRow({ label, value, pct, testID, animate = false, color, cop
         ) : <Text style={{ color: colors.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>}
       </View>
       {pct != null ? (
-        <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(Math.max(0, Math.min(100, pct))) }} style={{ height: 6, borderRadius: radius.sm / 2, backgroundColor: colors.border }}>
-          {animate ? <StatBar pct={pct} color={barColor} /> : <View style={{ width: `${Math.max(0, Math.min(100, pct))}%`, height: 6, borderRadius: radius.sm / 2, backgroundColor: barColor }} />}
+        <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(Math.max(0, Math.min(100, pct))) }} style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: chart.track }}>
+          {animate ? <StatBar pct={pct} barStyle={barStyle} /> : <View style={[{ width: `${Math.max(0, Math.min(100, pct))}%`, height: '100%', borderRadius: 4 }, barStyle]} />}
         </View>
       ) : null}
     </View>
   );
 }
 
-function StatBar({ pct, color }: { pct: number; color: string }) {
+function StatBar({ pct, barStyle }: { pct: number; barStyle: ViewStyle }) {
   const ratio = useSharedValue(0);
   useEffect(() => {
     ratio.value = withTiming(Math.max(0, Math.min(1, pct / 100)), { duration: 230, reduceMotion: ReduceMotion.System });
@@ -41,7 +42,8 @@ function StatBar({ pct, color }: { pct: number; color: string }) {
   const style = useAnimatedStyle(() => ({ transform: [{ scaleX: ratio.value }] }));
   return <Animated.View style={[
     StyleSheet.absoluteFill,
-    { backgroundColor: color, borderRadius: radius.sm / 2, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' },
+    barStyle,
+    { borderRadius: 4, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' },
     style,
   ]} />;
 }

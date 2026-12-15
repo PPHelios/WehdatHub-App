@@ -15,6 +15,7 @@ import { t } from '../i18n';
 import { greenGradient, spacing, typeScale, useTheme } from '../theme';
 import { Chips } from './Chips';
 import { sx } from '../sharedStyles';
+import { DateField } from './DayPicker';
 
 // The four sections of the add/edit unit form (docs/plans/unified-unit-box.md, section 5). The place box is in the first one.
 
@@ -152,7 +153,7 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
           </View>
           <View style={styles.row}>
             <View style={styles.flex}>{field('installment_value', x.installment, { keyboardType: 'decimal-pad', hint: readPrice(str(fields.installment_value), lang), value: withCommas(str(fields.installment_value)), onChangeText: (v: string) => set('installment_value', plain(v)) })}</View>
-            <View style={styles.flex}>{field('installments_end', x.last, { keyboardType: 'numbers-and-punctuation' })}</View>
+            <View style={styles.flex}><DateField testID="unit-installments_end" lang={lang} label={x.last} value={str(fields.installments_end)} onChange={(v) => set('installments_end', v)} /></View>
           </View>
           <Label>{x.freq}</Label>
           <Chips options={FREQUENCIES.map((f) => ({ value: f.value, label: lang === 'en' ? f.en : f.ar }))} value={str(fields.payment_frequency) as never} onChange={(v) => set('payment_frequency', v)} />

@@ -5,9 +5,9 @@ import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Chevron, Icon, type IconName } from './Icon';
 
-export function HomeRow({ title, detail, value, icon, featured, urgent, onPress, expanded, testID, children }: {
-  title: string; detail?: string | null; value?: string; icon?: IconName; featured?: boolean; urgent?: boolean;
-  onPress?: () => void; expanded?: boolean; testID?: string; children?: React.ReactNode;
+export function HomeRow({ title, detail, value, icon, featured, subtle, urgent, onPress, expanded, chevron = true, testID, children }: {
+  title: string; detail?: string | null; value?: string; icon?: IconName; featured?: boolean; subtle?: boolean; urgent?: boolean;
+  onPress?: () => void; expanded?: boolean; chevron?: boolean; testID?: string; children?: React.ReactNode;
 }) {
   const { colors } = useTheme();
   const ink = featured ? colors.onPrimary : colors.text;
@@ -18,14 +18,14 @@ export function HomeRow({ title, detail, value, icon, featured, urgent, onPress,
       <Icon name={icon} size={18} color={featured ? colors.onPrimary : colors.primaryInk} />
     </View> : null}
     <View style={styles.copy}>
-      <Text style={[styles.title, { color: ink }]}>{title}</Text>
+      <Text style={[styles.title, subtle && styles.titleSubtle, { color: ink }]}>{title}</Text>
       {detail ? <Text style={{ color: detailInk }}>{detail}</Text> : null}
     </View>
     {value ? <Text style={[styles.value, { color: featured ? colors.onPrimary : urgent ? colors.danger : colors.primaryInk }]}>{value}</Text> : null}
-    {onPress ? <Chevron rtl={currentLang() === 'ar'} expanded={expanded} color={detailInk} /> : null}
+    {onPress && chevron ? <Chevron rtl={currentLang() === 'ar'} expanded={expanded} color={detailInk} /> : null}
   </>;
   return (
-    <View style={[styles.card, { borderColor: featured ? colors.primary : colors.border, backgroundColor: colors.card }, featured && greenGradient]}>
+    <View style={[styles.card, { borderColor: featured ? colors.primary : colors.border, backgroundColor: subtle ? colors.cardSubtle : colors.card }, featured && greenGradient]}>
       {onPress
         ? <Pressable testID={testID} accessibilityRole="button" accessibilityState={expanded === undefined ? undefined : { expanded }}
             onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>{content}</Pressable>
@@ -42,6 +42,7 @@ const styles = StyleSheet.create({
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, gap: 2 },
   title: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
+  titleSubtle: { fontWeight: '600' },
   value: { fontSize: typeScale.heading.fontSize, fontWeight: '800', fontVariant: ['tabular-nums'] },
   actions: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
 });
