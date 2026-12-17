@@ -212,18 +212,14 @@ describe('blocked account', () => {
 
 describe('plan and usage screen', () => {
   const planReply = (a: PlanAllowance) => ({ allowance: a, payTo: { instapay: '', bank: '' }, limits: {}, payments: [], requests: [], referral: null, canPay: true });
-  test('a manager sees per-period prices with the per-month equivalent, no VAT and the payment note', async () => {
+  test('a manager sees the plan but no prices or payment note (paying is on the website only)', async () => {
     asMember(true);
     m.usage.mockResolvedValue({ allowance: allowance() });
     m.plan.mockResolvedValue(planReply(allowance()));
     await wrap(<UsageScreen />);
-    await waitFor(() => expect(screen.getByTestId('plan-prices')).toBeTruthy());
-    expect(screen.getByTestId('plan-price-1')).toHaveTextContent(/199/);
-    expect(screen.getByTestId('plan-price-6')).toHaveTextContent(/1,075/);
-    expect(screen.getByTestId('plan-price-6')).toHaveTextContent('179 EGP / month', { exact: false });
-    expect(screen.getByTestId('plan-price-12')).toHaveTextContent(/166/);
-    expect(screen.getByText(/no VAT/)).toBeTruthy();
-    expect(screen.getByText(/InstaPay or bank transfer only/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('plan-allowance')).toBeTruthy());
+    expect(screen.queryByTestId('plan-prices')).toBeNull();
+    expect(screen.queryByText(/InstaPay|bank transfer|VAT/)).toBeNull();
   });
   test.each([['trial', 'Trial', 1, 80], ['trial_team', 'Team Trial', 5, 200]])('%s shows the server plan limits', async (id, name, seats, credits) => {
     asMember(true);

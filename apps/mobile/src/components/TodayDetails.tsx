@@ -102,7 +102,6 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
             <Text style={[styles.name, { color: colors.text }]}>{planState.phase === 'grace' ? (t(lang, 'iC_grace')) : planState.phase === 'readonly' ? (t(lang, 'iC_readonly')) : (t(lang, 'iC_stopped'))}</Text>
             <Text style={{ color: colors.text }}>{bannerText(lang, planState.phase, planState.daysLeft, planState.manager)}</Text>
           </View>
-          {planState.manager ? <Button testID="today-plan-renew" label={planT(lang, 'renewCta')} variant="secondary" onPress={() => stack.navigate('Plan')} /> : null}
         </View>
       ) : null}
 
@@ -113,14 +112,6 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
             <Text style={{ color: colors.text }}>{preEndText(lang, preEnd.source, preEnd.daysLeft)}</Text>
             {!planState.manager ? <Text style={{ color: colors.muted }}>{planT(lang, 'askManager')}</Text> : null}
           </View>
-          {planState.manager ? (
-            <Button
-              testID="today-pre-end-renew"
-              label={preEnd.source === 'trial' ? (t(lang, 'iC_choosePlan')) : planT(lang, 'renewCta')}
-              variant="secondary"
-              onPress={() => stack.navigate('Plan')}
-            />
-          ) : null}
         </View>
       ) : null}
 
@@ -130,14 +121,6 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
             <Text style={[styles.name, { color: colors.text }]}>{unitPct >= 100 ? (t(lang, 'iC_unitLimitReached')) : (t(lang, 'iC_unitLimitWarn'))}</Text>
             <Text style={{ color: colors.text }}>{unitCapText(lang, unitPct)}</Text>
           </View>
-          {planState.manager ? (
-            <Button
-              testID="today-unit-cap-upgrade"
-              label={t(lang, 'iC_upgradePlan')}
-              variant="secondary"
-              onPress={() => stack.navigate('Plan')}
-            />
-          ) : null}
         </View>
       ) : null}
 

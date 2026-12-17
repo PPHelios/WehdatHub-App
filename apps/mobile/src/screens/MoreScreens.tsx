@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
@@ -9,9 +9,9 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { api } from '../api';
 import { usageOptions } from '../queries';
 import { UNLIMITED_UNITS, aiLimitsSchema, fxSchema } from '@wehdathub/shared';
-import type { AiUsage, Lang, PaymentChoice, PlanAllowance } from '@wehdathub/shared';
+import type { AiUsage, Lang, PlanAllowance } from '@wehdathub/shared';
 import { planT } from '../planText';
-import { priceRows, unitWarnPct } from '../planState';
+import { unitWarnPct } from '../planState';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
@@ -20,7 +20,6 @@ import { ChoiceSheet } from '../components/Sheet';
 import { Field } from '../components/Field';
 import { Icon } from '../components/Icon';
 import { CopyButton } from '../components/CopyButton';
-import { StatRow } from '../components/StatRow';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -292,7 +291,7 @@ function FxForm({ data, lang, onSaved }: { data: { rates: Record<string, string 
   );
 }
 
-/** My usage and limits. Managers and the owner also see the agency's plan (name, source, price) and its payments on the same page. */
+/** My usage and limits. Managers and the owner also see the agency's plan (name, source, until). No prices or payment here: paying is on the website only (store rules). */
 export function UsageScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -302,22 +301,6 @@ export function UsageScreen() {
   const qc = useQueryClient();
   const query = useQuery(usageOptions());
   const planQ = useQuery({ queryKey: ['plan'], queryFn: () => api.plan(), enabled: rights.manager || rights.agencyOwner });
-  const [announced, setAnnounced] = useState<{ reference: string; amount: number } | null>(null);
-  const announcing = useRef(false); // a second tap while the first is on its way must not make a second pending payment
-  async function announce(choice: PaymentChoice) {
-    if (announcing.current) return;
-    announcing.current = true;
-    try {
-      const { kind, plan, months, bundle } = choice;
-      const { payment } = await api.planPay({ kind, plan, months, bundle });
-      setAnnounced({ reference: str(payment.reference), amount: Number(payment.amount_egp ?? choice.amount) });
-      await qc.invalidateQueries({ queryKey: ['plan'] });
-    } catch (error) {
-      toast(errorText(error, lang), true);
-    } finally {
-      announcing.current = false;
-    }
-  }
   return (
     <Gate q={query}>
       {(d) => {
@@ -335,83 +318,12 @@ export function UsageScreen() {
                     {fill(t(lang, pa.plan.seats === 1 ? 'mrTrialOne' : 'mrTrial'), { s: num(pa.plan.seats), u: num(pa.plan.units), c: num(pa.plan.credits) })}
                   </Text>
                 ) : null}
-                {priceRows(pa.plan).length ? (
-                  <View testID="plan-prices" style={styles.prices}>
-                    <Text weight="bold" style={{ color: colors.text }}>{planT(lang, 'pricesTitle')}</Text>
-                    {priceRows(pa.plan).map((r) => (
-                      <Text key={r.months} testID={`plan-price-${r.months}`} style={{ color: colors.muted }}>
-                        {r.months === 1 ? planT(lang, 'month1') : planT(lang, 'months', r.months)}: {num(r.price)} {t(lang, 'egp')}{r.perMonth !== null ? ` (${planT(lang, 'perMonth', r.perMonth)})` : ''}
-                      </Text>
-                    ))}
-                    <Text style={{ color: colors.muted }}>{planT(lang, 'payNote')}</Text>
-                  </View>
-                ) : null}
               </Panel>
             ) : null}
-            {rights.agencyOwner && plan ? (
-              <Panel testID="billing-delegation-card">
-                <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrBillingPerms')}</Text>
-                <View style={styles.row}>
-                  <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'mrAllowRenew')}</Text>
-                  <BusySwitch
-                    testID="sw-manager-renew"
-                    value={Boolean(plan.managerCanRenewPlan)}
-                    onValueChange={async (v) => {
-                      try {
-                        await api.updateBillingPermissions({ managerCanRenewPlan: v });
-                        await qc.invalidateQueries({ queryKey: ['plan'] });
-                      } catch (e) {
-                        toast(errorText(e, lang), true);
-                      }
-                    }}
-                  />
-                </View>
-                <View style={styles.row}>
-                  <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'mrAllowCredits')}</Text>
-                  <BusySwitch
-                    testID="sw-manager-credits"
-                    value={Boolean(plan.managerCanBuyCredits)}
-                    onValueChange={async (v) => {
-                      try {
-                        await api.updateBillingPermissions({ managerCanBuyCredits: v });
-                        await qc.invalidateQueries({ queryKey: ['plan'] });
-                      } catch (e) {
-                        toast(errorText(e, lang), true);
-                      }
-                    }}
-                  />
-                </View>
-              </Panel>
-            ) : null}
-            {Platform.OS === 'ios' ? (
-              <Panel testID="ios-billing-note">
-                <Text style={{ color: colors.muted }}>{t(lang, 'iosBillingNote')}</Text>
-              </Panel>
-            ) : null}
-            {Platform.OS !== 'ios' && plan?.payTo && (rights.agencyOwner || plan.canPay || plan.canBuyCredits) ? (
-              <Panel testID="pay-to-card">
-                <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrPayMethods')}</Text>
-                {plan.payTo.instapay ? <StatRow label={t(lang, 'mrInstapay')} value={plan.payTo.instapay} copy="payment" testID="pay-instapay" /> : null}
-                {plan.payTo.bank ? <StatRow label={t(lang, 'mrBank')} value={plan.payTo.bank} copy="payment" testID="pay-bank" /> : null}
-              </Panel>
-            ) : null}
-            {announced ? <Panel>
-              <StatRow label={t(lang, 'mrPayRef')} value={announced.reference} copy="payment" testID="pay-ref" />
-              <StatRow label={t(lang, 'mrAmount')} value={`${num(announced.amount)} ${t(lang, 'egp')}`} />
-            </Panel> : null}
-            {Platform.OS !== 'ios' && plan?.paymentChoices?.length ? <Panel testID="payment-choices-card">
-              <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrRequestPay')}</Text>
-              {plan.paymentChoices.map((choice) => (
-                <Button key={`${choice.kind}:${choice.plan ?? choice.bundle}:${choice.months ?? ''}`} variant="secondary"
-                  label={`${choice.name[li]}${choice.months ? ` · ${planT(lang, 'months', choice.months)}` : ''} · ${num(choice.amount)} ${t(lang, 'egp')}`}
-                  onPress={() => announce(choice)} />
-              ))}
-            </Panel> : null}
             <Panel testID="usage-credits">
               {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo)}
             </Panel>
             {d.ai ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} owner={rights.agencyOwner} onSaved={() => { qc.invalidateQueries({ queryKey: ['usage'] }); }} /> : null}
-            {plan?.payments.length ? <Panel><Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrPayments')}</Text>{plan.payments.map((p) => <StatRow key={str(p.id ?? p.reference)} label={str(p.reference)} value={({ pending: li === 0 ? 'مستني التأكيد' : 'Waiting for confirmation', confirmed: li === 0 ? 'اتأكد' : 'Confirmed', cancelled: li === 0 ? 'اتلغى' : 'Cancelled' } as Record<string, string>)[str(p.status)] ?? str(p.status)} />)}</Panel> : null}
           </ScrollView>
         );
       }}
@@ -515,7 +427,6 @@ const styles = StyleSheet.create({
   panel: { padding: spacing.md, gap: spacing.xs },
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
-  prices: { gap: 2 },
   note: { padding: spacing.md, borderRadius: radius.sm, overflow: 'hidden' },
   people: { gap: spacing.sm, marginTop: spacing.xs },
   personRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
