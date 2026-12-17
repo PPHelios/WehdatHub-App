@@ -367,8 +367,8 @@ test('Search home shows each shared priority once and keeps its actions and othe
 });
 
 test.each([
-  ['en', 'Good evening, Sara', 'Units overdue for an update'],
-  ['ar', 'مساء الخير يا Sara', 'وحدات محتاجة تحديث'],
+  ['en', 'Good evening, Sara Hassan', 'Units overdue for an update'],
+  ['ar', 'مساء الخير يا Sara Hassan', 'وحدات محتاجة تحديث'],
 ] as const)('data entry home shows the total and the oldest three units in %s', async (lang, greeting, heading) => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'entry', role: 'data_entry', name: 'Sara Hassan', lang } });
