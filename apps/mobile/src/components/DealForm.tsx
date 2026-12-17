@@ -9,11 +9,12 @@ import { useTheme } from '../theme';
 import { Button } from './Button';
 import { Chips } from './Chips';
 import { Field } from './Field';
+import { Section } from './Section';
 import { toastError } from './Toast';
 
 const hex = () => Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 
-/** Records a deal: client (L-0042), unit code, price and commission (2% or an amount); the same fields as the website. One idem key per form, so a double tap saves once. */
+/** Records a deal: client (L-0042), unit code, price and commission (2% or an amount), or what the buyer and the seller each pay; the same fields as the website. One idem key per form, so a double tap saves once. */
 export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -22,7 +23,7 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
   const presets = defaults.data?.presets ?? {};
   const idem = useRef(hex());
   const saving = useRef(false);
-  const empty = { lead: lead ?? '', unit: unit ?? '', price: '', commission: '', deal_type: '', mark_sold: '0' };
+  const empty = { lead: lead ?? '', unit: unit ?? '', price: '', commission: '', buyer_commission: '', seller_commission: '', deal_type: '', mark_sold: '0' };
   const [f, setF] = useState(empty);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -63,11 +64,16 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
           ['resale', t(lang, 'dlResale')], ['rental', t(lang, 'rent')], ['developer', t(lang, 'dlDeveloper')],
         ] as const).flatMap(([key, label]) => presets[key] ? [{ value: key, label: `${label} · ${presets[key]}` }] : [])}
         onChange={(key) => setF({ ...f, commission: presets[key] ?? '' })} /> : null}
+      <Section testID="deal-sides" title={t(lang, 'dealSides')}>
+        <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'dealSidesHint')}</Text>
+        <Field testID="deal-buyer-commission" label={t(lang, 'dealBuyer')} value={f.buyer_commission} onChangeText={(v) => setF({ ...f, buyer_commission: v })} />
+        <Field testID="deal-seller-commission" label={t(lang, 'dealSeller')} value={f.seller_commission} onChangeText={(v) => setF({ ...f, seller_commission: v })} />
+      </Section>
       <Chips options={[{ value: '', label: t(lang, 'dealTypeAuto') }, { value: 'sale', label: t(lang, 'sale') }, { value: 'rent', label: t(lang, 'rent') }]} value={f.deal_type} onChange={(v) => setF({ ...f, deal_type: v })} />
       {f.unit.trim() && f.deal_type !== 'rent' ? <Chips options={[
         { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, 'dealMarkSold') },
       ]} value={f.mark_sold} onChange={(v) => setF({ ...f, mark_sold: v })} /> : null}
-      <Button testID="deal-save" label={t(lang, 'dealConfirmSigned')} onPress={() => save(false)} loading={busy} disabled={!f.commission.trim() || !f.lead.trim()} />
+      <Button testID="deal-save" label={t(lang, 'dealConfirmSigned')} onPress={() => save(false)} loading={busy} disabled={!(f.commission.trim() || f.buyer_commission.trim() || f.seller_commission.trim()) || !f.lead.trim()} />
       <Button testID="deal-save-draft" variant="secondary" label={t(lang, 'dealSaveDraft')} onPress={() => save(true)} loading={busy} disabled={!f.lead.trim()} />
       {msg ? <Text testID="deal-msg" accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
     </>
