@@ -33,6 +33,7 @@ import { dealStatusLabel, t } from '../i18n';
 import { sourceName } from '../sourceLabel';
 import { monthPeriod, PeriodPicker, type PeriodChoice } from '../components/FilterPicker';
 import { CommissionCard } from '../components/CommissionCard';
+import { CommissionMoney } from '../components/CommissionMoney';
 import { MonthlyDealsChart } from '../components/MonthlyDealsChart';
 import { DealCard } from '../components/DealCard';
 import { DeveloperCommissionActions } from '../components/DeveloperCommissionActions';
@@ -264,7 +265,18 @@ export function DealsScreen() {
               {!x.finance_draft && (rights.manager || rights.agencyOwner) ? (
                 <Section testID={`sec-fix-${str(x.ref)}`} title={t(lang, 'correctDeal')}>
                   <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(v) => setFix({ ...fix, [str(x.ref)]: v })} />
-                  <Button testID={`fix-${str(x.ref)}`} label={t(lang, 'save')} disabled={!(fix[str(x.ref)] ?? '').trim()} onPress={async () => { try { await api.correctDeal(`D-${String(x.ref).padStart(4, '0')}`, { commission: fix[str(x.ref)], version: Number(x.version) }); await qc.invalidateQueries({ queryKey: ['deals'] }); } catch (e) { toast(errorText(e, lang), true); } }} />
+                  <Field testID={`fix-buyer-${str(x.ref)}`} label={t(lang, 'dealBuyer')} value={fix[`${str(x.ref)}:buyer`] ?? ''} onChangeText={(v) => setFix({ ...fix, [`${str(x.ref)}:buyer`]: v })} />
+                  <Field testID={`fix-seller-${str(x.ref)}`} label={t(lang, 'dealSeller')} value={fix[`${str(x.ref)}:seller`] ?? ''} onChangeText={(v) => setFix({ ...fix, [`${str(x.ref)}:seller`]: v })} />
+                  <Button testID={`fix-${str(x.ref)}`} label={t(lang, 'save')} disabled={![str(x.ref), `${str(x.ref)}:buyer`, `${str(x.ref)}:seller`].some((k) => (fix[k] ?? '').trim())} onPress={async () => {
+                    const buyer = (fix[`${str(x.ref)}:buyer`] ?? '').trim();
+                    const seller = (fix[`${str(x.ref)}:seller`] ?? '').trim();
+                    try {
+                      await api.correctDeal(dealRef(x.ref), buyer || seller
+                        ? { buyer_commission: buyer, seller_commission: seller, version: Number(x.version) }
+                        : { commission: fix[str(x.ref)], version: Number(x.version) });
+                      await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['deal-money'] })]);
+                    } catch (e) { toast(errorText(e, lang), true); }
+                  }} />
                 </Section>
               ) : null}
               {!x.finance_draft && allowed.length ? <View style={styles.statusFilters}>
@@ -375,7 +387,9 @@ export function CommissionsScreen() {
   const lang = currentLang();
   const rights = useRights();
   const params = useRoute<RouteProp<RootStackParams, 'Commissions'>>().params;
-  const [kind, setKind] = useState<'resale' | 'developers'>(params?.kind ?? 'resale');
+  const [kind, setKind] = useState<'resale' | 'developers' | 'money'>(params?.kind ?? 'resale');
+  /** The money view is for the people who record money (the server checks again). */
+  const operator = rights.manager || rights.agencyOwner;
   const [filter, setFilter] = useState<'all' | 'claimable' | 'overdue'>(params?.overdue ? 'overdue' : params?.claimable ? 'claimable' : 'all');
   const [developerId, setDeveloperId] = useState<string | undefined>(params?.developerId);
   const [developerName, setDeveloperName] = useState<string | undefined>(params?.developerName);
@@ -396,15 +410,29 @@ export function CommissionsScreen() {
   const devArg = kind === 'developers' ? developerId : undefined;
   const q = useInfiniteQuery({
     queryKey: ['commissions', kind, filter, devArg, params?.from, params?.to, params?.tracked, period], placeholderData: keepPreviousData,
+    enabled: kind !== 'money',
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => kind === 'developers'
-      ? api.commissions(kind, statusArg, pageParam, { developer: devArg, overdue: overdueArg, period: 'all', from: params?.from, to: params?.to, tracked: params?.tracked })
-      : resaleOpts ? api.commissions(kind, statusArg, pageParam, resaleOpts) : api.commissions(kind, statusArg, pageParam),
+    queryFn: ({ pageParam }) => kind === 'developers' || kind === 'money'
+      ? api.commissions('developers', statusArg, pageParam, { developer: devArg, overdue: overdueArg, period: 'all', from: params?.from, to: params?.to, tracked: params?.tracked })
+      : resaleOpts ? api.commissions('resale', statusArg, pageParam, resaleOpts) : api.commissions('resale', statusArg, pageParam),
     getNextPageParam: (lastPage, allPages, lastPageParam) => {
       const loaded = allPages.reduce((sum, p) => sum + p.items.length, 0);
       return lastPage.items.length > 0 && loaded < (lastPage.total ?? 0) ? lastPageParam + 1 : undefined;
     },
   });
+  const kinds = (
+    <Chips<'resale' | 'developers' | 'money'> testID="comm-kind" value={kind} onChange={(k) => { setKind(k); if (k !== 'developers') { setFilter('all'); setDeveloperId(undefined); setDeveloperName(undefined); } }}
+      options={[...(operator ? [{ value: 'money' as const, label: t(lang, 'dlMoney') }] : []), { value: 'resale', label: t(lang, 'dlResale') }, { value: 'developers', label: t(lang, 'dlDevelopers') }]} />
+  );
+  if (kind === 'money') return (
+    <>
+      <ScrollView testID="commission-money" style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.listPad, styles.head]} keyboardShouldPersistTaps="handled">
+        {kinds}
+        <CommissionMoney onOpenDeal={rights.dataEntry ? undefined : setMoneyRef} />
+      </ScrollView>
+      {moneyRef ? <DealMoneySheet dealRef={moneyRef} onClose={() => setMoneyRef(null)} /> : null}
+    </>
+  );
   if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   const d = q.data?.pages[0];
   if (q.isError || !d) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
@@ -424,7 +452,7 @@ export function CommissionsScreen() {
       onEndReachedThreshold={0.6}
       ListHeaderComponent={(
         <View style={styles.head}>
-          <Chips<'resale' | 'developers'> testID="comm-kind" value={kind} onChange={(k) => { setKind(k); if (k === 'resale') { setFilter('all'); setDeveloperId(undefined); setDeveloperName(undefined); } }} options={[{ value: 'resale', label: t(lang, 'dlResale') }, { value: 'developers', label: t(lang, 'dlDevelopers') }]} />
+          {kinds}
           {kind === 'developers' ? (
             <>
               <Chips<'all' | 'claimable' | 'overdue'> testID="comm-filter" value={filter} onChange={setFilter} options={[

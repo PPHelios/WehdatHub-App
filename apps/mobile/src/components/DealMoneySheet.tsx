@@ -158,6 +158,8 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
         qc.invalidateQueries({ queryKey: ['deals'] }),
         qc.invalidateQueries({ queryKey: ['deal-money-summary'] }),
         qc.invalidateQueries({ queryKey: ['cashActivity'] }),
+        qc.invalidateQueries({ queryKey: ['commissions'] }),
+        qc.invalidateQueries({ queryKey: ['commission-money'] }),
       ]);
     } catch (e) {
       setError(toastError(errorText(e, lang)));
@@ -172,14 +174,19 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
     void_entry: l('Void this entry', 'ألغي الحركة دي'), void_balance: l('Remove this commission', 'امسح العمولة دي'),
     postpone: l('Postpone follow-up', 'أجّل المتابعة'), set_due_date: l('Set due date', 'ميعاد التحصيل'),
     schedule_payout: l('Set payout date', 'ميعاد الدفع'), link_developer: l('Developer commission payouts', 'صرف عمولة المطور'),
+    receive_all: l('All received', 'اتحصل كله'),
   };
   const rows = q.data?.balances ?? [];
   const canAdd = Boolean(!form && q.data?.canConfigure);
+  /** Something agreed is still to come in (developer commissions are collected on their own page). */
+  const owed = rows.some((row) => !row.commission_id && row.outstanding_minor !== '0');
   return (
     <Sheet visible onClose={onClose} title={l('Commission money', 'تحصيل وصرف العمولة')}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         {q.isPending ? <Loading label={l('Loading', 'جاري التحميل')} /> : null}
         {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={l('Retry', 'حاول تاني')} onRetry={() => q.refetch()} /> : null}
+        {!form && q.data?.canConfigure ? <Text variant="bodySm" style={{ color: colors.muted }}>{l('The deal turns Collected by itself once every agreed amount reaches the office.', 'الصفقة بتبقى «اتحصّلت» لوحدها لما كل المبلغ المتفق عليه يوصل المكتب.')}</Text> : null}
+        {!form && q.data?.canConfigure && owed ? <Button testID="money-receive-all" label={titles.receive_all} onPress={() => start('receive_all')} /> : null}
         {!form && q.data?.personal?.map((row) => (
           <SectionCard key={row.id} title={`${l('From', 'من')} ${payers(l).find((p) => p.value === row.payer)?.label ?? row.payer} · ${row.currency}`}>
             <MoneyRow label={l('Your agreed share', 'نصيبك المتفق عليه')} value={money(row.earn_minor, row.currency)} />
@@ -205,7 +212,8 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
               : form.action === 'override_rate' ? <>
                 {field('rate', l('Broker rate (%)', 'نسبة البروكر (%)'), true)}
                 {field('reason', l('Reason', 'السبب'))}
-              </> : form.action === 'link_developer' ? <Text>{l('Payouts follow the developer commission and its recorded receipts.', 'الصرف هيتحسب على عمولة المطور والتحصيل المسجل.')}</Text>
+              </> : form.action === 'receive_all' ? <Text>{l('This records everything still due on this deal as received today, and the deal turns Collected.', 'ده هيسجل كل الباقي على الصفقة إنه اتحصل النهارده، والصفقة هتبقى «اتحصّلت».')}</Text>
+              : form.action === 'link_developer' ? <Text>{l('Payouts follow the developer commission and its recorded receipts.', 'الصرف هيتحسب على عمولة المطور والتحصيل المسجل.')}</Text>
                 : form.action === 'postpone' ? date('remindOn', l('Follow-up date', 'تاريخ المتابعة'), true)
                   : form.action === 'set_due_date' ? date('dueOn', l('Due date', 'ميعاد التحصيل'))
                     : form.action === 'schedule_payout' ? date('scheduledOn', l('Payout date', 'ميعاد الدفع'))
@@ -242,3 +250,5 @@ const styles = StyleSheet.create({
   body: { gap: spacing.md },
   broker: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
 });
+
+export { money as formatMinor, payers };

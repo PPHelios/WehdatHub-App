@@ -661,6 +661,18 @@ export interface DealMoneyData {
   allocations?: { balance_id: string; broker_id: string; name: string; earn_minor?: string; eligible_minor?: string; paid_minor?: string; rate_pct?: string; exception_reason?: string | null; scheduled_on?: string | null }[];
   personal?: { id: string; currency: string; payer: string; earn_minor: string; eligible_minor: string; paid_minor: string; with_broker_minor: string; scheduled_on?: string | null; can_collect: boolean }[];
 }
+/** GET /commissions/money: what the office is owed, what came in during the period, what it owes each broker, and developer claims. Amounts are minor units per currency. */
+export type MinorByCurrency = Record<string, string>;
+export interface CommissionMoneyData {
+  period: 'month' | 'week' | 'all'; at: string; prevAt: string | null; nextAt: string | null;
+  totals: { owed: MinorByCurrency; collected: MinorByCurrency; brokers: MinorByCurrency; developers: MinorByCurrency };
+  /** The EGP estimate of each total (minor units), or null when a rate is missing. */
+  estimates: { owed: string | null; collected: string | null; brokers: string | null; developers: string | null };
+  brokers: { brokerId: string; name: string; owed: MinorByCurrency }[];
+  rows: { dealId: string; ref: number; client: string | null; unit: string | null; payer: string; currency: string; agreed_minor: string; collected_minor: string; outstanding_minor: string; due_on: string | null }[];
+  more: boolean;
+  canConfigure: boolean;
+}
 export interface SourcesData { month: string; since: string; until: string; rows: { source: string; leads: number; deals: number; commission: number }[]; totals: { leads: number; deals: number; commission: number } }
 export type CampaignVerdict = 'scale' | 'keep' | 'watch' | 'stop' | 'new';
 export interface Campaign { id: string; name: string; platform: string; start_date: string; end_date: string | null; cost_egp: number; note: string | null }
@@ -1452,6 +1464,7 @@ export function createApiClient(opts: ApiClientOptions) {
     dealStatus: (ref: string, status: string, version?: number, signing?: { commission?: string; markSold?: boolean; confirm?: boolean }) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version, ...signing }),
     commissions: (kind: 'resale' | 'developers', status?: string, page = 0, o: { developer?: string; overdue?: boolean; period?: 'month' | 'week' | 'all'; from?: string; to?: string; tracked?: boolean } = {}) =>
       request<CommissionsData>('GET', '/commissions', undefined, { kind, status, page, developer: o.developer, overdue: o.overdue ? '1' : undefined, period: o.period, from: o.from, to: o.to, tracked: o.tracked ? "1" : undefined }),
+    commissionMoney: (period: 'month' | 'week' | 'all' = 'month', at?: string) => request<CommissionMoneyData>('GET', '/commissions/money', undefined, { period, at }),
     commission: (id: string) => request<{ commission: Row }>('GET', `/commissions/${id}`),
     commissionMove: (id: string, body: Row) => request<{ ok: true }>('POST', `/commissions/${id}`, body),
     sources: (f: { days?: string; from?: string; to?: string } = {}) => request<SourcesData>('GET', '/sources', undefined, { days: f.days === 'custom' ? undefined : f.days, from: f.from, to: f.to }),
@@ -1539,7 +1552,7 @@ export function createApiClient(opts: ApiClientOptions) {
     dealFinanceDefaults: () => request<DealFinanceDefaults>('GET', '/deals/finance-defaults'),
     saveDealFinanceDefaults: (body: Record<string, string>) => request<{ ok: true }>('POST', '/deals/finance-defaults', body),
     dealMoneyCommand: (ref: string, body: Record<string, string>) => request<{ ok: true }>('POST', `/deals/${encodeURIComponent(ref)}/money`, body),
-    correctDeal: (ref: string, b: { commission: string; price?: string; external?: string; version?: number }) => request<{ ok: true }>('POST', `/deals/${encodeURIComponent(ref)}/correct`, b),
+    correctDeal: (ref: string, b: { commission?: string; buyer_commission?: string; seller_commission?: string; price?: string; external?: string; version?: number }) => request<{ ok: true }>('POST', `/deals/${encodeURIComponent(ref)}/correct`, b),
     savedSearches: () => request<{ items: { id: string; name: string; total: number; fresh: number; alerts?: boolean }[]; max: number; max_alerts?: number }>('GET', '/saved-searches'),
     saveSearch: (f: string, name: string, alerts = false) => request<{ ok: true; id: string }>('POST', '/saved-searches', { f, name, ...(alerts ? { alerts: true } : {}) }),
     savedSearch: (id: string) => request<{ name: string; total: number; items: ApiUnitListItem[] }>('GET', `/saved-searches/${id}`),
