@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { currentLang } from '../auth';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Chevron, Icon, type IconName } from './Icon';
 
@@ -9,7 +9,7 @@ export function HomeRow({ title, detail, value, icon, featured, subtle, urgent, 
   title: string; detail?: string | null; value?: string; icon?: IconName; featured?: boolean; subtle?: boolean; urgent?: boolean;
   onPress?: () => void; expanded?: boolean; chevron?: boolean; testID?: string; children?: React.ReactNode;
 }) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const ink = featured ? colors.onPrimary : colors.text;
   // The featured card is always the green gradient, so its text is light in both modes.
   const detailInk = featured ? 'rgba(255,255,255,0.86)' : colors.muted;
@@ -25,7 +25,7 @@ export function HomeRow({ title, detail, value, icon, featured, subtle, urgent, 
     {onPress && chevron ? <Chevron rtl={currentLang() === 'ar'} expanded={expanded} color={detailInk} /> : null}
   </>;
   return (
-    <View style={[styles.card, { borderColor: featured ? colors.primary : colors.border, backgroundColor: subtle ? colors.cardSubtle : colors.card }, featured && greenGradient]}>
+    <View style={[styles.card, { borderColor: featured ? colors.primary : colors.border, backgroundColor: subtle ? colors.cardSubtle : colors.card }, featured && fills.action]}>
       {onPress
         ? <Pressable testID={testID} accessibilityRole="button" accessibilityState={expanded === undefined ? undefined : { expanded }}
             onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>{content}</Pressable>

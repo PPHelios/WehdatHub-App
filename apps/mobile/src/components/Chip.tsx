@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { PressableProps, StyleProp, TextStyle, ViewStyle } from 'react-native';
-import { greenGradient, softGreenGradient, spacing, useTheme } from '../theme';
+import { spacing, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 type Props = Pick<PressableProps, 'accessibilityLabel' | 'disabled' | 'onLayout' | 'onPress' | 'testID'> & {
@@ -15,14 +15,14 @@ type Props = Pick<PressableProps, 'accessibilityLabel' | 'disabled' | 'onLayout'
 };
 
 export function Chip({ label, selected, softSelection, appearance = 'choice', highlightBehind, style, textStyle, onPress, disabled, ...props }: Props) {
-  const { colors, scheme } = useTheme();
+  const { colors, fills } = useTheme();
   const filter = appearance === 'filter';
   const strong = selected && !softSelection && !filter;
   const unselected = selected === false;
-  const fill = filter ? { backgroundColor: selected ? colors.primarySoft : colors.card } : strong ? greenGradient
+  const fill = filter ? { backgroundColor: selected ? colors.primarySoft : colors.card } : strong ? fills.action
     : unselected ? { backgroundColor: colors.cardSubtle }
     : selected ? { backgroundColor: colors.primarySoft }
-    : softGreenGradient[scheme];
+    : fills.soft;
   const borderColor = strong || filter && selected ? colors.primary : unselected ? colors.border : colors.primaryLine;
   const ink = strong ? colors.onPrimary : unselected ? colors.muted : colors.primaryInk;
   const surface = [styles.chip, filter && styles.filter, !onPress && styles.badge, { borderColor }, !highlightBehind && fill, disabled && styles.disabled, style];

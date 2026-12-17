@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { PressableScale } from './PressableScale';
 import { useBusy } from '../busy';
-import { buttonHeight, buttonRadius, greenGradient, spacing, typeScale, useTheme } from '../theme';
+import { buttonHeight, buttonRadius, spacing, typeScale, useTheme } from '../theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'whatsapp';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -23,7 +23,7 @@ interface Props {
 
 /** Every button shows a spinner while its action runs and ignores taps until it ends (no double submits). */
 export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress }: Props) {
-  const { colors, elev } = useTheme();
+  const { colors, elev, fills } = useTheme();
   const busy = useRef(false);
   const alive = useRef(true);
   const [running, setRunning] = useState(false);
@@ -64,7 +64,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
         styles.base,
         variant === 'primary' || wa ? elev('sm') : null,
         { minHeight: buttonHeight[size], backgroundColor: wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : 'transparent', borderColor: wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : variant === 'danger' ? fill : variant === 'quiet' ? 'transparent' : colors.primaryLine, opacity: blocked ? 0.6 : 1 },
-        variant === 'primary' && greenGradient,
+        variant === 'primary' && fills.action,
       ]}
     >
       {progress !== undefined ? <View testID="button-progress" pointerEvents="none" style={[styles.fill, { width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`, backgroundColor: filled ? ink : colors.primary }]} /> : null}

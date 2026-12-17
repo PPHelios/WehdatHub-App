@@ -66,7 +66,29 @@ jobs:
           restore-keys: turbo-${{ runner.os }}-
       - run: pnpm typecheck --output-logs=errors-only
       - run: pnpm lint --output-logs=errors-only
+      # The colour tokens must match the server's (packages/shared/src/tokens.parity.test.ts): read the server's branch of
+      # the same name when there is one, else its main.
+      - name: Server design tokens (same branch, else main)
+        id: server_tokens
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: PPHelios/WehdatHub-Server
+          ref: ${{ github.head_ref || github.ref_name }}
+          path: .server
+          sparse-checkout: domain/designTokens.js
+          sparse-checkout-cone-mode: false
+      - if: steps.server_tokens.outcome != 'success'
+        uses: actions/checkout@v4
+        with:
+          repository: PPHelios/WehdatHub-Server
+          ref: main
+          path: .server
+          sparse-checkout: domain/designTokens.js
+          sparse-checkout-cone-mode: false
       - run: pnpm test --output-logs=errors-only
+        env:
+          WEHDATHUB_SERVER_DIR: ${{ github.workspace }}/.server
 
   android:
     name: Android debug build

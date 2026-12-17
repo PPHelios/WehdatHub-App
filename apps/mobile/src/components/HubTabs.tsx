@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { greenGradient, spacing, typeScale, useTheme } from '../theme';
+import { spacing, typeScale, useTheme } from '../theme';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
 import { CoachMark } from './CoachMark';
@@ -25,7 +25,7 @@ interface HubTabsProps<T extends string> {
  * Filters are <FilterChip>; actions are <Button>.
  */
 export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: HubTabsProps<T>) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const box = useRef<React.ComponentRef<typeof View>>(null);
 
   return (
@@ -50,7 +50,7 @@ export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: Hu
                   ({tab.count})
                 </Text>
               ) : null}
-              <View style={[styles.underline, selected ? greenGradient : null]} />
+              <View style={[styles.underline, selected ? fills.action : null]} />
             </Pressable>
           );
         })}

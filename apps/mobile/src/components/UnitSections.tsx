@@ -12,7 +12,7 @@ import { FINISHING, FURNISHING, PROPERTY_TYPES, options } from '../unitOptions';
 import { sizeShows } from '../unitRules';
 import { api } from '../api';
 import { t } from '../i18n';
-import { greenGradient, spacing, typeScale, useTheme } from '../theme';
+import { spacing, typeScale, useTheme } from '../theme';
 import { Chips } from './Chips';
 import { sx } from '../sharedStyles';
 import { DateField } from './DayPicker';
@@ -36,11 +36,11 @@ const FREQUENCIES = [
 
 /** A section's number, title and one-line hint. */
 export function SectionHead({ n, title, hint }: { n?: number; title: string; hint?: string }) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   return (
     <View style={styles.head}>
       <View style={styles.headRow}>
-        {n !== undefined ? <View style={[styles.num, greenGradient]}><Text style={[{ color: colors.onPrimary }, sx.fontWeight800]}>{n}</Text></View> : null}
+        {n !== undefined ? <View style={[styles.num, fills.action]}><Text style={[{ color: colors.onPrimary }, sx.fontWeight800]}>{n}</Text></View> : null}
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
       </View>
       {hint ? <Text style={{ color: colors.muted }}>{hint}</Text> : null}

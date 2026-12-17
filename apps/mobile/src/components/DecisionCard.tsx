@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { emeraldHero, GREEN_PALETTE, radius, spacing, useTheme } from '../theme';
+import { GREEN_PALETTE, radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Card } from './Card';
 import { Icon, type IconName } from './Icon';
@@ -27,7 +27,7 @@ export function DecisionCard({ testID, urgency, label, value, title, why, icon, 
   testID: string; urgency: DecisionUrgency; label: string; value?: string; title: string; why?: string; icon: IconName;
   primary: Action; secondary?: Action; extra?: React.ReactNode; featured?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const dot = urgency === 'high' ? colors.danger : urgency === 'medium' ? colors.warn : colors.muted;
   const numColor = urgency === 'high' ? colors.badInk : urgency === 'medium' ? colors.warnInk : colors.primaryInk;
   const ink = featured ? colors.onPrimary : colors.text;
@@ -52,7 +52,7 @@ export function DecisionCard({ testID, urgency, label, value, title, why, icon, 
     );
   }
   return (
-    <Card variant="elevated" testID={primary.testID ?? testID} onPress={primary.onPress} style={[styles.card, featured ? [emeraldHero, { borderStartColor: emphasis }] : { borderStartColor: dot }]}>
+    <Card variant="elevated" testID={primary.testID ?? testID} onPress={primary.onPress} style={[styles.card, featured ? [fills.hero, { borderStartColor: emphasis }] : { borderStartColor: dot }]}>
       <View style={styles.meta}>
         <View style={[styles.iconBadge, { backgroundColor: urgency === 'high' ? colors.badSoft : colors.warnSoft }]}>
           <Icon name={icon} size={14} color={numColor} />

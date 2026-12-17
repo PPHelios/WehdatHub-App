@@ -2,7 +2,7 @@ import React from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { usage } from '../usage';
 import { Icon } from './Icon';
 import { PhoneText } from './PhoneText';
@@ -16,7 +16,7 @@ export function waNumber(phone: string): string {
 }
 
 export function ContactRow({ phone, lang, kind, index = 0 }: { phone: string; lang: Lang; kind: 'owner' | 'lead'; index?: number }) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const display = phone.startsWith('+') || kind === 'lead' ? phone : `+${phone}`;
   const phoneID = kind === 'lead' ? `lead-phone-${phone}` : `owner-phone-${index}`;
   const callID = kind === 'lead' ? `call-${phone}` : `owner-call-${index}`;
@@ -35,7 +35,7 @@ export function ContactRow({ phone, lang, kind, index = 0 }: { phone: string; la
         <Icon name="phone" color={colors.primaryInk} size={20} />
       </Pressable>
       <Pressable testID={chatID} accessibilityRole="button" accessibilityLabel={`${chatLabel} ${display}`}
-        style={[styles.action, greenGradient]}
+        style={[styles.action, fills.action]}
         onPress={() => {
           usage('whatsapp_tap', true, undefined, { kind });
           Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined);

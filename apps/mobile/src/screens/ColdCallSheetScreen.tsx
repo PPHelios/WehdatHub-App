@@ -34,7 +34,7 @@ import { t, type StringKey } from '../i18n';
 import { ALL_TYPES, labelOf } from '../unitOptions';
 import type { RootStackParams } from '../navigation';
 import { useRights } from '../rights';
-import { greenGradient, radius, spacing, useTheme } from '../theme';
+import { radius, spacing, useTheme } from '../theme';
 
 type StatusTab = 'all' | ColdCallStatus;
 const STATUS_TABS: StatusTab[] = ['all', 'unworked', 'no_answer', 'call_back', 'not_interested', 'wrong_number', 'converted', 'existing_lead', 'need_unit', 'unit_collected', 'do_not_contact', 'removed'];
@@ -87,7 +87,7 @@ export function patchCachedRow(
 
 /** Cold Calling sheet workspace: 1-tap outcomes, callback scheduler, assignment, and lead conversion. */
 export function ColdCallSheetScreen() {
-  const { colors, elev } = useTheme();
+  const { colors, elev, fills } = useTheme();
   const lang = currentLang();
   const rights = useRights();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
@@ -682,7 +682,7 @@ export function ColdCallSheetScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 onPress={() => setStatus(s)}
-                style={[styles.tabChip, { borderColor: active ? colors.primary : colors.border }, active && greenGradient]}
+                style={[styles.tabChip, { borderColor: active ? colors.primary : colors.border }, active && fills.action]}
               >
                 <Text variant="caption" weight="bold" style={{ color: active ? colors.onPrimary : colors.text }}>
                   {label}{n !== undefined ? ` (${n})` : ''}

@@ -7,7 +7,7 @@ import { tick } from '../haptics';
 import { GlassSurface } from './GlassSurface';
 import { useKeyboardVisible } from './KeyboardLift';
 import { useSelectionHighlight } from './SelectionHighlight';
-import { greenGradient, typeScale, useTheme } from '../theme';
+import { typeScale, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
 /** The tab option that marks the centre shortcut. */
@@ -20,11 +20,11 @@ const INSET = 5;
  * direction in Arabic), and the active icon fills with the brand colour. Tabs are the screens of the navigator, in order.
  */
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const keyboardVisible = useKeyboardVisible();
   const isFab = (key: string) => descriptors[key]?.options.tabBarButtonTestID === FAB_TEST_ID;
 
-  const { measure, highlight } = useSelectionHighlight(state.routes[state.index]?.key, greenGradient, BAR / 2, 3, 'tab-highlight');
+  const { measure, highlight } = useSelectionHighlight(state.routes[state.index]?.key, fills.action, BAR / 2, 3, 'tab-highlight');
 
   if (keyboardVisible) return null;
 
@@ -50,7 +50,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           return (
             <Pressable key={route.key} onLayout={measure(route.key)} testID={`tab-${route.name}`} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} onPress={press} onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })} style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
               {focused && !highlight ? (
-                <View testID="tab-highlight" pointerEvents="none" style={[styles.activeCapsule, greenGradient]} />
+                <View testID="tab-highlight" pointerEvents="none" style={[styles.activeCapsule, fills.action]} />
               ) : null}
               <View testID={featured ? (route.name === 'Search' ? 'tab-search-fab' : 'tab-add-fab') : undefined} style={styles.iconWrap}>
                 {options.tabBarIcon?.({ focused, color, size: 22 })}

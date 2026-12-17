@@ -24,7 +24,7 @@ import { usePlaceSuggestions } from '../usePlaceSuggestions';
 import { useDebounced } from '../useDebounced';
 import type { RootStackParams } from '../navigation';
 import { wantsRtl } from '../direction';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 
 type Deal = 'sale' | 'rent';
 
@@ -33,7 +33,7 @@ const MAP_INSET = 10;
 
 /** `embedded`: inside the Units screen (owners and managers' Map view), which already has its own title. */
 export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
-  const { colors, elev, scheme } = useTheme();
+  const { colors, elev, scheme, fills } = useTheme();
   const lang = currentLang();
   const ar = lang === 'ar';
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
@@ -198,7 +198,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
               </View>
               {!expanded ? (
                 <Pressable testID="map-view-units" accessibilityRole="button" accessibilityLabel={t(lang, 'mapViewUnits')} onPress={() => setExpanded(true)} style={styles.viewButton}>
-                  <View style={[styles.viewPill, greenGradient]}>
+                  <View style={[styles.viewPill, fills.action]}>
                     <Text variant="micro" weight="bold" style={{ color: colors.onPrimary }}>{t(lang, 'mapView')}</Text>
                   </View>
                 </Pressable>

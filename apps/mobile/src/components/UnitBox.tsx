@@ -6,7 +6,7 @@ import { featureChip } from '../featureLabels';
 import { syncPlaces, usePlaces } from '../placeList';
 import { fill, uf } from '../unitFormText';
 import { useBoxItems } from '../useBoxItems';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Chip } from './Chip';
 import { Field } from './Field';
 import { NO_PLACE, chipLabel, featureKeys, nameOf, otherFeatures, phasesOf, placePatch, str } from '../unitBoxRules';
@@ -160,7 +160,7 @@ export function UnitBox({ fields, patch, onPaste, lang, testID = 'unit-box', inv
 
 /** "Request a new place": a compound the box does not know. It is saved with the unit and its area is required. */
 function NewPlace({ fields, patch, lang, invalid, onCancel, onDone }: { fields: UnitFields; patch: (p: UnitFields) => void; lang: Lang; invalid: boolean; onCancel: () => void; onDone: () => void }) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const L = uf(lang);
   const [parentQ, setParentQ] = useState('');
   const [parent, setParent] = useState<{ id: string; label: string } | null>(null);
@@ -216,7 +216,7 @@ function NewPlace({ fields, patch, lang, invalid, onCancel, onDone }: { fields: 
         </View>
       ) : null}
       <View style={styles.row}>
-        <Pressable testID="ubox-new-save" onPress={save} disabled={!ok} accessibilityRole="button" accessibilityState={{ disabled: !ok }} style={[styles.btn, greenGradient, { opacity: ok ? 1 : 0.4 }]}>
+        <Pressable testID="ubox-new-save" onPress={save} disabled={!ok} accessibilityRole="button" accessibilityState={{ disabled: !ok }} style={[styles.btn, fills.action, { opacity: ok ? 1 : 0.4 }]}>
           <Text style={[{ color: colors.onPrimary }, sx.fontWeight700]}>{L.newSave}</Text>
         </Pressable>
         <Pressable testID="ubox-new-cancel" onPress={onCancel} accessibilityRole="button" style={[styles.btn, [{ borderColor: colors.fieldBorder }, sx.borderWidth1]]}>
