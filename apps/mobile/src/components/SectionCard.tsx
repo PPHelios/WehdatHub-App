@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   block: { gap: spacing.sm },
   blockTitle: { fontSize: typeScale.bodySm.fontSize, lineHeight: typeScale.bodySm.lineHeight, fontWeight: '700' },
   badge: { borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: 'flex-start', maxWidth: '100%' },
-  badgeText: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  badgeText: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700', fontVariant: ['tabular-nums'], paddingHorizontal: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 3, alignSelf: 'flex-start', maxWidth: '100%' },
   dot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700', paddingHorizontal: 1 },
