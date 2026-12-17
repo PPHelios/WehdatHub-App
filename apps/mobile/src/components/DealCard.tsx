@@ -43,7 +43,9 @@ export function DealCard({ deal: x, lang, date, shareView, onMoney, onLease, chi
           <Pill label={`${t(lang, 'dlDeal')} ${str(x.ref)}`} />
           <Pill tone="primary" label={kindLabel(x, lang)} />
         </View>
-        <StatusLine tone={x.status === 'paid' ? 'ok' : x.status === 'cancelled' ? 'neutral' : 'warn'} label={dealStatusLabel(str(x.status), ar, x.market !== 'primary')} />
+        {x.status === 'signed' && x.partly_collected
+          ? <StatusLine testID="deal-partly" tone="warn" label={t(lang, 'dlPartly')} />
+          : <StatusLine tone={x.status === 'paid' ? 'ok' : x.status === 'cancelled' ? 'neutral' : 'warn'} label={dealStatusLabel(str(x.status), ar, x.market !== 'primary')} />}
       </View>
       <View>
         {x.client_name ? <Text variant="heading">{str(x.client_name)}</Text> : null}
