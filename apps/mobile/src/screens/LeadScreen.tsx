@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { tick } from '../haptics';
@@ -85,6 +85,8 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const viewingAt = routeParams?.viewingAt;
   const asked = routeParams?.schedule ?? (viewingAt ? 'viewing' : undefined);
   const [scheduling, setScheduling] = useState(Boolean(asked));
+  const scroll = useRef<ScrollViewInstance>(null);
+  const jumped = useRef(!asked);
   const ref = leadRef ?? routeRef ?? '';
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['lead', ref], queryFn: () => api.lead(ref) });
@@ -132,7 +134,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const stageOptions = LEAD_STAGES.map((s) => ({ value: s, label: stageLabel(lang, s) }));
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={async () => { await q.refetch(); }} />}>
+    <ScrollView ref={scroll} style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={async () => { await q.refetch(); }} />}>
       {canCollaborate ? (
         <View testID="lead-stage-panel" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text accessibilityRole="header" variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'stage')}</Text>
@@ -192,7 +194,11 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         </View>
 
         {scheduling ? (
-          <View testID="fu-picker" style={styles.box}>
+          <View testID="fu-picker" style={styles.box} onLayout={(e) => {
+            if (jumped.current) return;
+            jumped.current = true;
+            scroll.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: true });
+          }}>
             {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
             {lead.followUpKind ? <Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'تمت المتابعة' : 'Complete follow-up'} loading={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version))} /> : null}
             <ViewingForm lead={lead} initialAt={viewingAt} initialKind={asked ?? 'call'} canShow={canWork} onCall={followUp} onClose={() => setScheduling(false)} />
