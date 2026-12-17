@@ -44,6 +44,13 @@ test('a project without offers shows its notes lines, not invented numbers', asy
   expect(screen.queryByTestId('project-offers')).toBeNull();
 });
 
+test('projects with no options say only the project count', async () => {
+  m.askResults.mockResolvedValue(page({ total_options: 0 }));
+  await wrap();
+  await waitFor(() => expect(screen.getByTestId('project-count')).toBeTruthy());
+  expect(screen.getByTestId('project-count').props.children.join('')).not.toContain('·');
+});
+
 test('a page number is asked for with the contract parameters', async () => {
   await wrap();
   await waitFor(() => expect(screen.getByTestId('page-2')).toBeTruthy());

@@ -83,11 +83,11 @@ export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; l
   );
 }
 
-/** "N projects · M options" (options only when the list knows them). */
+/** "N projects · M options" (options only when there are any). */
 export function Count({ projects, options, lang }: { projects: number; options?: number; lang: Lang }) {
   const { colors } = useTheme();
   const T = pt(lang);
-  return <Text testID="project-count" variant="body" weight="bold" style={{ color: colors.text }}>{projects} {T.projectsCount}{options !== undefined ? ` · ${options} ${T.optionsCount}` : ''}</Text>;
+  return <Text testID="project-count" variant="body" weight="bold" style={{ color: colors.text }}>{projects} {T.projectsCount}{options ? ` · ${options} ${T.optionsCount}` : ''}</Text>;
 }
 
 /** Previous, the first, the last and the current page ±2, next. */
