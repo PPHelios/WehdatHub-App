@@ -485,6 +485,8 @@ export interface DashboardData {
   units: { active: number; stale: number };
   deals: { n: number; commission: number; expected?: number; value: number };
   leads: number;
+  /** The same counts for the period just before (same length), for the change on the top cards. */
+  previous?: { leads: number; deals: number; commission: number };
   disciplineSummary?: DashboardDisciplineSummary;
   board: DashboardBoardRow[];
 }

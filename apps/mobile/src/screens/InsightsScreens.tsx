@@ -105,6 +105,9 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   const openDeals = kind === 'team' ? undefined : () => nav.navigate('Deals', kind === 'broker' ? { ...dealsWindow, closedOnly: true, brokerId: id, brokerRole: 'closer' } : { ...dealsWindow, closedOnly: true });
   const ar = lang === 'ar';
   const personal = d.mode === 'solo';
+  // "↑ 12% vs the previous 30 days", as on the website: the period of the same length just before; nothing when it had none.
+  const vsText = rangeParams ? t(lang, 'ixVsBefore') : daysNum === 1 ? t(lang, 'ixVsYesterday') : t(lang, 'ixVsDays').replace('{n}', String(daysNum));
+  const change = (now: number, before: number | undefined) => (before ? { pct: Math.round(((now - before) / before) * 100), text: vsText } : null);
   const metricVal = (row: (typeof d.board)[number]): number | null =>
     metric === 'updates' ? (row.updates ?? null) : (row[metric] ?? null);
   const ranked = d.board
@@ -232,11 +235,19 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
       </SectionCard>
       <SectionCard title={t(lang, 'ixThisPeriod')}>
         <View style={styles.kpiGrid}>
-          <KpiTile testID="kpi-leads" icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: leadsPeriod })} />
-          <KpiTile testID="kpi-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} fullValue={num(d.deals.n)} hint={`${shortNum(d.deals.value, lang)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={openDeals} />
-          <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
+          <KpiTile testID="kpi-leads" icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} change={change(d.leads, d.previous?.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: leadsPeriod })} />
+          <KpiTile testID="kpi-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} change={change(d.deals.n, d.previous?.deals)} fullValue={num(d.deals.n)} hint={`${shortNum(d.deals.value, lang)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={openDeals} />
+          <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} change={change(d.deals.commission, d.previous?.commission)} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
         </View>
-        {d.reports?.sources !== false && d.sources.length ? <Text style={{ color: colors.muted }}>{d.sources.map((s) => `${sourceLabel(s.source, lang)} ${s.n}`).join(' · ')}</Text> : null}
+        {d.reports?.sources !== false && d.sources.length ? (() => {
+          const top = Math.max(1, ...d.sources.map((x) => x.n));
+          return (
+            <View testID="top-sources">
+              <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'ixTopSources')}</Text>
+              {d.sources.map((x) => <StatRow key={x.source} label={x.source === '-' ? t(lang, 'ixNoSource') : sourceLabel(x.source, lang)} value={num(x.n)} pct={(x.n / top) * 100} />)}
+            </View>
+          );
+        })() : null}
       </SectionCard>
       </> : null}
       {shown === 'pipeline' ? <>

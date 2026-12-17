@@ -141,3 +141,15 @@ test('Home agenda mode renders My agenda today with All/Calls/Viewings filters, 
   await waitFor(() => expect(mocked.today).toHaveBeenCalledWith({ agenda: 'calls', scope: 'me', offset: 0, limit: 8 }));
   await result.unmount();
 });
+
+test('more than two payouts show as one row that opens the money overview; two keep their own rows', async () => {
+  const { TodayCards } = require('../src/components/TodayCards');
+  const three = await render(<TodayCards cards={{ moneyPayouts: ['D-1', 'D-2', 'D-3'] }} />);
+  expect(screen.getByText(/3 (commissions ready to pay|عمولات جاهزة للصرف)/)).toBeTruthy();
+  expect(screen.queryByText('D-1')).toBeNull();
+  await three.unmount();
+  const two = await render(<TodayCards cards={{ moneyPayouts: ['D-1', 'D-2'] }} />);
+  expect(screen.getByText('D-1')).toBeTruthy();
+  expect(screen.getByText('D-2')).toBeTruthy();
+  await two.unmount();
+});

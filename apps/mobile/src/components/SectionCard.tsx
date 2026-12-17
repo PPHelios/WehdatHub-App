@@ -127,7 +127,7 @@ export function MetricStrip({ items }: { items: { label: string; value: string }
 const isBlankFigure = (value: string) => !/[1-9١-٩%]/.test(value);
 
 /** Compact metric tile with icon badge, tabular numerals, status pill, and optional tap-through. */
-export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID, compact = false, keepZero = false, note, fullValue }: {
+export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID, compact = false, keepZero = false, note, fullValue, change }: {
   label: string;
   value: string;
   hint?: string;
@@ -142,6 +142,8 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   note?: string;
   /** Exact figure for screen readers when `value` is shortened ("1.08M"). */
   fullValue?: string;
+  /** Change against the period just before, as on the website ("↑ 12% vs the previous 30 days"). */
+  change?: { pct: number; text: string } | null;
 }) {
   const { colors } = useTheme();
   const rtl = currentLang() === 'ar';
@@ -165,6 +167,11 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
       </View>
       <Text style={[styles.kpiLabel, { color: colors.muted }]}>{label}</Text>
       {note ? <Text style={[styles.kpiNote, { color: colors.muted }]}>{note}</Text> : null}
+      {change ? (
+        <Text testID={testID ? `${testID}-change` : undefined} style={[styles.kpiNote, { color: change.pct > 0 ? colors.okInk : change.pct < 0 ? colors.badInk : colors.muted }]}>
+          {`${change.pct > 0 ? '↑' : change.pct < 0 ? '↓' : ''}\u2066${Math.abs(change.pct)}%\u2069 ${change.text}`}
+        </Text>
+      ) : null}
       {hint ? (
         <View style={[styles.kpiPill, { backgroundColor: tone === 'neutral' ? colors.card : palette.bg }]}>
           <Text numberOfLines={2} style={[styles.kpiHint, { color: tone === 'neutral' ? colors.muted : palette.ink }]}>{hint}</Text>
