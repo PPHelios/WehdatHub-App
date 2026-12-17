@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import type { AiUsage, Nav, Rights } from '@wehdathub/shared';
 import { ICON_NAMES } from '../src/components/Icon';
-import { iconFor, moreSections, tabPlan, usableNav } from '../src/navFromServer';
+import { hubRows, iconFor, moreSections, sectionIcon, sectionTarget, tabPlan, usableNav } from '../src/navFromServer';
 import { AiUsageCard } from '../src/screens/MoreScreens';
 
 // The test runs under Node: the file system and the server repo next to this one.
@@ -71,6 +71,26 @@ test('More: the server groups in order, only rows the app can open, none repeate
 test('the WhatsApp import is hidden when the agency switched adding units off', () => {
   const ids = moreSections(broker, { ...base, addUnits: false })!.flatMap((g) => g.rows.map((r) => r.id));
   expect(ids).not.toContain('waimport');
+});
+
+test('More cards: a section with one row opens it, Settings opens the settings hub, others open the section hub', () => {
+  const s = moreSections(broker, base)!;
+  expect(sectionTarget(s[0])).toEqual({ section: 'clients' });
+  expect(sectionTarget({ ...s[1], rows: s[1].rows.slice(0, 1) })).toEqual({ screen: 'WhatsAppImport' });
+  expect(sectionTarget({ key: 'settings', label: s[2].label, rows: s[2].rows })).toEqual({ screen: 'SettingsHub' });
+  expect(sectionIcon(s[0])).toBe('leads');
+  expect(sectionIcon({ key: 'other', label: s[0].label, rows: [] })).toBe('more');
+});
+
+test("a section hub's tabs are its rows then the server's extras, none twice, unknown screens left out", () => {
+  const nav: Nav = {
+    ...broker,
+    groups: [...broker.groups, { key: 'projects', label: { ar: 'م', en: 'Projects' }, items: [mkItem('catalogue', 'Projects', 'building'), mkItem('library', 'Library', 'book')] }],
+    hubExtras: { projects: [mkItem('insights', 'Prices', 'trend'), mkItem('ask', 'Ask', 'chat'), mkItem('library', 'Library', 'book'), mkItem('web', null, 'globe')] },
+  };
+  expect(hubRows(nav, base, 'projects')!.rows.map((r) => r.id)).toEqual(['catalogue', 'library', 'insights', 'ask']);
+  expect(hubRows(nav, base, 'clients')!.rows.map((r) => r.id)).toEqual(['requests', 'leases', 'inbox']);
+  expect(hubRows(nav, base, 'nope')).toBeNull();
 });
 
 test('a group with no rows is left out', () => {

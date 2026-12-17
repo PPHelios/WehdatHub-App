@@ -19,6 +19,7 @@ import { lockAvailable, useLock } from '../lock';
 import { hasNavApp, useRightsState } from '../rights';
 import { meOptions } from '../queries';
 import type { MoreScreenName } from '../roleNav';
+import { moreSections, sectionIcon, sectionTarget } from '../navFromServer';
 import { stopPush } from '../push';
 import { radius, spacing, useTheme } from '../theme';
 import { usePrefs } from '../prefs';
@@ -86,7 +87,7 @@ function SettingsRow({ label, testID, rtl, last, onPress }: { label: string; tes
   );
 }
 
-export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreScreenName) => void; mode?: 'menu' | 'settings' } = {}) {
+export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: (screen: MoreScreenName) => void; onOpenSection?: (key: string, title: string) => void; mode?: 'menu' | 'settings' } = {}) {
   const { colors } = useTheme();
   const { broker, agencyName, signOut } = useAuth();
   const queries = useQueryClient();
@@ -151,6 +152,8 @@ export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreSc
   );
 
   const isManagerOrOwner = Boolean(rights.manager || rights.agencyOwner);
+  // The server's menu sections (the same as the website's sidebar), or null for an old server: then the hand-made hubs below.
+  const sections = mode === 'menu' ? moreSections(nav, rights)?.filter((s) => s.rows.some((r) => r.id !== 'add')) ?? null : null;
   let hubIndex = 0;
   const hub = (testID: string, title: string, subtitle: string, icon: IconName, target: MoreScreenName) => (
     <HubCard key={testID} testID={testID} title={title} subtitle={subtitle} icon={icon} rtl={rtl} index={hubIndex++} onPress={() => onOpen?.(target)} />
@@ -186,7 +189,29 @@ export function MoreScreen({ onOpen, mode = 'menu' }: { onOpen?: (screen: MoreSc
         </>
       )}
 
-      {mode === 'menu' ? (
+      {mode === 'menu' && sections ? (
+        <View style={styles.hubContainer}>
+          {sections.map((section) => {
+            const target = sectionTarget(section);
+            const title = section.label[lang];
+            const subtitle = section.rows.filter((r) => r.id !== 'add').slice(0, 3).map((r) => r.label[lang]).join(' · ');
+            return (
+              <HubCard
+                key={section.key}
+                testID={`hub-${section.key}`}
+                title={title}
+                subtitle={subtitle}
+                icon={sectionIcon(section)}
+                rtl={rtl}
+                index={hubIndex++}
+                onPress={() => ('screen' in target ? onOpen?.(target.screen) : onOpenSection?.(target.section, title))}
+              />
+            );
+          })}
+        </View>
+      ) : null}
+
+      {mode === 'menu' && !sections ? (
         <View style={styles.hubContainer}>
           {hub('hub-clients', t(lang, 'mrHubClients'), t(lang, 'mrHubClientsSub'), 'leads', 'ClientsHub')}
           {rights.owners ? hub('open-owners', t(lang, 'owners'), t(lang, 'mrHubOwnersSub'), 'owners', 'Owners') : null}

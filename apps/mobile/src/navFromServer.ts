@@ -30,7 +30,7 @@ export function iconFor(name: string): IconName {
 export interface TabSpec { key: TabKey; icon: IconName; label?: NavLabel; fab?: boolean }
 
 /** Groups that start open before the person's own choice. */
-export const GROUP_OPEN: ReadonlySet<string> = new Set(['clients', 'listings']);
+export const GROUP_OPEN: ReadonlySet<string> = new Set(['clients', 'inventory']);
 
 /** The server menu to use, or null when the older role logic applies (old server, or the product owner). */
 export function usableNav(nav: Nav | undefined | null): Nav | null {
@@ -103,3 +103,35 @@ export function moreSections(nav: Nav | undefined | null, rights: Rights): MoreS
     }))
     .filter((g) => g.rows.length);
 }
+
+/** Rows that start a flow (a form or the assistant) rather than show a list: a hub shows them as buttons, not tabs. */
+export const ACTION_SCREENS: ReadonlySet<MoreScreenName> = new Set<MoreScreenName>(['AddUnit', 'WhatsAppImport', 'Ask']);
+
+/** One More card per server section: the screen it opens, or the section hub when it has more than one row. */
+export type SectionTarget = { screen: MoreScreenName } | { section: string };
+
+export function sectionTarget(section: MoreSection): SectionTarget {
+  if (section.key === 'settings') return { screen: 'SettingsHub' };
+  return section.rows.length === 1 ? { screen: section.rows[0].screen } : { section: section.key };
+}
+
+/** A section hub's rows: the section's own rows (the "add" shortcut left to the bar) then the server's extra tabs, none twice. */
+export function hubRows(nav: Nav | undefined | null, rights: Rights, key: string): { label: NavLabel; rows: MoreRow[] } | null {
+  const section = moreSections(nav, rights)?.find((s) => s.key === key);
+  if (!section) return null;
+  const rows = section.rows.filter((r) => r.id !== 'add');
+  const seen = new Set(rows.map((r) => r.id));
+  for (const x of nav?.hubExtras?.[key] ?? []) {
+    if (!x.app || !SCREENS.has(x.app) || seen.has(x.key)) continue;
+    seen.add(x.key);
+    rows.push({ id: x.key, icon: iconFor(x.icon), label: x.label, screen: x.app as MoreScreenName });
+  }
+  return { label: section.label, rows };
+}
+
+/** A section card's icon (the website's sidebar shows its rows' icons; the app's card needs one for the whole section). */
+const SECTION_ICON: Record<string, IconName> = {
+  clients: 'leads', inventory: 'units', projects: 'building', search: 'search', tracking: 'link', deals: 'deal',
+  team: 'team', reports: 'chart', notifications: 'bell', settings: 'settings', platform: 'tools',
+};
+export const sectionIcon = (section: MoreSection): IconName => SECTION_ICON[section.key] ?? section.rows[0]?.icon ?? 'more';

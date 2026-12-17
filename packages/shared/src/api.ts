@@ -10,7 +10,8 @@ export interface NavLabel { ar: string; en: string }
 export interface NavTab { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; fab?: boolean }
 export interface NavItem { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; onBar: boolean }
 export interface NavGroup { key: string; label: NavLabel; items: NavItem[] }
-export interface Nav { role: string; tabs: NavTab[]; groups: NavGroup[] }
+/** hubExtras: extra in-page tabs a section's hub shows (by section key), after the section's own rows. */
+export interface Nav { role: string; tabs: NavTab[]; groups: NavGroup[]; hubExtras?: Record<string, NavItem[]> }
 /** AI use per person (read only in the app): the agency's mode, this person's own allowance and use, and (managers) everyone. */
 export interface SearchCreditMeter { used: number; limit: number | null; remaining: number | null }
 export interface SearchCredits { personal: SearchCreditMeter; agency?: SearchCreditMeter }
