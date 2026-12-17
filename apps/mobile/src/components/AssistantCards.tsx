@@ -258,6 +258,7 @@ function CardBody({
             <View key={b.id} style={[styles.rowItem, idx < card.rows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
               <View style={styles.rowStack}>
                 <Text variant="bodySm" weight="bold" style={[styles.rowName, { color: colors.text }]}>{b.name}</Text>
+                {b.teamLabel ? <Text variant="caption" style={[styles.rowName, { color: colors.muted }]}>{b.teamLabel}</Text> : null}
                 <View style={styles.badgeRow}>
                   {badge ? <UrgencyBadge tone={badge.tone} label={badge.label} /> : null}
                   {b.telegramLinked === false ? <UrgencyBadge tone="warn" label={t(lang, 'ac_tgOff')} /> : null}

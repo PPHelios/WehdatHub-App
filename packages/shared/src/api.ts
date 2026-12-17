@@ -445,6 +445,8 @@ export interface DashboardBoardRow {
   /** crm_discipline rows: whether this person may nudge that broker, and the broker's id. */
   canNudgeBroker?: boolean;
   brokerId?: string;
+  /** Which team the broker is in, when the whole agency is listed. Already localized. */
+  teamLabel?: string;
 }
 export interface DashboardDisciplineSummary {
   consistent: number;
