@@ -404,7 +404,9 @@ export function PricesScreen() {
 export function WinLossScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
-  const [period, setPeriod] = useState<PeriodChoice>({ days: '30' });
+  // An assistant answer opens the screen on the dates it counted.
+  const params = useRoute().params as { from?: string; to?: string } | undefined;
+  const [period, setPeriod] = useState<PeriodChoice>(() => params?.from && params.to ? { days: 'custom', from: params.from, to: params.to } : { days: '30' });
   const rangeParams = period.days === 'custom' && period.from && period.to ? { from: period.from, to: period.to } : undefined;
   const daysNum = period.days === 'custom' ? 30 : Number(period.days);
   const q = useQuery({

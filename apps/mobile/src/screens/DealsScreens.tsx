@@ -539,7 +539,9 @@ export function SourcesScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const [period, setPeriod] = useState<PeriodChoice>(() => monthPeriod(0));
+  // An assistant answer opens the screen on the dates it counted.
+  const params = useSafeRoute().params as { from?: string; to?: string } | undefined;
+  const [period, setPeriod] = useState<PeriodChoice>(() => params?.from && params.to ? { days: 'custom', from: params.from, to: params.to } : monthPeriod(0));
   const q = useQuery({
     queryKey: ['sources', period], placeholderData: keepPreviousData,
     queryFn: () => api.sources(period),
