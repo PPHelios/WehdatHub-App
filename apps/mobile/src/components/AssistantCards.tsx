@@ -452,10 +452,10 @@ export function AnswerFooter({ response, query, lang, onShareSummary, onChangeSe
   );
 }
 
-/** Renders Option B visual accountability/executive/resale assistant responses with inline actions. */
 /** An Arabic line that starts with a Latin name is otherwise laid out left to right. */
 const rtlFirst = (text: string, ar: boolean) => (ar && /^[A-Za-z]/.test(text) ? `\u200F${text}` : text);
 
+/** Renders Option B visual accountability/executive/resale assistant responses with inline actions. */
 export function AssistantCards({
   response: initialResponse,
   query,
@@ -658,7 +658,8 @@ export function AssistantCards({
 
       {actionError ? <Text testID="assistant-action-error" variant="bodySm" style={{ color: colors.danger }}>{actionError}</Text> : null}
 
-      {appliedFilters.length ? (
+      {/* A unit answer already reads its filters under the headline, in words. */}
+      {appliedFilters.length && !(response.units && response.windowLabel) ? (
         <Text testID="assistant-understood" variant="caption" style={{ color: colors.muted }}>{appliedFilters.join(' · ')}</Text>
       ) : null}
 

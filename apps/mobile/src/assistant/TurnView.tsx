@@ -168,7 +168,7 @@ function FeedbackButton({ turn, lang, onRate }: { turn: Turn; lang: Lang; onRate
   );
 }
 
-/** What the confirm card will do, named by the preview kind; the headline already says who and when. */
+/** The confirm card: what will change, for whom, and buttons named for the action. */
 function CommandConfirmation({ actionId, preview, lang, onOpenLead, onNext }: {
   actionId: string; preview: NonNullable<AssistantQueryResponse['preview']>; lang: Lang; onOpenLead?: (ref: string) => void; onNext: (q: string) => void;
 }) {

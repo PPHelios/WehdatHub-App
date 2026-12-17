@@ -260,3 +260,12 @@ test('the composer clears after a sent question, and keeps the words when the se
   await fireEvent.press(screen.getByTestId('search-go'));
   await waitFor(() => expect(input().props.value).toBe(''));
 });
+
+test('a plain unit search does not offer to treat it as a client update', async () => {
+  m.assistantQuery.mockResolvedValue({ intent: 'unit_search', headline: 'Found', cards: [], units: { status: 'none', source: 'parser', total: 0, items: [] }, aiUsed: false });
+  await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
+  await fireEvent.changeText(screen.getByTestId('search-input'), 'villa in new cairo');
+  await fireEvent.press(screen.getByTestId('search-go'));
+  await screen.findByTestId('assistant-answer');
+  expect(screen.queryByTestId('mark-client-update')).toBeNull();
+});

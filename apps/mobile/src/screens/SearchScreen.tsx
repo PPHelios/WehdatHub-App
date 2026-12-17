@@ -363,7 +363,9 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
       </Animated.View>
   );
   const last = turns[turns.length - 1];
-  const canMarkUpdate = rights.leads && !report && last?.status === 'done' && Boolean(last.response?.units);
+  const canMarkUpdate = rights.leads && !report && last?.status === 'done' && Boolean(last.response?.units)
+    // Offered only when the words are about a person; on a plain unit search it covered the results.
+    && (readLeadCommand(last.question) !== null || /عميل|ليد|عايز|عاوز|client|lead|wants/i.test(last.question));
   const costKey = voiceConfirmOrigin !== null ? null : text.trim() ? 'costTyped' : 'costVoice';
   const composer = (
       <Animated.View style={[styles.composerStack, barSlide]}>
