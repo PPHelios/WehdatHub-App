@@ -84,39 +84,46 @@ export function fillsFor(scheme: Scheme) {
 }
 
 
+/** Stage keys that have their own colour on the web (ui.css .ui-stage-bars); won uses the trend colour. */
+const STAGE_COLOR_KEYS = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'lost', 'future_opportunity', 'junk', 'won'] as const;
+
+/**
+ * Chart colours, the same as the web's: chart-1..4 and a neutral for series, chart-1 for the main bars and the trend,
+ * chart-3 for the prior period, and the stage colours for pipeline bars. Bars run light to dark in one colour.
+ */
 export function chartPalette(scheme: Scheme, rtl = I18nManager.isRTL) {
-  const dark = scheme === 'dark';
+  const p = PALETTE[scheme];
   const deg = rtl ? '270deg' : '90deg';
-  const cap = dark ? GREEN_PALETTE.emerald : GREEN_PALETTE.primary;
+  const main = p['chart-1'];
+  const bar = (from: number, to: number, angle: string) => ({
+    backgroundColor: withAlpha(main, (from + to) / 2),
+    experimental_backgroundImage: `linear-gradient(${angle}, ${withAlpha(main, from)} 0%, ${withAlpha(main, to)} 100%)`,
+  });
+  const base = [p['chart-1'], p['chart-2'], p['chart-3'], p['chart-4'], COLORS[scheme].neutral];
+  const stage: Record<string, string> = {
+    new: p['stage-new'], contacted: p['stage-contacted'], interested: p['stage-interested'], viewing: p['stage-viewing'],
+    negotiation: p['stage-negotiation'], lost: p['stage-lost'], future_opportunity: p['stage-future'], junk: p['stage-junk'], won: main,
+  };
   return {
-    track: dark ? 'rgba(52, 211, 153, 0.08)' : 'rgba(15, 82, 62, 0.06)',
-    barHorizontal: dark
-      ? { backgroundColor: 'rgba(52, 211, 153, 0.32)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(52, 211, 153, 0.14) 0%, rgba(52, 211, 153, 0.62) 100%)`, borderEndWidth: 2, borderEndColor: cap }
-      : { backgroundColor: 'rgba(15, 82, 62, 0.30)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(15, 82, 62, 0.14) 0%, rgba(22, 107, 82, 0.62) 100%)`, borderEndWidth: 2, borderEndColor: cap },
-    barHorizontalHighlight: dark
-      ? { backgroundColor: 'rgba(52, 211, 153, 0.55)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(52, 211, 153, 0.26) 0%, rgba(52, 211, 153, 0.90) 100%)`, borderEndWidth: 2, borderEndColor: cap }
-      : { backgroundColor: 'rgba(15, 82, 62, 0.55)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(15, 82, 62, 0.26) 0%, rgba(22, 107, 82, 0.90) 100%)`, borderEndWidth: 2, borderEndColor: cap },
-    segmentLead: dark
-      ? { backgroundColor: 'rgba(52, 211, 153, 0.55)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(52, 211, 153, 0.26) 0%, rgba(52, 211, 153, 0.90) 100%)` }
-      : { backgroundColor: 'rgba(15, 82, 62, 0.55)', experimental_backgroundImage: `linear-gradient(${deg}, rgba(15, 82, 62, 0.26) 0%, rgba(22, 107, 82, 0.90) 100%)` },
-    barVertical: dark
-      ? { backgroundColor: 'rgba(52, 211, 153, 0.34)', experimental_backgroundImage: 'linear-gradient(180deg, rgba(52, 211, 153, 0.62) 0%, rgba(52, 211, 153, 0.14) 100%)', borderTopWidth: 2, borderTopColor: cap }
-      : { backgroundColor: 'rgba(15, 82, 62, 0.32)', experimental_backgroundImage: 'linear-gradient(180deg, rgba(22, 107, 82, 0.62) 0%, rgba(15, 82, 62, 0.14) 100%)', borderTopWidth: 2, borderTopColor: cap },
-    barVerticalHighlight: dark
-      ? { backgroundColor: 'rgba(52, 211, 153, 0.58)', experimental_backgroundImage: 'linear-gradient(180deg, rgba(52, 211, 153, 0.92) 0%, rgba(52, 211, 153, 0.26) 100%)', borderTopWidth: 2, borderTopColor: cap }
-      : { backgroundColor: 'rgba(15, 82, 62, 0.58)', experimental_backgroundImage: 'linear-gradient(180deg, rgba(22, 107, 82, 0.92) 0%, rgba(15, 82, 62, 0.26) 100%)', borderTopWidth: 2, borderTopColor: cap },
-    svgTop: dark ? '#34D399' : '#166B52',
-    svgBottom: dark ? '#34D399' : '#0F523E',
-    series: dark
-      ? [
-          'rgba(52, 211, 153, 0.88)', 'rgba(79, 179, 148, 0.68)', 'rgba(96, 165, 250, 0.78)', 'rgba(251, 191, 36, 0.78)', 'rgba(148, 163, 184, 0.65)',
-          'rgba(248, 113, 113, 0.78)', 'rgba(167, 139, 250, 0.80)', 'rgba(34, 211, 238, 0.78)', 'rgba(251, 146, 60, 0.80)', 'rgba(244, 114, 182, 0.76)',
-        ]
-      : [
-          'rgba(22, 107, 82, 0.88)', 'rgba(46, 139, 110, 0.62)', 'rgba(37, 99, 235, 0.72)', 'rgba(217, 119, 6, 0.75)', 'rgba(100, 116, 139, 0.62)',
-          'rgba(220, 38, 38, 0.72)', 'rgba(124, 58, 237, 0.72)', 'rgba(8, 145, 178, 0.74)', 'rgba(234, 88, 12, 0.76)', 'rgba(219, 39, 119, 0.72)',
-        ],
+    track: withAlpha(main, scheme === 'dark' ? 0.1 : 0.08),
+    barHorizontal: { ...bar(0.3, 0.75, deg), borderEndWidth: 2, borderEndColor: main },
+    barHorizontalHighlight: { ...bar(0.55, 1, deg), borderEndWidth: 2, borderEndColor: main },
+    segmentLead: bar(0.55, 1, deg),
+    barVertical: { ...bar(0.75, 0.3, '180deg'), borderTopWidth: 2, borderTopColor: main },
+    barVerticalHighlight: { ...bar(1, 0.55, '180deg'), borderTopWidth: 2, borderTopColor: main },
+    svgTop: main,
+    svgBottom: main,
+    trend: main,
+    prior: p['chart-3'],
+    // Ten distinct colours: the web's five, then the same five lighter.
+    series: [...base, ...base.map((c) => withAlpha(c, 0.55))],
+    stage,
   } as const;
+}
+
+/** The stage's chart colour, or undefined when the key is not a lead stage. */
+export function stageColor(chart: ReturnType<typeof chartPalette>, key: string): string | undefined {
+  return (STAGE_COLOR_KEYS as readonly string[]).includes(key) ? chart.stage[key] : undefined;
 }
 
 const FILLS = { light: fillsFor('light'), dark: fillsFor('dark') } as const;
@@ -152,7 +159,7 @@ export function themeFor(scheme: Scheme) {
       creditOk: scheme === 'dark' ? GREEN_PALETTE.creditOkDark : GREEN_PALETTE.creditOkLight,
       primaryStrong: GREEN_PALETTE.primaryDark,
       onPrimary: c['on-brand'].toUpperCase(),
-      chartBar: scheme === 'dark' ? GREEN_PALETTE.emerald : GREEN_PALETTE.primary,
+      chartBar: PALETTE[scheme]['chart-1'],
       spinner: scheme === 'dark' ? GREEN_PALETTE.primaryInkDark : GREEN_PALETTE.primary,
       accent: c.accent,
       accentInk: c['accent-ink'],

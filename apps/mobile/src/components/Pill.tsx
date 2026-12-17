@@ -7,7 +7,7 @@ import { currentLang } from '../auth';
 import { copy as copyText, type CopyKind } from '../clipboard';
 import { t } from '../i18n';
 
-type Tone = 'primary' | 'accent' | 'neutral' | 'ok' | 'warn';
+type Tone = 'primary' | 'accent' | 'neutral' | 'ok' | 'warn' | 'bad';
 
 /**
  * The one small label of the app: a status on a photo, a fact under a title. `solid` pills sit on photos (the text colour made for the fill: readable in light and dark);
@@ -26,7 +26,7 @@ export function Pill({ copy, ...props }: { label: string; tone?: Tone; solid?: b
 function PillBody({ label, tone = 'neutral', solid = false, testID }: { label: string; tone?: Tone; solid?: boolean; testID?: string }) {
   const { colors } = useTheme();
   if (tone === 'primary') return <Chip label={label} testID={testID} selected={solid} style={styles.pill} textStyle={styles.text} />;
-  const semantic = tone === 'ok' ? { bg: colors.okSoft, ink: colors.okInk } : tone === 'warn' ? { bg: colors.warnSoft, ink: colors.warnInk } : null;
+  const semantic = tone === 'ok' ? { bg: colors.okSoft, ink: colors.okInk } : tone === 'warn' ? { bg: colors.warnSoft, ink: colors.warnInk } : tone === 'bad' ? { bg: colors.badSoft, ink: colors.badInk } : null;
   if (semantic) return (
     <View testID={testID} style={[styles.pill, { backgroundColor: semantic.bg, borderColor: colors.border }]}>
       <Text style={[styles.text, { color: semantic.ink }]}>{label}</Text>
