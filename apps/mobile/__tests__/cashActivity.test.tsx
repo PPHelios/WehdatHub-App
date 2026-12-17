@@ -14,11 +14,11 @@ test('a failed cash activity page preserves earlier entries and retries the same
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({ items: [{ ...row, id: 'b', amount: '20.00' }], more: false });
   await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CashActivityScreen /></QueryClientProvider>);
-  expect(await screen.findByText('10.00 EGP')).toBeTruthy();
+  expect(await screen.findByText(/^10 (EGP|جنيه)$/)).toBeTruthy();
   await fireEvent(screen.getByTestId('cash-activity-list'), 'endReached');
   const retry = await screen.findByRole('button', { name: /Retry|حاول تاني/ });
-  expect(screen.getByText('10.00 EGP')).toBeTruthy();
+  expect(screen.getByText(/^10 (EGP|جنيه)$/)).toBeTruthy();
   await fireEvent.press(retry);
-  expect(await screen.findByText('20.00 EGP')).toBeTruthy();
+  expect(await screen.findByText(/^20 (EGP|جنيه)$/)).toBeTruthy();
   expect(cashActivity.mock.calls.map((args) => args[3])).toEqual([0, 30, 30]);
 });

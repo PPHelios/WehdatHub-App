@@ -1,4 +1,5 @@
 import React from 'react';
+import { currencyLabel } from '@wehdathub/shared';
 import { ActivityIndicator, FlatList, Pressable } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -39,7 +40,7 @@ export function CashActivityScreen() {
       const ref = String(item.ref).startsWith('D-') ? String(item.ref) : `D-${String(item.ref).padStart(4, '0')}`;
       return <Pressable accessibilityRole="button" accessibilityLabel={ref} onPress={() => nav.navigate('Deals', { moneyRef: ref })}>
         <Card style={{ padding: spacing.md, gap: spacing.xs }}>
-          <Text weight="bold">{item.amount} {item.currency}</Text>
+          <Text weight="bold">{Number(item.amount).toLocaleString('en-US')} {currencyLabel(item.currency, lang)}</Text>
           <Text variant="caption">{item.day} · {ref}</Text>
         </Card>
       </Pressable>;

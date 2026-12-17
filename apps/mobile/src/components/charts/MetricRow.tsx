@@ -79,7 +79,7 @@ export function MetricRow({ card, lang, num, onNavigate, onOpenLead }: {
   return (
     <ChartFrame testID="card-metric-row" title={card.title} subtitle={card.comparisonLabel} summary={card.summary} link={card.link} onNavigate={onNavigate}>
       <MetricGrid items={(card.items ?? []).map((it, i) => {
-        const val = typeof it.value === 'number' ? (it.unit === 'EGP' ? formatEgp(it.value) : num(it.value)) : String(it.value);
+        const val = typeof it.value === 'number' ? (it.unit === 'EGP' ? `${formatEgp(it.value)} ${t(lang, 'egp')}` : num(it.value)) : String(it.value);
         const d = typeof it.delta === 'number' && it.delta !== 0 ? it.delta : null;
         return {
           key: `${it.label}-${i}`,
