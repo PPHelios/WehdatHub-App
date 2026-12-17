@@ -256,7 +256,7 @@ function CardBody({
           const didNudge = Boolean(nudgedBrokers[bid]);
           return (
             <View key={b.id} style={[styles.rowItem, idx < card.rows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
-              <View style={styles.rowTop}>
+              <View style={styles.rowStack}>
                 <Text variant="bodySm" weight="bold" style={[styles.rowName, { color: colors.text }]}>{b.name}</Text>
                 <View style={styles.badgeRow}>
                   {badge ? <UrgencyBadge tone={badge.tone} label={badge.label} /> : null}
@@ -754,6 +754,7 @@ const styles = StyleSheet.create({
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   rowItem: { paddingVertical: spacing.sm, gap: spacing.xs },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  rowStack: { gap: spacing.xs },
   rowWho: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
   rowName: { flexShrink: 1 },
   rowLines: { flex: 1, minWidth: 0, gap: 2 },

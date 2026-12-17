@@ -131,7 +131,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const evening = hour >= 17;
   const morning = hour < 12;
   const greeting = t(lang, evening ? 'sh_greetEve' : morning ? 'sh_greetMorn' : 'sh_greetDay');
-  const name = broker?.name?.trim().split(/\s+/)[0];
+  const name = broker?.name?.trim().split(/\s+/).slice(0, 2).join(' ');
   const date = new Intl.DateTimeFormat(locale, { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   const entry = broker?.role === 'data_entry';
   const localDraft = useQuery({
