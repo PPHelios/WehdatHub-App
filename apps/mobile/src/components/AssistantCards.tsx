@@ -453,6 +453,9 @@ export function AnswerFooter({ response, query, lang, onShareSummary, onChangeSe
 }
 
 /** Renders Option B visual accountability/executive/resale assistant responses with inline actions. */
+/** An Arabic line that starts with a Latin name is otherwise laid out left to right. */
+const rtlFirst = (text: string, ar: boolean) => (ar && /^[A-Za-z]/.test(text) ? `\u200F${text}` : text);
+
 export function AssistantCards({
   response: initialResponse,
   query,
@@ -660,10 +663,13 @@ export function AssistantCards({
       ) : null}
 
       <SectionCard testID="assistant-answer">
-        <View style={styles.headerCopy}>
-          <Text variant="heading" testID="assistant-headline" accessibilityRole="header" style={{ color: colors.text }}>{refresh?.response ? response.headline : leadLine ?? response.headline}</Text>
-          {response.windowLabel ? <Text variant="bodySm" style={{ color: colors.muted }}>{response.windowLabel}</Text> : null}
-        </View>
+        {/* A confirm card says who and what in its own rows. */}
+        {response.preview?.title ? null : (
+          <View style={styles.headerCopy}>
+            <Text variant="heading" testID="assistant-headline" accessibilityRole="header" style={{ color: colors.text }}>{rtlFirst(refresh?.response ? response.headline : leadLine ?? response.headline, ar)}</Text>
+            {response.windowLabel ? <Text variant="bodySm" style={{ color: colors.muted }}>{response.windowLabel}</Text> : null}
+          </View>
+        )}
 
         {showPriceSwitch ? (
           <View style={styles.priceSwitchWrap}>

@@ -4,7 +4,7 @@ import { api } from '../api';
 import { errorText } from '../errors';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import type { AssistantFeedbackReason, AssistantSuggestion, Lang, UnitStatus } from '@wehdathub/shared';
+import type { AssistantFeedbackReason, AssistantQueryResponse, AssistantSuggestion, Lang, UnitStatus } from '@wehdathub/shared';
 import { AskResults } from '../components/AskResults';
 import { AnswerFooter, AssistantActions, AssistantCards, ChoiceButton, ChoiceRow } from '../components/AssistantCards';
 import { AppText as Text } from '../components/AppText';
@@ -169,7 +169,11 @@ function FeedbackButton({ turn, lang, onRate }: { turn: Turn; lang: Lang; onRate
 }
 
 /** What the confirm card will do, named by the preview kind; the headline already says who and when. */
-function CommandConfirmation({ actionId, kind, lang }: { actionId: string; kind: string; lang: Lang }) {
+function CommandConfirmation({ actionId, preview, lang, onOpenLead, onNext }: {
+  actionId: string; preview: NonNullable<AssistantQueryResponse['preview']>; lang: Lang; onOpenLead?: (ref: string) => void; onNext: (q: string) => void;
+}) {
+  const { colors } = useTheme();
+  const ref = preview.ref ?? preview.name;
   const queries = useQueryClient();
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
@@ -197,11 +201,36 @@ function CommandConfirmation({ actionId, kind, lang }: { actionId: string; kind:
       setPending(false);
     }
   };
-  return done ? <Text>{done === 'saved' ? t(lang, 'rulesSaved') : (lang === 'ar' ? 'اتلغى التعديل.' : 'Change cancelled.')}</Text> : (
+  return (
     <View style={styles.block}>
-      <Text testID="helper-action" weight="bold">{t(lang, `hp_${kind}` as StringKey)}</Text>
-      <Button testID="helper-confirm" disabled={pending} label={t(lang, 'slaConfirm')} onPress={() => { finish(true); }} />
-      <Button testID="helper-cancel" disabled={pending} variant="secondary" label={t(lang, 'cancel')} onPress={() => { finish(false); }} />
+      {preview.title ? (
+        <View testID="confirm-summary">
+          <Text variant="caption" style={{ color: colors.muted }}>{preview.title}</Text>
+          <Text testID="assistant-headline" accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{preview.name}</Text>
+          {preview.ref ? <Text variant="caption" style={{ color: colors.muted }}>{preview.ref}</Text> : null}
+        </View>
+      ) : null}
+      {preview.rows?.map((row) => (
+        <View key={row.label}>
+          <Text variant="caption" style={{ color: colors.muted }}>{row.label}</Text>
+          <Text variant="body" weight="bold" style={{ color: colors.text }}>{row.value}</Text>
+        </View>
+      ))}
+      {done ? (
+        <>
+          <Text testID="helper-done" accessibilityRole="alert" weight="bold" style={{ color: done === 'saved' ? colors.okInk : colors.muted }}>
+            {done === 'saved' ? `✓ ${preview.done ?? t(lang, 'rulesSaved')}` : (lang === 'ar' ? 'اتلغى التعديل.' : 'Change cancelled.')}
+          </Text>
+          {done === 'saved' && preview.next ? <Button testID="helper-next" label={preview.next.label} onPress={() => onNext(preview.next!.q)} /> : null}
+          {done === 'saved' && ref && onOpenLead ? <Button testID="helper-open" variant="secondary" label={lang === 'ar' ? 'افتح العميل' : 'Open client'} onPress={() => onOpenLead(ref)} /> : null}
+        </>
+      ) : (
+        <>
+          {preview.title ? null : <Text testID="helper-action" weight="bold">{t(lang, `hp_${preview.kind}` as StringKey)}</Text>}
+          <Button testID="helper-confirm" disabled={pending} label={preview.confirm ?? t(lang, 'slaConfirm')} onPress={() => { finish(true); }} />
+          <Button testID="helper-cancel" disabled={pending} variant="secondary" label={t(lang, 'cancel')} onPress={() => { finish(false); }} />
+        </>
+      )}
       {error ? <Text accessibilityRole="alert">{error}</Text> : null}
     </View>
   );
@@ -227,7 +256,7 @@ function Answer({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandlers }) 
   const followUps = (
     <>
       {choices}
-      {r.preview && r.actionId ? <CommandConfirmation actionId={r.actionId} kind={r.preview.kind} lang={lang} /> : null}
+      {r.preview && r.actionId ? <CommandConfirmation actionId={r.actionId} preview={r.preview} lang={lang} onOpenLead={h.cards.onOpenLead} onNext={(q) => h.onSend(q, 'chip', turn)} /> : null}
       {r.clarifyKind === 'units_or_clients' && r.suggestions?.length === 2
         ? <ClarifyChoice items={r.suggestions} onSend={h.onSend} />
         : null}

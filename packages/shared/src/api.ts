@@ -579,7 +579,10 @@ export interface AssistantQueryResponse {
   actionId?: string;
   choices?: { id: string; label: string; role?: string | null; avatarUrl?: string | null }[];
   /** A confirm card: the server previews one write (lead update, or a helper command such as helper_call). */
-  preview?: { kind: string };
+  preview?: {
+    kind: string; title?: string; name?: string; ref?: string; rows?: { label: string; value: string }[];
+    confirm?: string; done?: string; next?: { label: string; q: string };
+  };
   route?: string;
   /** With route 'clarify': 'units_or_clients' means the two suggestions are the two choices. */
   clarifyKind?: string;
