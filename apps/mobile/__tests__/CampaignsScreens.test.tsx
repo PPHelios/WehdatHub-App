@@ -66,6 +66,15 @@ test('a platform chip and the period chip refetch the report with those filters'
   await waitFor(() => expect(m.campaignReport).toHaveBeenLastCalledWith(expect.objectContaining({ platforms: ['Google'], campaignIds: ['c1'] })));
 });
 
+test('Pick dates shows from and until fields for the report range', async () => {
+  await wrap(<CampaignsScreen />);
+  await screen.findByTestId('campaign-c1');
+  expect(screen.queryByTestId('campaign-range-from')).toBeNull();
+  await fireEvent.press(screen.getByText('فترة تختارها'));
+  expect(await screen.findByTestId('campaign-range-from')).toBeTruthy();
+  expect(screen.getByTestId('campaign-range-to')).toBeTruthy();
+});
+
 test('an empty period shows the empty line', async () => {
   m.campaignReport.mockResolvedValue({ ...report, campaigns: [], byPlatform: [], totals: nums(), series: [], insights: [], noCampaign: { leads: 0, deals: 0, commission: 0 }, noCampaignShare: 0 });
   await wrap(<CampaignsScreen />);

@@ -307,7 +307,7 @@ test('shortcuts start closed, run a question, grey what has no data and move the
   await screen.findByTestId('shortcut-group-units');
   expect(screen.queryByTestId('shortcut-units-villa')).toBeNull();
   await fireEvent.press(screen.getByTestId('shortcut-group-leads'));
-  expect(screen.getByText(/Add a client first|ضيف عميل الأول/)).toBeTruthy();
+  expect(screen.getByText(/Add a lead first|ضيف ليد الأول/)).toBeTruthy();
   await fireEvent.press(screen.getByTestId('shortcut-all-leads'));
   expect(open).toHaveBeenCalledWith('https://example.test/app/guide#q-leads');
   await fireEvent.press(screen.getByTestId('shortcut-group-deals'));
