@@ -167,7 +167,7 @@ export interface HomeMoneyFigure extends CommissionFigure {
 }
 
 /** One row of "What needs attention", in the server's order; it opens a leads tab or queue, or the calendar's home queue. */
-export interface HomeAttentionItem { key: string; label: string; count: number; list?: { tab?: string; queue?: string }; calendar?: 'today' | 'overdue'; icon?: string }
+export interface HomeAttentionItem { key: string; label: string; count: number; list?: { tab?: string; queue?: string }; calendar?: 'today' | 'overdue'; icon?: string; /** A team item (brokers, not leads): opens the team page. */ team?: boolean }
 export interface HomeAttention { scope: HomeScope; scopeName: string; scopes: HomeScope[]; items: HomeAttentionItem[] }
 
 /** The home's live lead card (server services/liveLeads.js): new leads to contact with the time left, or leads waiting for a broker. */
@@ -273,7 +273,7 @@ export type CallOutcome = 'answered' | 'no_answer';
 export type LeadMatchField = 'price_min' | 'price_max' | 'area_min' | 'area_max' | 'bedrooms_min';
 export type LeadMatchAdjustments = { requestId: string } & Partial<Record<LeadMatchField, string>>;
 export type LeadQueue = 'unassigned' | 'uncontacted' | 'new-under-1h' | 'delayed-first-contact' | 'waiting-over-1h' | 'late-response' | 'overdue' | 'viewings-tomorrow' | 'viewings' | 'approaching-sla' | 'opened-no-followup' | 'stuck';
-export type LeadTab = 'all' | LeadStage | 'due_today' | 'overdue' | 'no_next_step' | 'upcoming' | 'rotation' | 'after_viewing' | 'no_answer' | 'calls_today' | 'overdue_calls' | 'viewings_today' | 'overdue_viewings' | 'calls_made_today' | `entered_${LeadStage}`;
+export type LeadTab = 'all' | LeadStage | 'due_today' | 'overdue' | 'no_next_step' | 'upcoming' | 'rotation' | 'after_viewing' | 'hot' | 'no_answer' | 'calls_today' | 'overdue_calls' | 'viewings_today' | 'overdue_viewings' | 'calls_made_today' | `entered_${LeadStage}`;
 export interface ApiLead {
   ref: string;
   name: string | null;

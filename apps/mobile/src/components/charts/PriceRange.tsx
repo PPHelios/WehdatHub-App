@@ -36,7 +36,7 @@ const unitWord = (count: number, ar: boolean) => {
 /** Min / Median / Max summary strip + tappable plain-word price brackets + optional outlier/freshness review note. */
 export function PriceRange({ card, onNavigate }: { card: Card; onNavigate?: (s: string, p?: Record<string, unknown>) => void }) {
   const { colors, chart } = useTheme();
-  const grow = useGrow();
+  const [grow, growRef] = useGrow();
   const growAnim = useAnimatedStyle(() => ({ transform: [{ scaleX: grow.value }] }));
   const ar = /[\u0600-\u06FF]/.test(`${card.title}${card.summary || ''}`);
   const lang = langOf(ar);
@@ -50,7 +50,7 @@ export function PriceRange({ card, onNavigate }: { card: Card; onNavigate?: (s: 
 
   return (
     <ChartFrame testID="card-price-range" title={card.title} subtitle={`${card.units} ${unitWord(card.units, ar)}`} summary={card.summary} link={card.link} onNavigate={onNavigate}>
-      <View style={[styles.kpiStrip, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
+      <View ref={growRef} style={[styles.kpiStrip, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
         {kpis.map((k, i) => (
           <View
             key={k.label}

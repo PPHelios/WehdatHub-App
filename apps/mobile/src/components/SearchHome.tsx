@@ -279,7 +279,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
     ...attention.items.filter((a) => a.count > 0).map((a) => ({
       key: a.key, label: a.label, hint: hintOf[a.key] ?? '', value: a.count,
-      open: () => a.calendar
+      open: () => a.team ? nav.navigate('Team')
+        : a.calendar
         ? nav.navigate('Calendar', { homeQueue: a.calendar, scope: effectiveScope, label: a.label })
         : nav.navigate('LeadsList', { ...(a.list?.tab ? { tab: a.list.tab as LeadTab } : {}), ...(a.list?.queue ? { queue: a.list.queue as LeadQueue } : {}), ...(a.list?.queue === 'unassigned' ? {} : scopeNav), label: a.label }),
     })),

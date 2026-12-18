@@ -14,10 +14,10 @@ type Card = Extract<AssistantCard, { kind: 'bar_breakdown' }>;
 /** The one horizontal bar: grows from the start edge. `color` paints it solid; without it, the chart gradient. */
 export function GrowBar({ pct, color, highlight }: { pct: number; color?: string; highlight?: boolean }) {
   const { chart } = useTheme();
-  const grow = useGrow();
+  const [grow, growRef] = useGrow();
   const style = useAnimatedStyle(() => ({ transform: [{ scaleX: grow.value }] }));
   const fillTone = color ? { backgroundColor: color } : highlight ? chart.barHorizontalHighlight : chart.barHorizontal;
-  return <Animated.View style={[styles.fill, { width: `${Math.max(0, Math.min(100, pct))}%`, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, fillTone, style]} />;
+  return <Animated.View ref={growRef} style={[styles.fill, { width: `${Math.max(0, Math.min(100, pct))}%`, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, fillTone, style]} />;
 }
 
 /** Label, a track with a bar growing from 0, and the value at the end; an optional 28px avatar per row. */
