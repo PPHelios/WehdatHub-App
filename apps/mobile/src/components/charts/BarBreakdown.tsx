@@ -27,6 +27,8 @@ export function BarBreakdown({ card, num, onNavigate }: { card: Card; num: (n: n
   const rows = card.rows ?? [];
   const max = Math.max(1, ...rows.map((r) => Number(r.count || 0)));
   if (card.layout) {
+    // All zero (a new agency): the headline says so; an empty card looks broken.
+    if (!rows.some((r) => r.count)) return null;
     return (
       <ChartFrame testID="card-bar-breakdown">
         <StageBars parts={card.layout === 'stages'} rows={rows.filter((r) => r.count).map((r) => ({ ...r, onPress: () => r.link && onNavigate?.(r.link.screen, r.link.params) }))} />
