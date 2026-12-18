@@ -20,6 +20,7 @@ import { DealMoneySheet } from '../components/DealMoneySheet';
 import { CommissionCollections, CommissionCurrencies, commissionDisplay, FinanceAmountRow, fmtHomeMoney } from '../components/FinanceHighlights';
 import { BarBreakdown } from '../components/charts/BarBreakdown';
 import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { Section } from '../components/Section';
 import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
 import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
@@ -610,7 +611,7 @@ export function PortalScreen() {
               <Text style={{ color: colors.muted }}>{str(x.unit_code)} {str(x.status)}</Text>
               {str(x.status) === 'assigned' ? null : (
                 <>
-                  <Field label={t(lang, 'pePhone')} required value={phones[str(x.id)] ?? ''} onChangeText={(v) => setPhones({ ...phones, [str(x.id)]: v })} keyboardType="phone-pad" testID={`enquiry-phone-${str(x.id)}`} />
+                  <PhoneField lang={lang} label={t(lang, 'pePhone')} required value={phones[str(x.id)] ?? ''} onChangeText={(v) => setPhones({ ...phones, [str(x.id)]: v })} testID={`enquiry-phone-${str(x.id)}`} />
                   <Text style={{ color: colors.muted }}>{t(lang, 'peBroker')}</Text>
                   <Chips<string> testID={`enquiry-broker-${str(x.id)}`} options={brokers} value={who[str(x.id)] ?? ''} onChange={(v) => setWho({ ...who, [str(x.id)]: v === who[str(x.id)] ? '' : v })} />
                   <Button testID={`enquiry-assign-${str(x.id)}`} variant="secondary" label={t(lang, 'dlMakeLead')} onPress={() => assign(str(x.id))} />

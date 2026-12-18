@@ -12,7 +12,6 @@ import { errorCodes, isErrorWithCode, pick, types } from '@react-native-document
 import { ApiClientError, PlanLockedError, displayPhone, looksLikePhone, ltr, contactPhoneSchema } from '@wehdathub/shared';
 import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
-import { phoneHelp } from '../readback';
 import type { ChatPlanChange, ChatPlanPost, CodeState, UnitFields, UploadFile } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
@@ -23,7 +22,7 @@ import type { IconName } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { enter, layout } from '../motion';
 import { DateField } from '../components/DayPicker';
-import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { SmartImage } from '../components/SmartImage';
 import { placeLabel } from '../unitBoxRules';
 import { ALL_TYPES, FINISHING, FURNISHING, labelOf } from '../unitOptions';
@@ -768,7 +767,7 @@ export function WhatsAppImportScreen() {
             {bulkCount.owner > 0 ? (
               <View style={styles.gap}>
                 <Text style={{ color: colors.text }}>{fill(W.bulkOwner, { n: bulkCount.owner })}</Text>
-                <Field testID="wa-owner-all" label="" value={ownerAll} onChangeText={(v: string) => { setOwnerAll(v); setOwnerBad(false); }} keyboardType="phone-pad" placeholder={W.bulkOwnerPlaceholder} hint={phoneHelp(lang)} />
+                <PhoneField lang={lang} testID="wa-owner-all" label="" value={ownerAll} onChangeText={(v: string) => { setOwnerAll(v); setOwnerBad(false); }} placeholder={W.bulkOwnerPlaceholder} />
                 {ownerBad ? <Text accessibilityRole="alert" testID="wa-owner-bad" style={{ color: colors.danger }}>{W.bulkBadPhone}</Text> : null}
                 <Button testID="wa-owner-apply" label={W.bulkOwnerApply} variant="secondary" loading={bulkBusy} disabled={adding} onPress={() => {
                   const ok = contactPhoneSchema.safeParse(ownerAll.trim());

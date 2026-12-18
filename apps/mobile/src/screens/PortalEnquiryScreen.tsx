@@ -11,12 +11,11 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
-import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { toast } from '../components/Toast';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { teamOptions } from '../queries';
-import { phoneHelp } from '../readback';
 import type { RootStackParams } from '../navigation';
 import { spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
@@ -78,7 +77,7 @@ export function PortalEnquiryScreen() {
           <Text testID="pe-name" style={{ color: colors.text }}>{t(lang, 'peName')}: {enquiry.name || '—'}</Text>
           <Text testID="pe-link" style={{ color: colors.muted }} numberOfLines={2}>{t(lang, 'peLink')}: {enquiry.link}</Text>
           <Text testID="pe-listing" style={{ color: colors.muted }}>{t(lang, 'peListing')}: {enquiry.listingNo || '—'}</Text>
-          <Field label={t(lang, 'pePhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="pe-phone" hint={phoneHelp(lang)} required />
+          <PhoneField lang={lang} label={t(lang, 'pePhone')} value={phone} onChangeText={setPhone} testID="pe-phone" required />
           <Text style={[{ color: colors.text }, sx.fontWeight600]}>{t(lang, 'peBroker')}</Text>
           {team.isPending ? <ActivityIndicator color={colors.spinner} /> : null}
           <Chips<string> testID="pe-broker" options={[{ value: 'round_robin', label: t(lang, 'peRoundRobin') }, ...brokers.map((m) => ({ value: m.id, label: m.me ? `${m.name} (${t(lang, 'me')})` : m.name }))]} value={brokerId} onChange={(v) => setBrokerId(v === brokerId ? '' : v)} />

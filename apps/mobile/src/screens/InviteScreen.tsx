@@ -8,6 +8,7 @@ import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { errorText } from '../errors';
 import { ot } from '../ownerText';
 import { useRightsState } from '../rights';
@@ -57,7 +58,7 @@ export function InviteScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Field label={ot(lang, 'inviteName')} value={name} onChangeText={setName} testID="invite-name" />
-      <Field label={ot(lang, 'invitePhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="invite-phone" />
+      <PhoneField lang={lang} label={ot(lang, 'invitePhone')} value={phone} onChangeText={setPhone} testID="invite-phone" />
       <Chips<Role> testID="invite-role" options={roles} value={role} onChange={setRole} />
       <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'لغة رسايل البوت' : 'Bot message language'}</Text>
       <Chips<'ar' | 'en'> testID="invite-lang" options={[{ value: 'ar', label: 'عربي' }, { value: 'en', label: 'English' }]} value={botLang} onChange={setBotLang} />

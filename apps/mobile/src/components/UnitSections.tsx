@@ -7,7 +7,7 @@ import { currencyLabel } from '@wehdathub/shared';
 import type { Lang, UnitFields } from '@wehdathub/shared';
 import { ux } from '../unitExtraText';
 import { uf } from '../unitFormText';
-import { phoneHelp, readArea, readPhone, readPrice, readSum, plain, withCommas } from '../readback';
+import { readArea, readPhone, readPrice, readSum, plain, withCommas } from '../readback';
 import { FINISHING, FURNISHING, PROPERTY_TYPES, options } from '../unitOptions';
 import { sizeShows } from '../unitRules';
 import { api } from '../api';
@@ -19,7 +19,7 @@ import { DateField } from './DayPicker';
 
 // The four sections of the add/edit unit form (docs/plans/unified-unit-box.md, section 5). The place box is in the first one.
 
-type FieldFn = (k: string, label: string, extra?: object) => React.ReactElement;
+type FieldFn = (k: string, label: string, extra?: { phone?: boolean } & Record<string, unknown>) => React.ReactElement;
 export interface SectionProps {
   fields: UnitFields;
   set: (k: string, v: string | string[] | boolean | undefined) => void;
@@ -194,7 +194,7 @@ export function OwnerSection({ fields, set, field, lang, expanded, onDescribeAga
     <View style={styles.stack}>
       <Text style={{ color: colors.muted }}>{L.ownerPrivate}</Text>
       {field('owner_name', t(lang, 'iC_owner'))}
-      {field('owner_phone', t(lang, 'iC_ownerPhone'), { keyboardType: 'phone-pad', hint: [readPhone(str(fields.owner_phone)) || phoneHelp(lang), found].filter(Boolean).join('  ') })}
+      {field('owner_phone', t(lang, 'iC_ownerPhone'), { phone: true, hint: [readPhone(str(fields.owner_phone)), found].filter(Boolean).join('  ') || undefined })}
       <SwitchRow label={t(lang, 'iC_noNamePhone')} value={fields.owner_name_from_phone === '1'} onChange={(v) => set('owner_name_from_phone', v ? '1' : '')} testID="f-owner_name_from_phone" />
       {field('owner_lead', x.ownerLead, { autoCapitalize: 'characters', autoCorrect: false, placeholder: 'L-0042' })}
       <Pressable accessibilityRole="button" testID="more-details" accessibilityState={{ expanded: more }} onPress={() => setMore((m) => !m)} style={[styles.more, styles.moreDisclosure]}>

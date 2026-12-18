@@ -18,6 +18,7 @@ import { Chips } from '../components/Chips';
 import { Card } from '../components/Card';
 import { ChoiceSheet } from '../components/Sheet';
 import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { Icon } from '../components/Icon';
 import { CopyButton } from '../components/CopyButton';
 import { ErrorView, Loading } from '../components/StateViews';
@@ -405,7 +406,7 @@ export function PlatformScreen() {
             <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrNewAgency')}</Text>
             <Field label={t(lang, 'mrAgencyName')} value={agency} onChangeText={setAgency} />
             <Field label={t(lang, 'mrOwnerName')} value={ownerName} onChangeText={setOwnerName} />
-            <Field label={t(lang, 'mrOwnerMobile')} value={ownerPhone} onChangeText={setOwnerPhone} keyboardType="phone-pad" />
+            <PhoneField lang={lang} label={t(lang, 'mrOwnerMobile')} value={ownerPhone} onChangeText={setOwnerPhone} />
             <Button testID="platform-new-agency" label={t(lang, 'mrCreateAgency')} onPress={() => run(async () => { const r = await api.platformNewAgency({ agency, ownerName, ownerPhone }); setLink(r.url || null); return r.url ? `${t(lang, 'mrOwnerLink')} ${r.url}` : undefined; })} />
           </Panel>
         </ScrollView>

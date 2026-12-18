@@ -8,7 +8,6 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiClientError, PlanLockedError, contactPhoneSchema } from '@wehdathub/shared';
-import { phoneHelp } from '../readback';
 import type { ApiLead } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
@@ -19,6 +18,7 @@ import { useRightsState } from '../rights';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { LeadRequestFields } from '../components/LeadRequestFields';
 import { toast } from '../components/Toast';
 import { ChoiceSheet } from '../components/Sheet';
@@ -138,8 +138,8 @@ export function NewLeadScreen() {
       </View>
       <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <Field label={t(lang, 'leadName')} value={name} onChangeText={setName} testID="lead-name" />
-        <Field label={t(lang, 'leadPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="lead-phone" hint={phoneHelp(lang)} />
-        {extraPhones.map((p, i) => <Field key={i} label={`${t(lang, 'leadPhone')} ${i + 2}`} value={p} onChangeText={(value) => setExtraPhones((phones) => phones.map((current, j) => i === j ? value : current))} keyboardType="phone-pad" testID={`lead-phone-${i + 2}`} />)}
+        <PhoneField lang={lang} label={t(lang, 'leadPhone')} value={phone} onChangeText={setPhone} testID="lead-phone" />
+        {extraPhones.map((p, i) => <PhoneField lang={lang} key={i} label={`${t(lang, 'leadPhone')} ${i + 2}`} value={p} onChangeText={(value) => setExtraPhones((phones) => phones.map((current, j) => i === j ? value : current))} testID={`lead-phone-${i + 2}`} />)}
         <Chips<ApiLead['kind']> options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k][lang === 'ar' ? 0 : 1] }))} value={kind} onChange={setKind} />
         <Field label={t(lang, 'leadNotes')} value={notes} onChangeText={setNotes} multiline />
         {campaigns.data?.items.length ? <>

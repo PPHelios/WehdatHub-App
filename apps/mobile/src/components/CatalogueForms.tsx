@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { useTheme } from '../theme';
 import { Button } from './Button';
 import { Field } from './Field';
+import { PhoneField } from './PhoneField';
 import { Section } from './Section';
 import { toastError } from './Toast';
 
@@ -36,7 +37,7 @@ export function CatalogueForms() {
       <Section testID="sec-add-developer" title={t(lang, 'addDeveloper')}>
         <Field label={t(lang, 'catName')} value={dev.name} onChangeText={(v) => setDev({ ...dev, name: v })} />
         <Field label={t(lang, 'catContact')} value={dev.contact_name} onChangeText={(v) => setDev({ ...dev, contact_name: v })} />
-        <Field label={t(lang, 'catPhone')} value={dev.contact_phone} onChangeText={(v) => setDev({ ...dev, contact_phone: v })} keyboardType="phone-pad" />
+        <PhoneField lang={lang} label={t(lang, 'catPhone')} value={dev.contact_phone} onChangeText={(v) => setDev({ ...dev, contact_phone: v })} />
         <Button testID="developer-save" label={t(lang, 'save')} onPress={() => run(() => api.saveDeveloper(dev))} disabled={!dev.name.trim()} />
       </Section>
       {msg ? <Text accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
