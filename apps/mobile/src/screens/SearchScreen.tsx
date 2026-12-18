@@ -4,7 +4,7 @@ import { usage } from '../usage';
 import { track } from '../analytics';
 import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
-import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, ReduceMotion, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AssistantMode, LeadQueue } from '@wehdathub/shared';
@@ -16,6 +16,7 @@ import { Icon } from '../components/Icon';
 import { useKeyboardVisible } from '../components/KeyboardLift';
 import type { LeadAction } from '../components/SearchLeadAction';
 import { SearchShortcuts } from '../components/SearchShortcuts';
+import { Sheet } from '../components/Sheet';
 import { manyClients, mayBeClientCommand, newRequestId, readLeadCommand } from '../leadCommand';
 import { parseSearchIntent } from '../searchCapabilities';
 import { forgetHeard } from '../voiceHeard';
@@ -59,21 +60,6 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const micRef = useRef<React.ComponentRef<typeof View>>(null);
   const inputRef = useRef<React.ComponentRef<typeof import('../components/AppText').AppTextInput>>(null);
   const homeScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [homeViewportH, setHomeViewportH] = useState(0);
-  const toolsYRef = useRef(0);
-  const toolsReadyRef = useRef(false);
-  const pendingShortcutsScrollRef = useRef(false);
-  const scrollToShortcuts = useCallback(() => {
-    if (!pendingShortcutsScrollRef.current || toolsYRef.current <= 0) return;
-    if (toolsReadyRef.current) pendingShortcutsScrollRef.current = false;
-    requestAnimationFrame(() => {
-      homeScrollRef.current?.scrollTo?.({ y: Math.max(0, toolsYRef.current - spacing.sm), animated: true });
-    });
-  }, []);
-  const handleShortcutsReady = useCallback(() => {
-    toolsReadyRef.current = true;
-    scrollToShortcuts();
-  }, [scrollToShortcuts]);
   const editSearch = (q: string) => {
     setText(q);
     slide.value = withTiming(0, { duration: 150 });
@@ -315,30 +301,19 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   if (practicing) return <SearchPractice onClose={() => { Keyboard.dismiss(); setPracticing(false); }} />;
 
   const home = (
-    <SearchHome scrollRef={homeScrollRef} onViewportHeight={setHomeViewportH} onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); sendFrom(prompt, 'chip', 'auto'); }}
+    <SearchHome scrollRef={homeScrollRef} onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); sendFrom(prompt, 'chip', 'auto'); }}
       invitation={showInvitation ? <View style={styles.invitation}>
         <Button label={t(lang, 'tryPractice')} onPress={startPractice} variant="secondary" size="sm" testID="practice-start" />
         <Button label={t(lang, 'skipPractice')} onPress={dismissInvitation} variant="quiet" size="sm" testID="practice-skip" />
       </View> : null}>
-      <HomeRow testID="search-tools" title={t(lang, 'searchShortcuts')} icon="search" expanded={toolsOpen} onPress={() => setToolsOpen((value) => {
-        const next = !value;
-        pendingShortcutsScrollRef.current = next;
-        toolsReadyRef.current = false;
-        if (!next) toolsYRef.current = 0;
-        return next;
-      })} />
-      {toolsOpen ? <Animated.View
-        onLayout={(e) => {
-          toolsYRef.current = e.nativeEvent.layout.y;
-          scrollToShortcuts();
-        }}
-        entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
-        exiting={FadeOut.duration(100).reduceMotion(ReduceMotion.System)}
-        style={[styles.tools, homeViewportH > 0 && { minHeight: Math.max(0, homeViewportH - 90) }]}
-      >
-        <SearchShortcuts lang={lang} scope={homeScope} onAsk={(q) => sendFrom(q, 'chip', 'auto')} onFill={setText} onReady={handleShortcutsReady} />
-        {!showInvitation ? <HomeRow title={t(lang, 'tryPractice')} onPress={startPractice} icon="help" testID="practice-replay" /> : null}
-      </Animated.View> : null}
+      <HomeRow testID="search-tools" title={t(lang, 'searchShortcuts')} icon="search" expanded={toolsOpen} onPress={() => setToolsOpen(true)} />
+      {/* Shortcuts open in a sheet over Home, so Home keeps its own height and never jumps. */}
+      {toolsOpen ? <Sheet visible onClose={() => setToolsOpen(false)} title={t(lang, 'searchShortcuts')} testID="search-tools-sheet">
+        <ScrollView style={styles.toolsSheet} keyboardShouldPersistTaps="handled">
+          <SearchShortcuts lang={lang} scope={homeScope} onAsk={(q) => { setToolsOpen(false); sendFrom(q, 'chip', 'auto'); }} onFill={(q) => { setToolsOpen(false); setText(q); }} />
+          {!showInvitation ? <HomeRow title={t(lang, 'tryPractice')} onPress={() => { setToolsOpen(false); startPractice(); }} icon="help" testID="practice-replay" /> : null}
+        </ScrollView>
+      </Sheet> : null}
     </SearchHome>
   );
 
@@ -485,7 +460,7 @@ const styles = StyleSheet.create({
   panelFixed: { flex: 0, width: 380 },
   chatEmpty: { flex: 1 },
   invitation: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tools: { gap: spacing.sm },
+  toolsSheet: { flexGrow: 0 },
   composerFrame: { overflow: 'hidden' },
   composerStack: { position: 'absolute', start: 22, end: 22, bottom: 12 },
   cost: { alignSelf: 'flex-end', paddingHorizontal: spacing.sm },

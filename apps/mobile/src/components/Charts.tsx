@@ -96,7 +96,7 @@ export function Sparkline({
   dot?: boolean;
 }) {
   const [w, setW] = useState(280);
-  const grow = useGrow(600);
+  const [grow, growRef] = useGrow(900);
   const pts = values.length ? values : [0, 0];
   const max = Math.max(1, ...pts);
   const padY = 6;
@@ -120,7 +120,7 @@ export function Sparkline({
   const areaProps = useAnimatedProps(() => ({ opacity: grow.value }));
 
   return (
-    <View style={styles.spark} onLayout={(e) => setW(Math.max(40, Math.round(e.nativeEvent.layout.width)))}>
+    <View ref={growRef} style={styles.spark} onLayout={(e) => setW(Math.max(40, Math.round(e.nativeEvent.layout.width)))}>
       <Svg width={w} height={height}>
         <Defs>
           <LinearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
@@ -160,11 +160,11 @@ export function VerticalBarChart({
   highlightIndex?: number;
 }) {
   const { chart } = useTheme();
-  const grow = useGrow();
+  const [grow, growRef] = useGrow();
   const growing = useAnimatedStyle(() => ({ transform: [{ scaleY: grow.value }] }));
   const max = Math.max(1, ...values);
   return (
-    <View style={styles.vChartWrap}>
+    <View ref={growRef} style={styles.vChartWrap}>
       <View style={[styles.vChartBars, { height }]}>
         {values.map((v, i) => {
           const pct = Math.max(v > 0 ? 10 : 4, Math.round((v / max) * 100));

@@ -38,10 +38,10 @@ export function StageBars({ rows, parts = true }: {
   const total = parts ? rows.reduce((sum, item) => sum + item.count, 0) : 0;
   const shares = parts ? roundedShares(rows.map((r) => r.count)) : [];
   // The same grow-in as the answer charts, from the reading side.
-  const grow = useGrow();
+  const [grow, growRef] = useGrow();
   const growing = useAnimatedStyle(() => ({ transform: [{ scaleX: grow.value }] }));
   return (
-    <View style={styles.body}>
+    <View ref={growRef} style={styles.body}>
       {total > 0 ? <Animated.View style={[styles.bar, { backgroundColor: chart.track, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, growing]}>
         {rows.map(({ key, label, count, onPress }, index) => count > 0 ? (
           <Pressable key={key} accessibilityRole="button" accessibilityLabel={label + ' ' + count}
