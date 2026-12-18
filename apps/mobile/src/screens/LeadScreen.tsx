@@ -200,7 +200,12 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             scroll.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: true });
           }}>
             {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
-            {lead.followUpKind ? <Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'تمت المتابعة' : 'Complete follow-up'} loading={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version))} /> : null}
+            {lead.followUpKind ? (
+              <View style={styles.pair}>
+                <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'تمت المتابعة' : 'Complete follow-up'} loading={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version))} /></View>
+                <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={act.isPending} onPress={() => run((l) => api.postponeLeadFollowUp(l.ref, l.version))} /></View>
+              </View>
+            ) : null}
             <ViewingForm lead={lead} initialAt={viewingAt} initialKind={asked ?? 'call'} canShow={canWork} onCall={followUp} onClose={() => setScheduling(false)} />
           </View>
         ) : <Button testID="fu-pick" variant="secondary" label={t(lang, 'addFollowUp')} onPress={() => setScheduling(true)} />}
@@ -235,6 +240,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
 }
 
 const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', gap: spacing.sm },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.xs, gap: spacing.xs },
   caption: { marginTop: spacing.xs },

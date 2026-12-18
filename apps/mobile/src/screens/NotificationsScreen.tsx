@@ -15,6 +15,7 @@ import { useRights } from '../rights';
 import { toast } from '../components/Toast';
 import { t } from '../i18n';
 import { usePushStatus } from '../push';
+import { PortalAlertsBox } from '../components/PortalAlertsBox';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
@@ -121,6 +122,7 @@ export function NotificationsScreen() {
         <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'هيوصلك سؤال عن الوحدات اللي محدش أكدها بقالها 21 يوم.' : 'You get asked about units nobody confirmed for 21 days.'}</Text>
         {draft.agencyUnitChecks.locked ? <Text style={{ color: colors.muted }}>{t(lang, 'notifLockedBy')}</Text> : null}
       </View> : null}
+      {rights.agencyOwner ? <PortalAlertsBox /> : null}
       {Object.entries(draft.kinds).map(([k, v]) => {
         const fixed = Boolean(v.locked);
         const off = !v.on;

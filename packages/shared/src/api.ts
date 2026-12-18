@@ -420,7 +420,8 @@ export interface ProjectDetail { project: Row; developer: Row | null; phases: Ro
 export interface ClientRequest { id: string; summary: string; summary_en?: string; broker_name?: string; lead: { ref: string; name: string | null } | null; matches: number; alerts: boolean; fulfilled_at: string | null; created_at: string }
 export interface ClientRequestsPage { items: ClientRequest[]; page: number; more?: boolean; pages?: number }
 /** scope: owner/manager items are 'mine' (about the viewer) or 'agency'; missing means mine. */
-export interface InboxItem { id: string; kind: string; title: string; body: string; url: string | null; created_at: string; read: boolean; scope?: 'mine' | 'agency' }
+/** followUpRef: the lead of an open follow-up reminder, for the Done / Postpone a day buttons (older servers send none). */
+export interface InboxItem { id: string; kind: string; title: string; body: string; url: string | null; created_at: string; read: boolean; scope?: 'mine' | 'agency'; followUpRef?: string | null }
 export interface InboxPage { items: InboxItem[]; page: number; more: boolean; unread: number }
 export interface OwnerRow { id: string; name: string | null; code: string | null; phones: string[]; /** The list carries only the last four digits ("••••1234"); the full number is on the owner page. */ phones_masked?: boolean; unit_count: number; flag: string | null; is_private: boolean; /** With the cold-call filter: each call row still waiting for its unit (one Create unit per row). */ pending_rows?: ColdCallPendingRow[] | null }
 export interface ColdCallPendingRow { rowId: string; sheetId: string; sheetTitle: string; compound: string | null; unitFields: ColdCallUnitFields | null }
@@ -1251,6 +1252,9 @@ export function createApiClient(opts: ApiClientOptions) {
     appSettings: () => request<{ draftStyle: string; quietLine: boolean; secretDetails?: SecretDetailsScope; switches: AppSettingsSwitches | null }>('GET', '/settings'),
     ownerAlerts: () => request<OwnerAlerts>('GET', '/settings/owner-alerts'),
     saveOwnerAlerts: (body: { minSeverity?: OwnerAlertSeverity; categories?: Record<string, boolean> }) => request<OwnerAlerts>('PUT', '/settings/owner-alerts', body),
+    /** The agency owner's own portal enquiry alerts (Bayut, Dubizzle, Nawy); managers always get them. */
+    portalAlerts: () => request<{ on: boolean }>('GET', '/settings/portal-alerts'),
+    savePortalAlerts: (on: boolean) => request<{ on: boolean }>('PUT', '/settings/portal-alerts', { on }),
     saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
     trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options'),
     signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
@@ -1363,6 +1367,8 @@ export function createApiClient(opts: ApiClientOptions) {
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, { ...change, ...voice(change.text) }),
     leadStage: (ref: string, version: number, stage: LeadStage, lostReason?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/stage`, { version, stage, lostReason }),
     completeLeadFollowUp: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version }),
+    /** Moves the open follow-up one Cairo day on (the website's Postpone a day). */
+    postponeLeadFollowUp: (ref: string, version?: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/postpone`, version === undefined ? {} : { version }),
     leadFollowUp: (ref: string, version: number, at: string, kind: 'call' | 'viewing', note?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up`, { version, at, kind, note }),
     leadDraft: (ref: string, lang: 'ar' | 'en') => request<{ text: string; wa: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/draft`, { lang }),
     leadSend: (ref: string, code: string, lang: 'ar' | 'en') => request<{ url: string }>('POST', `/leads/${encodeURIComponent(ref)}/send`, { code, lang }),
