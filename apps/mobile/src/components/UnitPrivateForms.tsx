@@ -77,7 +77,7 @@ export function UnitPrivateForms({ code, prefill }: { code: string; prefill?: { 
               {lease.data.lease.done ? (
                 <Text style={{ color: colors.accentText }}>✅ {t(lang, 'leaseHandled')}</Text>
               ) : (
-                (['renewed', 'leaving', 'relist'] as const).map((k) => <Button key={k} testID={`lease-done-${k}`} variant="secondary" label={`✅ ${t(lang, k === 'renewed' ? 'leaseRenewed' : k === 'leaving' ? 'leaseLeaving' : 'leaseRelist')}`} onPress={() => run(() => api.unitLeaseDone(code, k), t(lang, 'leaseBad'))} />)
+                (['renewed', 'leaving', 'relist'] as const).map((k) => <Button key={k} testID={`lease-done-${k}`} variant="secondary" icon="check" label={t(lang, k === 'renewed' ? 'leaseRenewed' : k === 'leaving' ? 'leaseLeaving' : 'leaseRelist')} onPress={() => run(() => api.unitLeaseDone(code, k), t(lang, 'leaseBad'))} />)
               )}
             </>
           ) : null}

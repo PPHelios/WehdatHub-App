@@ -132,7 +132,7 @@ export function CampaignsScreen() {
   const empty = !r.campaigns.length && !tt.leads;
   return (
     <ScrollView testID="campaigns-screen" style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
-      <Button testID="campaign-new" label={`＋ ${t(lang, 'cp_new')}`} onPress={() => nav.navigate('CampaignDetail', {})} />
+      <Button testID="campaign-new" icon="plus" label={t(lang, 'cp_new')} onPress={() => nav.navigate('CampaignDetail', {})} />
       <Insights list={r.insights} lang={lang} />
       <Chips<Period> testID="campaign-period" options={periods} value={period} onChange={setPeriod} />
       {period === 'custom' ? (

@@ -41,7 +41,7 @@ function AddRequest({ onDone }: { onDone: () => void }) {
       setMsg(toastError(c === 'invalid' || c === 'no_filters' ? t(lang, 'requestNoFilters') : c === 'lead_not_found' || c === 'forbidden' ? t(lang, 'leadNotFound') : c === 'too_many_requests' ? t(lang, 'tooManyRequests') : c === 'too_many_requests_broker' ? t(lang, 'limitAlerts') : errorText(e, lang)));
     }
   };
-  if (!open) return <Button testID="request-add" label={`➕ ${t(lang, 'addRequest')}`} onPress={() => { setMsg(null); setOpen(true); }} />;
+  if (!open) return <Button testID="request-add" icon="plus" label={t(lang, 'addRequest')} onPress={() => { setMsg(null); setOpen(true); }} />;
   return (
     <View style={{ gap: spacing.sm }}>
       <Field testID="request-q" label={t(lang, 'requestSearch')} value={q} onChangeText={setQ} />

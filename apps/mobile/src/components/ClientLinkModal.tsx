@@ -27,7 +27,7 @@ export function ClientLinkModal({ visible, busy, error, onSubmit, onCancel, head
           {headline ? <Text testID="client-headline" style={[styles.h, { color: colors.primaryText }]}>{headline}</Text> : null}
           <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'linkToClient')}</Text>
           <Field testID="client-to" label={t(lang, 'clientHint')} value={text} onChangeText={setText} autoCapitalize="characters" autoCorrect={false} />
-          <Button testID="client-pick-contact" label={`📇 ${t(lang, 'pickContact')}`} variant="secondary" onPress={pick} />
+          <Button testID="client-pick-contact" icon="user-plus" label={t(lang, 'pickContact')} variant="secondary" onPress={pick} />
           {pickError ? <Text testID="client-contact-error" style={{ color: colors.danger }}>{t(lang, 'contactsFailed')}</Text> : null}
           {error ? <Text testID="client-error" style={{ color: colors.danger }}>{error}</Text> : null}
           <Button testID="client-make" label={t(lang, 'sendLinkTo')} loading={busy} disabled={!text.trim()} onPress={() => onSubmit(text.trim())} />
