@@ -175,3 +175,34 @@ test("What needs attention follows the server's list in its order, hides zeros a
     useAuth.setState({ broker: previous });
   }
 });
+
+test('home keeps its fixed order: live lead card, agenda, What needs attention, then performance', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'order-broker', role: 'broker', name: 'Mona', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({
+    hour: 10,
+    attention: { scope: 'me', scopeName: 'Me', scopes: ['me'], items: [{ key: 'overdue_calls', label: 'Overdue calls', count: 2, list: { tab: 'overdue_calls' } }] },
+    liveLeads: { kind: 'countdown', total: 1, more: 0, items: [{ ref: 'L-9', name: 'Hany', phone: null, source: null, want: null, broker: null, since: '2026-12-18T08:00:00Z', waitingMinutes: 3, timer: null }] },
+    targetProgress: { scope: 'personal', from: '2026-12-01', to: '2026-12-31', target: 5, deals: 1, commission: null, daysLeft: 13 },
+  } as never);
+  try {
+    const result = await wrap();
+    await screen.findByTestId('live-leads');
+    await settle();
+    const ids: string[] = [];
+    const walk = (node: unknown) => {
+      const n = node as { props?: { testID?: string }; children?: unknown[] } | string | null;
+      if (!n || typeof n === 'string') return;
+      if (n.props?.testID && !ids.includes(n.props.testID)) ids.push(n.props.testID);
+      (n.children ?? []).forEach(walk);
+    };
+    walk(screen.toJSON());
+    const at = (id: string) => ids.indexOf(id);
+    expect(at('live-leads')).toBeGreaterThan(-1);
+    expect(at('live-leads')).toBeLessThan(at('today-details'));
+    expect(at('today-details')).toBeLessThan(at('home-metrics-wrap'));
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
