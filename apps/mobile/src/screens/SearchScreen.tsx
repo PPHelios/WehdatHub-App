@@ -308,12 +308,12 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
       </View> : null}>
       <HomeRow testID="search-tools" title={t(lang, 'searchShortcuts')} icon="search" expanded={toolsOpen} onPress={() => setToolsOpen(true)} />
       {/* Shortcuts open in a sheet over Home, so Home keeps its own height and never jumps. */}
-      <Sheet visible={toolsOpen} onClose={() => setToolsOpen(false)} title={t(lang, 'searchShortcuts')} testID="search-tools-sheet">
+      {toolsOpen ? <Sheet visible onClose={() => setToolsOpen(false)} title={t(lang, 'searchShortcuts')} testID="search-tools-sheet">
         <ScrollView style={styles.toolsSheet} keyboardShouldPersistTaps="handled">
           <SearchShortcuts lang={lang} scope={homeScope} onAsk={(q) => { setToolsOpen(false); sendFrom(q, 'chip', 'auto'); }} onFill={(q) => { setToolsOpen(false); setText(q); }} />
           {!showInvitation ? <HomeRow title={t(lang, 'tryPractice')} onPress={() => { setToolsOpen(false); startPractice(); }} icon="help" testID="practice-replay" /> : null}
         </ScrollView>
-      </Sheet>
+      </Sheet> : null}
     </SearchHome>
   );
 

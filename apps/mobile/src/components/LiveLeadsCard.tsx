@@ -40,7 +40,7 @@ export function LiveLeadsCard({ live, lang }: { live: LiveLeads | null | undefin
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active' && calledRef.current) { askRef.current?.(calledRef.current); calledRef.current = null; }
     });
-    return () => sub.remove();
+    return () => sub?.remove?.();
   }, []);
   useEffect(() => {
     setElapsed(0);

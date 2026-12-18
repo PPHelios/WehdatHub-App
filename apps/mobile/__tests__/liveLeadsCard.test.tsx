@@ -27,6 +27,21 @@ test('a broker sees the time left and marks a lead as reached', async () => {
   await result.unmount();
 });
 
+test('after Call, the question waits until the broker is back in the app', async () => {
+  let onChange: ((s: string) => void) | undefined;
+  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, fn: (s: string) => void) => { onChange = fn; return { remove: jest.fn() }; }) as never);
+  jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  const result = await wrap({ kind: 'countdown', total: 1, more: 0, items: [{ ...item, timer: { dueAt: '', secondsLeft: 1200, totalSeconds: 1800, running: true, startsAt: null } }] });
+  await act(async () => { fireEvent.press(result.getByTestId('live-call-L-7')); });
+  expect(result.queryByTestId('live-reached-yes')).toBeNull();
+  await act(async () => { onChange?.('active'); });
+  await act(async () => { fireEvent.press(result.getByTestId('live-reached-yes')); });
+  expect(api.leadContacted).toHaveBeenCalledWith('L-7', 3, undefined);
+  expect(api.lead).not.toHaveBeenCalled();
+  spy.mockRestore();
+  await result.unmount();
+});
+
 test('a manager assigns to the suggested broker and can distribute', async () => {
   const result = await wrap({ kind: 'assign', total: 2, more: 1, suggested: { id: 'b2', name: 'Sara', openLeads: 1 }, choices: [{ id: 'b2', name: 'Sara', openLeads: 1 }],
     items: [{ ...item, broker: null, timer: null }] });
@@ -36,21 +51,6 @@ test('a manager assigns to the suggested broker and can distribute', async () =>
   expect(assignLead).toHaveBeenCalledWith(expect.anything(), 'L-7', 'b2', 3);
   fireEvent.press(screen.getByTestId('live-more'));
   expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned' });
-  await result.unmount();
-});
-
-test('after Call, the question waits until the broker is back in the app', async () => {
-  let onChange: ((s: string) => void) | undefined;
-  const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, fn: (s: string) => void) => { onChange = fn; return { remove: jest.fn() }; }) as never);
-  jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-  const result = await wrap({ kind: 'countdown', total: 1, more: 0, items: [{ ...item, timer: { dueAt: '', secondsLeft: 1200, totalSeconds: 1800, running: true, startsAt: null } }] });
-  await act(async () => { fireEvent.press(screen.getByTestId('live-call-L-7')); });
-  expect(screen.queryByTestId('live-reached-yes')).toBeNull();
-  await act(async () => { onChange?.('active'); });
-  await act(async () => { fireEvent.press(screen.getByTestId('live-reached-yes')); });
-  expect(api.leadContacted).toHaveBeenCalledWith('L-7', 3, undefined);
-  expect(api.lead).not.toHaveBeenCalled();
-  spy.mockRestore();
   await result.unmount();
 });
 

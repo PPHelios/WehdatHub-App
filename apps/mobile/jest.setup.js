@@ -47,3 +47,6 @@ jest.mock('@callstack/liquid-glass', () => {
   const { View } = require('react-native');
   return { __esModule: true, isLiquidGlassSupported: false, LiquidGlassView: View };
 });
+
+// Screens that open a Sheet need safe area values in tests.
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
