@@ -166,8 +166,25 @@ export interface HomeMoneyFigure extends CommissionFigure {
   to: string;
 }
 
+/** One row of "What needs attention", in the server's order; it opens a leads tab or queue, or the calendar's home queue. */
+export interface HomeAttentionItem { key: string; label: string; count: number; list?: { tab?: string; queue?: string }; calendar?: 'today' | 'overdue'; icon?: string }
+export interface HomeAttention { scope: HomeScope; scopeName: string; scopes: HomeScope[]; items: HomeAttentionItem[] }
+
+/** The home's live lead card (server services/liveLeads.js): new leads to contact with the time left, or leads waiting for a broker. */
+export interface LiveLeadItem {
+  ref: string; name: string; phone: string | null; source: string | null; want: string | null;
+  broker: { id: string; name: string; me: boolean } | null; since: string; waitingMinutes: number;
+  timer: { dueAt: string; secondsLeft: number; totalSeconds: number; running: boolean; startsAt: string | null } | null;
+}
+export interface LiveLeads {
+  kind: 'countdown' | 'assign'; items: LiveLeadItem[]; total: number; more: number;
+  suggested?: { id: string; name: string; openLeads: number } | null; choices?: { id: string; name: string; openLeads: number }[];
+}
+
 export interface SearchHomeData {
   hour: number;
+  attention?: HomeAttention;
+  liveLeads?: LiveLeads | null;
   units?: { total: number; items: TodayOldUnit[] } | null;
   completed?: number;
   ops?: TodayCards['ops'];
@@ -1544,6 +1561,7 @@ export function createApiClient(opts: ApiClientOptions) {
     activityLog: (page = 0) => request<{ items: ActivityRow[]; more: boolean }>('GET', '/activity-log', undefined, { page }),
     /** Moves a lead to a broker of the team, or back to the managers with null. */
     assignLead: (ref: string, version: number, brokerId: string | null) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/assign`, { version, brokerId }),
+    leadContacted: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, outcome }),
     claimLead: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/claim`, { version }),
     ask: (question: string) => request<AskAnswer>('POST', '/ask', { question, ...voice(question) }),
     unitStatus: (code: string, status: 'active' | 'sold' | 'archived') => request<{ ok: true; status: string }>('POST', `/units/${encodeURIComponent(code)}/status`, { status }),

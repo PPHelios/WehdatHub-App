@@ -148,3 +148,30 @@ test('Home caps Needs attention to top 3 with See all N and syncs solo owner sco
     useAuth.setState({ broker: previous });
   }
 });
+
+test("What needs attention follows the server's list in its order, hides zeros and opens each row's list", async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'broker-att', role: 'broker', name: 'Mona', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({
+    hour: 10, scope: 'me',
+    attention: { scope: 'me', scopeName: 'Me', scopes: ['me'], items: [
+      { key: 'overdue_calls', label: 'Overdue calls', count: 2, list: { tab: 'overdue_calls' } },
+      { key: 'overdue_viewings', label: 'Overdue showings', count: 0, calendar: 'overdue' },
+      { key: 'viewings_today', label: 'Showings left today', count: 1, calendar: 'today' },
+      { key: 'no_next_step', label: 'No next step', count: 3, list: { tab: 'no_next_step' } },
+    ] },
+  });
+  try {
+    const result = await wrap();
+    await screen.findByTestId('home-attention-title');
+    expect(screen.getByText('What needs attention · Me')).toBeTruthy();
+    expect(screen.queryByTestId('home-metric-overdue_viewings')).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-metric-no_next_step'));
+    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', expect.objectContaining({ tab: 'no_next_step', broker: 'broker-att' }));
+    await fireEvent.press(screen.getByTestId('home-metric-viewings_today'));
+    expect(mockNavigate).toHaveBeenCalledWith('Calendar', expect.objectContaining({ homeQueue: 'today', scope: 'me' }));
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});

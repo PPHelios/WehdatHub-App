@@ -1,0 +1,146 @@
+import React, { useEffect, useState } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
+import type { Lang, LiveLeadItem, LiveLeads } from '@wehdathub/shared';
+import { api } from '../api';
+import { errorText } from '../errors';
+import { t } from '../i18n';
+import { assignLead, distributeUnassigned } from '../leadActions';
+import { spacing, useTheme } from '../theme';
+import { usage } from '../usage';
+import { AppText as Text } from './AppText';
+import { Button } from './Button';
+import { Card } from './Card';
+import { waNumber } from './ContactRow';
+import { Icon } from './Icon';
+import { ChoiceSheet, type ChoiceAsk } from './Sheet';
+import { StatRow } from './StatRow';
+import { toast } from './Toast';
+
+const TICK_MS = 30_000;
+
+/**
+ * The home's live lead card (server services/liveLeads.js; the website's Today shows the same): new leads to contact with
+ * the working time left before they move on, or, for owners and managers, leads waiting for a broker with the one to suggest.
+ * A call alone is not contact: after Call the card asks whether they reached the lead.
+ */
+export function LiveLeadsCard({ live, lang }: { live: LiveLeads | null | undefined; lang: Lang }) {
+  const { colors } = useTheme();
+  const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const queries = useQueryClient();
+  const [ask, setAsk] = useState<ChoiceAsk | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  // The bar moves between refreshes; the home query brings the server's figure again.
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    setElapsed(0);
+    const timer = setInterval(() => setElapsed((s) => s + TICK_MS / 1000), TICK_MS);
+    return () => clearInterval(timer);
+  }, [live]);
+  if (!live?.items?.length) return null;
+  const refresh = () => { for (const key of ['today', 'inbox']) queries.invalidateQueries({ queryKey: [key] }); };
+  const run = async (key: string, work: () => Promise<unknown>, done: string) => {
+    if (busy) return;
+    setBusy(key);
+    try {
+      await work();
+      toast(done);
+      refresh();
+    } catch (e) {
+      toast(errorText(e, lang));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const contacted = (it: LiveLeadItem, outcome?: 'no_answer') => run(`c-${it.ref}`, async () => {
+    const { lead } = await api.lead(it.ref);
+    await api.leadContacted(it.ref, lead.version, outcome);
+  }, outcome ? t(lang, 'll_markedNoAnswer') : t(lang, 'll_markedContacted'));
+  const claim = (it: LiveLeadItem) => run(`t-${it.ref}`, async () => {
+    const { lead } = await api.lead(it.ref);
+    await api.claimLead(it.ref, lead.version);
+  }, t(lang, 'll_taken'));
+  const assign = (it: LiveLeadItem, broker: { id: string; name: string }) =>
+    run(`a-${it.ref}`, () => assignLead(queries, it.ref, broker.id), t(lang, 'll_assignedTo').replace('{name}', broker.name));
+  const chooseBroker = (it: LiveLeadItem) => setAsk({
+    title: t(lang, 'll_chooseBroker'),
+    actions: (live.choices ?? []).map((b) => ({ label: `${b.name} · ${t(lang, 'll_open').replace('{n}', String(b.openLeads))}`, onPress: () => { void assign(it, b); }, testID: `live-choose-${b.id}` })),
+  });
+  const call = (it: LiveLeadItem) => {
+    if (!it.phone) return;
+    usage('call_tap', true, undefined, { kind: 'lead' });
+    Linking.openURL(`tel:+${waNumber(it.phone)}`).catch(() => undefined);
+    setAsk({
+      title: t(lang, 'll_reached').replace('{name}', it.name),
+      actions: [
+        { label: t(lang, 'll_yesReached'), onPress: () => { void contacted(it); }, variant: 'primary', testID: 'live-reached-yes' },
+        { label: t(lang, 'll_noAnswer'), onPress: () => { void contacted(it, 'no_answer'); }, testID: 'live-reached-no' },
+      ],
+    });
+  };
+  const timerLine = (it: LiveLeadItem) => {
+    const waited = it.waitingMinutes + Math.floor(elapsed / 60);
+    if (live.kind === 'assign' || !it.timer) {
+      return <Text testID={`live-wait-${it.ref}`} variant="bodySm" style={{ color: colors.warnInk }}>{t(lang, 'll_waiting').replace('{n}', String(waited))}</Text>;
+    }
+    if (!it.timer.running) return <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'll_startsAt').replace('{time}', it.timer.startsAt ?? '')}</Text>;
+    const left = Math.max(0, it.timer.secondsLeft - elapsed);
+    const share = it.timer.totalSeconds ? left / it.timer.totalSeconds : 0;
+    const color = share <= 0.1 ? colors.badInk : share <= 0.5 ? colors.warnInk : colors.primary;
+    const minutes = Math.ceil(left / 60);
+    return <StatRow testID={`live-timer-${it.ref}`} color={color} pct={share * 100} value=""
+      label={minutes > 0 ? t(lang, 'll_movesIn').replace('{n}', String(minutes)) : t(lang, 'll_movingNow')} />;
+  };
+  const title = live.kind === 'assign' ? t(lang, 'll_waitingBroker') : t(lang, 'll_toContact');
+  return (
+    <Card testID="live-leads" style={styles.card}>
+      <View style={styles.head}>
+        <Text accessibilityRole="header" variant="body" weight="bold" style={{ color: colors.text, flexShrink: 1 }}>{title} · {live.total}</Text>
+        {live.kind === 'assign' && live.total >= 2 ? <Button testID="live-distribute" size="sm" variant="secondary" label={t(lang, 'll_distribute')}
+          loading={busy === 'distribute'} onPress={() => run('distribute', () => distributeUnassigned(queries), t(lang, 'll_distributed'))} /> : null}
+      </View>
+      {live.items.map((it) => (
+        <View key={it.ref} testID={`live-lead-${it.ref}`} style={[styles.row, { borderColor: colors.border }]}>
+          <Pressable accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: it.ref })}>
+            <Text weight="bold" style={{ color: colors.text }}>{it.name}{it.broker && !it.broker.me ? ` · ${it.broker.name}` : ''}</Text>
+            <Text variant="bodySm" style={{ color: colors.muted }}>{[it.source, it.want].filter(Boolean).join(' · ') || t(lang, 'll_newLead')}</Text>
+          </Pressable>
+          {timerLine(it)}
+          <View style={styles.actions}>
+            {it.phone ? <>
+              <Pressable testID={`live-call-${it.ref}`} accessibilityRole="button" accessibilityLabel={t(lang, 'call')} onPress={() => call(it)}
+                style={[styles.round, { backgroundColor: colors.primarySoft }]}><Icon name="phone" color={colors.primaryInk} size={18} /></Pressable>
+              <Pressable testID={`live-wa-${it.ref}`} accessibilityRole="button" accessibilityLabel={t(lang, 'whatsappClient')}
+                onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'lead' }); Linking.openURL(`https://wa.me/${waNumber(it.phone ?? '')}`).catch(() => undefined); }}
+                style={[styles.round, { backgroundColor: colors.primarySoft }]}><Icon name="chat" color={colors.primaryInk} size={18} /></Pressable>
+            </> : null}
+            {live.kind === 'assign' ? <>
+              {live.suggested ? <Button testID={`live-assign-${it.ref}`} size="sm" label={t(lang, 'll_assignTo').replace('{name}', live.suggested.name)}
+                loading={busy === `a-${it.ref}`} onPress={() => { if (live.suggested) void assign(it, live.suggested); }} /> : null}
+              {live.choices?.length ? <Button testID={`live-choose-${it.ref}`} size="sm" variant="secondary" label={t(lang, 'll_chooseBroker')} onPress={() => chooseBroker(it)} /> : null}
+              <Button testID={`live-take-${it.ref}`} size="sm" variant="secondary" label={t(lang, 'll_takeIt')} loading={busy === `t-${it.ref}`} onPress={() => { void claim(it); }} />
+            </> : <>
+              <Button testID={`live-contacted-${it.ref}`} size="sm" label={t(lang, 'll_contacted')} loading={busy === `c-${it.ref}`} onPress={() => { void contacted(it); }} />
+              {it.broker && !it.broker.me ? <>
+                <Button testID={`live-reassign-${it.ref}`} size="sm" variant="secondary" label={t(lang, 'll_reassign')} onPress={() => nav.navigate('Lead', { ref: it.ref })} />
+                <Button testID={`live-take-${it.ref}`} size="sm" variant="secondary" label={t(lang, 'll_takeIt')} loading={busy === `t-${it.ref}`} onPress={() => { void claim(it); }} />
+              </> : null}
+            </>}
+          </View>
+        </View>
+      ))}
+      {live.more ? <Button testID="live-more" size="sm" variant="quiet" label={t(lang, 'll_more').replace('{n}', String(live.more))}
+        onPress={() => nav.navigate('LeadsList', { queue: live.kind === 'assign' ? 'unassigned' : 'uncontacted' })} /> : null}
+      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="live-sheet" />
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { gap: spacing.sm },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  row: { gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+});

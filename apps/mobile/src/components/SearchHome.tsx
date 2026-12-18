@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AR_LOCALE, ApiClientError, type Lang, type LeadQueue, type HomeAssistantContext, type HomeScope, type HomeWindow, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError, type Lang, type LeadQueue, type LeadTab, type HomeAssistantContext, type HomeScope, type HomeWindow, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
 import { api } from '../api';
 import { isEmptyDraft, loadDraft } from '../draft';
 import { useAuth } from '../auth';
@@ -26,6 +26,7 @@ import { MonthlyTargetCard } from './MonthlyTargetCard';
 import { HeroMetricCard, SegmentedControl, Sparkline } from './Charts';
 import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
+import { LiveLeadsCard } from './LiveLeadsCard';
 import { KpiTile, UrgencyBadge } from './SectionCard';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { OldUnitActions } from './TodayCards';
@@ -283,7 +284,22 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const scopeNav = !broker?.id ? {} : effectiveScope === 'me' ? { broker: broker.id } : effectiveScope === 'team' ? { team: "members" } : {};
   // Financials present: the commission card is the one green hero and leads moves to a tile. None: leads is the hero, no leads tile.
   const hasFinancials = Boolean(data?.commissionTrends && (data.commissionTrends.resale.original.length || data.commissionTrends.primary.original.length));
-  const metrics = entry || !data ? [] : [
+  // "What needs attention": the server's one ordered list (the website's Today shows the same), zeros hidden.
+  const attention = !entry && data?.attention ? data.attention : null;
+  const hintOf: Record<string, string> = {
+    overdue_calls: t(lang, 'kpiLateHint'), waiting: t(lang, 'kpiWaitingHint'), unassigned: t(lang, 'kpiUnassignedHint'),
+    calls_today: t(lang, 'kpiFollowUpsHint'), viewings_today: t(lang, 'kpiFollowUpsHint'), overdue_viewings: t(lang, 'shShowingOverdueHint'), uncontacted: t(lang, 'kpiUncontactedHint'),
+  };
+  const metrics = attention && data ? [
+    ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
+    ...attention.items.filter((a) => a.count > 0).map((a) => ({
+      key: a.key, label: a.label, hint: hintOf[a.key] ?? '', value: a.count,
+      open: () => a.calendar
+        ? nav.navigate('Calendar', { homeQueue: a.calendar, scope: effectiveScope, label: a.label })
+        : nav.navigate('LeadsList', { ...(a.list?.tab ? { tab: a.list.tab as LeadTab } : {}), ...(a.list?.queue ? { queue: a.list.queue as LeadQueue } : {}), ...(a.list?.queue === 'unassigned' ? {} : scopeNav), label: a.label }),
+    })),
+    ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
+  ].filter((m) => m.value > 0) : entry || !data ? [] : [
     ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
     ...(effectiveScope === 'agency' ? [{ key: 'unassigned', label: t(lang, 'kpiUnassigned'), hint: t(lang, 'kpiUnassignedHint'), value: data.unassigned ?? 0, open: () => nav.navigate('LeadsList', { queue: 'unassigned' }) }] : []),
     { key: 'waiting', label: t(lang, 'kpiWaiting'), hint: t(lang, 'kpiWaitingHint'), value: data.waitingOver1h ?? 0, open: () => nav.navigate('LeadsList', { queue: 'waiting-over-1h', ...scopeNav }) },
@@ -307,7 +323,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const categories = new Set(allDecisions.filter(({ p }) => p.count > 0).map(({ p }) => p.id));
   for (const item of metrics) {
     if (item.value <= 0) continue;
-    categories.add(({ waiting: 'waiting-over-1h', late: 'overdue', viewings: 'next-viewing' } as Record<string, string>)[item.key] ?? item.key);
+    categories.add(({ waiting: 'waiting-over-1h', late: 'overdue', overdue_calls: 'overdue', viewings: 'next-viewing', viewings_today: 'next-viewing' } as Record<string, string>)[item.key] ?? item.key);
   }
   if (data?.coldCallDue?.due) categories.add('cold-calls');
   if (localDraft.data) categories.add('local-unit-draft');
@@ -480,6 +496,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
           })) : []),
         ]} />;
       })() : null}
+      {!all && !entry && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} /> : null}
       {!all && data?.targetProgress ? <MonthlyTargetCard lang={lang} target={data.targetProgress} open={(kind) => {
         const target = data.targetProgress;
         if (target) nav.navigate('Deals', {
@@ -496,7 +513,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       {!all && !loading && !failed && metrics.length ? (
         <View testID="home-metrics-wrap" style={styles.section}>
           <View style={styles.sectionHead}>
-            <UrgencyBadge testID="metrics-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />
+            {attention ? <Text testID="home-attention-title" accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'hxAttention')} · {attention.scopeName}</Text>
+              : <UrgencyBadge testID="metrics-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />}
           </View>
           <View testID="home-metrics" style={styles.metrics}>
             {metrics.map((m) => (
@@ -506,8 +524,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
                   <Text style={{ color: colors.primaryText, alignSelf: 'flex-end' }}>ⓘ</Text>
                 </Pressable>
                 <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={m.open}
-                tone={(m.key === 'late' || m.key === 'waiting') && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint}
-                icon={m.key === 'calls' || m.key === 'viewings' ? 'bell' : undefined} /></View>
+                tone={['late', 'waiting', 'overdue_calls', 'overdue_viewings'].includes(m.key) && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint}
+                icon={['calls', 'viewings', 'calls_today', 'viewings_today'].includes(m.key) ? 'bell' : undefined} /></View>
             ))}
           </View>
         </View>
