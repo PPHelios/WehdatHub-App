@@ -34,7 +34,7 @@ export function MonthlyTargetCard({ lang, target, open }: {
         <Pressable key={key} accessibilityRole="button" onPress={() => open(key)} style={{ gap: spacing.xs }}>
           <Text>{label} · {actual.toLocaleString('en-US')} / {goal.toLocaleString('en-US')} · {Math.round(actual * 100 / goal)}%</Text>
           <View style={{ height: 5, borderRadius: 4, backgroundColor: colors.border }}>
-            <GrowBar pct={actual / goal * 100} color={colors.accent} />
+            <GrowBar pct={actual / goal * 100} />
           </View>
         </Pressable>
       ) : null)}

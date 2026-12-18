@@ -1,13 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, View, Pressable } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Stop, Rect } from 'react-native-svg';
+import Animated, { useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop, Rect } from 'react-native-svg';
+import { useGrow } from './charts/motion';
 import { spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
+import { useSelectionHighlight } from './SelectionHighlight';
 
 export interface SegmentOption<T extends string> {
   value: T;
   label: string;
 }
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /** Pill-in-track segmented control for period/metric switches. */
 export function SegmentedControl<T extends string>({
@@ -24,6 +29,9 @@ export function SegmentedControl<T extends string>({
   inverted?: boolean;
 }) {
   const { colors, elev, fills } = useTheme();
+  const activeFill = inverted ? { backgroundColor: colors.onPrimary } : fills.action;
+  // No shadow on the sliding pill: Android would lift it above the labels.
+  const { measure, highlight } = useSelectionHighlight(value, activeFill, 999, 0, testID ? `${testID}-glide` : undefined);
   return (
     <View
       testID={testID}
@@ -32,6 +40,7 @@ export function SegmentedControl<T extends string>({
         { backgroundColor: inverted ? 'rgba(255,255,255,0.16)' : colors.cardSubtle },
       ]}
     >
+      {highlight}
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -41,10 +50,11 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(opt.value)}
+            onLayout={measure(opt.value)}
             style={[
               styles.segPill,
-              active && !inverted && elev('sm'),
-              active && (inverted ? { backgroundColor: colors.onPrimary } : fills.action),
+              active && !highlight && !inverted && elev('sm'),
+              active && !highlight && activeFill,
             ]}
           >
             <Text
@@ -76,20 +86,26 @@ export function Sparkline({
   height = 54,
   stroke,
   fillId = 'sparkFill',
+  dot = false,
 }: {
   values: number[];
   height?: number;
   stroke: string;
   fillId?: string;
+  /** Marks the last point. */
+  dot?: boolean;
 }) {
+  const [w, setW] = useState(280);
+  const grow = useGrow(600);
   const pts = values.length ? values : [0, 0];
-  const w = 280;
   const max = Math.max(1, ...pts);
   const padY = 6;
+  const padX = dot ? 8 : 0;
   const coords = pts.map((v, i) => ({
-    x: pts.length === 1 ? w / 2 : (i / (pts.length - 1)) * w,
+    x: pts.length === 1 ? w / 2 : padX + (i / (pts.length - 1)) * (w - 2 * padX),
     y: height - padY - ((v / max) * (height - padY * 2)),
   }));
+  const end = coords[coords.length - 1];
 
   let line = `M ${coords[0].x} ${coords[0].y}`;
   for (let i = 1; i < coords.length; i += 1) {
@@ -98,19 +114,30 @@ export function Sparkline({
     const mx = (prev.x + curr.x) / 2;
     line += ` C ${mx} ${prev.y}, ${mx} ${curr.y}, ${curr.x} ${curr.y}`;
   }
-  const area = `${line} L ${coords[coords.length - 1].x} ${height} L ${coords[0].x} ${height} Z`;
+  const area = `${line} L ${end.x} ${height} L ${coords[0].x} ${height} Z`;
+  const len = w + height * pts.length; // never shorter than the path: a dash that hides the whole line until it draws in
+  const lineProps = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - grow.value) }));
+  const areaProps = useAnimatedProps(() => ({ opacity: grow.value }));
 
   return (
-    <Svg width="100%" height={height} viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none">
-      <Defs>
-        <LinearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0%" stopColor={stroke} stopOpacity={0.32} />
-          <Stop offset="100%" stopColor={stroke} stopOpacity={0.02} />
-        </LinearGradient>
-      </Defs>
-      <Path d={area} fill={`url(#${fillId})`} />
-      <Path d={line} stroke={stroke} strokeWidth={2.5} fill="none" strokeLinecap="round" />
-    </Svg>
+    <View style={styles.spark} onLayout={(e) => setW(Math.max(40, Math.round(e.nativeEvent.layout.width)))}>
+      <Svg width={w} height={height}>
+        <Defs>
+          <LinearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={stroke} stopOpacity={0.32} />
+            <Stop offset="100%" stopColor={stroke} stopOpacity={0.02} />
+          </LinearGradient>
+        </Defs>
+        <AnimatedPath d={area} fill={`url(#${fillId})`} animatedProps={areaProps} />
+        <AnimatedPath d={line} stroke={stroke} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeDasharray={len} animatedProps={lineProps} />
+        {dot ? (
+          <>
+            <Circle cx={end.x} cy={end.y} r={8} fill={stroke} fillOpacity={0.22} />
+            <Circle cx={end.x} cy={end.y} r={4.5} fill={stroke} />
+          </>
+        ) : null}
+      </Svg>
+    </View>
   );
 }
 
@@ -133,6 +160,8 @@ export function VerticalBarChart({
   highlightIndex?: number;
 }) {
   const { chart } = useTheme();
+  const grow = useGrow();
+  const growing = useAnimatedStyle(() => ({ transform: [{ scaleY: grow.value }] }));
   const max = Math.max(1, ...values);
   return (
     <View style={styles.vChartWrap}>
@@ -146,22 +175,24 @@ export function VerticalBarChart({
                 {v > 0 ? v : ''}
               </Text>
               <View style={[styles.vTrack, { backgroundColor: chart.track }]}>
-                <Svg width={14} height="100%" viewBox="0 0 14 100" preserveAspectRatio="none">
-                  <Defs>
-                    <LinearGradient id={`vb-${i}`} x1="0" y1="0" x2="0" y2="1">
-                      <Stop offset="0%" stopColor={chart.svgTop} stopOpacity={active ? 0.92 : 0.55} />
-                      <Stop offset="100%" stopColor={chart.svgBottom} stopOpacity={active ? 0.28 : 0.14} />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect
-                    x={0}
-                    y={100 - pct}
-                    width={14}
-                    height={pct}
-                    rx={7}
-                    fill={`url(#vb-${i})`}
-                  />
-                </Svg>
+                <Animated.View style={[styles.vGrow, growing]}>
+                  <Svg width={14} height="100%" viewBox="0 0 14 100" preserveAspectRatio="none">
+                    <Defs>
+                      <LinearGradient id={`vb-${i}`} x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0%" stopColor={chart.svgTop} stopOpacity={active ? 0.92 : 0.55} />
+                        <Stop offset="100%" stopColor={chart.svgBottom} stopOpacity={active ? 0.28 : 0.14} />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect
+                      x={0}
+                      y={100 - pct}
+                      width={14}
+                      height={pct}
+                      rx={7}
+                      fill={`url(#vb-${i})`}
+                    />
+                  </Svg>
+                </Animated.View>
               </View>
               <Text variant="micro" numberOfLines={1} style={[styles.vLabel, { color: active ? textColor : mutedColor }]}>
                 {labels[i] ?? ''}
@@ -234,6 +265,8 @@ export function HeroMetricCard({
 }
 
 const styles = StyleSheet.create({
+  spark: { width: '100%' },
+  vGrow: { width: 14, height: '100%', transformOrigin: 'bottom' },
   segTrack: { flexDirection: 'row', borderRadius: 999, padding: 3, gap: 2 },
   segPill: { minHeight: 44, paddingHorizontal: spacing.md, paddingVertical: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: 20, padding: spacing.lg, gap: spacing.sm, overflow: 'hidden' },

@@ -19,6 +19,7 @@ import { Card } from '../components/Card';
 import { ChoiceSheet } from '../components/Sheet';
 import { Field } from '../components/Field';
 import { PhoneField } from '../components/PhoneField';
+import { GrowBar } from '../components/charts/BarBreakdown';
 import { Icon } from '../components/Icon';
 import { CopyButton } from '../components/CopyButton';
 import { ErrorView, Loading } from '../components/StateViews';
@@ -137,7 +138,7 @@ function Meter({ label, used, limit, testID }: { label: string; used: number; li
         <Text style={{ color: colors.muted }}>{limit >= UNLIMITED_UNITS ? `⁦${num(used)} / ${planT(currentLang(), 'unlimited')}⁩` : ratioText(used, limit)}</Text>
       </View>
       <View style={[styles.track, { backgroundColor: colors.border }]}>
-        <View style={[styles.fill, { width: `${pct}%`, backgroundColor: fillColor }]} />
+        <GrowBar pct={pct} color={fillColor} />
       </View>
     </View>
   );
@@ -201,8 +202,8 @@ export function AiUsageCard({ ai, ar, owner = false, onSaved }: { ai: AiUsage; a
                     <Text numberOfLines={1} weight="bold" style={[styles.shrink, { color: colors.text }]}>{p.name}</Text>
                     <Text style={{ color: colors.muted }}>{p.allowance != null ? ratioText(p.used, p.allowance) : num(p.used)}</Text>
                   </View>
-                  <View style={[styles.thin, { backgroundColor: colors.border }]}>
-                    <View style={[styles.thin, { width: `${pct}%`, backgroundColor: p.allowance != null && p.used >= p.allowance ? colors.danger : colors.primary }]} />
+                  <View style={[styles.thin, { backgroundColor: colors.border, overflow: 'hidden' }]}>
+                    <GrowBar pct={pct} color={p.allowance != null && p.used >= p.allowance ? colors.danger : colors.primary} />
                   </View>
                 </View>
               </View>
@@ -419,7 +420,6 @@ const styles = StyleSheet.create({
   meter: { gap: spacing.xs },
   meterHead: { flexDirection: 'row', justifyContent: 'space-between' },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
   thin: { height: 6, borderRadius: 3 },
   pad: { padding: spacing.lg, gap: spacing.md },
   gap: { gap: spacing.sm },

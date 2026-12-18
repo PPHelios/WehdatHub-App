@@ -551,13 +551,15 @@ export type AssistantCard =
       recommendedBrokers: { id: string; name: string; open: number; avatarUrl?: string | null }[];
       canAssign: boolean;
       canNudge: boolean;
-      items: { ref: string; name: string | null; stage: string; version?: number; assignee: string | null; assigneeId: string | null; avatarUrl?: string | null; avatarHidden?: boolean; createdAt: string | null; attentionSince?: string | null; viewingState?: ViewingState; at?: string | null; action?: { kind: 'book_viewing'; ref: string; at: string }; lastAutoReminderAt?: string | null }[];
+      /** Every row is at the stage the headline names, so rows don't repeat it. */
+      oneStage?: boolean;
+      items: { ref: string; name: string | null; stage: string; version?: number; assignee: string | null; assigneeId: string | null; avatarUrl?: string | null; avatarHidden?: boolean; createdAt: string | null; attentionSince?: string | null; viewingState?: ViewingState; /** A call list: the time and result ("5:00 pm · no answer"), shown instead of the stage. */ when?: string; /** A second line under the name (the next step). */ note?: string; at?: string | null; action?: { kind: 'book_viewing'; ref: string; at: string }; lastAutoReminderAt?: string | null }[];
     }
   | { kind: 'client_matches'; title?: string; total: number; queue: null; items: { ref: string; name: string | null; brokerName: string | null; brokerId?: string | null; avatarUrl?: string | null; avatarHidden?: boolean; wants: string; matchCount: number }[] }
   | { kind: 'broker_scorecard'; broker: DashboardBoardRow }
   | { kind: 'broker_discipline'; summary: DashboardDisciplineSummary; rows: DashboardBoardRow[] }
   | { kind: 'metric_row'; title?: string; comparisonLabel?: string; items: { label: string; value: number | string; tone?: 'neutral' | 'ok' | 'warn' | 'critical'; unit?: string; evidence?: AssistantEvidenceFilter; /** Change (now minus the previous equal-length period), when the server has it. */ delta?: number | null; /** Whether that change is good news (a lower response time is). */ deltaGood?: boolean }[]; summary?: string; link?: AssistantCardLink }
-  | { kind: 'bar_breakdown'; title: string; /** 'stages' = the Home stage chart; 'rows' = the same lines for counts that overlap. */ layout?: 'stages' | 'rows'; listingType?: 'sale' | 'rent'; rows: { key: string; label: string; count: number; valueLabel?: string; value?: number; commission?: number; spend?: number | null; won?: number; avatarUrl?: string | null; avatarHidden?: boolean; /** What this one bar opens, with the same filters as its number. */ link?: AssistantCardLink; /** A target: the bar fills towards it. */ goal?: number }[]; summary?: string; link?: AssistantCardLink }
+  | { kind: 'bar_breakdown'; title: string; /** Owner priorities: the queue row this chart belongs inside. */ queue?: string; /** 'stages' = the Home stage chart; 'rows' = the same lines for counts that overlap. */ layout?: 'stages' | 'rows'; listingType?: 'sale' | 'rent'; rows: { key: string; label: string; count: number; valueLabel?: string; value?: number; commission?: number; spend?: number | null; won?: number; avatarUrl?: string | null; avatarHidden?: boolean; /** What this one bar opens, with the same filters as its number. */ link?: AssistantCardLink; /** A target: the bar fills towards it. */ goal?: number }[]; summary?: string; link?: AssistantCardLink }
   | { kind: 'trend'; title: string; points: { label: string; value: number }[]; direction: 'rising' | 'falling' | 'flat'; directionLabel: string; changePct: number | null; summary: string; link?: AssistantCardLink }
   | { kind: 'share'; title: string; total: number; parts: { key: string; label: string; value: number; pct: number }[]; summary: string; link?: AssistantCardLink }
   | { kind: 'price_range'; title: string; place: string | null; unit: 'EGP'; units: number; min: number; max: number; median: number; listingType?: 'sale' | 'rent'; bins: { from: number; to: number; count: number; label?: string; link?: AssistantCardLink }[]; budget?: { value: number; label: string }; summary: string; note?: string; noteLink?: AssistantCardLink & { label: string }; link?: AssistantCardLink }
@@ -622,6 +624,8 @@ export interface AssistantQueryResponse {
   interpretation?: string;
   /** Follow-up questions the server proposes; each is sent as a new turn. */
   suggestions?: AssistantSuggestion[];
+  /** 'agenda': draw Home's own day list instead of the cards. */
+  widget?: 'agenda';
   /** Active / sold / archived counts for a unit search. */
   statusCounts?: StatusCounts;
 }

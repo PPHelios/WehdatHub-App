@@ -100,8 +100,10 @@ test('a lead queue card with a per-broker count opens a breakdown, and a broker 
     await fireEvent.press(await screen.findByTestId('home-unassigned'));
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(await screen.findByTestId('breakdown-b1')).toBeTruthy();
-    expect(screen.getByText('Ali · 2')).toBeTruthy();
-    expect(screen.getByText('Sara · 1')).toBeTruthy();
+    // Name and count are separate texts, so the count stays on one side for Arabic and English names.
+    expect(screen.getByText('\u200EAli')).toBeTruthy();
+    expect(screen.getByText('\u200ESara')).toBeTruthy();
+    expect(screen.getByTestId('breakdown-b1').props.accessibilityLabel).toBe('Ali · 2');
     await fireEvent.press(screen.getByTestId('breakdown-b1'));
     expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned', broker: 'b1', label: 'Unassigned leads · Ali' });
     await settle();

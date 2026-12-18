@@ -11,11 +11,12 @@ import { useGrow } from './motion';
 
 type Card = Extract<AssistantCard, { kind: 'bar_breakdown' }>;
 
-export function GrowBar({ pct, color, isGoal, highlight }: { pct: number; color: string; isGoal?: boolean; highlight?: boolean }) {
+/** The one horizontal bar: grows from the start edge. `color` paints it solid; without it, the chart gradient. */
+export function GrowBar({ pct, color, highlight }: { pct: number; color?: string; highlight?: boolean }) {
   const { chart } = useTheme();
   const grow = useGrow();
   const style = useAnimatedStyle(() => ({ transform: [{ scaleX: grow.value }] }));
-  const fillTone = isGoal ? { backgroundColor: color } : highlight ? chart.barHorizontalHighlight : chart.barHorizontal;
+  const fillTone = color ? { backgroundColor: color } : highlight ? chart.barHorizontalHighlight : chart.barHorizontal;
   return <Animated.View style={[styles.fill, { width: `${Math.max(0, Math.min(100, pct))}%`, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, fillTone, style]} />;
 }
 
@@ -28,7 +29,7 @@ export function BarBreakdown({ card, num, onNavigate }: { card: Card; num: (n: n
   if (card.layout) {
     return (
       <ChartFrame testID="card-bar-breakdown">
-        <StageBars parts={card.layout === 'stages'} rows={rows.map((r) => ({ ...r, onPress: () => r.link && onNavigate?.(r.link.screen, r.link.params) }))} />
+        <StageBars parts={card.layout === 'stages'} rows={rows.filter((r) => r.count).map((r) => ({ ...r, onPress: () => r.link && onNavigate?.(r.link.screen, r.link.params) }))} />
       </ChartFrame>
     );
   }
@@ -45,13 +46,14 @@ export function BarBreakdown({ card, num, onNavigate }: { card: Card; num: (n: n
                 <Text style={[styles.labelFull, { color: colors.text }]}>{r.label}</Text>
                 <Text style={[styles.value, { color: colors.primaryInk }]}>{r.valueLabel}</Text>
               </View>
-              <View style={[styles.trackFull, { backgroundColor: trackBg }]}><GrowBar pct={(Number(r.count || 0) / (r.goal || max)) * 100} color={r.goal ? colors.accent : colors.chartBar} isGoal={Boolean(r.goal)} highlight={highlight} /></View>
+              <View style={[styles.trackFull, { backgroundColor: trackBg }]}><GrowBar pct={(Number(r.count || 0) / (r.goal || max)) * 100} color={r.goal ? colors.accent : undefined} highlight={highlight} /></View>
             </>
           ) : (
             <>
-              {r.avatarUrl !== undefined ? <Avatar name={r.label} uri={r.avatarUrl} size={28} hidden={r.avatarHidden} /> : null}
-              <Text numberOfLines={1} style={[styles.label, { color: colors.text }]}>{r.label}</Text>
-              <View style={[styles.track, { backgroundColor: trackBg }]}><GrowBar pct={(Number(r.count || 0) / (r.goal || max)) * 100} color={r.goal ? colors.accent : colors.chartBar} isGoal={Boolean(r.goal)} highlight={highlight} /></View>
+              {/* A hidden photo (the owner's) still takes its place, so every bar lines up. */}
+              {r.avatarUrl !== undefined ? <View style={styles.face}><Avatar name={r.label} uri={r.avatarUrl} size={28} hidden={r.avatarHidden} /></View> : null}
+              <Text numberOfLines={2} style={[styles.label, { color: colors.text }]}>{r.label}</Text>
+              <View style={[styles.track, { backgroundColor: trackBg }]}><GrowBar pct={(Number(r.count || 0) / (r.goal || max)) * 100} color={r.goal ? colors.accent : undefined} highlight={highlight} /></View>
               <Text style={[styles.value, { color: colors.text }]}>{num(r.count)}</Text>
             </>
           )}
@@ -64,6 +66,7 @@ export function BarBreakdown({ card, num, onNavigate }: { card: Card; num: (n: n
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
+  face: { width: 28 },
   rowStack: { gap: 4, paddingVertical: spacing.xs },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   label: { width: 112, fontSize: typeScale.bodySm.fontSize },
