@@ -17,6 +17,7 @@ import { Pill } from '../components/Pill';
 import { Section } from '../components/Section';
 import { TimelineEntry } from '../components/TimelineEntry';
 import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import type { RootStackParams } from '../navigation';
@@ -275,7 +276,7 @@ export function OwnerScreen() {
       {editing ? (
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Field label={ot(lang, 'name')} value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} testID="owner-name" />
-          <Field label={ot(lang, 'phone')} value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} keyboardType="phone-pad" />
+          <PhoneField lang={lang} label={ot(lang, 'phone')} value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} />
           <Field label={ot(lang, 'flag')} value={form.flag} onChangeText={(v) => setForm({ ...form, flag: v })} />
           <Field label={ot(lang, 'notes')} value={form.notes} onChangeText={(v) => setForm({ ...form, notes: v })} multiline />
           <Button testID="owner-save" label={ot(lang, 'save')} onPress={save} />

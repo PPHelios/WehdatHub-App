@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AR_LOCALE, ApiClientError, type Lang, type LeadQueue, type HomeAssistantContext, type HomeScope, type HomeWindow, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError, type Lang, type LeadQueue, type LeadTab, type HomeAssistantContext, type HomeScope, type HomeWindow, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
 import { api } from '../api';
 import { isEmptyDraft, loadDraft } from '../draft';
 import { useAuth } from '../auth';
@@ -26,6 +26,7 @@ import { MonthlyTargetCard } from './MonthlyTargetCard';
 import { HeroMetricCard, SegmentedControl, Sparkline } from './Charts';
 import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
+import { LiveLeadsCard } from './LiveLeadsCard';
 import { KpiTile, UrgencyBadge } from './SectionCard';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { OldUnitActions } from './TodayCards';
@@ -283,7 +284,22 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const scopeNav = !broker?.id ? {} : effectiveScope === 'me' ? { broker: broker.id } : effectiveScope === 'team' ? { team: "members" } : {};
   // Financials present: the commission card is the one green hero and leads moves to a tile. None: leads is the hero, no leads tile.
   const hasFinancials = Boolean(data?.commissionTrends && (data.commissionTrends.resale.original.length || data.commissionTrends.primary.original.length));
-  const metrics = entry || !data ? [] : [
+  // "What needs attention": the server's one ordered list (the website's Today shows the same), zeros hidden.
+  const attention = !entry && data?.attention ? data.attention : null;
+  const hintOf: Record<string, string> = {
+    overdue_calls: t(lang, 'kpiLateHint'), waiting: t(lang, 'kpiWaitingHint'), unassigned: t(lang, 'kpiUnassignedHint'),
+    calls_today: t(lang, 'kpiFollowUpsHint'), viewings_today: t(lang, 'kpiFollowUpsHint'), overdue_viewings: t(lang, 'shShowingOverdueHint'), uncontacted: t(lang, 'kpiUncontactedHint'),
+  };
+  const metrics = attention && data ? [
+    ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
+    ...attention.items.filter((a) => a.count > 0).map((a) => ({
+      key: a.key, label: a.label, hint: hintOf[a.key] ?? '', value: a.count,
+      open: () => a.calendar
+        ? nav.navigate('Calendar', { homeQueue: a.calendar, scope: effectiveScope, label: a.label })
+        : nav.navigate('LeadsList', { ...(a.list?.tab ? { tab: a.list.tab as LeadTab } : {}), ...(a.list?.queue ? { queue: a.list.queue as LeadQueue } : {}), ...(a.list?.queue === 'unassigned' ? {} : scopeNav), label: a.label }),
+    })),
+    ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
+  ].filter((m) => m.value > 0) : entry || !data ? [] : [
     ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
     ...(effectiveScope === 'agency' ? [{ key: 'unassigned', label: t(lang, 'kpiUnassigned'), hint: t(lang, 'kpiUnassignedHint'), value: data.unassigned ?? 0, open: () => nav.navigate('LeadsList', { queue: 'unassigned' }) }] : []),
     { key: 'waiting', label: t(lang, 'kpiWaiting'), hint: t(lang, 'kpiWaitingHint'), value: data.waitingOver1h ?? 0, open: () => nav.navigate('LeadsList', { queue: 'waiting-over-1h', ...scopeNav }) },
@@ -307,7 +323,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const categories = new Set(allDecisions.filter(({ p }) => p.count > 0).map(({ p }) => p.id));
   for (const item of metrics) {
     if (item.value <= 0) continue;
-    categories.add(({ waiting: 'waiting-over-1h', late: 'overdue', viewings: 'next-viewing' } as Record<string, string>)[item.key] ?? item.key);
+    categories.add(({ waiting: 'waiting-over-1h', late: 'overdue', overdue_calls: 'overdue', viewings: 'next-viewing', viewings_today: 'next-viewing' } as Record<string, string>)[item.key] ?? item.key);
   }
   if (data?.coldCallDue?.due) categories.add('cold-calls');
   if (localDraft.data) categories.add('local-unit-draft');
@@ -354,6 +370,15 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     }),
   } : null;
 
+  const todayBrief = failed ? undefined : {
+      ops: Boolean(data?.ops) || hasPriority('waiting-over-1h') || hasPriority('overdue'),
+      units: entry && Boolean(data?.units),
+      viewing: !entry && next?.at ? next : null,
+      approvalsAccess: hasPriority('approvals'),
+      approvalsNames: hasPriority('owner-names'),
+      commissions: hasPriority('commissions'),
+      leases: hasPriority('leases-soon'),
+  };
   return (
     <ScrollView ref={scrollRef} testID="search-home" keyboardShouldPersistTaps="handled" alwaysBounceVertical contentContainerStyle={styles.content}
       onLayout={(e) => onViewportHeight?.(e.nativeEvent.layout.height)}
@@ -402,101 +427,20 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
             { value: 'month', label: t(lang, 'monthShort') },
           ]} />
       ) : null}
-      {!all && !entry && data?.newLeadsSeries ? (() => {
-        const series = data.newLeadsSeries[leadWindow];
-        const agencyBooked = effectiveScope === 'agency' || isSolo;
-        const about = (title: string, description: string) => (
-          <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutPrefix') + title} hitSlop={10}
-            onPress={() => toast(title + '\n' + description)}>
-            <Text style={{ color: colors.onPrimary }}>ⓘ</Text>
-          </Pressable>
-        );
-        const trends = data.commissionTrends;
-        if (trends && (trends.resale.original.length || trends.primary.original.length)) {
-          return <HeroMetricCard testID="home-commission" title={t(lang, agencyBooked ? 'dlBookedCommission' : 'hxMyCommission')}
-            headerRight={<Pressable testID="home-commission-expand" accessibilityRole="button"
-              accessibilityState={{ expanded: financeExpanded }} onPress={toggleFinance} style={styles.commissionToggle}
-              accessibilityLabel={t(lang, financeExpanded ? 'hxCollapseCommission' : 'hxExpandCommission')}>
-              <Chevron rtl={lang === 'ar'} expanded={financeExpanded} color={colors.onPrimary} />
-            </Pressable>}>
-            {(['resale', 'primary'] as const).map((market) => {
-              const figure = trends[market];
-              const title = t(lang, market === 'resale' ? 'hxResaleLeases' : 'dlPrimaryMarket');
-              const unavailable = figure.missing.length > 0 && figure.missing.length === figure.original.length;
-              const total = commissionDisplay(figure);
-              const lines = figure.original.some((amount) => !amount.endsWith(' EGP')) ? currencyLines(figure, lang) : [];
-              return <Pressable key={market} testID={`home-commission-${market}`}
-                accessibilityRole="button"
-                accessibilityLabel={[title, total, ...lines].join(' · ')}
-                style={styles.commissionSection}
-                onPress={() => nav.navigate('Deals', {
-                  from: figure.from, to: figure.to, closedOnly: true,
-                  ...(agencyBooked ? { closingScope: 'agency' } : { shareOnly: true }),
-                  ...(market === 'resale' ? { bookedOnly: true } : { market: 'primary', dealType: 'sale' }),
-                })}>
-                <View style={styles.commissionHeading}>
-                  <Text weight="bold" style={{ color: colors.onPrimary }}>{title}</Text>
-                  <Text variant="title" weight="bold" style={{ color: colors.onPrimary }}>{total}</Text>
-                </View>
-                {figure.missing.length ? <Text variant="bodySm" style={{ color: colors.onPrimary }}>{t(lang, 'hxPartialFx')}</Text> : null}
-                {financeExpanded ? <>
-                  {!unavailable ? <Sparkline values={figure.values} height={34} stroke={colors.onPrimary} fillId={`commission-${market}`} /> : null}
-                  <CommissionCurrencies figure={figure} lang={lang} color={colors.onPrimary} />
-                  <CommissionCollections collections={figure.collections} lang={lang} color={colors.onPrimary} />
-                </> : null}
-              </Pressable>;
-            })}
-          {financeExpanded ? <Text variant="bodySm" style={{ color: colors.onPrimary }}>{t(lang, agencyBooked ? 'dlBookedVsCash' : 'hxBookedDated')}</Text> : null}
-          </HeroMetricCard>;
-        }
-        const title = t(lang, 'newLeadsChart');
-        return <HeroMetricCard testID="home-new-leads-chart" title={title} value={n(series.total)} values={series.values}
-          footer={about(title, t(lang, 'hxLeadsExplain'))}
-          onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', from: series.from, to: series.to } })}
-        />;
-      })() : null}
+      {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="alerts" /> : null}
+      {!all && !entry && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} /> : null}
       {!all && ((broker?.role === 'owner' && !isSolo && !(scope === 'agency' && data?.scope === 'me')) || broker?.role === 'team_lead') ? (
         <SegmentedControl testID="home-scope" value={effectiveScope} onChange={setScope}
           options={broker?.role === 'owner'
             ? [{ value: 'agency', label: t(lang, 'scopeAgency') }, { value: 'me', label: t(lang, 'scopeMe') }]
             : [{ value: 'team', label: t(lang, 'scopeTeam') }, { value: 'me', label: t(lang, 'scopeMe') }]} />
       ) : null}
-      {!all && (data?.closings || hasFinancials) && data?.newLeadsSeries ? (() => {
-        const series = data.newLeadsSeries[leadWindow];
-        const range = { from: series.from, to: series.to };
-        const ar = lang === 'ar';
-        const explanation = t(lang, 'hxDealsExplain');
-        const keys = ['primary', 'resale', 'leases'] as const;
-        const names = ar ? ['مبيعات برايمري', 'مبيعات ريسيل', 'عقود إيجار'] : ['Primary sales', 'Resale sales', 'Leases signed'];
-        const closings = data.closings;
-        return <PerformanceGrid lang={lang} cards={[
-          ...(hasFinancials ? [{ key: 'leads', title: t(lang, 'newLeadsChart'), ...series,
-            explanation: t(lang, 'hxLeadsExplain'),
-            open: () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', ...range } }) }] : []),
-          ...(closings ? keys.map((key, index) => ({
-            key, title: names[index], total: closings[key].total, previous: closings[key].previous, explanation,
-            open: () => nav.navigate('Deals', { ...range, closedOnly: true, closingScope: effectiveScope,
-              dealType: key === 'leases' ? 'rent' : 'sale', market: key === 'leases' ? undefined : key }),
-          })) : []),
-        ]} />;
-      })() : null}
-      {!all && data?.targetProgress ? <MonthlyTargetCard lang={lang} target={data.targetProgress} open={(kind) => {
-        const target = data.targetProgress;
-        if (target) nav.navigate('Deals', {
-          from: target.from, to: target.to, closedOnly: true,
-          brokerId: target.scope === 'personal' ? broker?.id : undefined,
-          brokerRole: kind === 'commission' ? 'participant' : 'closer',
-        });
-      }} /> : null}
-      {!all && data?.leadStages ? (
-        <Button testID="home-open-dashboard" size="sm" variant="quiet" label={t(lang, 'dashboard')} onPress={() => {
-          if (data.leadStages) nav.navigate('Dashboard', { from: data.leadStages.from, to: data.leadStages.to, tab: 'pipeline', scope: data.scope === 'me' && broker?.id ? 'broker:' + broker.id : undefined });
-        }} />
-      ) : null}
+      {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null}
       {!all && !loading && !failed && metrics.length ? (
         <View testID="home-metrics-wrap" style={styles.section}>
           <View style={styles.sectionHead}>
-            <UrgencyBadge testID="metrics-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />
+            {attention ? <Text testID="home-attention-title" accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'hxAttention')} · {attention.scopeName}</Text>
+              : <UrgencyBadge testID="metrics-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />}
           </View>
           <View testID="home-metrics" style={styles.metrics}>
             {metrics.map((m) => (
@@ -506,13 +450,12 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
                   <Text style={{ color: colors.primaryText, alignSelf: 'flex-end' }}>ⓘ</Text>
                 </Pressable>
                 <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={m.open}
-                tone={(m.key === 'late' || m.key === 'waiting') && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint}
-                icon={m.key === 'calls' || m.key === 'viewings' ? 'bell' : undefined} /></View>
+                tone={['late', 'waiting', 'overdue_calls', 'overdue_viewings'].includes(m.key) && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint}
+                icon={['calls', 'viewings', 'calls_today', 'viewings_today'].includes(m.key) ? 'bell' : undefined} /></View>
             ))}
           </View>
         </View>
       ) : null}
-      {!all && data ? <FinanceHighlights lang={lang} cash={data.cash} developer={data.developer} /> : null}
       {!all && entry && localDraft.data ? <HomeRow icon="units"
         title={lang === 'ar' ? 'كمّل مسودة الوحدة' : 'Resume unit draft'}
         detail={lang === 'ar' ? 'مسودة محفوظة على الجهاز ده' : 'Draft saved on this device'} value="1"
@@ -580,21 +523,92 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
           () => { if (!overdue.isFetchingNextPage) overdue.fetchNextPage(); }) : null}
         {all ? row('home-back', t(lang, 'sh_back'), () => setAll(false)) : null}
       </View>
-      {!all ? (
-        <TodayDetails
-          suppressLoading={loading}
-          entry={entry}
-          scope={effectiveScope}
-          brief={failed ? undefined : {
-            ops: Boolean(data?.ops) || hasPriority('waiting-over-1h') || hasPriority('overdue'),
-            units: entry && Boolean(data?.units),
-            viewing: !entry && next?.at ? next : null,
-            approvalsAccess: hasPriority('approvals'),
-            approvalsNames: hasPriority('owner-names'),
-            commissions: hasPriority('commissions'),
-            leases: hasPriority('leases-soon'),
-          }}
-        />
+      {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="rest" /> : null}
+      {!all && (data?.closings || hasFinancials) && data?.newLeadsSeries ? (() => {
+        const series = data.newLeadsSeries[leadWindow];
+        const range = { from: series.from, to: series.to };
+        const ar = lang === 'ar';
+        const explanation = t(lang, 'hxDealsExplain');
+        const keys = ['primary', 'resale', 'leases'] as const;
+        const names = ar ? ['مبيعات برايمري', 'مبيعات ريسيل', 'عقود إيجار'] : ['Primary sales', 'Resale sales', 'Leases signed'];
+        const closings = data.closings;
+        return <PerformanceGrid lang={lang} cards={[
+          ...(hasFinancials ? [{ key: 'leads', title: t(lang, 'newLeadsChart'), ...series,
+            explanation: t(lang, 'hxLeadsExplain'),
+            open: () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', ...range } }) }] : []),
+          ...(closings ? keys.map((key, index) => ({
+            key, title: names[index], total: closings[key].total, previous: closings[key].previous, explanation,
+            open: () => nav.navigate('Deals', { ...range, closedOnly: true, closingScope: effectiveScope,
+              dealType: key === 'leases' ? 'rent' : 'sale', market: key === 'leases' ? undefined : key }),
+          })) : []),
+        ]} />;
+      })() : null}
+      {!all && data?.targetProgress ? <MonthlyTargetCard lang={lang} target={data.targetProgress} open={(kind) => {
+        const target = data.targetProgress;
+        if (target) nav.navigate('Deals', {
+          from: target.from, to: target.to, closedOnly: true,
+          brokerId: target.scope === 'personal' ? broker?.id : undefined,
+          brokerRole: kind === 'commission' ? 'participant' : 'closer',
+        });
+      }} /> : null}
+      {!all && !entry && data?.newLeadsSeries ? (() => {
+        const series = data.newLeadsSeries[leadWindow];
+        const agencyBooked = effectiveScope === 'agency' || isSolo;
+        const about = (title: string, description: string) => (
+          <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutPrefix') + title} hitSlop={10}
+            onPress={() => toast(title + '\n' + description)}>
+            <Text style={{ color: colors.onPrimary }}>ⓘ</Text>
+          </Pressable>
+        );
+        const trends = data.commissionTrends;
+        if (trends && (trends.resale.original.length || trends.primary.original.length)) {
+          return <HeroMetricCard testID="home-commission" title={t(lang, agencyBooked ? 'dlBookedCommission' : 'hxMyCommission')}
+            headerRight={<Pressable testID="home-commission-expand" accessibilityRole="button"
+              accessibilityState={{ expanded: financeExpanded }} onPress={toggleFinance} style={styles.commissionToggle}
+              accessibilityLabel={t(lang, financeExpanded ? 'hxCollapseCommission' : 'hxExpandCommission')}>
+              <Chevron rtl={lang === 'ar'} expanded={financeExpanded} color={colors.onPrimary} />
+            </Pressable>}>
+            {(['resale', 'primary'] as const).map((market) => {
+              const figure = trends[market];
+              const title = t(lang, market === 'resale' ? 'hxResaleLeases' : 'dlPrimaryMarket');
+              const unavailable = figure.missing.length > 0 && figure.missing.length === figure.original.length;
+              const total = commissionDisplay(figure);
+              const lines = figure.original.some((amount) => !amount.endsWith(' EGP')) ? currencyLines(figure, lang) : [];
+              return <Pressable key={market} testID={`home-commission-${market}`}
+                accessibilityRole="button"
+                accessibilityLabel={[title, total, ...lines].join(' · ')}
+                style={styles.commissionSection}
+                onPress={() => nav.navigate('Deals', {
+                  from: figure.from, to: figure.to, closedOnly: true,
+                  ...(agencyBooked ? { closingScope: 'agency' } : { shareOnly: true }),
+                  ...(market === 'resale' ? { bookedOnly: true } : { market: 'primary', dealType: 'sale' }),
+                })}>
+                <View style={styles.commissionHeading}>
+                  <Text weight="bold" style={{ color: colors.onPrimary }}>{title}</Text>
+                  <Text variant="title" weight="bold" style={{ color: colors.onPrimary }}>{total}</Text>
+                </View>
+                {figure.missing.length ? <Text variant="bodySm" style={{ color: colors.onPrimary }}>{t(lang, 'hxPartialFx')}</Text> : null}
+                {financeExpanded ? <>
+                  {!unavailable ? <Sparkline values={figure.values} height={34} stroke={colors.onPrimary} fillId={`commission-${market}`} /> : null}
+                  <CommissionCurrencies figure={figure} lang={lang} color={colors.onPrimary} />
+                  <CommissionCollections collections={figure.collections} lang={lang} color={colors.onPrimary} />
+                </> : null}
+              </Pressable>;
+            })}
+          {financeExpanded ? <Text variant="bodySm" style={{ color: colors.onPrimary }}>{t(lang, agencyBooked ? 'dlBookedVsCash' : 'hxBookedDated')}</Text> : null}
+          </HeroMetricCard>;
+        }
+        const title = t(lang, 'newLeadsChart');
+        return <HeroMetricCard testID="home-new-leads-chart" title={title} value={n(series.total)} values={series.values}
+          footer={about(title, t(lang, 'hxLeadsExplain'))}
+          onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', from: series.from, to: series.to } })}
+        />;
+      })() : null}
+      {!all && data ? <FinanceHighlights lang={lang} cash={data.cash} developer={data.developer} /> : null}
+      {!all && data?.leadStages ? (
+        <Button testID="home-open-dashboard" size="sm" variant="quiet" label={t(lang, 'dashboard')} onPress={() => {
+          if (data.leadStages) nav.navigate('Dashboard', { from: data.leadStages.from, to: data.leadStages.to, tab: 'pipeline', scope: data.scope === 'me' && broker?.id ? 'broker:' + broker.id : undefined });
+        }} />
       ) : null}
       {!all ? children : null}
       {breakdownAsk ? <ChoiceSheet ask={breakdownAsk} onClose={() => setBreakdown(null)} cancelLabel={t(lang, 'cancel')} testID="home-breakdown" /> : null}

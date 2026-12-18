@@ -4,7 +4,7 @@ import type { LayoutChangeEvent } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { PressableScale } from './PressableScale';
-import { greenGradient, spacing, typeScale, useTheme } from '../theme';
+import { spacing, typeScale, useTheme } from '../theme';
 
 interface Props {
   label: string;
@@ -28,10 +28,10 @@ interface Props {
  * Use for choices that narrow a list. Actions are <Button>, static labels are <Tag>.
  */
 export function FilterChip({ label, count, selected, onPress, removable = false, icon, highlightBehind = false, onLayout, accessibilityLabel, disabled = false, testID }: Props) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const ink = selected ? colors.onPrimary : colors.text;
   // highlightBehind: the sliding green highlight sits under this chip, so the chip must stay transparent or it hides the green.
-  const fill = selected ? (highlightBehind ? { backgroundColor: 'transparent' } : greenGradient) : { backgroundColor: colors.card };
+  const fill = selected ? (highlightBehind ? { backgroundColor: 'transparent' } : fills.action) : { backgroundColor: colors.card };
   const trailing: IconName | null = selected ? (removable ? 'cross' : 'check') : null;
   return (
     <PressableScale

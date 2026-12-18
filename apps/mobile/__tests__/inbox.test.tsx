@@ -10,7 +10,7 @@ import { t } from '../src/i18n';
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { notificationsInbox: jest.fn(), notificationRead: jest.fn(), notificationDelete: jest.fn(), notificationsReadAll: jest.fn(), notificationsDeleteAll: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { notificationsInbox: jest.fn(), notificationRead: jest.fn(), notificationDelete: jest.fn(), notificationsReadAll: jest.fn(), notificationsDeleteAll: jest.fn(), postponeLeadFollowUp: jest.fn(), completeLeadFollowUp: jest.fn(), lead: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 const item = { id: 'n1', kind: 'match', title: 'New match', body: 'A-1', url: null, created_at: '2026-11-14T10:00:00Z', read: false };
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><InboxScreen /></QueryClientProvider>);
@@ -57,4 +57,23 @@ test('an alert with a lead link can be opened from its card', async () => {
   await waitFor(() => expect(screen.getByTestId('inbox-open-n1')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('inbox-open-n1'));
   expect(mockNavigate).toHaveBeenCalledWith('Lead', { ref: 'L-0042' });
+});
+
+test('a follow-up alert has Done and Postpone buttons that act on the lead', async () => {
+  m.notificationsInbox.mockResolvedValue({ items: [{ ...item, followUpRef: 'L-0001' }], page: 1, more: false, unread: 1 });
+  m.notificationRead.mockResolvedValue({ ok: true });
+  m.postponeLeadFollowUp.mockResolvedValue({ lead: {} });
+  m.lead.mockResolvedValue({ lead: { version: 7 }, timeline: [] });
+  m.completeLeadFollowUp.mockResolvedValue({ lead: {} });
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('inbox-fu-postpone-n1'));
+  await waitFor(() => expect(m.postponeLeadFollowUp).toHaveBeenCalledWith('L-0001'));
+  await fireEvent.press(screen.getByTestId('inbox-fu-done-n1'));
+  await waitFor(() => expect(m.completeLeadFollowUp).toHaveBeenCalledWith('L-0001', 7));
+});
+
+test('the inbox links to alert settings', async () => {
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('inbox-settings'));
+  expect(mockNavigate).toHaveBeenCalledWith('Notifications');
 });

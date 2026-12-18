@@ -3,6 +3,6 @@
   "tasks": {
     "typecheck": { "outputs": [] },
     "lint": { "outputs": [] },
-    "test": { "outputs": [] }
+    "test": { "outputs": [], "env": ["WEHDATHUB_SERVER_DIR"] }
   }
 }

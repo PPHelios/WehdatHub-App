@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, Pressable } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop, Rect } from 'react-native-svg';
-import { emeraldHero, greenGradient, spacing, typeScale, useTheme } from '../theme';
+import { spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 
 export interface SegmentOption<T extends string> {
@@ -23,7 +23,7 @@ export function SegmentedControl<T extends string>({
   testID?: string;
   inverted?: boolean;
 }) {
-  const { colors, elev } = useTheme();
+  const { colors, elev, fills } = useTheme();
   return (
     <View
       testID={testID}
@@ -44,7 +44,7 @@ export function SegmentedControl<T extends string>({
             style={[
               styles.segPill,
               active && !inverted && elev('sm'),
-              active && (inverted ? { backgroundColor: colors.onPrimary } : greenGradient),
+              active && (inverted ? { backgroundColor: colors.onPrimary } : fills.action),
             ]}
           >
             <Text
@@ -198,9 +198,9 @@ export function HeroMetricCard({
   onPress?: () => void;
   testID?: string;
 }) {
-  const { colors, elev } = useTheme();
+  const { colors, elev, fills } = useTheme();
   const content = (
-    <View testID={testID} style={[styles.hero, emeraldHero, elev('md')]}>
+    <View testID={testID} style={[styles.hero, fills.hero, elev('md')]}>
       <View style={styles.heroTop}>
         <Text variant="bodySm" weight="bold" style={styles.heroTitle}>{title}</Text>
         {headerRight}

@@ -28,7 +28,7 @@ export function TeamPolicyScreen() {
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { q.refetch(); }} />;
   const set = (kind: string, patch: Partial<TeamPolicyKind>) => setRows((r) => r.map((x) => (x.kind === kind ? { ...x, ...patch } : x)));
-  const channels: { value: NotifyChannel | ''; label: string }[] = [{ value: '', label: t(lang, 'teamPolicyChoose') }, { value: 'both', label: t(lang, 'chBoth') }, { value: 'telegram', label: t(lang, 'chTelegram') }, { value: 'web', label: t(lang, 'chWeb') }];
+  const channels: { value: NotifyChannel | ''; label: string }[] = [{ value: '', label: t(lang, 'teamPolicyChoose') }, { value: 'both', label: t(lang, 'chBoth') }, { value: 'app', label: t(lang, 'chApp') }, { value: 'web', label: t(lang, 'chWeb') }];
   const freqs: { value: NotifyFrequency | ''; label: string }[] = [{ value: '', label: t(lang, 'teamPolicyChoose') }, { value: 'immediate', label: t(lang, 'fqImmediate') }, { value: 'hourly', label: t(lang, 'fqHourly') }, { value: 'daily', label: t(lang, 'fqDaily') }];
   const save = async () => {
     setSaving(true);

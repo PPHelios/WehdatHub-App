@@ -3,15 +3,15 @@ import { StyleSheet, View } from 'react-native';
 import { Chip } from './Chip';
 import { FilterChip } from './FilterChip';
 import { useSelectionHighlight } from './SelectionHighlight';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 
 /** Required groups use a green outline and switch to red for validation errors. */
 interface Props<T extends string> { options: { value: T; label: string }[]; value: T | ''; onChange: (v: T) => void; testID?: string; disabled?: boolean; required?: boolean; invalid?: boolean; soft?: boolean; animateFilter?: boolean }
 
 /** A wrapping row of single-choice chips. */
 export function Chips<T extends string>({ options, value, onChange, testID, disabled = false, required = false, invalid = false, soft = false, animateFilter = false }: Props<T>) {
-  const { colors } = useTheme();
-  const { measure, highlight } = useSelectionHighlight(animateFilter ? value : undefined, greenGradient, radius.sm);
+  const { colors, fills } = useTheme();
+  const { measure, highlight } = useSelectionHighlight(animateFilter ? value : undefined, fills.action, radius.sm);
   return (
     <View style={[styles.row, required && { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, borderColor: invalid ? colors.danger : value === '' ? colors.primaryInk : colors.primaryLine, backgroundColor: !invalid && value === '' ? colors.primarySoft : undefined }]} testID={testID}>
       {highlight}

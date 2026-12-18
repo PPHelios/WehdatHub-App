@@ -45,7 +45,7 @@ export function SaveSearchButton({ f }: { f: string }) {
           <Button testID="save-search-go" label={t(lang, 'save')} onPress={save} loading={saving} disabled={!name.trim() || saving} />
         </>
       ) : (
-        <Button testID="save-search" variant="secondary" label={`⭐ ${t(lang, 'saveSearch')}`} onPress={() => { setMsg(null); setOpen(true); }} />
+        <Button testID="save-search" variant="secondary" icon="star" label={t(lang, 'saveSearch')} onPress={() => { setMsg(null); setOpen(true); }} />
       )}
       {msg ? <Text testID="save-search-msg" accessibilityRole={msg.failed ? 'alert' : undefined} style={{ color: msg.failed ? colors.danger : colors.accentText }}>{msg.text}</Text> : null}
     </View>

@@ -1,0 +1,45 @@
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { LiveLeads } from '@wehdathub/shared';
+import { LiveLeadsCard } from '../src/components/LiveLeadsCard';
+import { api } from '../src/api';
+import { assignLead } from '../src/leadActions';
+
+const mockNavigate = jest.fn();
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+jest.mock('../src/api', () => ({ api: { lead: jest.fn().mockResolvedValue({ lead: { version: 3 } }), leadContacted: jest.fn().mockResolvedValue({}), claimLead: jest.fn().mockResolvedValue({}) } }));
+jest.mock('../src/leadActions', () => ({ assignLead: jest.fn().mockResolvedValue({}), distributeUnassigned: jest.fn().mockResolvedValue({}) }));
+
+const item = { ref: 'L-7', name: 'Mona', phone: '01012345678', source: 'Facebook', want: null, broker: { id: 'b1', name: 'Me', me: true }, since: '2026-12-18T08:00:00Z', waitingMinutes: 10 };
+const wrap = (live: LiveLeads) => render(<QueryClientProvider client={new QueryClient()}><LiveLeadsCard live={live} lang="en" /></QueryClientProvider>);
+
+beforeEach(() => jest.clearAllMocks());
+
+test('a broker sees the time left and marks a lead as reached', async () => {
+  const result = await wrap({ kind: 'countdown', total: 1, more: 0, items: [{ ...item, timer: { dueAt: '', secondsLeft: 1200, totalSeconds: 1800, running: true, startsAt: null } }] });
+  expect(screen.getByText('Moves to a colleague in 20 min')).toBeTruthy();
+  expect(screen.queryByTestId('live-take-L-7')).toBeNull();
+  await act(async () => { fireEvent.press(screen.getByTestId('live-contacted-L-7')); });
+  expect(api.leadContacted).toHaveBeenCalledWith('L-7', 3, undefined);
+  await result.unmount();
+});
+
+test('a manager assigns to the suggested broker and can distribute', async () => {
+  const result = await wrap({ kind: 'assign', total: 2, more: 1, suggested: { id: 'b2', name: 'Sara', openLeads: 1 }, choices: [{ id: 'b2', name: 'Sara', openLeads: 1 }],
+    items: [{ ...item, broker: null, timer: null }] });
+  expect(screen.getByText('Waiting 10 min')).toBeTruthy();
+  expect(screen.getByTestId('live-distribute')).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByText('Assign to Sara')); });
+  expect(assignLead).toHaveBeenCalledWith(expect.anything(), 'L-7', 'b2');
+  fireEvent.press(screen.getByTestId('live-more'));
+  expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned' });
+  await result.unmount();
+});
+
+test('nothing shows with no leads', async () => {
+  const result = await wrap({ kind: 'countdown', total: 0, more: 0, items: [] });
+  expect(screen.queryByTestId('live-leads')).toBeNull();
+  await result.unmount();
+});

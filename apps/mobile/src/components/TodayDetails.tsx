@@ -36,11 +36,13 @@ export function TodayWhatsApp({ phone, label }: { phone: string; label: string }
   return <Button label={label} variant="quiet" size="sm" onPress={() => Linking.openURL(`https://wa.me/${phone}`)} />;
 }
 
-export function TodayDetails({ brief, scope, entry = false, suppressLoading = false }: {
+export function TodayDetails({ brief, scope, entry = false, suppressLoading = false, part }: {
   brief?: { ops: boolean; units: boolean; viewing: TodayTask | null; approvals?: boolean; approvalsAccess?: boolean; approvalsNames?: boolean; commissions?: boolean; leases?: boolean };
   scope?: HomeScope;
   entry?: boolean;
   suppressLoading?: boolean;
+  /** The home shows the day in its fixed places: alerts on top, the agenda under the urgent cards, the rest with Needs action. */
+  part?: 'alerts' | 'agenda' | 'rest';
 } = {}) {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -56,6 +58,7 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
   });
   const planState = usePlanState();
 
+  if (part && part !== 'agenda' && (q.isPending || q.isError || !q.data)) return null;
   if (q.isPending) return suppressLoading ? null : <Loading label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} altLabel={t(lang, 'openUnits')} onAlt={() => stack.navigate('UnitsList')} />;
   const { counts, tasks, moreTasks, coldCallCallbacks, coldCallDue, coldCallCampaigns } = q.data;
@@ -95,7 +98,8 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
   const unitPct = unitWarnPct(planState.allowance?.units);
 
   return (
-    <View testID="today-details" style={styles.content}>
+    <View testID={part && part !== 'agenda' ? `today-details-${part}` : 'today-details'} style={styles.content}>
+      {part === undefined || part === 'alerts' ? <>
       {planState.phase !== 'none' ? (
         <View testID="today-plan-expired" style={[styles.cardAlert, { backgroundColor: colors.card, borderColor: colors.border, borderStartColor: planState.phase === 'grace' ? colors.warn : colors.danger }]}>
           <View style={styles.taskInfo}>
@@ -124,6 +128,8 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
         </View>
       ) : null}
 
+      </> : null}
+      {part === undefined || part === 'agenda' ? <>
       {!brief && used.length ? <View style={styles.stats}>
         {used.map(([k, n, tone]) => (
           <View key={k} style={[styles.stat, [{ backgroundColor: colors.card, borderColor: colors.border, borderTopColor: tone }, sx.borderTopWidth3]]}>
@@ -197,6 +203,8 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
           ))}
         </View> : null
       )}
+      </> : null}
+      {part === undefined || part === 'rest' ? <>
       {coldCallDue?.due ? (
         <View style={styles.list}>
           <HomeRow testID="today-cold-due" icon="phone" title={t(lang, 'iC_callsDueNow')}
@@ -249,6 +257,7 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
       ) : null}
       {cards ? <TodayCards cards={cards} /> : null}
       {!isAgenda && moreTasks > 0 ? <Text style={[styles.more, { color: colors.muted }]}>{t(lang, 'moreTasks')} {moreTasks}</Text> : null}
+      </> : null}
     </View>
   );
 }

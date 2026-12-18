@@ -15,14 +15,14 @@ import { useRights } from '../rights';
 import { toast } from '../components/Toast';
 import { t } from '../i18n';
 import { usePushStatus } from '../push';
+import { PortalAlertsBox } from '../components/PortalAlertsBox';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
 const REMINDERS = [30, 60, 120] as const;
-/** WhatsApp is not an alert channel any more: an old saved choice shows as the default (both when Telegram is linked, else web). */
-function noWhatsapp(s: NotificationSettings): NotificationSettings {
-  const fallback: NotifyChannel = s.telegramLinked ? 'both' : 'web';
-  const kinds = Object.fromEntries(Object.entries(s.kinds).map(([k, v]) => [k, v.channel === 'whatsapp' ? { ...v, channel: fallback } : v]));
+/** Alerts go to the app and the website only: an old Telegram or WhatsApp choice shows as both (the server reads it the same way). */
+function appAndWebOnly(s: NotificationSettings): NotificationSettings {
+  const kinds = Object.fromEntries(Object.entries(s.kinds).map(([k, v]) => [k, v.channel === 'whatsapp' || v.channel === 'telegram' ? { ...v, channel: 'both' as NotifyChannel } : v]));
   return { ...s, kinds };
 }
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
@@ -40,14 +40,15 @@ export function NotificationsScreen() {
   const [draft, setDraft] = useState<NotificationSettings | null>(null);
   const [quietBusy, setQuietBusy] = useState(false);
   useEffect(() => {
-    if (q.data) setDraft(noWhatsapp(q.data));
+    if (q.data) setDraft(appAndWebOnly(q.data));
   }, [q.data]);
 
   if (q.isLoading) return <Loading />;
   if (q.isError || !draft) return <ErrorView message={t(lang, 'serverError')} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
 
   const channels: { value: NotifyChannel; label: string }[] = [
-    ...(draft.telegramLinked ? [{ value: 'both' as const, label: t(lang, 'chBoth') }, { value: 'telegram' as const, label: t(lang, 'chTelegram') }] : []),
+    { value: 'both', label: t(lang, 'chBoth') },
+    { value: 'app', label: t(lang, 'chApp') },
     { value: 'web', label: t(lang, 'chWeb') },
   ];
   const freqs: { value: NotifyFrequency; label: string }[] = [
@@ -121,6 +122,7 @@ export function NotificationsScreen() {
         <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'هيوصلك سؤال عن الوحدات اللي محدش أكدها بقالها 21 يوم.' : 'You get asked about units nobody confirmed for 21 days.'}</Text>
         {draft.agencyUnitChecks.locked ? <Text style={{ color: colors.muted }}>{t(lang, 'notifLockedBy')}</Text> : null}
       </View> : null}
+      {rights.agencyOwner ? <PortalAlertsBox /> : null}
       {Object.entries(draft.kinds).map(([k, v]) => {
         const fixed = Boolean(v.locked);
         const off = !v.on;
@@ -134,7 +136,7 @@ export function NotificationsScreen() {
             {fixed ? <Text style={{ color: colors.muted }}>🔒 {t(lang, 'notifLockedBy')}</Text> : null}
             {/* No point choosing a channel for an alert that is switched off. */}
             <Text style={{ color: colors.muted }}>{t(lang, 'notifChannel')}</Text>
-            <Chips testID={`channel-${k}`} options={channels} value={v.channel === 'app' || !draft.telegramLinked ? 'web' : v.channel} disabled={off || fixed || busy} onChange={(channel) => setKind(k, { channel })} />
+            <Chips testID={`channel-${k}`} options={channels} value={v.channel} disabled={off || fixed || busy} onChange={(channel) => setKind(k, { channel })} />
             {v.urgent ? null : (
               <>
                 <Text style={{ color: colors.muted }}>{t(lang, 'notifFreq')}</Text>

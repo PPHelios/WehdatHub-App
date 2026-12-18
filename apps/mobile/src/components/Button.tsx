@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { PressableScale } from './PressableScale';
+import { Icon, type IconName } from './Icon';
 import { useBusy } from '../busy';
-import { buttonHeight, buttonRadius, greenGradient, spacing, typeScale, useTheme } from '../theme';
+import { buttonHeight, buttonRadius, spacing, typeScale, useTheme } from '../theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'whatsapp';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -19,14 +20,17 @@ interface Props {
   testID?: string;
   /** 0 to 1: a fill that moves across the button while a long action runs. */
   progress?: number;
+  /** A line icon before the label (in place of an emoji in the text). */
+  icon?: IconName;
 }
 
 /** Every button shows a spinner while its action runs and ignores taps until it ends (no double submits). */
-export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress }: Props) {
-  const { colors, elev } = useTheme();
+export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress, icon }: Props) {
+  const { colors, elev, fills } = useTheme();
   const busy = useRef(false);
   const alive = useRef(true);
   const [running, setRunning] = useState(false);
+  const [down, setDown] = useState(false); // held: the raised buttons lose their shadow, like the website's press
   useEffect(() => () => { alive.current = false; }, []);
   const { busy: anyBusy, begin } = useBusy();
   const spin = loading || running;
@@ -55,6 +59,9 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
   return (
     <PressableScale
       haptic={!blocked}
+      sink={variant !== 'quiet'}
+      onPressIn={() => { if (!blocked) setDown(true); }}
+      onPressOut={() => setDown(false)}
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ busy: spin, disabled: blocked }}
@@ -62,13 +69,14 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
       onPress={handle}
       style={[
         styles.base,
-        variant === 'primary' || wa ? elev('sm') : null,
+        (variant === 'primary' || wa) && !down ? elev('sm') : null,
         { minHeight: buttonHeight[size], backgroundColor: wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : 'transparent', borderColor: wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : variant === 'danger' ? fill : variant === 'quiet' ? 'transparent' : colors.primaryLine, opacity: blocked ? 0.6 : 1 },
-        variant === 'primary' && greenGradient,
+        variant === 'primary' && fills.action,
       ]}
     >
       {progress !== undefined ? <View testID="button-progress" pointerEvents="none" style={[styles.fill, { width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`, backgroundColor: filled ? ink : colors.primary }]} /> : null}
       {spin && progress === undefined ? <ActivityIndicator testID="button-spinner" color={filled ? ink : colors.spinner} /> : null}
+      {icon && !spin ? <Icon name={icon} color={ink} size={size === 'sm' ? 16 : 18} /> : null}
       <Text style={[styles.label, { color: ink, fontSize: size === 'sm' ? 14 : 16 }]}>{label}</Text>
     </PressableScale>
   );

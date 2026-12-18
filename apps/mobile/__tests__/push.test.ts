@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { onMessage, requestPermission } from '@react-native-firebase/messaging';
+import { onMessage, requestPermission, setBackgroundMessageHandler } from '@react-native-firebase/messaging';
 import { screenFor, startFirebase, startPush, usePushStatus } from '../src/push';
 
 jest.mock('../src/api', () => ({ api: { registerDevice: jest.fn().mockResolvedValue(undefined), removeDevice: jest.fn() } }));
@@ -41,4 +41,20 @@ test('a foreground alert delivers its message and target without opening the scr
   expect(received).toHaveBeenCalledWith('New lead: Assigned to you', { name: 'Lead', params: { ref: 'L-0042' } });
   expect(open).not.toHaveBeenCalled();
   stop();
+});
+
+test('a read on another device clears the tray at 0 and sets the icon number otherwise; it is never shown as an alert', async () => {
+  const notifee = jest.requireMock('@notifee/react-native').default;
+  const received = jest.fn();
+  await startPush(jest.fn(), received);
+  const onForeground = jest.mocked(onMessage).mock.calls.at(-1)![1];
+  await onForeground({ data: { kind: 'read_sync', unread: '3' } });
+  expect(notifee.setBadgeCount).toHaveBeenLastCalledWith(3);
+  await onForeground({ data: { kind: 'read_sync', unread: '0' } });
+  expect(notifee.cancelAllNotifications).toHaveBeenCalled();
+  expect(notifee.setBadgeCount).toHaveBeenLastCalledWith(0);
+  expect(received).not.toHaveBeenCalled();
+  const background = jest.mocked(setBackgroundMessageHandler).mock.calls.at(-1)![1];
+  await background({ data: { kind: 'read_sync', unread: '2' } });
+  expect(notifee.setBadgeCount).toHaveBeenLastCalledWith(2);
 });

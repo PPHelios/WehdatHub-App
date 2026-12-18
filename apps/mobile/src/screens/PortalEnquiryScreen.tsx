@@ -11,12 +11,11 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
-import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { toast } from '../components/Toast';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { teamOptions } from '../queries';
-import { phoneHelp } from '../readback';
 import type { RootStackParams } from '../navigation';
 import { spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
@@ -50,11 +49,11 @@ export function PortalEnquiryScreen() {
   const save = async () => {
     setError(null);
     const p = phone.trim();
-    if (p && !contactPhoneSchema.safeParse(p).success) return setError(t(lang, 'badNumber'));
-    if (!!p !== !!brokerId) return setError(t(lang, 'peNeedBoth'));
+    if (!p) return setError(t(lang, 'peNeedPhone'));
+    if (!contactPhoneSchema.safeParse(p).success) return setError(t(lang, 'badNumber'));
     setSaving(true);
     try {
-      const r = await api.savePortalEnquiry({ message, phone: p || undefined, brokerId: brokerId || undefined });
+      const r = await api.savePortalEnquiry({ message, phone: p, brokerId: brokerId || undefined });
       await Promise.all([qc.invalidateQueries({ queryKey: ['portal'] }), qc.invalidateQueries({ queryKey: ['leads'] })]);
       toast(r.assigned ? t(lang, 'peSavedLead') : r.deduped ? t(lang, 'peRepeat') : t(lang, 'peSavedOpen'));
       if (r.assigned && r.leadRef) nav.replace('Lead', { ref: r.leadRef });
@@ -78,10 +77,10 @@ export function PortalEnquiryScreen() {
           <Text testID="pe-name" style={{ color: colors.text }}>{t(lang, 'peName')}: {enquiry.name || '—'}</Text>
           <Text testID="pe-link" style={{ color: colors.muted }} numberOfLines={2}>{t(lang, 'peLink')}: {enquiry.link}</Text>
           <Text testID="pe-listing" style={{ color: colors.muted }}>{t(lang, 'peListing')}: {enquiry.listingNo || '—'}</Text>
-          <Field label={t(lang, 'pePhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="pe-phone" hint={phoneHelp(lang)} />
+          <PhoneField lang={lang} label={t(lang, 'pePhone')} value={phone} onChangeText={setPhone} testID="pe-phone" required />
           <Text style={[{ color: colors.text }, sx.fontWeight600]}>{t(lang, 'peBroker')}</Text>
           {team.isPending ? <ActivityIndicator color={colors.spinner} /> : null}
-          <Chips<string> testID="pe-broker" options={brokers.map((m) => ({ value: m.id, label: m.me ? `${m.name} (${t(lang, 'me')})` : m.name }))} value={brokerId} onChange={(v) => setBrokerId(v === brokerId ? '' : v)} />
+          <Chips<string> testID="pe-broker" options={[{ value: 'round_robin', label: t(lang, 'peRoundRobin') }, ...brokers.map((m) => ({ value: m.id, label: m.me ? `${m.name} (${t(lang, 'me')})` : m.name }))]} value={brokerId} onChange={(v) => setBrokerId(v === brokerId ? '' : v)} />
         </>
       ) : null}
       {error ? <Text testID="pe-error" style={{ color: colors.danger }}>{error}</Text> : null}

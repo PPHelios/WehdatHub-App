@@ -281,3 +281,17 @@ test('win/loss reason codes are shown in the broker language', () => {
   expect(reasonLabel('en', 'not_serious')).toBe('Not serious');
   expect(reasonLabel('en', 'new_code')).toBe('new code');
 });
+
+test('top cards show the change against the period before, as on the website, and sources show as bars', async () => {
+  m.dashboard.mockResolvedValue({
+    days: 30, weekly: [1], sources: [{ source: 'facebook', n: 6 }, { source: '-', n: 2 }], pipeline: { new: 1 }, unassigned: 0, uncontacted: 0, overdue: 0,
+    units: { active: 1, stale: 0 }, deals: { n: 2, commission: 300, value: 1000 }, leads: 12,
+    previous: { leads: 10, deals: 0, commission: 400 }, board: [],
+  });
+  await wrap(<DashboardScreen />);
+  expect((await screen.findByTestId('kpi-leads-change')).props.children).toMatch(/↑.*20%.*(30)/);
+  expect(screen.queryByTestId('kpi-deals-change')).toBeNull(); // nothing before: no change shown
+  expect(screen.getByTestId('kpi-commission-change').props.children).toMatch(/↓.*25%/);
+  expect(screen.getByTestId('top-sources')).toBeTruthy();
+  expect(screen.getByText(/^(No source|من غير مصدر)$/)).toBeTruthy();
+});

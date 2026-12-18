@@ -5,7 +5,7 @@ import { rowDate } from '../dates';
 import { sourceLabel } from '../sourceLabel';
 import { useAuth } from '../auth';
 import { stageLabel, t } from '../i18n';
-import { greenGradient, radius, spacing, useTheme } from '../theme';
+import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Chevron, Icon } from './Icon';
 import { looksLikePhone, PhoneText } from './PhoneText';
@@ -25,7 +25,7 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
   onPress: () => void;
   onLongPress?: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const meId = useAuth((s) => s.broker?.id);
   const ring = useRoleRing(lead.assigneeRole);
   const phone =phoneVisibility === 'hidden' ? null : lead.phones[0];
@@ -69,7 +69,7 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
         ) : null}
       </View>
       {selected === undefined ? <Chevron rtl={lang === 'ar'} color={colors.muted} /> : (
-        <View style={[styles.check, { borderColor: selected ? colors.primary : colors.border }, selected && greenGradient]}>
+        <View style={[styles.check, { borderColor: selected ? colors.primary : colors.border }, selected && fills.action]}>
           {selected ? <Icon name="check" color={colors.onPrimary} size={14} /> : null}
         </View>
       )}

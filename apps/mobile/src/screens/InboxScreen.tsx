@@ -19,16 +19,25 @@ import { clearTray } from '../tray';
 import { screenFor } from '../push';
 import { useNavigation } from '@react-navigation/native';
 
-const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete, onOpen }: { n: InboxItem; lang: Lang; onRead: (id: string) => void; onDelete: (id: string) => void; onOpen: (n: InboxItem) => void }) {
+type FollowUpAct = 'done' | 'postpone';
+const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete, onOpen, onFollowUp }: { n: InboxItem; lang: Lang; onRead: (id: string) => void; onDelete: (id: string) => void; onOpen: (n: InboxItem) => void; onFollowUp: (n: InboxItem, act: FollowUpAct) => Promise<void> }) {
   const { colors } = useTheme();
   const opens = Boolean(screenFor(n.url));
+  // An open follow-up reminder: Done and Postpone a day right here, as on the website.
+  const fu = n.followUpRef ?? null;
   return (
     <View testID={`inbox-${n.id}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, !n.read && { borderStartWidth: 4, borderStartColor: colors.warnInk }]}>
       <Text style={{ color: colors.text, fontWeight: n.read ? '400' : '800' }}>{n.title}</Text>
       {n.body ? <Text style={{ color: colors.text }}>{n.body}</Text> : null}
       <Text style={{ color: colors.muted, fontVariant: ['tabular-nums'] }}>{rowDate(lang, n.created_at)}</Text>
+      {fu ? (
+        <View style={styles.row}>
+          <View style={styles.flex}><Button testID={`inbox-fu-done-${n.id}`} label={t(lang, 'fuDoneShort')} onPress={() => onFollowUp(n, 'done')} /></View>
+          <View style={styles.flex}><Button testID={`inbox-fu-postpone-${n.id}`} variant="secondary" label={t(lang, 'fuPostpone')} onPress={() => onFollowUp(n, 'postpone')} /></View>
+        </View>
+      ) : null}
       <View style={styles.row}>
-        {opens ? <View style={styles.flex}><Button testID={`inbox-open-${n.id}`} label={t(lang, 'pc_open')} onPress={async () => onOpen(n)} /></View> : null}
+        {opens ? <View style={styles.flex}><Button testID={`inbox-open-${n.id}`} variant={fu ? 'secondary' : 'primary'} label={t(lang, 'pc_open')} onPress={async () => onOpen(n)} /></View> : null}
         {n.read ? null : <View style={styles.flex}><Button testID={`inbox-read-${n.id}`} variant="secondary" label={t(lang, 'markRead')} onPress={async () => onRead(n.id)} /></View>}
         <View style={styles.flex}><Button testID={`inbox-delete-${n.id}`} variant="secondary" label={t(lang, 'delete')} onPress={async () => onDelete(n.id)} /></View>
       </View>
@@ -80,6 +89,17 @@ export function InboxScreen() {
     if (!n.read) void read(n.id);
     (nav as unknown as { navigate: (name: string, params?: unknown) => void }).navigate(s.name, s.params);
   }, [nav, read]);
+  const followUp = useCallback(async (n: InboxItem, act: FollowUpAct) => {
+    const ref = n.followUpRef;
+    if (!ref) return;
+    try {
+      if (act === 'postpone') await api.postponeLeadFollowUp(ref);
+      else await api.completeLeadFollowUp(ref, (await api.lead(ref)).lead.version);
+      if (!n.read) await api.notificationRead(n.id).catch(() => undefined);
+      toast(t(lang, act === 'postpone' ? 'fuPostponed' : 'notifSaved'));
+      await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['lead', ref] })]);
+    } catch (e) { fail(e); }
+  }, [lang, refresh, fail, qc]);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const askDeleteAll = () =>
     setAsk({
@@ -88,7 +108,7 @@ export function InboxScreen() {
     });
   const renderItem = useCallback(({ item: r }: { item: Row }) => (r.kind === 'head'
     ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.head, { color: colors.text }]}>{r.title}</Text>
-    : <InboxCard n={r.item} lang={lang} onRead={read} onDelete={remove} onOpen={open} />), [colors.text, lang, read, remove, open]);
+    : <InboxCard n={r.item} lang={lang} onRead={read} onDelete={remove} onOpen={open} onFollowUp={followUp} />), [colors.text, lang, read, remove, open, followUp]);
   if (list.isPending) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><Loading label={t(lang, 'loading')} /></View>;
   if (list.isError && !list.data) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /></View>;
   return (
@@ -102,12 +122,17 @@ export function InboxScreen() {
       renderItem={renderItem}
       onEndReached={() => list.hasNextPage && !list.isFetching && !list.isFetchNextPageError && list.fetchNextPage()}
       onEndReachedThreshold={0.6}
-      ListHeaderComponent={items.length ? (
-        <View style={[styles.row, styles.gap]}>
-          <View style={styles.flex}><Button testID="inbox-read-all" variant="secondary" label={t(lang, 'markAllRead')} onPress={async () => { try { await api.notificationsReadAll(); await refresh(); } catch (e) { fail(e); } }} /></View>
-          <View style={styles.flex}><Button testID="inbox-delete-all" variant="secondary" label={t(lang, 'deleteAll')} onPress={async () => askDeleteAll()} /></View>
+      ListHeaderComponent={
+        <View style={styles.gap}>
+          {items.length ? (
+            <View style={[styles.row, styles.gap]}>
+              <View style={styles.flex}><Button testID="inbox-read-all" variant="secondary" label={t(lang, 'markAllRead')} onPress={async () => { try { await api.notificationsReadAll(); await refresh(); } catch (e) { fail(e); } }} /></View>
+              <View style={styles.flex}><Button testID="inbox-delete-all" variant="secondary" label={t(lang, 'deleteAll')} onPress={async () => askDeleteAll()} /></View>
+            </View>
+          ) : <Text testID="inbox-empty" style={[styles.gap, { color: colors.muted }]}>{t(lang, 'inboxEmpty')}</Text>}
+          <Button testID="inbox-settings" size="sm" variant="quiet" label={t(lang, 'alertSettings')} onPress={() => (nav as unknown as { navigate: (name: string) => void }).navigate('Notifications')} />
         </View>
-      ) : <Text testID="inbox-empty" style={{ color: colors.muted }}>{t(lang, 'inboxEmpty')}</Text>}
+      }
       ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : list.isFetchNextPageError ? (
         <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.fetchNextPage(); }} />
       ) : null}

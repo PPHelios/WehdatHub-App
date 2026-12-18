@@ -148,3 +148,61 @@ test('Home caps Needs attention to top 3 with See all N and syncs solo owner sco
     useAuth.setState({ broker: previous });
   }
 });
+
+test("What needs attention follows the server's list in its order, hides zeros and opens each row's list", async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'broker-att', role: 'broker', name: 'Mona', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({
+    hour: 10, scope: 'me',
+    attention: { scope: 'me', scopeName: 'Me', scopes: ['me'], items: [
+      { key: 'overdue_calls', label: 'Overdue calls', count: 2, list: { tab: 'overdue_calls' } },
+      { key: 'overdue_viewings', label: 'Overdue showings', count: 0, calendar: 'overdue' },
+      { key: 'viewings_today', label: 'Showings left today', count: 1, calendar: 'today' },
+      { key: 'no_next_step', label: 'No next step', count: 3, list: { tab: 'no_next_step' } },
+    ] },
+  });
+  try {
+    const result = await wrap();
+    await screen.findByTestId('home-attention-title');
+    expect(screen.getByText('What needs attention · Me')).toBeTruthy();
+    expect(screen.queryByTestId('home-metric-overdue_viewings')).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-metric-no_next_step'));
+    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', expect.objectContaining({ tab: 'no_next_step', broker: 'broker-att' }));
+    await fireEvent.press(screen.getByTestId('home-metric-viewings_today'));
+    expect(mockNavigate).toHaveBeenCalledWith('Calendar', expect.objectContaining({ homeQueue: 'today', scope: 'me' }));
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
+test('home keeps its fixed order: live lead card, agenda, What needs attention, then performance', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'order-broker', role: 'broker', name: 'Mona', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({
+    hour: 10,
+    attention: { scope: 'me', scopeName: 'Me', scopes: ['me'], items: [{ key: 'overdue_calls', label: 'Overdue calls', count: 2, list: { tab: 'overdue_calls' } }] },
+    liveLeads: { kind: 'countdown', total: 1, more: 0, items: [{ ref: 'L-9', name: 'Hany', phone: null, source: null, want: null, broker: null, since: '2026-12-18T08:00:00Z', waitingMinutes: 3, timer: null }] },
+    targetProgress: { scope: 'personal', from: '2026-12-01', to: '2026-12-31', target: 5, deals: 1, commission: null, daysLeft: 13 },
+  } as never);
+  try {
+    const result = await wrap();
+    await screen.findByTestId('live-leads');
+    await settle();
+    const ids: string[] = [];
+    const walk = (node: unknown) => {
+      const n = node as { props?: { testID?: string }; children?: unknown[] } | string | null;
+      if (!n || typeof n === 'string') return;
+      if (n.props?.testID && !ids.includes(n.props.testID)) ids.push(n.props.testID);
+      (n.children ?? []).forEach(walk);
+    };
+    walk(screen.toJSON());
+    const at = (id: string) => ids.indexOf(id);
+    expect(at('live-leads')).toBeGreaterThan(-1);
+    expect(at('live-leads')).toBeLessThan(at('today-details'));
+    expect(at('today-details')).toBeLessThan(at('home-metrics-wrap'));
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});

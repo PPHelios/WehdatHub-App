@@ -5,7 +5,7 @@ import { useGrow } from './charts/motion';
 import type { HomeLeadStageCount, Lang, LeadStage, SearchHomeData } from '@wehdathub/shared';
 import { stageLabel, t } from '../i18n';
 import { toast } from './Toast';
-import { spacing, useTheme } from '../theme';
+import { spacing, stageColor, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Card } from './Card';
 import { SegmentedControl } from './Charts';
@@ -31,7 +31,10 @@ export function StageBars({ rows, parts = true }: {
   parts?: boolean;
 }) {
   const { chart } = useTheme();
-  const swatches = chart.series;
+  // Lead stages take the web's stage colours; any other breakdown takes the series colours.
+  const stageColors = rows.map((r) => stageColor(chart, r.key));
+  const byStage = rows.length > 0 && stageColors.every(Boolean);
+  const swatch = (index: number) => (byStage ? stageColors[index] as string : chart.series[index % chart.series.length]);
   const total = parts ? rows.reduce((sum, item) => sum + item.count, 0) : 0;
   const shares = parts ? roundedShares(rows.map((r) => r.count)) : [];
   // The same grow-in as the answer charts, from the reading side.
@@ -42,13 +45,13 @@ export function StageBars({ rows, parts = true }: {
       {total > 0 ? <Animated.View style={[styles.bar, { backgroundColor: chart.track, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, growing]}>
         {rows.map(({ key, label, count, onPress }, index) => count > 0 ? (
           <Pressable key={key} accessibilityRole="button" accessibilityLabel={label + ' ' + count}
-            onPress={onPress} style={[{ flex: count }, index === 0 ? chart.segmentLead : { backgroundColor: swatches[index % swatches.length] }]} />
+            onPress={onPress} style={[{ flex: count }, index === 0 && !byStage ? chart.segmentLead : { backgroundColor: swatch(index) }]} />
         ) : null)}
       </Animated.View> : null}
       {rows.map(({ key, label, count, onPress }, index) => (
         <Pressable key={key} testID={`bar-${key}`} accessibilityRole="button" onPress={onPress} style={styles.header}>
           <View style={styles.legendLabel}>
-            <View style={[styles.dot, { backgroundColor: swatches[index % swatches.length] }]} />
+            <View style={[styles.dot, { backgroundColor: swatch(index) }]} />
             <Text>{label}</Text>
           </View>
           <Text weight="bold">{count.toLocaleString('en-US')}{total ? ' (' + shares[index] + '%)' : ''}</Text>

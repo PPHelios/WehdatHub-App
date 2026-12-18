@@ -28,7 +28,7 @@ import * as haptics from '../haptics';
 import { GlassSurface } from './GlassSurface';
 import { Icon } from './Icon';
 import { binClack, CLOSE_AT, DISCARD_MS, DiscardBin, FLY_FROM, FLY_TO, seg } from './DiscardBin';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
 const CANCEL_PX = 80;
@@ -80,7 +80,7 @@ const clamp = (n: number, lo: number, hi: number) => {
  * and a send arrow when there is text. Without text input it is a mic-only bar.
  */
 export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = false, value, onChangeText, placeholder, onSubmit, accessory, leadingAccessory, hideLeadingWhenTyping = false, multiline = false, maxInputHeight = 88, actionDecoration, compact = false, micRef, inputRef }: Props) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const lang = currentLang();
   const reduced = useReducedMotion();
   const textMode = onChangeText !== undefined && onSubmit !== undefined;
@@ -594,7 +594,7 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
             accessibilityState={{ busy: phase === 'sending' || busy, disabled: off }}
             accessibilityActions={actions}
             onAccessibilityAction={(e) => onAction(e.nativeEvent.actionName)}
-            style={[styles.btn, control, { borderRadius: controlSize / 2 }, greenGradient, { opacity: off ? 0.6 : 1 }, btnStyle]}
+            style={[styles.btn, control, { borderRadius: controlSize / 2 }, fills.action, { opacity: off ? 0.6 : 1 }, btnStyle]}
           >
             {actionDecoration}
             {phase === 'sending' || busy ? (

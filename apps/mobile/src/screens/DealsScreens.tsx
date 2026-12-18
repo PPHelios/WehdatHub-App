@@ -20,12 +20,14 @@ import { DealMoneySheet } from '../components/DealMoneySheet';
 import { CommissionCollections, CommissionCurrencies, commissionDisplay, FinanceAmountRow, fmtHomeMoney } from '../components/FinanceHighlights';
 import { BarBreakdown } from '../components/charts/BarBreakdown';
 import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { Section } from '../components/Section';
 import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
 import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import { SkeletonRow } from '../components/Skeleton';
 import { VoiceBar } from '../components/VoiceBar';
 import { useRights } from '../rights';
+import { teamOptions } from '../queries';
 import { ErrorView, Loading } from '../components/StateViews';
 import { rowDate } from '../dates';
 import { errorText } from '../errors';
@@ -588,9 +590,15 @@ export function PortalScreen() {
   const lang = currentLang();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['portal'], queryFn: () => api.portalEnquiries() });
+  const team = useQuery(teamOptions());
   const [phones, setPhones] = useState<Record<string, string>>({});
+  const [who, setWho] = useState<Record<string, string>>({});
+  const brokers = [{ value: 'round_robin', label: t(lang, 'peRoundRobin') }, ...(team.data?.items ?? []).filter((m) => !m.away).map((m) => ({ value: m.id, label: m.me ? `${m.name} (${t(lang, 'me')})` : m.name }))];
   const assign = async (id: string) => {
-    try { await api.assignEnquiry(id, { phone: phones[id] ?? '' }); await qc.invalidateQueries({ queryKey: ['portal'] }); } catch (e) { toast(errorText(e, lang), true); }
+    try {
+      await api.assignEnquiry(id, { phone: phones[id] ?? '', ...(who[id] ? { brokerId: who[id] } : {}) });
+      await Promise.all([qc.invalidateQueries({ queryKey: ['portal'] }), qc.invalidateQueries({ queryKey: ['leads'] })]);
+    } catch (e) { toast(errorText(e, lang), true); }
   };
   return (
     <Gate q={q}>
@@ -601,8 +609,14 @@ export function PortalScreen() {
             <Card variant="elevated" style={styles.cardGap} key={str(x.id)} testID={`enquiry-${str(x.id)}`}>
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{str(x.name) || '—'} · {str(x.portal)}</Text>
               <Text style={{ color: colors.muted }}>{str(x.unit_code)} {str(x.status)}</Text>
-              <Field label={t(lang, 'dlMobile')} value={phones[str(x.id)] ?? ''} onChangeText={(v) => setPhones({ ...phones, [str(x.id)]: v })} keyboardType="phone-pad" />
-              <Button testID={`enquiry-assign-${str(x.id)}`} variant="secondary" label={t(lang, 'dlMakeLead')} onPress={() => assign(str(x.id))} />
+              {str(x.status) === 'assigned' ? null : (
+                <>
+                  <PhoneField lang={lang} label={t(lang, 'pePhone')} required value={phones[str(x.id)] ?? ''} onChangeText={(v) => setPhones({ ...phones, [str(x.id)]: v })} testID={`enquiry-phone-${str(x.id)}`} />
+                  <Text style={{ color: colors.muted }}>{t(lang, 'peBroker')}</Text>
+                  <Chips<string> testID={`enquiry-broker-${str(x.id)}`} options={brokers} value={who[str(x.id)] ?? ''} onChange={(v) => setWho({ ...who, [str(x.id)]: v === who[str(x.id)] ? '' : v })} />
+                  <Button testID={`enquiry-assign-${str(x.id)}`} variant="secondary" label={t(lang, 'dlMakeLead')} onPress={() => assign(str(x.id))} />
+                </>
+              )}
             </Card>
           ))}
         </ScrollView>

@@ -9,6 +9,7 @@ import type { ApiViewing } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
+import { Pill } from '../components/Pill';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { useRights } from '../rights';
@@ -17,6 +18,9 @@ import { VIEWING_STATUS, labelOf } from '../unitOptions';
 import type { RootStackParams } from '../navigation';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
+
+/** The same status tones as the web calendar (routes/leads.js statusTone). */
+const SHOWING_TONE: Record<string, 'warn' | 'ok' | 'bad'> = { proposed: 'warn', confirmed: 'ok', reschedule: 'bad' };
 
 /** Viewings grouped by day, soonest first. */
 export function groupByDay(items: ApiViewing[], lang: 'ar' | 'en'): { title: string; data: ApiViewing[] }[] {
@@ -64,9 +68,10 @@ export function CalendarScreen() {
           <View style={styles.row}>
             <Text variant="body" weight="bold" style={{ color: colors.primaryInk }}>{time(item.startsAt)}</Text>
             <Text style={[styles.flex, [{ color: colors.text }, sx.fontWeight700]]}>{item.leadName || item.leadRef}</Text>
-            {item.status ? <Text style={{ color: colors.muted }}>{labelOf(VIEWING_STATUS, item.status, lang)}</Text> : null}
           </View>
           {item.unitCode || item.place || item.brokerName ? <Text style={{ color: colors.muted }}>{[item.brokerName, item.unitCode, item.place].filter(Boolean).join(' · ')}</Text> : null}
+          {/* Under the details, as on the web's narrow calendar, so a long status never squeezes the name. */}
+          {item.status ? <Pill testID={`viewing-status-${item.id}`} tone={SHOWING_TONE[item.status] ?? 'neutral'} label={labelOf(VIEWING_STATUS, item.status, lang) ?? item.status} /> : null}
         </Pressable>
       )}
     />

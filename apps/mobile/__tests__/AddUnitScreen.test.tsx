@@ -6,7 +6,7 @@ import { ApiClientError, COLORS } from '@wehdathub/shared';
 import { AddUnitScreen } from '../src/screens/AddUnitScreen';
 import { api } from '../src/api';
 import * as draft from '../src/draft';
-import { emeraldSurfaces, greenGradient } from '../src/theme';
+import { emeraldSurfaces, themeFor } from '../src/theme';
 import { usePrefs } from '../src/prefs';
 
 jest.mock('../src/api', () => ({ api: { extractUnit: jest.fn(), reviewUnit: jest.fn(), createUnit: jest.fn(), placeBox: jest.fn(), placeBoxResolve: jest.fn(), placeSuggest: jest.fn() } }));
@@ -160,7 +160,7 @@ test.each(['light', 'dark'] as const)('currency chips switch from muted to green
   expect(StyleSheet.flatten(screen.getByText('دولار').props.style).color).toBe(COLORS[appearance].muted);
   expect(usd().props.onLayout).toBeUndefined();
   await fireEvent.press(usd());
-  expect(StyleSheet.flatten(usd().props.style)).toMatchObject(greenGradient);
+  expect(StyleSheet.flatten(usd().props.style)).toMatchObject(themeFor(appearance).fills.action);
   expect(usd().props.accessibilityState.selected).toBe(true);
 });
 

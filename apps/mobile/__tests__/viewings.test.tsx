@@ -1,4 +1,6 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
+import { themeFor } from '../src/theme';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ViewingForm, viewingInstant } from '../src/components/ViewingForm';
@@ -58,6 +60,10 @@ test('the calendar groups viewings by day', async () => {
   await wrap(<CalendarScreen />);
   await waitFor(() => expect(screen.getByTestId('viewing-a')).toBeTruthy());
   expect(screen.getByText('Omar')).toBeTruthy();
+  // The status is a toned tag, as on the web calendar: waiting = warn, confirmed = ok.
+  const tone = (id: string) => StyleSheet.flatten(screen.getByTestId(`viewing-status-${id}`).props.style).backgroundColor;
+  expect(tone('a')).toBe(themeFor('light').colors.warnSoft);
+  expect(tone('b')).toBe(themeFor('light').colors.okSoft);
 });
 
 test('switching calendar scope never shows the previous scope under the new heading', async () => {

@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Soft mint wash behind the icon mark, the same in light and dark. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#EBF5F3" />
+    <gradient
+        android:type="radial"
+        android:centerX="0.5"
+        android:centerY="0.32"
+        android:gradientRadius="80dp"
+        android:startColor="#FFFFFF"
+        android:centerColor="#F2FAF6"
+        android:endColor="#DCEFE6" />
 </shape>

@@ -9,7 +9,7 @@ import { UnitCard } from '../components/UnitCard';
 import { ErrorView, Loading } from '../components/StateViews';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { t } from '../i18n';
-import { greenGradient, radius, spacing, useTheme } from '../theme';
+import { radius, spacing, useTheme } from '../theme';
 import type { FullList } from './useAssistantThread';
 
 const AnimatedFlashList = Animated.createAnimatedComponent(FlashList<ApiUnitListItem>);
@@ -40,8 +40,8 @@ export function FullResults({ full, lang, onStatus, onRetry, onMore, onOpen, onS
   selectedCode?: string;
   onScroll?: React.ComponentProps<typeof AnimatedFlashList>['onScroll'];
 }) {
-  const { colors } = useTheme();
-  const selection = useSelectionHighlight(full.params.status, greenGradient);
+  const { colors, fills } = useTheme();
+  const selection = useSelectionHighlight(full.params.status, fills.action);
   const data = full.data;
   const counts = data?.counts;
   return (
@@ -52,7 +52,7 @@ export function FullResults({ full, lang, onStatus, onRetry, onMore, onOpen, onS
           {(['active', 'sold', 'archived'] as const).map((st) => (
             <Pressable key={st} onLayout={selection.measure(st)} accessibilityRole="button" accessibilityState={{ selected: st === full.params.status }} disabled={full.pending || full.loadingMore}
               onPress={() => onStatus(st)}
-              style={[styles.chip, { borderColor: st === full.params.status ? colors.primary : colors.border }, st === full.params.status && !selection.highlight && greenGradient]}>
+              style={[styles.chip, { borderColor: st === full.params.status ? colors.primary : colors.border }, st === full.params.status && !selection.highlight && fills.action]}>
               <Text weight="bold" style={{ color: st === full.params.status ? colors.onPrimary : colors.text }}>{t(lang, st)} ({counts[st] ?? 0})</Text>
             </Pressable>
           ))}

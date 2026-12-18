@@ -32,9 +32,9 @@ const cairoDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone
 const shiftDay = (ymd: string, by: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + by * 86400000).toISOString().slice(0, 10);
 const isYmd = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 
-type Period = '7' | '30' | '90' | 'month';
+type Period = '7' | '30' | '90' | 'month' | 'custom';
 /** The Cairo day range of a period chip. */
-export function periodRange(period: Period, today = cairoDay()): { from: string; to: string } {
+export function periodRange(period: Exclude<Period, 'custom'>, today = cairoDay()): { from: string; to: string } {
   if (period === 'month') return { from: `${today.slice(0, 7)}-01`, to: today };
   return { from: shiftDay(today, -(Number(period) - 1)), to: today };
 }
@@ -116,14 +116,15 @@ export function CampaignsScreen() {
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [campaignIds, setCampaignIds] = useState<string[]>([]);
   const [showPicks, setShowPicks] = useState(false);
-  const range = useMemo(() => periodRange(period), [period]);
+  const [custom, setCustom] = useState(() => periodRange('30'));
+  const range = useMemo(() => (period === 'custom' ? custom : periodRange(period)), [period, custom]);
   const q = useQuery({
     queryKey: ['campaigns', 'report', range.from, range.to, platforms, campaignIds], placeholderData: keepPreviousData,
     queryFn: () => api.campaignReport({ ...range, platforms, campaignIds }),
   });
   const all = useQuery({ queryKey: ['campaigns', 'list'], queryFn: () => api.campaigns() });
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const periods: { value: Period; label: string }[] = [{ value: '7', label: t(lang, 'cp_7') }, { value: '30', label: t(lang, 'cp_30') }, { value: '90', label: t(lang, 'cp_90') }, { value: 'month', label: t(lang, 'cp_month') }];
+  const periods: { value: Period; label: string }[] = [{ value: '7', label: t(lang, 'cp_7') }, { value: '30', label: t(lang, 'cp_30') }, { value: '90', label: t(lang, 'cp_90') }, { value: 'month', label: t(lang, 'cp_month') }, { value: 'custom', label: t(lang, 'cp_custom') }];
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { if (platforms.length || campaignIds.length) { setPlatforms([]); setCampaignIds([]); } else await q.refetch(); }} />;
   const r = q.data;
@@ -131,9 +132,15 @@ export function CampaignsScreen() {
   const empty = !r.campaigns.length && !tt.leads;
   return (
     <ScrollView testID="campaigns-screen" style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
-      <Button testID="campaign-new" label={`＋ ${t(lang, 'cp_new')}`} onPress={() => nav.navigate('CampaignDetail', {})} />
+      <Button testID="campaign-new" icon="plus" label={t(lang, 'cp_new')} onPress={() => nav.navigate('CampaignDetail', {})} />
       <Insights list={r.insights} lang={lang} />
       <Chips<Period> testID="campaign-period" options={periods} value={period} onChange={setPeriod} />
+      {period === 'custom' ? (
+        <View style={styles.pair}>
+          <View style={styles.half}><DateField lang={lang} label={t(lang, 'cp_from')} value={custom.from} max={custom.to} onChange={(from) => setCustom((c) => ({ ...c, from }))} testID="campaign-range-from" /></View>
+          <View style={styles.half}><DateField lang={lang} label={t(lang, 'cp_to')} value={custom.to} min={custom.from} max={cairoDay()} onChange={(to) => setCustom((c) => ({ ...c, to }))} testID="campaign-range-to" /></View>
+        </View>
+      ) : null}
       <View style={styles.wrap}>
         {r.platforms.map((p) => <Chip key={p} testID={`platform-${p}`} label={sourceLabel(p, lang)} selected={platforms.includes(p)} appearance="filter" onPress={() => setPlatforms((l) => toggle(l, p))} />)}
       </View>
@@ -274,6 +281,8 @@ const styles = StyleSheet.create({
   pad: { padding: spacing.md, gap: spacing.md },
   gap: { gap: spacing.xs },
   grow: { flexShrink: 1 },
+  pair: { flexDirection: 'row', gap: spacing.sm },
+  half: { flex: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

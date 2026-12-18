@@ -5,7 +5,7 @@
         <!-- Customize your theme here. -->
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
         <!-- Start window (Android 12+): the WehdatHub mark on the brand navy, not the default icon. -->
-        <item name="android:windowSplashScreenBackground">#09111F</item>
+        <item name="android:windowSplashScreenBackground">#EEF3F1</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
     </style>
 

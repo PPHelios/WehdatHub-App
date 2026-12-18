@@ -111,16 +111,16 @@ test('an unsaved quiet-hours edit is not sent by another switch', async () => {
   expect(lastBody().quiet).toEqual(data.quiet);
 });
 
-test('WhatsApp is not offered, and an old WhatsApp choice is saved as the default', async () => {
+test('only app and website are offered; an old WhatsApp or Telegram choice is saved as both', async () => {
   const old = { ...data, kinds: { follow_up: { ...data.kinds.follow_up, channel: 'whatsapp' } } };
   m.notificationSettings.mockResolvedValue(old);
   m.saveNotificationSettings.mockResolvedValue(data);
   await wrap();
   await waitFor(() => expect(screen.getByTestId('kind-follow_up')).toBeTruthy());
-  expect(screen.queryByText(/واتساب|WhatsApp/i)).toBeNull();
+  expect(screen.queryByText(/واتساب|WhatsApp|تيليجرام|Telegram/i)).toBeNull();
   await fireEvent(screen.getByTestId('on-follow_up'), 'valueChange', false);
   await waitFor(() => expect(m.saveNotificationSettings).toHaveBeenCalled());
-  expect(lastBody().kinds.follow_up.channel).toBe('web');
+  expect(lastBody().kinds.follow_up.channel).toBe('both');
 });
 
 test('agency overdue reminders are shown when the server grants access and save when switched', async () => {

@@ -6,7 +6,7 @@ import { commandExamples } from '../leadCommand';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 
-/** "Client commands": what to type or say. With `onPick`, tapping one puts it in the box (nothing is sent). */
+/** "Lead commands": what to type or say. With `onPick`, tapping one puts it in the box (nothing is sent). */
 export function CommandExamples({ lang, onPick }: { lang: Lang; onPick?: (text: string) => void }) {
   const { colors } = useTheme();
   return (

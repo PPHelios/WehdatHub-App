@@ -90,7 +90,12 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
       info.push(tile(`money-handover-${ref}`, 'money', lang === 'ar' ? 'أكد الاستلام' : 'Confirm handover',
         ref, () => nav.navigate('Deals', { moneyRef: ref }), undefined, 'warn'));
     }
-    for (const ref of cards.moneyPayouts ?? []) {
+    // More than two payouts read as one row (the same on the website), opening the money overview.
+    const payouts = cards.moneyPayouts ?? [];
+    if (payouts.length > 2) {
+      info.push(tile('money-payouts', 'money', lang === 'ar' ? `${payouts.length} عمولات جاهزة للصرف` : `${payouts.length} commissions ready to pay`,
+        '', () => nav.navigate('Deals', { showMoneyOverview: true }), undefined, 'warn'));
+    } else for (const ref of payouts) {
       info.push(tile(`money-payout-${ref}`, 'money', lang === 'ar' ? 'عمولة جاهزة للصرف' : 'Payout ready',
         ref, () => nav.navigate('Deals', { moneyRef: ref }), undefined, 'warn'));
     }

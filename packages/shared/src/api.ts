@@ -10,7 +10,8 @@ export interface NavLabel { ar: string; en: string }
 export interface NavTab { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; fab?: boolean }
 export interface NavItem { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; onBar: boolean }
 export interface NavGroup { key: string; label: NavLabel; items: NavItem[] }
-export interface Nav { role: string; tabs: NavTab[]; groups: NavGroup[] }
+/** hubExtras: extra in-page tabs a section's hub shows (by section key), after the section's own rows. */
+export interface Nav { role: string; tabs: NavTab[]; groups: NavGroup[]; hubExtras?: Record<string, NavItem[]> }
 /** AI use per person (read only in the app): the agency's mode, this person's own allowance and use, and (managers) everyone. */
 export interface SearchCreditMeter { used: number; limit: number | null; remaining: number | null }
 export interface SearchCredits { personal: SearchCreditMeter; agency?: SearchCreditMeter }
@@ -165,8 +166,25 @@ export interface HomeMoneyFigure extends CommissionFigure {
   to: string;
 }
 
+/** One row of "What needs attention", in the server's order; it opens a leads tab or queue, or the calendar's home queue. */
+export interface HomeAttentionItem { key: string; label: string; count: number; list?: { tab?: string; queue?: string }; calendar?: 'today' | 'overdue'; icon?: string }
+export interface HomeAttention { scope: HomeScope; scopeName: string; scopes: HomeScope[]; items: HomeAttentionItem[] }
+
+/** The home's live lead card (server services/liveLeads.js): new leads to contact with the time left, or leads waiting for a broker. */
+export interface LiveLeadItem {
+  ref: string; name: string; phone: string | null; source: string | null; want: string | null;
+  broker: { id: string; name: string; me: boolean } | null; since: string; waitingMinutes: number;
+  timer: { dueAt: string; secondsLeft: number; totalSeconds: number; running: boolean; startsAt: string | null } | null;
+}
+export interface LiveLeads {
+  kind: 'countdown' | 'assign'; items: LiveLeadItem[]; total: number; more: number;
+  suggested?: { id: string; name: string; openLeads: number } | null; choices?: { id: string; name: string; openLeads: number }[];
+}
+
 export interface SearchHomeData {
   hour: number;
+  attention?: HomeAttention;
+  liveLeads?: LiveLeads | null;
   units?: { total: number; items: TodayOldUnit[] } | null;
   completed?: number;
   ops?: TodayCards['ops'];
@@ -402,7 +420,8 @@ export interface ProjectDetail { project: Row; developer: Row | null; phases: Ro
 export interface ClientRequest { id: string; summary: string; summary_en?: string; broker_name?: string; lead: { ref: string; name: string | null } | null; matches: number; alerts: boolean; fulfilled_at: string | null; created_at: string }
 export interface ClientRequestsPage { items: ClientRequest[]; page: number; more?: boolean; pages?: number }
 /** scope: owner/manager items are 'mine' (about the viewer) or 'agency'; missing means mine. */
-export interface InboxItem { id: string; kind: string; title: string; body: string; url: string | null; created_at: string; read: boolean; scope?: 'mine' | 'agency' }
+/** followUpRef: the lead of an open follow-up reminder, for the Done / Postpone a day buttons (older servers send none). */
+export interface InboxItem { id: string; kind: string; title: string; body: string; url: string | null; created_at: string; read: boolean; scope?: 'mine' | 'agency'; followUpRef?: string | null }
 export interface InboxPage { items: InboxItem[]; page: number; more: boolean; unread: number }
 export interface OwnerRow { id: string; name: string | null; code: string | null; phones: string[]; /** The list carries only the last four digits ("••••1234"); the full number is on the owner page. */ phones_masked?: boolean; unit_count: number; flag: string | null; is_private: boolean; /** With the cold-call filter: each call row still waiting for its unit (one Create unit per row). */ pending_rows?: ColdCallPendingRow[] | null }
 export interface ColdCallPendingRow { rowId: string; sheetId: string; sheetTitle: string; compound: string | null; unitFields: ColdCallUnitFields | null }
@@ -484,6 +503,8 @@ export interface DashboardData {
   units: { active: number; stale: number };
   deals: { n: number; commission: number; expected?: number; value: number };
   leads: number;
+  /** The same counts for the period just before (same length), for the change on the top cards. */
+  previous?: { leads: number; deals: number; commission: number };
   disciplineSummary?: DashboardDisciplineSummary;
   board: DashboardBoardRow[];
 }
@@ -1231,6 +1252,9 @@ export function createApiClient(opts: ApiClientOptions) {
     appSettings: () => request<{ draftStyle: string; quietLine: boolean; secretDetails?: SecretDetailsScope; switches: AppSettingsSwitches | null }>('GET', '/settings'),
     ownerAlerts: () => request<OwnerAlerts>('GET', '/settings/owner-alerts'),
     saveOwnerAlerts: (body: { minSeverity?: OwnerAlertSeverity; categories?: Record<string, boolean> }) => request<OwnerAlerts>('PUT', '/settings/owner-alerts', body),
+    /** The agency owner's own portal enquiry alerts (Bayut, Dubizzle, Nawy); managers always get them. */
+    portalAlerts: () => request<{ on: boolean }>('GET', '/settings/portal-alerts'),
+    savePortalAlerts: (on: boolean) => request<{ on: boolean }>('PUT', '/settings/portal-alerts', { on }),
     saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
     trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options'),
     signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
@@ -1343,6 +1367,8 @@ export function createApiClient(opts: ApiClientOptions) {
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, { ...change, ...voice(change.text) }),
     leadStage: (ref: string, version: number, stage: LeadStage, lostReason?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/stage`, { version, stage, lostReason }),
     completeLeadFollowUp: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version }),
+    /** Moves the open follow-up one Cairo day on (the website's Postpone a day). */
+    postponeLeadFollowUp: (ref: string, version?: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/postpone`, version === undefined ? {} : { version }),
     leadFollowUp: (ref: string, version: number, at: string, kind: 'call' | 'viewing', note?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up`, { version, at, kind, note }),
     leadDraft: (ref: string, lang: 'ar' | 'en') => request<{ text: string; wa: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/draft`, { lang }),
     leadSend: (ref: string, code: string, lang: 'ar' | 'en') => request<{ url: string }>('POST', `/leads/${encodeURIComponent(ref)}/send`, { code, lang }),
@@ -1541,6 +1567,7 @@ export function createApiClient(opts: ApiClientOptions) {
     activityLog: (page = 0) => request<{ items: ActivityRow[]; more: boolean }>('GET', '/activity-log', undefined, { page }),
     /** Moves a lead to a broker of the team, or back to the managers with null. */
     assignLead: (ref: string, version: number, brokerId: string | null) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/assign`, { version, brokerId }),
+    leadContacted: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, outcome }),
     claimLead: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/claim`, { version }),
     ask: (question: string) => request<AskAnswer>('POST', '/ask', { question, ...voice(question) }),
     unitStatus: (code: string, status: 'active' | 'sold' | 'archived') => request<{ ok: true; status: string }>('POST', `/units/${encodeURIComponent(code)}/status`, { status }),

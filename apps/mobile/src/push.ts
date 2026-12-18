@@ -2,9 +2,10 @@ import { useSyncExternalStore } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { getApps, initializeApp } from '@react-native-firebase/app';
 import { getCrashlytics, recordError, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
-import { getInitialNotification, getMessaging, getToken, onMessage, onNotificationOpenedApp, onTokenRefresh, requestPermission } from '@react-native-firebase/messaging';
+import { getInitialNotification, getMessaging, getToken, onMessage, onNotificationOpenedApp, onTokenRefresh, requestPermission, setBackgroundMessageHandler } from '@react-native-firebase/messaging';
 import type { AppConfig, LeadTab } from '@wehdathub/shared';
 import { api } from './api';
+import { applyReadSync } from './tray';
 
 export type Screen =
   | { name: 'Lead'; params: { ref: string } }
@@ -112,7 +113,10 @@ export async function startPush(open: (s: Screen) => void, received: (text: stri
     await save(await getToken(m));
     setPushStatus('on');
     stops.push(onTokenRefresh(m, (t) => { save(t).catch(() => undefined); }));
-    stops.push(onMessage(m, (msg) => {
+    // A read on the website or another phone: clear this phone's tray and icon number, show nothing.
+    setBackgroundMessageHandler(m, async (msg) => { await applyReadSync(msg.data); });
+    stops.push(onMessage(m, async (msg) => {
+      if (await applyReadSync(msg.data)) return;
       const text = [msg.notification?.title, msg.notification?.body].filter(Boolean).join(': ');
       return received(text, screenFor(msg.data?.url));
     }));

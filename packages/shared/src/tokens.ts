@@ -16,19 +16,20 @@ export const COLORS = {
     'accent-ink': '#122b4f',
     'accent-soft': '#e6eef9',
     ink: '#0d182b',
-    bg: '#f4f6fa',
+    bg: '#eef3f1',
     card: '#ffffff',
+    'card-sub': '#f5f8f6',
     soft: '#ecf0f6',
     field: '#ffffff',
     muted: '#4c596f',
-    line: '#dce2ee',
+    line: '#dce5e1',
     'line-strong': '#c2cce0',
     ok: '#0f766e',
     'on-ok': '#ffffff',
     'ok-ink': '#082d25',
     'ok-soft': '#ebf5f3',
     'ok-line': '#b7ded5',
-    warn: '#b45309',
+    warn: '#b04f08',
     'on-warn': '#ffffff',
     'warn-soft': '#fef3c7',
     'warn-ink': '#92400e',
@@ -56,12 +57,13 @@ export const COLORS = {
     'accent-ink': '#c6dcfa',
     'accent-soft': '#162a4a',
     ink: '#f8fafc',
-    bg: '#09111f',
-    card: '#111c30',
+    bg: '#060908',
+    card: '#131a16',
+    'card-sub': '#1a241f',
     soft: '#182742',
     field: '#15233b',
     muted: '#9db0ca',
-    line: '#243656',
+    line: '#28342f',
     'line-strong': '#344b73',
     ok: '#10b981',
     'on-ok': '#06260f',
@@ -87,10 +89,34 @@ export const COLORS = {
 export const SHAPE = {
   radius: 20,
   'radius-btn': 14,
-  'radius-field': 12,
+  'radius-field': 16,
   'btn-sm': 44,
   'btn-md': 48,
   'btn-lg': 56,
+  'form-max': 640,
+  'form-wide': 940,
 } as const;
+
+/**
+ * Named colours from the website (charts, stages, the mint action fill, the logo). Same as PALETTE in
+ * WehdatHub-Server/domain/designTokens.js; dark lists the whole set with its changes.
+ */
+const PALETTE_LIGHT = {
+  white: '#ffffff', black: '#000000', grey: '#7f7f7f', shade: '#0b1320', 'shade-green': '#12302a', 'qr-ink': '#444444',
+  'mint-ink': '#08735d', 'wash-1': '#dcf4ec', 'wash-2': '#f8faf9', 'wash-3': '#e4f1f3', 'action-1': '#087b62', 'action-2': '#096e61',
+  'hero-1': '#091322', 'hero-2': '#132a4e', 'hero-3': '#1a3966', 'on-hero': '#f8fafc', 'hero-muted': '#c7d7ee', 'hero-card': '#111c30',
+  whatsapp: '#25d366', 'whatsapp-hi': '#1ebe5a', 'on-whatsapp': '#06260f', rent: '#1d63dc', 'toast-link': '#fcd34d',
+  'sev-high-soft': '#fde2e1', 'sev-high-ink': '#9b1c1c', 'sev-med-soft': '#fdf0d2', 'sev-med-ink': '#8a5a00',
+  'chart-1': '#138975', 'chart-2': '#8270d8', 'chart-3': '#d89c40', 'chart-4': '#407fc1',
+  'stage-new': '#659ac1', 'stage-contacted': '#408497', 'stage-interested': '#268370', 'stage-viewing': '#766ba9',
+  'stage-negotiation': '#b28237', 'stage-lost': '#b7675d', 'stage-future': '#86a4a2', 'stage-junk': '#97a19b',
+  'dash-bg': '#f5f5f1', 'agenda-ok-soft': '#eeeafe', 'agenda-ok-ink': '#7057b1',
+  'logo-gold-1': '#e2c16a', 'logo-gold-2': '#c29741', 'logo-gold-3': '#9e752a',
+} as const;
+export const PALETTE = {
+  light: PALETTE_LIGHT,
+  dark: { ...PALETTE_LIGHT, 'chart-1': '#5ed6ad', 'chart-3': '#deb260' },
+} as const;
+export type PaletteName = keyof typeof PALETTE_LIGHT;
 
 export type ColorName = keyof typeof COLORS.light;

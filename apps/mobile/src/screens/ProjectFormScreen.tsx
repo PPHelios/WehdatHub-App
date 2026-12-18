@@ -28,7 +28,7 @@ import type { ProjectFields } from '../projectRules';
 import { fill, pt } from '../projectText';
 import { pickPhotos, takePhoto } from '../photos';
 import { plain, withCommas } from '../readback';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { ALL_TYPES, labelOf } from '../unitOptions';
 import { toast, toastError } from '../components/Toast';
 import { sx } from '../sharedStyles';
@@ -58,7 +58,7 @@ function Pills({ options, value, onChange, testID }: { options: { value: string;
 
 /** Add or edit a project (managers). Three sections like add unit: new walks them with a step bar and a fixed bar, edit shows all of them. */
 export function ProjectFormScreen() {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const lang = currentLang();
   const T = pt(lang);
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
@@ -189,7 +189,7 @@ export function ProjectFormScreen() {
               const n = (i + 1) as 1 | 2 | 3;
               const on = n === step;
               return (
-                <Pressable key={s} testID={`step-${n}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => (n > 1 && blockers.length ? setFailed(true) : go(n))} style={[styles.stepChip, { borderColor: on ? colors.primary : colors.border }, on && greenGradient]}>
+                <Pressable key={s} testID={`step-${n}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => (n > 1 && blockers.length ? setFailed(true) : go(n))} style={[styles.stepChip, { borderColor: on ? colors.primary : colors.border }, on && fills.action]}>
                   <Text style={{ color: on ? colors.onPrimary : colors.text, fontWeight: '700' }}>{n}. {s}</Text>
                 </Pressable>
               );

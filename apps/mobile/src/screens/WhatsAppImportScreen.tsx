@@ -12,7 +12,6 @@ import { errorCodes, isErrorWithCode, pick, types } from '@react-native-document
 import { ApiClientError, PlanLockedError, displayPhone, looksLikePhone, ltr, contactPhoneSchema } from '@wehdathub/shared';
 import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
-import { phoneHelp } from '../readback';
 import type { ChatPlanChange, ChatPlanPost, CodeState, UnitFields, UploadFile } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
@@ -23,7 +22,7 @@ import type { IconName } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { enter, layout } from '../motion';
 import { DateField } from '../components/DayPicker';
-import { Field } from '../components/Field';
+import { PhoneField } from '../components/PhoneField';
 import { SmartImage } from '../components/SmartImage';
 import { placeLabel } from '../unitBoxRules';
 import { ALL_TYPES, FINISHING, FURNISHING, labelOf } from '../unitOptions';
@@ -36,7 +35,7 @@ import { reportError } from '../errorReport';
 import { useRights } from '../rights';
 import { newSaveKey, withSaveCheck } from '../saveKey';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
-import { greenGradient, radius, spacing, useTheme } from '../theme';
+import { radius, spacing, useTheme } from '../theme';
 import { usage } from '../usage';
 import { sendable, withImpliedFeatures } from '../unitRules';
 import {
@@ -69,7 +68,7 @@ const utcDay = (ms: number | null) => (ms === null ? '' : new Date(ms).toISOStri
  * and put them in order.
  */
 export function WhatsAppImportScreen() {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const lang = currentLang();
   const W = wi(lang);
   const J = lang === 'en' ? ', ' : '، ';
@@ -99,7 +98,7 @@ export function WhatsAppImportScreen() {
   const [info, setInfo] = useState<ChatInfo | null>(null);
   const [lastImportAt, setLastImportAt] = useState<string | null>(null);
   const [kind, setKind] = useState<SinceKind>('30');
-  const rangeSelection = useSelectionHighlight(kind, greenGradient);
+  const rangeSelection = useSelectionHighlight(kind, fills.action);
   const [sinceText, setSinceText] = useState('');
   const [untilText, setUntilText] = useState('');
   const [rangeError, setRangeError] = useState<'since' | 'until' | 'order' | null>(null);
@@ -351,7 +350,7 @@ export function WhatsAppImportScreen() {
   // Only the posts still to decide are listed (virtualized: the cards and their photo strips are made for what is on screen).
   // View filter only: it never touches discarded, ticks or what is saved.
   const [filter, setFilter] = useState<'all' | 'new' | 'updated' | 'fix'>('all');
-  const filterSelection = useSelectionHighlight(filter, greenGradient);
+  const filterSelection = useSelectionHighlight(filter, fills.action);
   const [hideUnchanged, setHideUnchanged] = useState(true);
   const viewable = useMemo(() => list.map((p, index) => ({ p, index, k: kindOf(p, badges[index] ?? { kind: 'none' }) })).filter(({ p }) => p.state !== 'saved' && !p.discarded), [list, badges]);
   const viewCounts = useMemo(() => {
@@ -703,7 +702,7 @@ export function WhatsAppImportScreen() {
           {rangeSelection.highlight}
           {options.map((o) => (
             <Pressable key={o.k} onLayout={rangeSelection.measure(o.k)} testID={`wa-range-${o.k}`} accessibilityRole="button" accessibilityState={{ selected: kind === o.k }} onPress={() => { setKind(o.k); setRangeError(null); }}
-              style={[styles.chip, { borderColor: kind === o.k ? colors.primary : colors.border }, kind === o.k && !rangeSelection.highlight && greenGradient]}>
+              style={[styles.chip, { borderColor: kind === o.k ? colors.primary : colors.border }, kind === o.k && !rangeSelection.highlight && fills.action]}>
               <Text weight={kind === o.k ? 'bold' : 'regular'} style={{ color: kind === o.k ? colors.onPrimary : colors.text }}>{o.label}</Text>
             </Pressable>
           ))}
@@ -768,7 +767,7 @@ export function WhatsAppImportScreen() {
             {bulkCount.owner > 0 ? (
               <View style={styles.gap}>
                 <Text style={{ color: colors.text }}>{fill(W.bulkOwner, { n: bulkCount.owner })}</Text>
-                <Field testID="wa-owner-all" label="" value={ownerAll} onChangeText={(v: string) => { setOwnerAll(v); setOwnerBad(false); }} keyboardType="phone-pad" placeholder={W.bulkOwnerPlaceholder} hint={phoneHelp(lang)} />
+                <PhoneField lang={lang} testID="wa-owner-all" label="" value={ownerAll} onChangeText={(v: string) => { setOwnerAll(v); setOwnerBad(false); }} placeholder={W.bulkOwnerPlaceholder} />
                 {ownerBad ? <Text accessibilityRole="alert" testID="wa-owner-bad" style={{ color: colors.danger }}>{W.bulkBadPhone}</Text> : null}
                 <Button testID="wa-owner-apply" label={W.bulkOwnerApply} variant="secondary" loading={bulkBusy} disabled={adding} onPress={() => {
                   const ok = contactPhoneSchema.safeParse(ownerAll.trim());
@@ -831,7 +830,7 @@ export function WhatsAppImportScreen() {
             {filterSelection.highlight}
             {([['all', W.filterAll, viewCounts.new + viewCounts.updated + viewCounts.fix + (hideUnchanged ? 0 : viewCounts.unchanged)], ['new', W.filterNew, viewCounts.new], ['updated', W.filterUpdated, viewCounts.updated], ['fix', W.filterFix, viewCounts.fix]] as const).map(([k, label, n]) => (
               <Pressable key={k} onLayout={filterSelection.measure(k)} testID={`wa-filter-${k}`} accessibilityRole="button" accessibilityState={{ selected: filter === k }} onPress={() => setFilter(k)}
-                style={[styles.chip, { borderColor: filter === k ? colors.primary : colors.border }, filter === k && !filterSelection.highlight && greenGradient]}>
+                style={[styles.chip, { borderColor: filter === k ? colors.primary : colors.border }, filter === k && !filterSelection.highlight && fills.action]}>
                 <Text weight={filter === k ? 'bold' : 'regular'} style={{ color: filter === k ? colors.onPrimary : colors.text }}>{label} ({n})</Text>
               </Pressable>
             ))}

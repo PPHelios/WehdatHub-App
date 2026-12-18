@@ -30,7 +30,7 @@ import { openAssistant } from '../searchLink';
 import type { RootStackParams } from '../navigation';
 import { Split, useColumns, useWide } from '../layout';
 import { UnitScreen } from './UnitScreen';
-import { greenGradient, radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { useRights } from '../rights';
 
@@ -55,7 +55,7 @@ export function UnitsScreen() {
 }
 
 function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void; single?: boolean }) {
-  const { colors } = useTheme();
+  const { colors, fills } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const route = useRoute<RouteProp<RootStackParams, 'UnitsList'>>();
@@ -71,8 +71,8 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   const [compound, setCompound] = useState('');
   const [compoundText, setCompoundText] = useState('');
   const [staleDays, setStaleDays] = useState(0);
-  const statusSelection = useSelectionHighlight(status, greenGradient);
-  const staleSelection = useSelectionHighlight(String(staleDays), greenGradient);
+  const statusSelection = useSelectionHighlight(status, fills.action);
+  const staleSelection = useSelectionHighlight(String(staleDays), fills.action);
   const [deal, setDeal] = useState('');
   const [type, setType] = useState('');
   const [beds, setBeds] = useState('');

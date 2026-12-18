@@ -152,7 +152,7 @@ test('AI unavailable: the same card by taps, text kept; a retry reuses the reque
 
 test('two codes: asked to send one at a time, with no server read', async () => {
   await show('called L-1 and L-2');
-  expect(screen.getByText('Send one client at a time.')).toBeTruthy();
+  expect(screen.getByText('Send one lead at a time.')).toBeTruthy();
   expect(m.leadCommand).not.toHaveBeenCalled();
   expect(screen.queryByTestId('sla-confirm')).toBeNull();
 });

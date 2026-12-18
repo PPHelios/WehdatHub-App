@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The in-app five-bar mark inside the adaptive icon safe zone. -->
+<!-- The mint five-bar mark (same as the app Logo and the web) inside the adaptive icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
@@ -10,10 +11,20 @@
         android:scaleY="0.32"
         android:translateX="29.36"
         android:translateY="26.8">
-        <path android:fillColor="#0F523E" android:pathData="M10,20 L32,55 L32,150 L10,150 Z" />
-        <path android:fillColor="#0F523E" android:pathData="M38,95 L60,70 L60,150 L38,150 Z" />
-        <path android:fillColor="#B8862E" android:pathData="M66,62 L88,35 L88,150 L66,150 Z" />
-        <path android:fillColor="#0F523E" android:pathData="M94,70 L116,95 L116,150 L94,150 Z" />
-        <path android:fillColor="#0F523E" android:pathData="M122,55 L144,20 L144,150 L122,150 Z" />
+        <path android:pathData="M10,20 L32,55 L32,150 L10,150 Z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="20" android:endX="0" android:endY="150" android:startColor="#087B62" android:endColor="#096E61" /></aapt:attr>
+        </path>
+        <path android:pathData="M38,95 L60,70 L60,150 L38,150 Z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="20" android:endX="0" android:endY="150" android:startColor="#087B62" android:endColor="#096E61" /></aapt:attr>
+        </path>
+        <path android:pathData="M66,62 L88,35 L88,150 L66,150 Z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="66" android:startY="35" android:endX="88" android:endY="150"><item android:offset="0" android:color="#E2C16A" /><item android:offset="0.52" android:color="#C29741" /><item android:offset="1" android:color="#9E752A" /></gradient></aapt:attr>
+        </path>
+        <path android:pathData="M94,70 L116,95 L116,150 L94,150 Z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="20" android:endX="0" android:endY="150" android:startColor="#087B62" android:endColor="#096E61" /></aapt:attr>
+        </path>
+        <path android:pathData="M122,55 L144,20 L144,150 L122,150 Z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="20" android:endX="0" android:endY="150" android:startColor="#087B62" android:endColor="#096E61" /></aapt:attr>
+        </path>
     </group>
 </vector>

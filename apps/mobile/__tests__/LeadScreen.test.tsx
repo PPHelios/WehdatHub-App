@@ -9,7 +9,7 @@ import { currentLang, useAuth } from '../src/auth';
 import { t } from '../src/i18n';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadMatches: jest.fn(), addLeadRequest: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn(), assignLead: jest.fn(), team: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadMatches: jest.fn(), addLeadRequest: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn(), assignLead: jest.fn(), team: jest.fn(), postponeLeadFollowUp: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: { ref: 'L-0001' } }), useNavigation: () => ({ goBack: jest.fn() }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const lead = { ref: 'L-0001', name: 'Sara', phones: ['201012345678'], kind: 'buyer', stage: 'new', lostReason: null, source: 'Web', notes: null, nextFollowUpAt: null, followUpKind: null, followUpNote: null, lastContactAt: null, assignee: null, version: 3 };
@@ -139,4 +139,13 @@ test('a failed note save keeps what the broker typed', async () => {
   await fireEvent.press(screen.getByTestId('lead-note'));
   await waitFor(() => expect(screen.getByTestId('lead-message')).toBeTruthy());
   expect(screen.getByDisplayValue('long note')).toBeTruthy();
+});
+
+test('the follow-up picker can push the follow-up one day', async () => {
+  m.lead.mockResolvedValue({ lead: { ...lead, nextFollowUpAt: '2026-12-20T10:00:00Z', followUpKind: 'call' }, timeline: [] });
+  m.postponeLeadFollowUp.mockResolvedValue({ lead: { ...lead, version: 4 } });
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('fu-pick'));
+  await fireEvent.press(screen.getByTestId('lead-follow-up-postpone'));
+  await waitFor(() => expect(m.postponeLeadFollowUp).toHaveBeenCalledWith('L-0001', 3));
 });
