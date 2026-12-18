@@ -1,6 +1,17 @@
 import React from 'react';
 import { fireEvent, render, screen, act } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { Button } from '../src/components/Button';
+
+test('a held primary button loses its shadow and gets it back on release', async () => {
+  await render(<Button label="Go" onPress={jest.fn()} />);
+  const shadow = () => StyleSheet.flatten(screen.getByRole('button').props.style).elevation;
+  expect(shadow()).toBe(1);
+  await fireEvent(screen.getByRole('button'), 'pressIn');
+  expect(shadow()).toBeUndefined();
+  await fireEvent(screen.getByRole('button'), 'pressOut');
+  expect(shadow()).toBe(1);
+});
 
 test('shows a spinner while loading and ignores taps', async () => {
   const onPress = jest.fn();

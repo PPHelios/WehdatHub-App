@@ -27,6 +27,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
   const busy = useRef(false);
   const alive = useRef(true);
   const [running, setRunning] = useState(false);
+  const [down, setDown] = useState(false); // held: the raised buttons lose their shadow, like the website's press
   useEffect(() => () => { alive.current = false; }, []);
   const { busy: anyBusy, begin } = useBusy();
   const spin = loading || running;
@@ -55,6 +56,9 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
   return (
     <PressableScale
       haptic={!blocked}
+      sink={variant !== 'quiet'}
+      onPressIn={() => { if (!blocked) setDown(true); }}
+      onPressOut={() => setDown(false)}
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ busy: spin, disabled: blocked }}
@@ -62,7 +66,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
       onPress={handle}
       style={[
         styles.base,
-        variant === 'primary' || wa ? elev('sm') : null,
+        (variant === 'primary' || wa) && !down ? elev('sm') : null,
         { minHeight: buttonHeight[size], backgroundColor: wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : 'transparent', borderColor: wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : variant === 'danger' ? fill : variant === 'quiet' ? 'transparent' : colors.primaryLine, opacity: blocked ? 0.6 : 1 },
         variant === 'primary' && fills.action,
       ]}
