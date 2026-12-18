@@ -29,6 +29,7 @@ import { HomeRow } from './HomeRow';
 import { LiveLeadsCard } from './LiveLeadsCard';
 import { KpiTile, UrgencyBadge } from './SectionCard';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
+import { ChoiceButton } from './AssistantCards';
 import { OldUnitActions } from './TodayCards';
 import { StarterCard, useStarterDismissed } from './StarterCard';
 import { DecisionCard } from './DecisionCard';
@@ -366,7 +367,12 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     body: t(lang, 'sh_byBroker'),
     actions: breakdown.p.byBroker.map((b) => {
       const name = b.id === 'none' ? t(lang, 'unassigned') : b.name;
-      return { label: `${name} · ${n(b.count)}`, testID: `breakdown-${b.id}`, onPress: () => openBrokerLeads(breakdown.p, b.id, `${breakdown.v.title} · ${name}`) };
+      // The list carries no roles: only the viewer's own is known (an owner shows no photo). Unassigned is not a person.
+      const role = b.id === 'none' ? undefined : b.id === broker?.id ? broker?.role : '';
+      return {
+        label: name, testID: `breakdown-${b.id}`, onPress: () => openBrokerLeads(breakdown.p, b.id, `${breakdown.v.title} · ${name}`),
+        render: (press: () => void) => <ChoiceButton testID={`breakdown-${b.id}`} label={name} value={n(b.count)} role={role} onPress={press} />,
+      };
     }),
   } : null;
 

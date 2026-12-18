@@ -20,6 +20,7 @@ import { stageTone } from './LeadCard';
 import { Pill } from './Pill';
 import { CardBlock, SectionCard, UrgencyBadge, type BadgeTone } from './SectionCard';
 import { BarBreakdown } from './charts/BarBreakdown';
+import { TodayDetails } from './TodayDetails';
 import { Compare } from './charts/Compare';
 import { MetricGrid, MetricRow } from './charts/MetricRow';
 import { PriceRange } from './charts/PriceRange';
@@ -27,6 +28,7 @@ import { Share as ShareChart } from './charts/Share';
 import { Trend } from './charts/Trend';
 import { UnitCard } from './UnitCard';
 import { toast } from './Toast';
+import { labelOf, VIEWING_STATUS } from '../unitOptions';
 
 const langOf = (isAr: boolean): Lang => (isAr ? 'ar' : 'en');
 /** Fills `{key}` placeholders in a translated string. */
@@ -66,8 +68,10 @@ function buildShareSummary(response: AssistantQueryResponse, lang: Lang): string
   return lines.filter(Boolean).join('\n');
 }
 
-function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassigned, nudged, busyRefs, rowErrors, onAssign, onNudge, onOpenQueue, onOpenLead }: {
+function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassigned, nudged, busyRefs, rowErrors, onAssign, onNudge, onOpenQueue, onOpenLead, breakdown }: {
   card: Extract<AssistantCard, { kind: 'stuck_leads' }>;
+  /** This queue's per-broker chart, shown inside its row. */
+  breakdown?: React.ReactNode;
   lang: Lang; ar: boolean; collapsible: boolean; hideOpenList?: boolean;
   num: (v: number) => string;
   reassigned: Record<string, string>; nudged: Record<string, boolean>; busyRefs: Record<string, boolean>; rowErrors: Record<string, string>;
@@ -80,7 +84,8 @@ function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassi
   const leadBg = collapsible ? colors.card : colors.cardSubtle;
   const body = (
     <>
-      {card.split ? (
+      {/* Rows with their own time say the counts in the headline already. */}
+      {card.split && !card.items.some((i) => i.when) ? (
         <View testID="viewings-split" style={styles.splitBlock}>
           <MetricGrid items={[
             { key: 'booked', label: t(lang, 'vs_booked'), value: num(card.split.booked), tone: 'ok' },
@@ -91,6 +96,7 @@ function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassi
       {card.queue && onOpenQueue && !hideOpenList ? (
         <Button testID="card-open-list" size="sm" variant="secondary" label={t(lang, 'ac_openList')} onPress={() => onOpenQueue(card.queue as LeadQueue)} />
       ) : null}
+      {breakdown}
       {card.items.length === 0 ? (
         <Text style={{ color: colors.muted }}>{t(lang, 'ac_noneStuck')}</Text>
       ) : (
@@ -110,23 +116,32 @@ function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassi
               <View key={item.ref} style={[styles.leadCard, { borderColor: colors.border, backgroundColor: leadBg }]}>
                 <Pressable accessibilityRole="button" onPress={() => onOpenLead(item.ref)} style={styles.leadHead}>
                   <View style={styles.rowLines}>
-                    <Text variant="body" weight="bold" numberOfLines={1} style={[styles.rowName, { color: colors.text }]}>{primaryName}</Text>
+                    <Text variant="body" weight="bold" style={[styles.rowName, { color: colors.text }]}>{primaryName}</Text>
                     {item.name && item.name !== item.ref ? (
                       <Text variant="caption" style={[styles.refText, { color: colors.muted }]}>{item.ref}</Text>
                     ) : null}
+                    {/* A call row keeps one badge beside the name; its stage leads the second line. */}
+                    {item.note ? <Text variant="caption" style={{ color: colors.muted }}>{card.split || card.oneStage ? item.note : `${stageLabel(lang, item.stage)} · ${item.note}`}</Text> : null}
+                    {/* Under the name, so a time and a state never squeeze it. Same words as the Calendar. */}
+                    {item.when && vState && vState !== 'planned' ? (
+                      <View style={styles.badgeRow}><UrgencyBadge testID={`viewing-state-${item.ref}`} tone={vState === 'booked' ? 'warn' : 'ok'} label={vState === 'booked' ? labelOf(VIEWING_STATUS, 'proposed', lang)! : t(lang, 'vs_confirmed')} /></View>
+                    ) : null}
                   </View>
                   <View style={styles.badgeRow}>
-                    {!card.split ? <Pill tone={stageTone(item.stage)} label={stageLabel(lang, item.stage)} /> : null}
-                    {vState && vState !== 'planned' ? <UrgencyBadge testID={`viewing-state-${item.ref}`} tone="ok" label={t(lang, vState === 'booked' ? 'vs_booked' : 'vs_confirmed')} /> : null}
+                    {item.when ? <Pill tone="primary" label={item.when} /> : null}
+                    {!card.split && !item.note ? <Pill tone={stageTone(item.stage)} label={stageLabel(lang, item.stage)} /> : null}
+                    {!item.when && vState && vState !== 'planned' ? <UrgencyBadge testID={`viewing-state-${item.ref}`} tone="ok" label={t(lang, vState === 'booked' ? 'vs_booked' : 'vs_confirmed')} /> : null}
                   </View>
                 </Pressable>
-                <View style={styles.leadMeta}>
+                {/* A call on the asker's own list carries no id: their name is not repeated on every row. */}
+                {item.when && !item.assigneeId ? null : <View style={styles.leadMeta}>
                   {doneTo ? (
                     <Pill tone="ok" label={`→ ${doneTo}`} />
                   ) : item.assignee ? (
                     <View style={styles.assigneeInline}>
-                      <Avatar name={item.assignee} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} />
-                      <Text variant="caption" weight="bold" numberOfLines={1} style={[styles.assigneeText, { color: colors.muted }]}>{item.assignee}</Text>
+                      {/* A hidden face keeps its place, so names stay in one column. */}
+                      <View style={styles.face}><Avatar name={item.assignee} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} /></View>
+                      <Text variant="caption" weight="bold" style={[styles.assigneeText, { color: colors.muted }]}>{item.assignee}</Text>
                     </View>
                   ) : !card.split ? (
                     <Pill tone="warn" label={t(lang, 'ac_noBroker')} />
@@ -136,14 +151,14 @@ function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassi
                       {fill(t(lang, card.queue === 'overdue' ? 'ac_queueLate' : 'ac_queueWaiting'), { age: waitDuration(minutes, lang) })}
                     </Text>
                   ) : null}
-                </View>
+                </View>}
                 {rowError ? <Text variant="bodySm" testID={`assistant-row-error-${item.ref}`} style={{ color: colors.danger }}>{rowError}</Text> : null}
                 {hasActions ? (
                   <View style={[styles.leadFooter, { borderTopColor: colors.border }]}>
                     <View style={styles.actionsWrap}>
                       {card.canAssign && !doneTo && recs.map((b) => (
                         <Button key={b.id} size="sm" variant="secondary" testID={`assistant-reassign-${item.ref}-${b.id}`} disabled={busy}
-                          label={`→ ${b.name} (${num(b.open)})`} onPress={() => { if (!busy) onAssign(item.ref, b.id, b.name, item.version); }} />
+                          label={`→ ${b.name} (${fill(t(lang, 'ac_hasOpen'), { n: num(b.open) })})`} onPress={() => { if (!busy) onAssign(item.ref, b.id, b.name, item.version); }} />
                       ))}
                       {card.canNudge && item.assigneeId ? (
                         <Button testID={`assistant-nudge-${item.ref}`} size="sm" variant="secondary" disabled={busy || Boolean(wasNudged)}
@@ -181,6 +196,7 @@ function CardBody({
   ar,
   collapsibleStuck,
   hasBottomQueueLink,
+  breakdown,
   reassigned,
   nudged,
   nudgedBrokers,
@@ -199,6 +215,7 @@ function CardBody({
   ar: boolean;
   collapsibleStuck?: boolean;
   hasBottomQueueLink?: boolean;
+  breakdown?: React.ReactNode;
   reassigned: Record<string, string>;
   nudged: Record<string, boolean>;
   nudgedBrokers: Record<string, boolean>;
@@ -287,20 +304,20 @@ function CardBody({
     return (
       <StuckLeadsCard card={card} lang={lang} ar={ar} collapsible={Boolean(collapsibleStuck)} hideOpenList={!collapsibleStuck && Boolean(hasBottomQueueLink)} num={num}
         reassigned={reassigned} nudged={nudged} busyRefs={busyRefs} rowErrors={rowErrors}
-        onAssign={onAssign} onNudge={onNudge} onOpenQueue={onOpenQueue} onOpenLead={onOpenLead} />
+        onAssign={onAssign} onNudge={onNudge} onOpenQueue={onOpenQueue} onOpenLead={onOpenLead} breakdown={breakdown} />
     );
   }
 
   if (card.kind === 'client_matches') {
     return (
-      <CardBlock testID="card-client-matches" title={card.title || undefined} subtitle={card.title ? `${num(card.total)}` : undefined}>
+      <CardBlock testID="card-client-matches" title={card.title || undefined}>
         <View style={styles.leadList}>
           {card.items.map((item) => (
             <Pressable key={item.ref} testID={`client-match-${item.ref}`} accessibilityRole="button" onPress={() => onOpenLead(item.ref)}
               style={[styles.leadCard, { borderColor: colors.border, backgroundColor: colors.cardSubtle }]}>
               <View style={styles.leadHead}>
                 <View style={styles.rowLines}>
-                  <Text variant="body" weight="bold" numberOfLines={1} style={[styles.rowName, { color: colors.text }]}>{item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : item.ref}</Text>
+                  <Text variant="body" weight="bold" style={[styles.rowName, { color: colors.text }]}>{item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : item.ref}</Text>
                   {item.name && item.name !== item.ref ? <Text variant="caption" style={[styles.refText, { color: colors.muted }]}>{item.ref}</Text> : null}
                 </View>
                 <Pill tone="primary" label={fill(t(lang, 'ac_matchUnits'), { n: num(item.matchCount) })} />
@@ -309,7 +326,7 @@ function CardBody({
               {item.brokerName ? (
                 <View style={styles.assigneeInline}>
                   <Avatar name={item.brokerName} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} />
-                  <Text variant="caption" weight="bold" style={{ color: colors.muted }}>{item.brokerName}</Text>
+                  <Text variant="caption" weight="bold" style={[styles.assigneeText, { color: colors.muted }]}>{item.brokerName}</Text>
                 </View>
               ) : null}
             </Pressable>
@@ -349,16 +366,22 @@ function CardBody({
   );
 }
 
-/** A choice that does something when tapped: a bordered button, with the person's photo and role ring when it names a broker. */
-export function ChoiceButton({ testID, label, role, avatarUrl, onPress }: { testID?: string; label: string; role?: string | null; avatarUrl?: string | null; onPress: () => void }) {
+/** A choice that does something when tapped: a bordered button, with the person's photo and role ring when it names a broker.
+ * `value` (a count) sits in its own pill at the end, so Arabic and English names line up the same way. */
+export function ChoiceButton({ testID, label, value, role, avatarUrl, onPress }: { testID?: string; label: string; value?: string; role?: string | null; avatarUrl?: string | null; onPress: () => void }) {
   const { colors } = useTheme();
   const ring = useRoleRing(role);
   const person = role !== undefined && role !== null;
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={value ? `${label} · ${value}` : label} onPress={onPress}
       style={({ pressed }) => [styles.choiceButton, { borderColor: colors.border, backgroundColor: colors.card, opacity: pressed ? 0.7 : 1 }]}>
       {person ? <Avatar name={label.split(' · ')[0]} uri={avatarUrl} size={28} ring={ring} hidden={hidesAvatar(role)} /> : null}
-      <Text variant="bodySm" weight="bold" style={[styles.choiceLabel, { color: colors.text }]}>{label}</Text>
+      {/* A hidden photo (the owner's) keeps its place in a counted list, so the names stay in one column. */}
+      {value && person && hidesAvatar(role) ? <View style={styles.choiceNoPhoto} /> : null}
+      {/* The leading direction mark keeps every name on the app's start side, whatever its script.
+          Full width: Android drops the last word of a bold Arabic name in a box that hugs it. */}
+      <Text variant={value ? 'body' : 'bodySm'} weight="bold" style={[styles.choiceLabel, { color: colors.text }]}>{(currentLang() === 'ar' ? '\u200F' : '\u200E') + label}</Text>
+      {value ? <View style={[styles.choiceValue, { backgroundColor: colors.bg }]}><Text variant="bodySm" weight="bold" style={[styles.choiceNumber, { color: colors.text }]}>{value}</Text></View> : null}
       <Chevron rtl={currentLang() === 'ar'} color={colors.muted} />
     </Pressable>
   );
@@ -642,6 +665,19 @@ export function AssistantCards({
     ? (response.cards ?? []).filter((c) => !('listingType' in c && c.listingType) || c.listingType === priceType)
     : (response.cards ?? []);
 
+  // A broker chart that belongs to a queue row is drawn inside it, not again below.
+  const queueRows = new Set(visibleCards.flatMap((c) => (c.kind === 'stuck_leads' && c.queue ? [c.queue as string] : [])));
+  const brokerCharts = visibleCards.flatMap((c) => (c.kind === 'bar_breakdown' && c.queue && queueRows.has(c.queue) ? [c] : []));
+  // Showing rows carry their own times, and the headline the count: the tiles (kept for the web and older builds) would repeat it.
+  const timedShowings = response.intent === 'crm_viewings' && visibleCards.some((c) => c.kind === 'stuck_leads' && c.items.some((i) => i.when));
+  const cardsOutside = visibleCards.filter((c) => !(brokerCharts as AssistantCard[]).includes(c) && !(timedShowings && c.kind === 'metric_row'));
+
+  // Several queue rows each open their own list: the same buttons again below would only repeat "show all".
+  const inRow = (queue?: unknown) => typeof queue === 'string' && queueRows.size > 1 && queueRows.has(queue);
+  const bottomActions = queueActions.filter((a) => !inRow(a.queue));
+  // A list button that would open nothing ("… · 0") is not offered.
+  const bottomLinks = (response.links ?? []).filter((l) => !(l.screen === 'LeadsList' && (inRow(l.params?.queue) || / · 0$/.test(l.label))));
+
   const Root: React.ElementType = embedded ? View : ScrollView;
   const rootProps = embedded ? { style: styles.embedded } : { keyboardShouldPersistTaps: 'handled', contentContainerStyle: styles.container };
 
@@ -679,22 +715,9 @@ export function AssistantCards({
           </View>
         ) : null}
 
-        {(() => {
-          const stuck = visibleCards.filter((c): c is Extract<AssistantCard, { kind: 'stuck_leads' }> => c.kind === 'stuck_leads');
-          const num = (v: number) => v.toLocaleString(ar ? AR_LOCALE : 'en-US');
-          return stuck.length > 1 ? (
-            <View testID="stuck-leads-summary">
-              <MetricGrid items={stuck.map((c, i) => ({
-                key: c.queue ?? `g-${i}`,
-                label: c.title || t(lang, 'ac_stuckTitle'),
-                value: num(c.total),
-                tone: c.total > 0 ? 'warn' : 'ok',
-              }))} />
-            </View>
-          ) : null;
-        })()}
-
-        {visibleCards.map((card, i, all) => {
+        {/* "Your day" is Home's own list (filters, call, WhatsApp), for the asker. */}
+        {response.widget === 'agenda' ? <TodayDetails part="agenda" scope="me" brief={{ ops: false, units: false, viewing: null }} /> : cardsOutside.map((card, i, all) => {
+          const inside = card.kind === 'stuck_leads' && card.queue ? brokerCharts.find((c) => c.queue === card.queue) : undefined;
           const hasBottomQueueLink = card.kind === 'stuck_leads' && Boolean(card.queue && (
             queueActions.some((a) => a.queue === card.queue) ||
             response.links?.some((l) => l.screen === 'LeadsList' && l.params?.queue === card.queue)
@@ -706,6 +729,8 @@ export function AssistantCards({
             ar={ar}
             collapsibleStuck={all.filter((c) => c.kind === 'stuck_leads').length > 1}
             hasBottomQueueLink={hasBottomQueueLink}
+            // No title: the row it sits in already names the queue.
+            breakdown={inside ? <BarBreakdown card={{ ...inside, title: '' }} num={(v) => v.toLocaleString(ar ? AR_LOCALE : 'en-US')} onNavigate={onNavigateLink} /> : undefined}
             reassigned={reassigned}
             nudged={nudged}
             nudgedBrokers={nudgedBrokers}
@@ -725,12 +750,12 @@ export function AssistantCards({
 
         <AssistantActions response={response} query={query} ar={ar} onViewAllMarkets={onViewAllMarkets} onPivotPrimary={onPivotPrimary} />
 
-        {(queueActions.length || response.links?.length) ? (
+        {(bottomActions.length || bottomLinks.length) ? (
           <View style={styles.actions}>
-            {queueActions.map((a, i) => (
+            {bottomActions.map((a, i) => (
               <Button key={`act-${i}`} size="sm" variant="secondary" label={a.label} onPress={() => onOpenQueue(a.queue as LeadQueue)} />
             ))}
-            {response.links?.map((l, i) => (
+            {bottomLinks.map((l, i) => (
               <Button key={`lnk-${i}`} size="sm" variant="secondary" label={l.label} onPress={() => onNavigateLink(l.screen, l.params)} />
             ))}
           </View>
@@ -770,8 +795,10 @@ const styles = StyleSheet.create({
   leadCard: { padding: spacing.md, borderRadius: radius.md, borderWidth: 1, gap: spacing.xs + 2 },
   leadHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
   leadMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  assigneeInline: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
-  assigneeText: { flexShrink: 1 },
+  // Its own line: a name sized to its text lost its last word on Android (Arabic), so it gets the full width.
+  assigneeInline: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, width: '100%' },
+  assigneeText: { flex: 1 },
+  face: { width: 28 },
   refText: { fontVariant: ['tabular-nums'] },
   leadFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingTop: spacing.xs + 2, borderTopWidth: StyleSheet.hairlineWidth },
   splitBlock: { gap: spacing.xs },
@@ -780,6 +807,9 @@ const styles = StyleSheet.create({
   actions: { gap: spacing.sm, paddingTop: spacing.xs },
   choiceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingVertical: spacing.sm, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   choiceLabel: { flex: 1 },
+  choiceValue: { minWidth: 32, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: 999, alignItems: 'center' },
+  choiceNumber: { fontVariant: ['tabular-nums'] },
+  choiceNoPhoto: { width: 28 },
   choiceButton: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm, borderWidth: 1, borderRadius: radius.md },
   footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   footAction: { alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44 },

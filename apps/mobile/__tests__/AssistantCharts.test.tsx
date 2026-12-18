@@ -99,3 +99,15 @@ test('opens the exact deal from a proof row', async () => {
     deal.mockRestore();
   }
 });
+
+test('a stage chart with every count at zero draws nothing', async () => {
+  await render(
+    <AssistantCards
+      response={{ intent: 'crm_leads', headline: 'h', aiUsed: false, cards: [{ kind: 'bar_breakdown', title: 't', layout: 'stages', rows: [{ key: 'new', label: 'New', count: 0 }] }] }}
+      query="q" ar={false}
+      onAssignLead={noop} onNudgeLead={noop} onOpenLead={jest.fn()} onOpenUnit={jest.fn()} onPivotPrimary={jest.fn()}
+      onNavigateLink={jest.fn()} onOpenQueue={jest.fn()}
+    />,
+  );
+  expect(screen.queryByTestId('card-bar-breakdown')).toBeNull();
+});

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -73,7 +73,7 @@ export function Sheet({ visible, onClose, title, children, testID }: { visible: 
 }
 
 /** What a ChoiceSheet shows: a title, an optional line, and the buttons (a cancel button is added). */
-export type ChoiceAsk = { title: string; body?: string; actions: { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string }[] };
+export type ChoiceAsk = { title: string; body?: string; actions: { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; render?: (press: () => void) => React.ReactNode }[] };
 
 /** Confirm sheet that replaces Alert.alert: each action closes the sheet, then runs. */
 export function ChoiceSheet({ ask, onClose, cancelLabel, testID = 'choice-sheet' }: { ask: ChoiceAsk | null; onClose: () => void; cancelLabel: string; testID?: string }) {
@@ -83,9 +83,15 @@ export function ChoiceSheet({ ask, onClose, cancelLabel, testID = 'choice-sheet'
   const shown = ask ?? last.current;  return (
     <Sheet visible={Boolean(ask)} onClose={onClose} title={shown?.title} testID={testID}>
       {shown?.body ? <Text variant="bodySm" style={{ color: colors.muted }}>{shown.body}</Text> : null}
-      {shown?.actions.map((a, i) => (
-        <Button key={a.testID ?? i} testID={a.testID ?? `${testID}-action-${i}`} variant={a.variant ?? 'secondary'} label={a.label} onPress={() => { onClose(); a.onPress(); }} />
-      ))}
+      {/* Scrolls when the list is longer than the panel (a big team). */}
+      <ScrollView style={styles.actions} contentContainerStyle={styles.actionList}>
+        {shown?.actions.map((a, i) => {
+          const press = () => { onClose(); a.onPress(); };
+          return a.render
+            ? <React.Fragment key={a.testID ?? i}>{a.render(press)}</React.Fragment>
+            : <Button key={a.testID ?? i} testID={a.testID ?? `${testID}-action-${i}`} variant={a.variant ?? 'secondary'} label={a.label} onPress={press} />;
+        })}
+      </ScrollView>
       <Button testID={`${testID}-cancel`} variant="quiet" label={cancelLabel} onPress={onClose} />
     </Sheet>
   );
@@ -93,6 +99,8 @@ export function ChoiceSheet({ ask, onClose, cancelLabel, testID = 'choice-sheet'
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  actions: { flexGrow: 0, flexShrink: 1 },
+  actionList: { gap: spacing.md },
   backdrop: { backgroundColor: elevation.lg.shadowColor, opacity: 0 },
   bottom: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   header: { gap: spacing.md },

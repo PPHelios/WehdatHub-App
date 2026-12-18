@@ -6,6 +6,7 @@ import type { Lang, MarketData, MarketFunnelRow, MarketPlace } from '@wehdathub/
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { Card } from '../components/Card';
+import { GrowBar } from '../components/charts/BarBreakdown';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -21,7 +22,7 @@ const RATES = [['contacted_pct', 'mk_contacted'], ['viewing_pct', 'mk_viewing'],
 /** A thin bar: the value against the largest value of its list. */
 function Bar({ value, max }: { value: number | null; max: number }) {
   const { colors } = useTheme();
-  return <View style={[styles.track, { backgroundColor: colors.cardSubtle }]}><View style={[styles.fill, { backgroundColor: colors.primary, width: `${Math.max(2, Math.min(100, ((value ?? 0) / Math.max(1, max)) * 100))}%` }]} /></View>;
+  return <View style={[styles.track, { backgroundColor: colors.cardSubtle }]}><GrowBar color={colors.primary} pct={Math.max(2, ((value ?? 0) / Math.max(1, max)) * 100)} /></View>;
 }
 
 function Funnel({ own, market, lang }: { own: MarketFunnelRow[]; market: MarketFunnelRow[]; lang: Lang }) {
@@ -127,5 +128,4 @@ const styles = StyleSheet.create({
   month: { width: 64 },
   flex: { flex: 1 },
   track: { height: 6, borderRadius: radius.md, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: radius.md },
 });

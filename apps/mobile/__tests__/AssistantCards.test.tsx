@@ -296,3 +296,59 @@ test('renders disambiguate card and invokes onSelectOption with chosen option qu
   await fireEvent.press(screen.getByTestId('disambiguate-opt-b2'));
   expect(onSelectOption).toHaveBeenCalledWith('deals closed by Sara Hassan');
 });
+
+test('a call row shows its time and result, the next step, and no own name', async () => {
+  const noop = jest.fn();
+  await render(
+    <AssistantCards
+      response={{ intent: 'crm_leads', headline: 'Your day', aiUsed: false, cards: [{
+        kind: 'stuck_leads', queue: null, total: 1, recommendedBrokers: [], canAssign: false, canNudge: false,
+        items: [{ ref: 'L-0001', name: 'Client A', stage: 'new', when: '1:00 pm · no answer', note: 'No next step', assignee: 'Me Myself', assigneeId: null, createdAt: null }],
+      }] }}
+      query="my day" ar={false} onAssignLead={noop} onNudgeLead={noop} onOpenLead={noop} onOpenUnit={noop}
+      onPivotPrimary={noop} onNavigateLink={noop} onOpenQueue={noop}
+    />,
+  );
+  expect(screen.getByText('1:00 pm · no answer')).toBeTruthy();
+  expect(screen.getByText(/ · No next step$/)).toBeTruthy();
+  expect(screen.queryByText('Me Myself')).toBeNull();
+});
+
+test('a booked showing row shows its time, place and state, without repeating the counts', async () => {
+  const noop = jest.fn();
+  await render(
+    <AssistantCards
+      response={{ intent: 'crm_viewings', headline: '1 showing', aiUsed: false, cards: [{ kind: 'metric_row', items: [{ label: 'Showings', value: 1 }] }, {
+        kind: 'stuck_leads', queue: null, total: 1, split: { booked: 1, confirmed: 0, planned: 0 }, recommendedBrokers: [], canAssign: false, canNudge: false,
+        items: [{ ref: 'L-0001', name: 'Client A', stage: 'today · AQ-1', when: '4:00 pm', note: 'Palm Hills', viewingState: 'booked', assignee: 'Nour', assigneeId: 'b1', createdAt: null }],
+      }] }}
+      query="showings today" ar={false} onAssignLead={noop} onNudgeLead={noop} onOpenLead={noop} onOpenUnit={noop}
+      onPivotPrimary={noop} onNavigateLink={noop} onOpenQueue={noop}
+    />,
+  );
+  expect(screen.getByText('4:00 pm')).toBeTruthy();
+  expect(screen.getByText('Palm Hills')).toBeTruthy();
+  expect(screen.getByText('Waiting for the client')).toBeTruthy();
+  expect(screen.queryByTestId('viewings-split')).toBeNull();
+  expect(screen.queryByText('Showings')).toBeNull();
+});
+
+test("a queue's broker chart sits inside its row, hidden until the row is opened", async () => {
+  const noop = jest.fn();
+  const queue = (id: string, title: string) => ({ kind: 'stuck_leads' as const, queue: id as 'overdue', title, total: 2, recommendedBrokers: [], canAssign: false, canNudge: false, items: [] });
+  await render(
+    <AssistantCards
+      response={{ intent: 'crm_owner_priorities', headline: 'Needs you', aiUsed: false, cards: [
+        queue('unassigned', 'Unassigned leads'), queue('overdue', 'Overdue follow-ups'),
+        { kind: 'bar_breakdown', queue: 'overdue', title: 'Overdue follow-ups by broker', rows: [{ key: 'b1', label: 'Nour', count: 2 }] },
+      ], links: ['unassigned', 'overdue'].map((q) => ({ label: 'View all leads', screen: 'LeadsList' as const, params: { queue: q } })) }}
+      query="what needs me" ar={false} onAssignLead={noop} onNudgeLead={noop} onOpenLead={noop} onOpenUnit={noop}
+      onPivotPrimary={noop} onNavigateLink={noop} onOpenQueue={noop}
+    />,
+  );
+  expect(screen.queryByText('Nour')).toBeNull();
+  expect(screen.queryByText('View all leads')).toBeNull();
+  await fireEvent.press(screen.getByTestId('card-stuck-toggle-overdue'));
+  expect(screen.getByText('Nour')).toBeTruthy();
+  expect(screen.queryByText('Overdue follow-ups by broker')).toBeNull();
+});

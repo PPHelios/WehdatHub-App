@@ -15,6 +15,23 @@ describe('api client', () => {
     expect((init as RequestInit).headers).toMatchObject({ Authorization: 'Bearer tok' });
   });
 
+  it('gives up on a load that hangs for 30 s, and still passes a cancel through', async () => {
+    vi.useFakeTimers();
+    try {
+      const f = vi.fn((_url: string, init: RequestInit) => new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted')))));
+      const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch });
+      const hung = expect(api.me(new AbortController().signal)).rejects.toMatchObject({ status: 0, code: 'network' });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await hung;
+      const ctl = new AbortController();
+      const cancelled = expect(api.me(ctl.signal)).rejects.toThrow('aborted');
+      ctl.abort();
+      await cancelled;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('turns an error reply into ApiClientError and signals a lost session', async () => {
     const onUnauthorized = vi.fn();
     const f = vi.fn().mockResolvedValue(reply(401, { error: 'unauthorized' }));

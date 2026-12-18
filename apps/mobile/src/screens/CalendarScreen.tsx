@@ -43,7 +43,7 @@ export function CalendarScreen() {
   const { tomorrow, from, to, broker, label, homeQueue, scope } = useRoute<RouteProp<RootStackParams, 'Calendar'>>().params ?? {};
   // From an answer (from/to): the very rows it counted. Otherwise the caller's own calendar.
   const q = useQuery({ queryKey: ['viewings', Boolean(tomorrow), from, to, broker, homeQueue, scope],
-    queryFn: () => homeQueue ? api.viewings({ homeQueue, scope }) : from ? api.viewings({ all: true, from, to, broker }) : tomorrow ? api.viewings({ tomorrow: true }) : api.viewings() });
+    queryFn: () => homeQueue ? api.viewings({ homeQueue, scope, broker }) : from ? api.viewings({ all: true, from, to, broker }) : tomorrow ? api.viewings({ tomorrow: true }) : api.viewings() });
   const heading = label ?? (tomorrow ? (lang === 'ar' ? 'معاينات بكرة' : 'Tomorrow’s showings') : undefined);
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;

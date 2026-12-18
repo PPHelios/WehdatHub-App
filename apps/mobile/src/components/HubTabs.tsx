@@ -1,10 +1,12 @@
 import React, { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import { AppText as Text } from './AppText';
 import { spacing, typeScale, useTheme } from '../theme';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
 import { CoachMark } from './CoachMark';
+import { useSelectionHighlight } from './SelectionHighlight';
 
 export interface HubTabItem<T extends string> {
   id: T;
@@ -27,11 +29,16 @@ interface HubTabsProps<T extends string> {
 export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: HubTabsProps<T>) {
   const { colors, fills } = useTheme();
   const box = useRef<React.ComponentRef<typeof View>>(null);
+  const { measure, highlight } = useSelectionHighlight(active, fills.action, 2, 0, 'hub-tab-underline');
+  // The sliding underline sits along the bottom of the measured tab, inset like the still one.
+  const underlineOf = (id: T) => ({ nativeEvent: { layout: { x, y, width, height } } }: LayoutChangeEvent) =>
+    measure(id)({ nativeEvent: { layout: { x: x + spacing.xs, y: y + height - UNDERLINE, width: width - 2 * spacing.xs, height: UNDERLINE } } } as LayoutChangeEvent);
 
   return (
     <View ref={box} collapsable={false} style={[styles.box, { backgroundColor: colors.bg, borderBottomColor: colors.border }]} testID={testID}>
       <CoachMark id="hubTabs" targetRef={box} text={t(currentLang(), 'coachTabs')} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        {highlight}
         {tabs.map((tab) => {
           const selected = tab.id === active;
           return (
@@ -41,6 +48,7 @@ export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: Hu
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => onSelect(tab.id)}
+              onLayout={underlineOf(tab.id)}
               style={styles.tab}
             >
               {/* A tab name stays on one line: Android otherwise drops the last word of some Arabic names to a hidden second line. */}
@@ -50,7 +58,7 @@ export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: Hu
                   ({tab.count})
                 </Text>
               ) : null}
-              <View style={[styles.underline, selected ? fills.action : null]} />
+              <View style={[styles.underline, selected && !highlight ? fills.action : null]} />
             </Pressable>
           );
         })}
@@ -58,6 +66,8 @@ export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: Hu
     </View>
   );
 }
+
+const UNDERLINE = 3;
 
 const styles = StyleSheet.create({
   box: {
@@ -93,7 +103,7 @@ const styles = StyleSheet.create({
     start: spacing.xs,
     end: spacing.xs,
     bottom: 0,
-    height: 3,
+    height: UNDERLINE,
     borderRadius: 2,
   },
 });

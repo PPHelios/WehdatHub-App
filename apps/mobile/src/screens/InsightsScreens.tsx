@@ -166,7 +166,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         {ranked.map((row) => {
           const val = Number(metricVal(row) ?? 0);
           return (
-            <StatRow key={row.id} animate label={row.name}
+            <StatRow key={row.id} label={row.name}
               value={metric === 'responseMin' ? formatMinutes(val, lang)
                 : metric === 'deals' ? `${ltr(num(val))} · ${ltr(formatEgp(row.value ?? 0))} ${t(lang, 'egp')}`
                 : num(val) + (metric === 'commission' ? ' ' + t(lang, 'egp') : '')}
@@ -282,7 +282,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         {/* The stage card above already lists these; the plain list is only for a server that sends no stage card. */}
         {Object.entries(d.leadStages ? {} : d.pipeline).map(([k, v]) => (
           <Pressable key={k} accessibilityRole="button" onPress={() => nav.navigate('LeadsList', { tab: k as never, ...scopeNav })} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
-            <StatRow animate label={stageLabel(lang, k)} value={String(v)} pct={(Number(v) / Math.max(1, ...Object.values(d.pipeline).map(Number))) * 100} />
+            <StatRow label={stageLabel(lang, k)} value={String(v)} pct={(Number(v) / Math.max(1, ...Object.values(d.pipeline).map(Number))) * 100} />
           </Pressable>
         ))}
       </SectionCard>

@@ -145,7 +145,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
       {stages && !queryText && !initialTab ? <Card style={styles.card}>
         {selection.highlight}
         {LEAD_STAGES.map((item) => <Pressable key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
-          <StatRow animate label={t(lang, `st_${item}`)} value={number.format(stages[item] ?? 0)} pct={(stages[item] ?? 0) / max * 100} />
+          <StatRow label={t(lang, `st_${item}`)} value={number.format(stages[item] ?? 0)} pct={(stages[item] ?? 0) / max * 100} />
         </Pressable>)}
       </Card> : null}
       <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{stage ? t(lang, `st_${stage}`) : initialTab === 'due_today' ? t(lang, 'tabDue') : initialTab === 'no_next_step' ? t(lang, 'tabNoStep') : t(lang, 'leadsTab')}{list.data ? ' · ' + number.format(list.data.pages[0].total) : ''}</Text>
