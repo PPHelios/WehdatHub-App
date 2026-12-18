@@ -38,7 +38,7 @@ export function useGrow(duration = 700) {
   const reduced = useReducedMotion();
   const v = useSharedValue(reduced ? 1 : 0);
   const ref = useRef<ViewRef>(null);
-  const [seen, setSeen] = useState(reduced || (globalThis as { jest?: unknown }).jest !== undefined);
+  const [seen, setSeen] = useState(reduced || Boolean((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.JEST_WORKER_ID));
   useEffect(() => (seen ? undefined : watch({ ref, seen: () => setSeen(true) })), [seen]);
   useEffect(() => {
     if (!seen) return;
