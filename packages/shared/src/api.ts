@@ -1206,12 +1206,14 @@ export function createApiClient(opts: ApiClientOptions) {
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
-    // JSON writes with no caller signal get a 30 s limit (built by hand: AbortSignal.timeout is not in every Hermes). Uploads (FormData) are left alone: a slow photo upload must not be cut.
+    // Every load, and a JSON write with no caller signal, gets a 30 s limit (built by hand: AbortSignal.timeout and .any are not in every Hermes). Uploads (FormData) are left alone: a slow photo upload must not be cut.
     let timer: ReturnType<typeof setTimeout> | undefined;
     let sig = signal;
-    if (!sig && method !== 'GET' && !isForm) {
+    if (method === 'GET' || (!sig && !isForm)) {
       const ctl = new AbortController();
       timer = setTimeout(() => ctl.abort(), 30_000);
+      if (signal?.aborted) ctl.abort();
+      else signal?.addEventListener('abort', () => ctl.abort());
       sig = ctl.signal;
     }
     let res: Response;
