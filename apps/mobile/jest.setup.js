@@ -27,7 +27,7 @@ jest.mock('react-native-image-picker', () => ({ launchImageLibrary: jest.fn().mo
 jest.mock('@react-native-documents/picker', () => ({ pick: jest.fn().mockResolvedValue([]), types: { images: 'image/*' }, isErrorWithCode: jest.fn(() => false), errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' } }));
 jest.mock('react-native-share', () => ({ __esModule: true, default: { open: jest.fn().mockResolvedValue({}) } }));
 jest.mock('@react-native-clipboard/clipboard', () => ({ __esModule: true, default: { setString: jest.fn() } }));
-jest.mock('@notifee/react-native', () => ({ __esModule: true, default: { cancelAllNotifications: jest.fn().mockResolvedValue(null), setBadgeCount: jest.fn().mockResolvedValue(null) } }));
+jest.mock('@notifee/react-native', () => ({ __esModule: true, AndroidImportance: { HIGH: 4 }, EventType: { PRESS: 1, ACTION_PRESS: 2 }, default: { cancelAllNotifications: jest.fn().mockResolvedValue(null), setBadgeCount: jest.fn().mockResolvedValue(null), createChannel: jest.fn().mockResolvedValue('new-leads'), displayNotification: jest.fn().mockResolvedValue(null), cancelNotification: jest.fn().mockResolvedValue(null), getInitialNotification: jest.fn().mockResolvedValue(null), onForegroundEvent: jest.fn(() => () => undefined), onBackgroundEvent: jest.fn() } }));
 jest.mock('react-native-nitro-sound', () => ({ __esModule: true, default: { startRecorder: jest.fn(), stopRecorder: jest.fn() } }));
 jest.mock('react-native-webview', () => {
   const React = require('react');

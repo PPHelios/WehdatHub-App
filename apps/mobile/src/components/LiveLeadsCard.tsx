@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Lang, LiveLeadItem, LiveLeads } from '@wehdathub/shared';
@@ -33,6 +33,15 @@ export function LiveLeadsCard({ live, lang }: { live: LiveLeads | null | undefin
   const [busy, setBusy] = useState<string | null>(null);
   // The bar moves between refreshes; the home query brings the server's figure again.
   const [elapsed, setElapsed] = useState(0);
+  // After Call, the "Did you reach them?" question waits until the broker is back in the app, not over the dialer.
+  const calledRef = useRef<LiveLeadItem | null>(null);
+  const askRef = useRef<((it: LiveLeadItem) => void) | null>(null);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && calledRef.current) { askRef.current?.(calledRef.current); calledRef.current = null; }
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     setElapsed(0);
     const timer = setInterval(() => setElapsed((s) => s + TICK_MS / 1000), TICK_MS);
@@ -53,31 +62,33 @@ export function LiveLeadsCard({ live, lang }: { live: LiveLeads | null | undefin
       setBusy(null);
     }
   };
+  // The version the card showed: if someone changed the lead meanwhile, the server answers with a conflict instead of overwriting.
+  const versionOf = async (it: LiveLeadItem) => it.version ?? (await api.lead(it.ref)).lead.version;
   const contacted = (it: LiveLeadItem, outcome?: 'no_answer') => run(`c-${it.ref}`, async () => {
-    const { lead } = await api.lead(it.ref);
-    await api.leadContacted(it.ref, lead.version, outcome);
+    await api.leadContacted(it.ref, await versionOf(it), outcome);
   }, outcome ? t(lang, 'll_markedNoAnswer') : t(lang, 'll_markedContacted'));
   const claim = (it: LiveLeadItem) => run(`t-${it.ref}`, async () => {
-    const { lead } = await api.lead(it.ref);
-    await api.claimLead(it.ref, lead.version);
+    await api.claimLead(it.ref, await versionOf(it));
   }, t(lang, 'll_taken'));
   const assign = (it: LiveLeadItem, broker: { id: string; name: string }) =>
-    run(`a-${it.ref}`, () => assignLead(queries, it.ref, broker.id), t(lang, 'll_assignedTo').replace('{name}', broker.name));
+    run(`a-${it.ref}`, () => assignLead(queries, it.ref, broker.id, it.version), t(lang, 'll_assignedTo').replace('{name}', broker.name));
   const chooseBroker = (it: LiveLeadItem) => setAsk({
     title: t(lang, 'll_chooseBroker'),
     actions: (live.choices ?? []).map((b) => ({ label: `${b.name} · ${t(lang, 'll_open').replace('{n}', String(b.openLeads))}`, onPress: () => { void assign(it, b); }, testID: `live-choose-${b.id}` })),
   });
+  const askReached = (it: LiveLeadItem) => setAsk({
+    title: t(lang, 'll_reached').replace('{name}', it.name),
+    actions: [
+      { label: t(lang, 'll_yesReached'), onPress: () => { void contacted(it); }, variant: 'primary', testID: 'live-reached-yes' },
+      { label: t(lang, 'll_noAnswer'), onPress: () => { void contacted(it, 'no_answer'); }, testID: 'live-reached-no' },
+    ],
+  });
+  askRef.current = askReached;
   const call = (it: LiveLeadItem) => {
     if (!it.phone) return;
     usage('call_tap', true, undefined, { kind: 'lead' });
-    Linking.openURL(`tel:+${waNumber(it.phone)}`).catch(() => undefined);
-    setAsk({
-      title: t(lang, 'll_reached').replace('{name}', it.name),
-      actions: [
-        { label: t(lang, 'll_yesReached'), onPress: () => { void contacted(it); }, variant: 'primary', testID: 'live-reached-yes' },
-        { label: t(lang, 'll_noAnswer'), onPress: () => { void contacted(it, 'no_answer'); }, testID: 'live-reached-no' },
-      ],
-    });
+    calledRef.current = it;
+    Linking.openURL(`tel:+${waNumber(it.phone)}`).catch(() => { calledRef.current = null; askReached(it); });
   };
   const timerLine = (it: LiveLeadItem) => {
     const waited = it.waitingMinutes + Math.floor(elapsed / 60);

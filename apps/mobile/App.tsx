@@ -25,7 +25,9 @@ import { clearPlaces, usePlaceSync } from './src/placeList';
 import { RootNavigation, navigationRef } from './src/navigation';
 import { startAnalytics } from './src/analytics';
 import { installErrorReporting } from './src/errorReport';
-import { startCrashReports, startFirebase, startPush } from './src/push';
+import notifee from '@notifee/react-native';
+import { screenFor, startCrashReports, startFirebase, startPush } from './src/push';
+import { callLead, onLeadAlertEvent, takePendingLeadAlert } from './src/leadAlert';
 import { watchShares } from './src/share';
 import { syncDirection } from './src/direction';
 import { usePrefs } from './src/prefs';
@@ -140,8 +142,22 @@ export default function App() {
           if (s?.name === 'Unit') keys.push(['unit', s.params.code]);
           await Promise.all(keys.map((queryKey) => queries.invalidateQueries({ queryKey })));
         });
-        if (gone) off();
-        else stop = off;
+        // A press on a new-lead alert: open the lead, and for Call also open the dialer with its number.
+        const actOnAlert = async () => {
+          const p = await takePendingLeadAlert();
+          if (!p || gone) return;
+          const s = screenFor(p.url) ?? { name: 'Lead' as const, params: { ref: p.ref } };
+          const go = () => navigationRef.navigate(s.name, s.params as never);
+          if (navigationRef.isReady()) go();
+          else setTimeout(go, 800);
+          if (p.action === 'call') await callLead(p.ref).catch(() => undefined);
+        };
+        void actOnAlert();
+        const offForeground = notifee.onForegroundEvent(async (e) => { await onLeadAlertEvent(e); await actOnAlert(); });
+        const onActive = AppState.addEventListener('change', (st) => { if (st === 'active') void actOnAlert(); });
+        const offAll = () => { off(); offForeground(); onActive.remove(); };
+        if (gone) offAll();
+        else stop = offAll;
       })
       .catch(() => undefined);
     return () => {

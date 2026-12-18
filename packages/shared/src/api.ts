@@ -172,6 +172,8 @@ export interface HomeAttention { scope: HomeScope; scopeName: string; scopes: Ho
 
 /** The home's live lead card (server services/liveLeads.js): new leads to contact with the time left, or leads waiting for a broker. */
 export interface LiveLeadItem {
+  /** The lead's version when the card was built: sent back with Take it and I reached them, so a change made meanwhile is a conflict. */
+  version?: number;
   ref: string; name: string; phone: string | null; source: string | null; want: string | null;
   broker: { id: string; name: string; me: boolean } | null; since: string; waitingMinutes: number;
   timer: { dueAt: string; secondsLeft: number; totalSeconds: number; running: boolean; startsAt: string | null } | null;

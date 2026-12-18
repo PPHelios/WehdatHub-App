@@ -6,6 +6,7 @@ import { getInitialNotification, getMessaging, getToken, onMessage, onNotificati
 import type { AppConfig, LeadTab } from '@wehdathub/shared';
 import { api } from './api';
 import { applyReadSync } from './tray';
+import { leadAlertOf, showLeadAlert } from './leadAlert';
 
 export type Screen =
   | { name: 'Lead'; params: { ref: string } }
@@ -114,10 +115,16 @@ export async function startPush(open: (s: Screen) => void, received: (text: stri
     setPushStatus('on');
     stops.push(onTokenRefresh(m, (t) => { save(t).catch(() => undefined); }));
     // A read on the website or another phone: clear this phone's tray and icon number, show nothing.
-    setBackgroundMessageHandler(m, async (msg) => { await applyReadSync(msg.data); });
+    // A new lead for its holder comes as data only: the app shows it with Call and "I reached them".
+    setBackgroundMessageHandler(m, async (msg) => {
+      if (await applyReadSync(msg.data)) return;
+      const alert = leadAlertOf(msg.data);
+      if (alert) await showLeadAlert(alert);
+    });
     stops.push(onMessage(m, async (msg) => {
       if (await applyReadSync(msg.data)) return;
-      const text = [msg.notification?.title, msg.notification?.body].filter(Boolean).join(': ');
+      const alert = leadAlertOf(msg.data);
+      const text = alert ? [alert.title, alert.body].filter(Boolean).join(': ') : [msg.notification?.title, msg.notification?.body].filter(Boolean).join(': ');
       return received(text, screenFor(msg.data?.url));
     }));
     stops.push(onNotificationOpenedApp(m, (msg) => { const s = screenFor(msg.data?.url); if (s) open(s); }));
