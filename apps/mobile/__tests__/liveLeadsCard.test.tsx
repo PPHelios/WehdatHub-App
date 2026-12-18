@@ -42,7 +42,7 @@ test('a manager assigns to the suggested broker and can distribute', async () =>
 test('after Call, the question waits until the broker is back in the app', async () => {
   let onChange: ((s: string) => void) | undefined;
   const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, fn: (s: string) => void) => { onChange = fn; return { remove: jest.fn() }; }) as never);
-  jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   const result = await wrap({ kind: 'countdown', total: 1, more: 0, items: [{ ...item, timer: { dueAt: '', secondsLeft: 1200, totalSeconds: 1800, running: true, startsAt: null } }] });
   await act(async () => { fireEvent.press(screen.getByTestId('live-call-L-7')); });
   expect(screen.queryByTestId('live-reached-yes')).toBeNull();
