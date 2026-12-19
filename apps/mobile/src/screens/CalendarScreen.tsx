@@ -10,6 +10,7 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { Pill } from '../components/Pill';
+import { useShowingResult } from '../components/ShowingResultsPanel';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { useRights } from '../rights';
@@ -44,12 +45,14 @@ export function CalendarScreen() {
   // From an answer (from/to): the very rows it counted. Otherwise the caller's own calendar.
   const q = useQuery({ queryKey: ['viewings', Boolean(tomorrow), from, to, broker, homeQueue, scope],
     queryFn: () => homeQueue ? api.viewings({ homeQueue, scope, broker }) : from ? api.viewings({ all: true, from, to, broker }) : tomorrow ? api.viewings({ tomorrow: true }) : api.viewings() });
+  const showing = useShowingResult(lang);
   const heading = label ?? (tomorrow ? (lang === 'ar' ? 'معاينات بكرة' : 'Tomorrow’s showings') : undefined);
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const sections = groupByDay(q.data.items, lang);
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? AR_LOCALE : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   return (
+    <>
     <SectionList
       style={{ backgroundColor: colors.bg }}
       sections={sections}
@@ -64,17 +67,22 @@ export function CalendarScreen() {
       ListEmptyComponent={<EmptyView title={t(lang, 'noViewings')} icon="calendar" actionLabel={t(lang, rights.leads ? 'leadsTab' : 'askAssistant')} onAction={() => (rights.leads ? nav.navigate('LeadsList') : openAssistant(nav))} />}
       renderSectionHeader={({ section }) => <Text style={[styles.day, { color: colors.muted }]}>{section.title}</Text>}
       renderItem={({ item }) => (
-        <Pressable testID={`viewing-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: item.leadRef })} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.row}>
-            <Text variant="body" weight="bold" style={{ color: colors.primaryInk }}>{time(item.startsAt)}</Text>
-            <Text style={[styles.flex, [{ color: colors.text }, sx.fontWeight700]]}>{item.leadName || item.leadRef}</Text>
-          </View>
-          {item.unitCode || item.place || item.brokerName ? <Text style={{ color: colors.muted }}>{[item.brokerName, item.unitCode, item.place].filter(Boolean).join(' · ')}</Text> : null}
-          {/* Under the details, as on the web's narrow calendar, so a long status never squeezes the name. */}
-          {item.status ? <Pill testID={`viewing-status-${item.id}`} tone={SHOWING_TONE[item.status] ?? 'neutral'} label={labelOf(VIEWING_STATUS, item.status, lang) ?? item.status} /> : null}
-        </Pressable>
+        <View style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Pressable testID={`viewing-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: item.leadRef })} style={styles.details}>
+            <View style={styles.row}>
+              <Text variant="body" weight="bold" style={{ color: colors.primaryInk }}>{time(item.startsAt)}</Text>
+              <Text style={[styles.flex, [{ color: colors.text }, sx.fontWeight700]]}>{item.leadName || item.leadRef}</Text>
+            </View>
+            {item.unitCode || item.place || item.brokerName ? <Text style={{ color: colors.muted }}>{[item.brokerName, item.unitCode, item.place].filter(Boolean).join(' · ')}</Text> : null}
+            {/* Under the details, as on the web's narrow calendar, so a long status never squeezes the name. */}
+            {item.status ? <Pill testID={`viewing-status-${item.id}`} tone={SHOWING_TONE[item.status] ?? 'neutral'} label={labelOf(VIEWING_STATUS, item.status, lang) ?? item.status} /> : null}
+          </Pressable>
+          {homeQueue === 'overdue' ? showing.buttons(item) : null}
+        </View>
       )}
     />
+    {showing.sheet}
+    </>
   );
 }
 
@@ -82,6 +90,7 @@ const styles = StyleSheet.create({
   day: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm, fontWeight: '700' },
   hint: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   card: { marginHorizontal: spacing.lg, marginBottom: spacing.sm, borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.xs },
+  details: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1 },
 });

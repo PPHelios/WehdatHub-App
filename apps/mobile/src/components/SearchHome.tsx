@@ -435,12 +435,16 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       const open = d?.p.byBroker?.length && !isSolo && m.open
         ? () => { usage('home_priority_tapped', true, undefined, { screen: d.p.id }); setBreakdown({ p: d.p, v: d.v, all: m.open }); }
         : m.open;
+      // Past showings with no result are a card of their own, answered in place.
+      if (m.key === 'overdue_viewings' && m.open) return (
+        <View key={m.key} style={[styles.metricCell, styles.wideCell]}>
+          <ShowingResultsPanel scope={effectiveScope} lang={lang} total={m.value} onSeeAll={m.open} />
+          {d ? tileActions(d, true) : null}
+        </View>
+      );
       const oldest = 'oldestAt' in m ? ageLabel(m.oldestAt, lang) : undefined;
-      // Past showings with no result are answered in place.
-      const showings = m.key === 'overdue_viewings';
-      const showingsOpen = showings && openTile === m.key;
       return (
-        <View key={m.key} style={[styles.metricCell, wideOpen, showingsOpen && styles.wideCell]}>
+        <View key={m.key} style={[styles.metricCell, wideOpen]}>
           <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={open}
             note={d ? [d.p.id === 'overdue' ? null : d.v.detail, ageNote(d.p)].filter(Boolean).join(' · ') || undefined : oldest ? `${t(lang, 'pc_oldest')} ${oldest}` : undefined}
             tone={['late', 'waiting', 'overdue_calls', 'overdue_viewings'].includes(m.key) && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint} />
@@ -448,12 +452,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
             onPress={() => toast(m.label + '\n' + m.hint + t(lang, 'hxLiveCount'))}>
             <Text style={{ color: colors.primaryText }}>ⓘ</Text>
           </Pressable>
-          {showings ? <>
-            <Button testID="home-showings-menu" size="sm" variant="critical" expanded={showingsOpen} icon={showingsOpen ? 'chevron-up' : 'chevron-down'} label={t(lang, 'sr_record')} onPress={() => toggleTile(m.key)} />
-            {showingsOpen && m.open ? <View style={[styles.menuPanel, { borderColor: colors.border, backgroundColor: colors.card }]}>
-              <ShowingResultsPanel scope={effectiveScope} lang={lang} onSeeAll={m.open} />
-            </View> : null}
-          </> : null}
           {d ? tileActions(d, true) : null}
         </View>
       );
