@@ -34,9 +34,12 @@ export function RequestsScreen() {
     queryFn: ({ pageParam }) => api.accessRequests(status, pageParam),
     getNextPageParam: (last, all) => (all.flatMap((p) => p.items).length < last.total ? all.length : undefined),
   });
+  const [busy, setBusy] = useState<number | null>(null);
   const answer = async (id: number, ok: boolean) => {
+    setBusy(id);
     await api.answerAccess(id, ok).catch((e) => toast(errorText(e, lang), true));
     await qc.invalidateQueries({ queryKey: ['accessRequests'] });
+    setBusy(null);
   };
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
@@ -48,14 +51,15 @@ export function RequestsScreen() {
           keyExtractor={(r) => String(r.id)}
           onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
           ListEmptyComponent={<EmptyView title={ot(lang, 'noRequests')} icon="lock" actionLabel={t(lang, 'openUnits')} onAction={() => nav.navigate('UnitsList')} />}
+          extraData={busy}
           renderItem={({ item }) => (
             <View testID={`request-${item.id}`} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Pressable accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: item.code })}><Text variant="body" weight="bold" style={{ color: colors.primaryInk }}>{item.code}</Text></Pressable>
               <Text style={{ color: colors.text }}>{item.broker_name} · {ot(lang, item.status)}{item.decided_by_name ? ` (${item.decided_by_name})` : ''}</Text>
               {item.status === 'pending' ? (
                 <View style={styles.row}>
-                  <Button testID={`approve-${item.id}`} label={ot(lang, 'approve')} onPress={() => answer(item.id, true)} />
-                  <Button testID={`decline-${item.id}`} label={ot(lang, 'decline')} variant="secondary" onPress={() => answer(item.id, false)} />
+                  <Button testID={`approve-${item.id}`} label={ot(lang, 'approve')} disabled={busy !== null} onPress={() => answer(item.id, true)} />
+                  <Button testID={`decline-${item.id}`} label={ot(lang, 'decline')} variant="secondary" disabled={busy !== null} onPress={() => answer(item.id, false)} />
                 </View>
               ) : null}
             </View>

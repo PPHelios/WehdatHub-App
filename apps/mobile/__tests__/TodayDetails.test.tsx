@@ -110,36 +110,37 @@ test('shows cold-call due count and campaign cards; due card opens the sheet', a
   expect(mockNavigate).toHaveBeenCalledWith('ColdCallSheet', { id: 'all-due', title: 'مكالماتي المستحقة' });
 });
 
-test('Home agenda mode renders My agenda today with All/Calls/Viewings filters, next-viewing highlight and paging', async () => {
-  mocked.today.mockReset()
-    .mockResolvedValueOnce({
-      counts: { followUpsToday: 2, viewings: 1, newLeads: 0 },
-      tasks: [
-        { ref: 'L-10', name: 'Yara Viewing', kind: 'viewing', at: '2026-12-15T14:00:00Z', unitCode: 'MV-101', phone: '201012345678', matches: null, nextViewing: true },
-        { ref: 'L-11', name: 'Omar Call', kind: 'call', at: '2026-12-15T15:30:00Z', unitCode: null, phone: '201112345678', matches: null },
-      ],
-      moreTasks: 3,
-    })
-    .mockResolvedValueOnce({
-      counts: { followUpsToday: 2, viewings: 1, newLeads: 0 },
-      tasks: [{ ref: 'L-11', name: 'Omar Call', kind: 'call', at: '2026-12-15T15:30:00Z', unitCode: null, phone: '201112345678', matches: null }],
-      moreTasks: 0,
-    });
-  const result = await render(
+test('Home agenda mode renders My agenda today with All/Calls/Viewings totals and the next one, and links out when there are many', async () => {
+  const viewing = { ref: 'L-10', name: 'Yara Viewing', kind: 'viewing', at: '2026-12-15T14:00:00Z', unitCode: 'MV-101', phone: '201012345678', matches: null, nextViewing: true };
+  const call = { ref: 'L-11', name: 'Omar Call', kind: 'call', at: '2026-12-15T15:30:00Z', unitCode: null, phone: '201112345678', matches: null };
+  const show = () => render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TodayDetails scope="me" brief={{ ops: false, units: false, viewing: null }} />
     </QueryClientProvider>,
   );
-  expect(await screen.findByTestId('home-agenda')).toBeTruthy();
-  expect(screen.getByTestId('agenda-right-now')).toBeTruthy();
+  mocked.today.mockReset().mockResolvedValue({ counts: { followUpsToday: 12, viewings: 1, newLeads: 0 }, tasks: [viewing, call], moreTasks: 11 });
+  const many = await show();
+  expect(await screen.findByTestId('home-agenda-totals')).toBeTruthy();
   expect(screen.getByTestId('agenda-next-viewing')).toBeTruthy();
-  expect(screen.getByText('Yara Viewing')).toBeTruthy();
-  expect(screen.getByTestId('home-agenda-next')).toBeTruthy();
-  expect(mocked.today).toHaveBeenCalledWith({ agenda: 'all', scope: 'me', offset: 0, limit: 8 });
+  expect(screen.queryByText('Omar Call')).toBeNull();
+  expect(screen.queryByTestId('home-agenda-toggle')).toBeNull();
+  await fireEvent.press(screen.getByTestId('home-agenda-viewings'));
+  expect(mockNavigate).toHaveBeenCalledWith('Calendar', { homeQueue: 'today', scope: 'me' });
+  await fireEvent.press(screen.getByTestId('home-agenda-calls'));
+  expect(mockNavigate).toHaveBeenCalledWith('LeadsList', expect.objectContaining({ tab: 'calls_today' }));
+  await many.unmount();
 
-  await fireEvent.press(screen.getByText(/Calls|مكالمات/));
+  mocked.today.mockReset().mockResolvedValue({ counts: { followUpsToday: 2, viewings: 1, newLeads: 0 }, tasks: [viewing, call], moreTasks: 0 });
+  const few = await show();
+  await screen.findByText('Yara Viewing');
+  expect(screen.queryByText('Omar Call')).toBeNull();
+  await fireEvent.press(screen.getByTestId('home-agenda-toggle'));
+  expect(screen.getByText('Omar Call')).toBeTruthy();
+  expect(screen.getByTestId('agenda-noanswer-L-11')).toBeTruthy();
+  expect(screen.queryByTestId('agenda-noanswer-L-10')).toBeNull();
+  await fireEvent.press(screen.getByText(/^(Calls|مكالمات)$/));
   await waitFor(() => expect(mocked.today).toHaveBeenCalledWith({ agenda: 'calls', scope: 'me', offset: 0, limit: 8 }));
-  await result.unmount();
+  await few.unmount();
 });
 
 test('more than two payouts show as one row that opens the money overview; two keep their own rows', async () => {

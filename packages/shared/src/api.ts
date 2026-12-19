@@ -120,6 +120,8 @@ export type SearchHomePriorityAction =
 /** Known ids: unassigned, waiting-over-1h, uncontacted-old, overdue, intake, approvals, owner-names, commissions, next-viewing, calls, new-leads, leases-soon, tomorrow-viewings, overdue-units, missing-photos, stale-units, stuck-leads. An app must hide ids it does not know. */
 export interface SearchHomePriority {
   id: string;
+  /** It has waited long enough to be urgent. */
+  aged?: boolean;
   /** One short reason line in the person's language, built from counts. */
   why?: string;
   urgency: SearchHomePriorityUrgency;
@@ -167,7 +169,7 @@ export interface HomeMoneyFigure extends CommissionFigure {
 }
 
 /** One row of "What needs attention", in the server's order; it opens a leads tab or queue, or the calendar's home queue. */
-export interface HomeAttentionItem { key: string; label: string; count: number; list?: { tab?: string; queue?: string }; calendar?: 'today' | 'overdue'; icon?: string; /** A team item (brokers, not leads): opens the team page. */ team?: boolean }
+export interface HomeAttentionItem { key: string; label: string; count: number; list?: { tab?: string; queue?: string }; calendar?: 'today' | 'overdue'; icon?: string; /** A team item (brokers, not leads): opens the team page. */ team?: boolean; /** How long the longest one has waited; aged = long enough to be urgent. */ oldestAt?: string; aged?: boolean }
 export interface HomeAttention { scope: HomeScope; scopeName: string; scopes: HomeScope[]; items: HomeAttentionItem[] }
 
 /** The home's live lead card (server services/liveLeads.js): new leads to contact with the time left, or leads waiting for a broker. */
@@ -238,7 +240,7 @@ export interface ColdCallCallbackTask {
   version: number;
 }
 /** Home: a caller's due cold calls (count only) and, for owners/managers, each open campaign run. */
-export interface ColdCallDue { due: number; sheetId: string }
+export interface ColdCallDue { due: number; sheetId: string | null; done?: number; remaining?: number }
 export interface ColdCallCampaignCard { runId: string; sheetId: string; campaign: string; sheet: string; attempted: number; eligible: number | null; newLeads: number; ownersAdded: number; unitsCreated: number; overdue: number; stalled: boolean }
 export type ColdCallOutcomeKind = 'no_answer' | 'call_back' | 'not_interested' | 'wrong_number' | 'do_not_contact' | 'lead_created' | 'lead_linked' | 'owner_created' | 'owner_linked' | 'unit_created';
 export interface ColdCallCaller { id: string | null; name: string | null; attempts: number; reached: number; leads: number; owners: number; units: number }

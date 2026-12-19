@@ -49,7 +49,7 @@ test('a manager assigns to the suggested broker and can distribute', async () =>
   expect(screen.getByTestId('live-distribute')).toBeTruthy();
   await act(async () => { fireEvent.press(screen.getByText('Assign to Sara')); });
   expect(assignLead).toHaveBeenCalledWith(expect.anything(), 'L-7', 'b2', 3);
-  fireEvent.press(screen.getByTestId('live-more'));
+  await fireEvent.press(screen.getByTestId('live-more'));
   expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned' });
   await result.unmount();
 });
@@ -57,5 +57,17 @@ test('a manager assigns to the suggested broker and can distribute', async () =>
 test('nothing shows with no leads', async () => {
   const result = await wrap({ kind: 'countdown', total: 0, more: 0, items: [] });
   expect(screen.queryByTestId('live-leads')).toBeNull();
+  await result.unmount();
+});
+
+test('the list is collapsed to the first lead; "No answer" records it and opens scheduling', async () => {
+  const timed = { ...item, timer: null };
+  const result = await wrap({ kind: 'countdown', total: 2, more: 0, items: [timed, { ...timed, ref: 'L-8', name: 'Omar' }] });
+  expect(screen.queryByTestId('live-lead-L-8')).toBeNull();
+  await fireEvent.press(screen.getByTestId('live-toggle'));
+  expect(screen.getByTestId('live-lead-L-8')).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByTestId('live-noanswer-L-7')); });
+  expect(api.leadContacted).toHaveBeenCalledWith('L-7', 3, 'no_answer');
+  expect(mockNavigate).toHaveBeenCalledWith('Lead', { ref: 'L-7', schedule: 'call' });
   await result.unmount();
 });

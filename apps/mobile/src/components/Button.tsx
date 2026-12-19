@@ -6,7 +6,7 @@ import { Icon, type IconName } from './Icon';
 import { useBusy } from '../busy';
 import { buttonHeight, buttonRadius, spacing, typeScale, useTheme } from '../theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'whatsapp';
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'whatsapp' | 'warn' | 'critical' | 'tonal' | 'raised';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface Props {
@@ -22,10 +22,12 @@ interface Props {
   progress?: number;
   /** A line icon before the label (in place of an emoji in the text). */
   icon?: IconName;
+  /** Set on a button that opens and closes something under it. */
+  expanded?: boolean;
 }
 
 /** Every button shows a spinner while its action runs and ignores taps until it ends (no double submits). */
-export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress, icon }: Props) {
+export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress, icon, expanded }: Props) {
   const { colors, elev, fills } = useTheme();
   const busy = useRef(false);
   const alive = useRef(true);
@@ -42,7 +44,9 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
   const filled = variant === 'primary' || variant === 'danger';
   const wa = variant === 'whatsapp';
   const fill = variant === 'danger' ? colors.danger : colors.primary;
-  const ink = wa ? colors.onWhatsapp : filled ? (variant === 'danger' ? colors.onDanger : colors.onPrimary) : variant === 'quiet' ? colors.primaryInk : colors.text;
+  // Soft tones, no edge or shadow: green is an ordinary action, amber needs a follow-up, red is late or refuses.
+  const soft = variant === 'warn' ? [colors.warnSoft, colors.warnInk] : variant === 'critical' ? [colors.badSoft, colors.badInk] : variant === 'tonal' ? [colors.primarySoft, colors.primaryInk] : null;
+  const ink = soft ? soft[1] : wa ? colors.onWhatsapp : filled ? (variant === 'danger' ? colors.onDanger : colors.onPrimary) : variant === 'quiet' ? colors.primaryInk : colors.text;
   const handle = async () => {
     if (blocked || busy.current) return;
     busy.current = true;
@@ -64,13 +68,13 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
       onPressOut={() => setDown(false)}
       testID={testID}
       accessibilityRole="button"
-      accessibilityState={{ busy: spin, disabled: blocked }}
+      accessibilityState={{ busy: spin, disabled: blocked, ...(expanded === undefined ? null : { expanded }) }}
       disabled={blocked}
       onPress={handle}
       style={[
         styles.base,
-        (variant === 'primary' || wa) && !down ? elev('sm') : null,
-        { minHeight: buttonHeight[size], backgroundColor: wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : 'transparent', borderColor: wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : variant === 'danger' ? fill : variant === 'quiet' ? 'transparent' : colors.primaryLine, opacity: blocked ? 0.6 : 1 },
+        (variant === 'primary' || variant === 'raised' || wa) && !down ? elev('sm') : null,
+        { minHeight: buttonHeight[size], backgroundColor: soft ? soft[0] : wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : variant === 'raised' ? colors.card : 'transparent', borderColor: soft ? soft[0] : wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : variant === 'danger' ? fill : variant === 'quiet' ? 'transparent' : variant === 'raised' ? colors.card : colors.primaryLine, opacity: blocked ? 0.6 : 1 },
         variant === 'primary' && fills.action,
       ]}
     >

@@ -338,7 +338,6 @@ test('priorities use the Today endpoint when the brief route is unavailable', as
   });
   const result = await wrap();
   await screen.findByTestId('home-late');
-  expect(screen.getByTestId('home-calls')).toBeTruthy();
   expect(screen.queryByTestId('home-retry')).toBeNull();
   await result.unmount();
 });
@@ -354,14 +353,14 @@ test('Search home shows each shared priority once and keeps its actions and othe
     moreTasks: 0,
   });
   await wrap();
-  await screen.findByTestId('home-see-all-priorities');
+  await screen.findByTestId('home-late');
+  // The next showing lives in the appointments list only, with its call button.
   expect(screen.queryByTestId('home-viewing')).toBeNull();
-  await fireEvent.press(screen.getByTestId('home-see-all-priorities'));
-  expect(screen.getByTestId('home-viewing')).toBeTruthy();
-  expect(screen.getAllByText(/Fixture viewing/)).toHaveLength(1);
+  expect(await screen.findAllByText(/Fixture viewing/)).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Call' })).toBeTruthy();
-  expect(screen.getByTestId('home-late')).toBeTruthy();
-  expect(screen.getByTestId('home-calls')).toBeTruthy();
+  // Collapsed: only the next one; the rest open in place.
+  expect(screen.queryByText('Fixture call')).toBeNull();
+  await fireEvent.press(screen.getByTestId('home-agenda-toggle'));
   expect(screen.getByText('Fixture call')).toBeTruthy();
   expect(screen.queryByTestId('today-card-info')).toBeNull();
 });
@@ -465,14 +464,10 @@ test('owner Search home renders server priorities in order, deduplicates Today c
   });
   try {
     const result = await wrap();
-    await screen.findByTestId('home-waiting-1h');
-    expect(screen.getByTestId('home-urgent-badge')).toBeTruthy();
+    await screen.findByTestId('home-metric-waiting');
     expect(screen.getByText('Includes 1 over 24h')).toBeTruthy();
     expect(screen.getByTestId('home-intake')).toBeTruthy();
     expect(screen.getByTestId('home-approvals')).toBeTruthy();
-    expect(screen.queryByTestId('home-owner-names')).toBeNull();
-    expect(screen.getByTestId('home-see-all-priorities')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('home-see-all-priorities'));
     expect(screen.getByTestId('home-owner-names')).toBeTruthy();
     expect(screen.getByTestId('home-commissions')).toBeTruthy();
     expect(screen.getByTestId('home-leases')).toBeTruthy();
@@ -486,10 +481,9 @@ test('owner Search home renders server priorities in order, deduplicates Today c
 
     await fireEvent.press(screen.getByTestId('home-intake'));
     expect(mockNavigate).toHaveBeenCalledWith('Sources');
-    await fireEvent.press(screen.getByTestId('home-approvals'));
-    expect(mockNavigate).toHaveBeenCalledWith('Requests');
-    await fireEvent.press(screen.getByTestId('home-owner-names'));
-    expect(mockNavigate).toHaveBeenCalledWith('Owners');
+    // Requests are answered under their own tiles (homeSections), not on another screen.
+    expect(screen.getByTestId('home-approvals-menu')).toBeTruthy();
+    expect(screen.getByTestId('home-owner-names-menu')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-missing-photos'));
     expect(mockNavigate).toHaveBeenCalledWith('UnitsList', { missingPhotos: true });
 

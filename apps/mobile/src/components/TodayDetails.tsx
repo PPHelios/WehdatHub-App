@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AR_LOCALE, type HomeScope, type TodayAgendaFilter, type TodayTask } from '@wehdathub/shared';
 import { api } from '../api';
-import { currentLang } from '../auth';
+import { currentLang, useAuth } from '../auth';
+import { toast } from './Toast';
 import { bannerText, preEndStatus, unitWarnPct, usePlanState } from '../planState';
 import { planT, preEndText, unitCapText } from '../planText';
 import { Button } from './Button';
@@ -28,12 +29,12 @@ const PAGE_SIZE = 8;
 const KIND_LABEL: Record<TodayTask['kind'], StringKey> = { late: 'late', viewing: 'viewing', hot: 'hot', call: 'callTask', matches: 'matches' };
 const KIND_ICON: Record<TodayTask['kind'], IconName> = { late: 'bell', viewing: 'calendar', hot: 'pulse', call: 'phone', matches: 'units' };
 
-export function TodayCall({ phone, label }: { phone: string; label: string }) {
-  return <Button label={label} variant="secondary" size="sm" onPress={() => Linking.openURL(`tel:+${phone}`)} />;
+export function TodayCall({ phone, label, late = false }: { phone: string; label: string; late?: boolean }) {
+  return <Button label={label} variant={late ? 'critical' : 'tonal'} icon="phone" size="sm" onPress={() => Linking.openURL(`tel:+${phone}`)} />;
 }
 
 export function TodayWhatsApp({ phone, label }: { phone: string; label: string }) {
-  return <Button label={label} variant="quiet" size="sm" onPress={() => Linking.openURL(`https://wa.me/${phone}`)} />;
+  return <Button label={label} variant="whatsapp" icon="chat" size="sm" onPress={() => Linking.openURL(`https://wa.me/${phone}`)} />;
 }
 
 export function TodayDetails({ brief, scope, entry = false, suppressLoading = false, part }: {
@@ -49,12 +50,14 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
   const locale = lang === 'ar' ? AR_LOCALE : 'en-GB';
   const stack = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const [agenda, setAgenda] = useState<TodayAgendaFilter>('all');
-  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState(false);
+  const me = useAuth((s) => s.broker?.id);
+  const queries = useQueryClient();
   const isAgenda = Boolean(brief) && !entry;
-  const isDefaultAgenda = isAgenda && agenda === 'all' && page === 0;
+  const isDefaultAgenda = isAgenda && agenda === 'all';
   const q = useQuery({
-    queryKey: isAgenda && !isDefaultAgenda ? ['today', 'agenda', agenda, scope ?? 'me', page] : ['today'],
-    queryFn: () => (isAgenda ? api.today({ agenda, scope, offset: page * PAGE_SIZE, limit: PAGE_SIZE }) : api.today()),
+    queryKey: isAgenda && !isDefaultAgenda ? ['today', 'agenda', agenda, scope ?? 'me'] : ['today'],
+    queryFn: () => (isAgenda ? api.today({ agenda, scope, offset: 0, limit: PAGE_SIZE }) : api.today()),
   });
   const planState = usePlanState();
 
@@ -96,6 +99,25 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
 
   const preEnd = planState.phase === 'none' ? preEndStatus(planState.allowance) : null;
   const unitPct = unitWarnPct(planState.allowance?.units);
+
+  // The day's totals. A few open in place; more than one page of them opens the full list instead.
+  const calls = Math.max(0, counts.followUpsToday - counts.viewings);
+  const many = moreTasks > 0 && agenda === 'all';
+  const next = remaining.find((task) => task.kind === 'call' || task.kind === 'viewing') ?? remaining[0];
+  const shownTasks = open && !many ? remaining : next ? [next] : [];
+  const scopeNav = scope === 'team' ? { team: 'members' } : scope === 'agency' || !me ? {} : { broker: me };
+  const totals = [calls ? `${t(lang, 'ag_calls')} ${calls.toLocaleString(locale)}` : null, counts.viewings ? `${t(lang, 'ag_viewings')} ${counts.viewings.toLocaleString(locale)}` : null].filter(Boolean).join(' · ');
+  /** No answer: logged on the lead, then its follow-up form opens. */
+  const noAnswer = async (ref: string) => {
+    try {
+      const { lead } = await api.lead(ref);
+      await api.leadCalled(ref, lead.version, 'no_answer');
+      for (const key of ['today', 'inbox', 'lead']) queries.invalidateQueries({ queryKey: [key] });
+      stack.navigate('Lead', { ref, schedule: 'call' });
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    }
+  };
 
   return (
     <View testID={part && part !== 'agenda' ? `today-details-${part}` : 'today-details'} style={styles.content}>
@@ -144,17 +166,20 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
             <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{t(lang, 'ag_title')}</Text>
             <UrgencyBadge testID="agenda-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />
           </View>
-          <SegmentedControl
-            testID="home-agenda-filter"
-            value={agenda}
-            onChange={(next) => { setAgenda(next); setPage(0); }}
-            options={[
-              { value: 'all', label: t(lang, 'ag_all') },
-              { value: 'calls', label: t(lang, 'ag_calls') },
-              { value: 'viewings', label: t(lang, 'ag_viewings') },
-            ]}
-          />
-          {remaining.length ? remaining.map((task) => (
+          {totals ? <Text testID="home-agenda-totals" style={{ color: colors.muted }}>{totals}</Text> : null}
+          {open && !many ? (
+            <SegmentedControl
+              testID="home-agenda-filter"
+              value={agenda}
+              onChange={(next) => { setAgenda(next); }}
+              options={[
+                { value: 'all', label: t(lang, 'ag_all') },
+                { value: 'calls', label: t(lang, 'ag_calls') },
+                { value: 'viewings', label: t(lang, 'ag_viewings') },
+              ]}
+            />
+          ) : null}
+          {shownTasks.length ? shownTasks.map((task) => (
             <HomeRow
               key={`${task.ref}-${task.kind}`}
               testID={task.nextViewing ? 'agenda-next-viewing' : 'today-task'}
@@ -167,8 +192,9 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
             >
               {task.phone ? (
                 <View style={styles.actionRow}>
-                  <TodayCall phone={task.phone} label={t(lang, 'call')} />
-                  <TodayWhatsApp phone={task.phone} label={t(lang, 'ag_whatsapp')} />
+                  <View style={styles.grow}><TodayCall phone={task.phone} label={t(lang, 'call')} late={task.kind === 'late'} /></View>
+                  <View style={styles.grow}><TodayWhatsApp phone={task.phone} label={t(lang, 'ag_whatsapp')} /></View>
+                  {task.kind !== 'viewing' ? <View style={styles.grow}><Button testID={`agenda-noanswer-${task.ref}`} size="sm" variant="warn" label={t(lang, 'll_noAnswer')} onPress={() => { void noAnswer(task.ref); }} /></View> : null}
                 </View>
               ) : null}
             </HomeRow>
@@ -179,14 +205,18 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
               chevron={agenda !== 'all'}
               icon="check"
               title={t(lang, agenda === 'all' ? 'ag_emptyAll' : 'ag_emptyFilter')}
-              onPress={agenda !== 'all' ? () => { setAgenda('all'); setPage(0); } : undefined}
+              onPress={agenda !== 'all' ? () => setAgenda('all') : undefined}
             />
           )}
-          {remaining.length && (page > 0 || moreTasks > 0) ? (
-            <View testID="home-agenda-pages" style={styles.pageRow}>
-              {page > 0 ? <Button testID="home-agenda-prev" size="sm" variant="secondary" label={t(lang, 'ag_prev')} onPress={() => setPage((p) => Math.max(0, p - 1))} /> : <View />}
-              {moreTasks > 0 ? <Button testID="home-agenda-next" size="sm" variant="secondary" label={t(lang, 'ag_next').replace('{n}', moreTasks.toLocaleString(locale))} onPress={() => setPage((p) => p + 1)} /> : null}
+          {many ? (
+            <View testID="home-agenda-links" style={styles.actionRow}>
+              {calls ? <Button testID="home-agenda-calls" size="sm" variant="raised" label={`${t(lang, 'seeAllN').replace('{n}', calls.toLocaleString(locale))} · ${t(lang, 'ag_calls')}`} onPress={() => stack.navigate('LeadsList', { tab: 'calls_today', ...scopeNav })} /> : null}
+              {counts.viewings ? <Button testID="home-agenda-viewings" size="sm" variant="raised" label={`${t(lang, 'seeAllN').replace('{n}', counts.viewings.toLocaleString(locale))} · ${t(lang, 'ag_viewings')}`} onPress={() => stack.navigate('Calendar', { homeQueue: 'today', scope })} /> : null}
+              {!calls && !counts.viewings ? <Button testID="home-agenda-late" size="sm" variant="critical" label={t(lang, 'late')} onPress={() => stack.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav })} /> : null}
             </View>
+          ) : remaining.length > 1 || open ? (
+            <Button testID="home-agenda-toggle" size="sm" variant="raised" icon={open ? 'chevron-up' : 'chevron-down'} label={open ? t(lang, 'sh_showLess') : t(lang, 'seeAllN').replace('{n}', remaining.length.toLocaleString(locale))}
+              onPress={() => { setOpen((v) => !v); setAgenda('all'); }} />
           ) : null}
         </View>
       ) : !brief && !remaining.length && !callbacks.length && !coldCallDue?.due && !coldCallCampaigns?.length ? (
@@ -205,7 +235,7 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
       )}
       </> : null}
       {part === undefined || part === 'rest' ? <>
-      {coldCallDue?.due ? (
+      {part !== 'rest' && coldCallDue?.due ? (
         <View style={styles.list}>
           <HomeRow testID="today-cold-due" icon="phone" title={t(lang, 'iC_callsDueNow')}
             onPress={() => stack.navigate('ColdCallSheet', { id: 'all-due', title: t(lang, 'iC_myDueCold') })}>
@@ -213,7 +243,7 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
           </HomeRow>
         </View>
       ) : null}
-      {coldCallCampaigns?.length ? (
+      {part !== 'rest' && coldCallCampaigns?.length ? (
         <View testID="today-campaigns" style={styles.list}>
           <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{t(lang, 'iC_campaigns')}</Text>
           {coldCallCampaigns.map((c) => (
@@ -226,7 +256,7 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
           ))}
         </View>
       ) : null}
-      {callbacks.length ? (
+      {part !== 'rest' && callbacks.length ? (
         <View testID="today-coldcall-callbacks" style={styles.list}>
           <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{t(lang, 'cc_callbacksDue')}</Text>
           {callbacks.map((cb) => (
@@ -266,6 +296,7 @@ const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  grow: { flexGrow: 1, flexBasis: 0, minWidth: 96 },
   pageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   content: { gap: spacing.md },
   stats: { flexDirection: 'row', gap: spacing.sm },
