@@ -79,6 +79,7 @@ function Insights({ list, lang }: { list: CampaignInsight[]; lang: Lang }) {
 }
 
 function Charts({ r, lang }: { r: CampaignReport; lang: Lang }) {
+  const { colors } = useTheme();
   const bucket = (k: string) => (/^\d{4}-\d\d$/.test(k) ? k : k.slice(5));
   const pts = (key: 'spend' | 'leads') => r.series.map((b) => ({ label: bucket(b.key), value: b[key] }));
   const parts = (key: 'spend' | 'leads', title: string): AssistantCard | null => {
@@ -98,6 +99,13 @@ function Charts({ r, lang }: { r: CampaignReport; lang: Lang }) {
           <Trend card={trendCard(t(lang, 'cp_timeLeads'), pts('leads'), r.totals.leads, r.previous.totals.leads, lang) as Extract<AssistantCard, { kind: 'trend' }>} />
         </>
       ) : null}
+      {r.byPlatform.length ? <Text accessibilityRole="header" weight="bold" style={{ color: colors.text }}>{t(lang, 'cp_byPlatform')}</Text> : null}
+      {!spendShare && !leadShare && cpl.length < 2 ? r.byPlatform.map(p => (
+        <Card key={p.platform} testID="platform-summary" style={styles.gap}>
+          <Text weight="bold" style={{ color: colors.text }}>{sourceLabel(p.platform, lang)}</Text>
+          <Text style={{ color: colors.text }}>{money(p.spend, lang)} · {p.leads} {t(lang, 'cp_leads')} · {p.deals} {t(lang, 'cp_deals')}</Text>
+        </Card>
+      )) : null}
       {show(spendShare)}
       {show(leadShare)}
       {cpl.length >= 2 ? (

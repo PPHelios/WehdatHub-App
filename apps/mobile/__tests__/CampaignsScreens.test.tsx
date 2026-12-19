@@ -42,6 +42,12 @@ beforeEach(() => {
   m.campaigns.mockResolvedValue({ items: [{ id: 'c1', name: 'Zayed launch' }], platforms: ['Facebook', 'Google', 'Other'] });
 });
 
+test('keeps a platform summary when a single platform is selected', async () => {
+  m.campaignReport.mockResolvedValue({ ...report, campaigns: report.campaigns.slice(0, 1), byPlatform: report.byPlatform.slice(0, 1) });
+  await wrap(<CampaignsScreen />);
+  expect(await screen.findByTestId('platform-summary')).toBeTruthy();
+});
+
 test('shows KPIs with change, insights, campaign rows with verdicts; a row and the new button navigate', async () => {
   await wrap(<CampaignsScreen />);
   expect(await screen.findByTestId('campaign-c1')).toBeTruthy();

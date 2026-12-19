@@ -1,11 +1,13 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { featureChip } from '../src/featureLabels';
 import { withBrandFont } from '../src/fonts';
 import { stageLabel } from '../src/i18n';
 import { Icon } from '../src/components/Icon';
 import { BAR_WIDTH, Logo } from '../src/components/Logo';
+import { COLORS, PALETTE } from '@wehdathub/shared';
+import { usePrefs } from '../src/prefs';
 import { useAuth } from '../src/auth';
 import { labelOf, FURNISHING } from '../src/unitOptions';
 
@@ -60,3 +62,16 @@ test('the header logo reads in English when the app is in English', async () => 
   expect(screen.queryByText('هب')).toBeNull();
 });
 
+
+test.each(['light', 'dark'] as const)('keeps the logo colours in %s mode', async appearance => {
+  const previous = usePrefs.getState().appearance;
+  usePrefs.setState({ appearance });
+  try {
+    await render(<Logo lang="en" bar />);
+    expect(StyleSheet.flatten(screen.getByText('Wehdat').props.style).color).toBe(COLORS.light.ink);
+    expect(StyleSheet.flatten(screen.getByText('Hub').props.style).color).toBe(PALETTE.light['action-1']);
+    if (appearance === 'dark') expect(StyleSheet.flatten(screen.getByTestId('logo').props.style).backgroundColor).toBe(COLORS.light.card);
+  } finally {
+    await act(async () => { usePrefs.setState({ appearance: previous }); });
+  }
+});

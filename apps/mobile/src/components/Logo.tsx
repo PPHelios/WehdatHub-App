@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
-import { PALETTE } from '@wehdathub/shared';
+import { COLORS, PALETTE } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
@@ -33,14 +33,13 @@ function Mark({ height }: { height: number }) {
   );
 }
 
-/** The name in one language: "Wehdat" + "Hub" (one word) or "وحدات" + "هب", with Hub/هب in the logo mint and the rest in the text colour. */
+/** The name in one language: "Wehdat" + "Hub" (one word) or "وحدات" + "هب", with Hub/هب in the logo mint and the rest in fixed navy. */
 function Word({ lang, fontSize }: { lang: Lang; fontSize: number }) {
-  const { colors } = useTheme();
   const text = [styles.word, { fontSize }];
   // The English word always reads left to right, so "Wehdat" comes before "Hub" even in an RTL layout.
   return (
     <View style={[styles.wordRow, lang === 'en' && styles.ltr]}>
-      <Text style={[...text, { color: colors.text }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
+      <Text style={[...text, { color: COLORS.light.ink }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
       <Text style={[...text, { color: PALETTE.light['action-1'] }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
     </View>
   );
@@ -57,11 +56,12 @@ export const BAR_WIDTH = 64;
  *  - bilingual: for the splash screen. The mark with the name in English and in Arabic, whatever the app language.
  */
 export function Logo({ size = 1, compact = false, bar = false, bilingual = false, lang: langProp }: { size?: number; compact?: boolean; bar?: boolean; bilingual?: boolean; lang?: Lang }) {
+  const plate = useTheme().scheme === 'dark' && styles.plate;
   const lang = langProp ?? currentLang();
   const fontSize = 34 * size;
   if (bar) {
     return (
-      <View style={styles.bar} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
+      <View style={[styles.bar, plate]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
         <Mark height={22 * size} />
         <Word lang={lang} fontSize={10} />
       </View>
@@ -69,7 +69,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
   }
   if (bilingual) {
     return (
-      <View style={[styles.wrap, styles.splash]} accessibilityRole="image" accessibilityLabel="WehdatHub وحدات هب" testID="logo">
+      <View style={[styles.wrap, styles.splash, plate]} accessibilityRole="image" accessibilityLabel="WehdatHub وحدات هب" testID="logo">
         <Mark height={72 * size} />
         <View style={styles.names}>
           <Word lang="en" fontSize={fontSize} />
@@ -79,7 +79,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
     );
   }
   return (
-    <View style={[styles.wrap, compact ? styles.compact : styles.stacked]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
+    <View style={[styles.wrap, compact ? styles.compact : styles.stacked, plate]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
       <Mark height={72 * size} />
       <Word lang={lang} fontSize={fontSize} />
     </View>
@@ -87,6 +87,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
 }
 
 const styles = StyleSheet.create({
+  plate: { backgroundColor: COLORS.light.card, borderRadius: spacing.sm, padding: spacing.xs },
   wrap: { alignItems: 'center' },
   stacked: { gap: 12 },
   splash: { gap: spacing.lg },
