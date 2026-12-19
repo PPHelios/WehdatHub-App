@@ -158,12 +158,13 @@ export function WelcomeScreen() {
   }, [width, dir, base, x]);
   const go = useCallback((by: number) => slideTo(Math.max(0, Math.min(SLIDES.length - 1, index + by))), [slideTo, index]);
   const pan = Gesture.Pan()
+    .withTestId('welcome-pan')
     .activeOffsetX([-16, 16])
     .failOffsetY([-16, 16])
     .onUpdate((e) => { x.value = base.value + e.translationX; })
     .onEnd((e) => {
-      // A drag toward the start edge goes forward: leftwards in English, rightwards in Arabic.
-      const forward = dir * e.translationX > 0 ? -1 : 1;
+      // The strip follows the finger, so forward is the drag toward the next slide: leftwards in English, rightwards in Arabic.
+      const forward = dir * e.translationX > 0 ? 1 : -1;
       const cur = at.value;
       const next = Math.max(0, Math.min(SLIDES.length - 1, cur + forward));
       const accepted = Math.abs(e.translationX) > width / 4 || Math.abs(e.velocityX) > 600;

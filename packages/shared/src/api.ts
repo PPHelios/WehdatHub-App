@@ -107,7 +107,7 @@ export interface DealFinanceDefaults {
   presets: Partial<Record<'resale' | 'rental' | 'developer', string>>;
   defaultRate?: string | null;
 }
-export interface LeaseRow { broker_id?: string | null; broker_avatar_url?: string | null; broker_avatar_hidden?: boolean; canManage?: boolean; startDate?: string; months?: number; doneNote?: string | null; code: string; tenant_name: string | null; tenant_ref: string | null; broker_name: string | null; rent: number | null; end: string; daysLeft: number; done: boolean; doneKind: string | null }
+export interface LeaseRow { dealCancelled?: boolean; unassigned?: boolean; ownerName?: string | null; hasOwnerPhone?: boolean; hasTenantPhone?: boolean; broker_id?: string | null; broker_avatar_url?: string | null; broker_avatar_hidden?: boolean; canManage?: boolean; startDate?: string; months?: number; doneNote?: string | null; code: string; tenant_name: string | null; tenant_ref: string | null; broker_name: string | null; rent: number | null; end: string; daysLeft: number; done: boolean; doneKind: string | null }
 export type SearchHomePriorityUrgency = 'high' | 'medium' | 'low';
 export type SearchHomePriorityAction =
   /** mine: true on the viewer's own items; the list then shows only their leads. */
@@ -219,6 +219,7 @@ export interface SearchHomeData {
   waitingOver24h?: number;
   nearestLeaseDays?: number | null;
   expiredLeases?: number | null;
+  unassignedLeases?: number | null;
   unitsAdded?: { from: string; to: string; total: number };
   coldCallDue?: TodayData["coldCallDue"];
   coldCallCampaigns?: TodayData["coldCallCampaigns"];
@@ -1587,7 +1588,7 @@ export function createApiClient(opts: ApiClientOptions) {
     editColleagueUnit: (code: string, body: { version: number; price?: number; description?: string; status?: UnitStatus }) => request<{ ok: true }>('PATCH', `/units/${encodeURIComponent(code)}/colleague`, body),
     unitDelete: (code: string) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/delete`, {}),
     unitRestore: (code: string) => request<{ ok: true; code: string }>('POST', `/units/${encodeURIComponent(code)}/restore`, {}),
-    unitLease: (code: string) => request<{ rent: boolean; lease: { startDate: string; months: number; rent: number | null; increasePct: number | null; tenantName: string | null; remind: boolean; done?: boolean } | null }>('GET', `/units/${encodeURIComponent(code)}/lease`),
+    unitLease: (code: string) => request<{ rent: boolean; canWrite?: boolean; lease: { startDate: string; months: number; rent: number | null; increasePct: number | null; tenantName: string | null; tenantPhone?: string | null; remind: boolean; done?: boolean; end?: string; canManage?: boolean; dealCancelled?: boolean; history?: { startDate: string; months: number; rent: number | null; tenantName: string | null }[] } | null }>('GET', `/units/${encodeURIComponent(code)}/lease`),
     createDeal: (b: Record<string, string>) => request<{ ok: true; ref: string; duplicate: boolean }>('POST', '/deals', b),
     dealMoney: (ref: string) => request<DealMoneyData>('GET', `/deals/${encodeURIComponent(ref)}/money`),
     cashActivity: (metric: 'received' | 'paid', from: string, to: string, offset = 0) =>
@@ -1635,12 +1636,15 @@ export function createApiClient(opts: ApiClientOptions) {
     },
     deleteAvatar: () => request<{ avatarUrl: null }>('DELETE', '/me/avatar'),
     removeLogo: () => request<{ ok: true }>('POST', '/settings/logo/remove', {}),
-    leases: (soon = false, expired = false, offset?: number, scope?: HomeScope) => request<{ items: LeaseRow[]; nextOffset?: number | null }>('GET', '/leases', undefined, { soon: soon ? '1' : undefined, expired: expired ? '1' : undefined, offset, scope }),
+    leases: (soon = false, expired = false, offset?: number, scope?: HomeScope, unassigned?: boolean) => request<{ items: LeaseRow[]; nextOffset?: number | null }>('GET', '/leases', undefined, { soon: soon ? '1' : undefined, expired: expired ? '1' : undefined, offset, scope, unassigned: unassigned ? '1' : undefined }),
+    leaseAssignees: () => request<{ items: { id: string; name: string; role: string; away: boolean; me: boolean; leases: number; open_leads: number }[] }>('GET', '/leases/assignees'),
+    assignLeases: (body: { codes: string[] } & ({ brokerId: string } | { distribute: true })) => request<{ assigned: number }>('POST', '/leases/assign', body),
+    addLeaseNote: (code: string, note: string) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/note`, { note }),
     unitLeaseDone: (code: string, kind: 'renewed' | 'leaving' | 'relist') => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/done`, { kind }),
     extendLease: (code: string, end: string, months: number) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/extend`, { months, end }),
     dismissLease: (code: string, end: string, note: string) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/done`, { kind: 'dismissed', note, end }),
-    unitLeaseContacts: (code: string, party?: 'tenant' | 'owner') => request<{ tenant: { name: string | null; ref: string; phone: string } | null; owner: { name: string | null; phone: string } | null }>('GET', `/units/${encodeURIComponent(code)}/lease/contacts`, undefined, { party }),
-    saveUnitLease: (code: string, l: { dealId?: string; startDate: string; months: string; rent: string; increasePct: string; tenantName: string } | { remove: true }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease`, l),
+    unitLeaseContacts: (code: string, party?: 'tenant' | 'owner') => request<{ tenant: { name: string | null; ref: string | null; phone: string } | null; owner: { name: string | null; phone: string } | null; notes?: { note: string; at: string; by: string | null }[] }>('GET', `/units/${encodeURIComponent(code)}/lease/contacts`, undefined, { party }),
+    saveUnitLease: (code: string, l: { dealId?: string; startDate: string; months: string; rent: string; increasePct: string; tenantName: string; tenantPhone?: string } | { remove: true }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease`, l),
     unitPrivate: (code: string) => request<{ pin: string; unitNo: string; address: string }>('GET', `/units/${encodeURIComponent(code)}/private`),
     saveUnitPrivate: (code: string, p: { pin: string; unitNo: string; address: string }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/private`, p),
     unitFlyer: (code: string, theme: 'dark' | 'light' = 'dark', unbranded = false, lang?: Lang) => request<{ url: string }>('POST', `/units/${encodeURIComponent(code)}/flyer`, { theme, unbranded, ...(lang ? { lang } : {}) }),

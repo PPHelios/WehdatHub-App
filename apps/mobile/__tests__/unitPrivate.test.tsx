@@ -43,8 +43,8 @@ test('an existing lease offers WhatsApp to the tenant and owner and can be marke
   await fireEvent.press(await screen.findByText('عقد الإيجار'));
   await waitFor(() => expect(screen.getByTestId('lease-wa-tenant')).toBeTruthy());
   expect(screen.getByTestId('lease-wa-owner')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('lease-done-renewed'));
-  await waitFor(() => expect(m.unitLeaseDone).toHaveBeenCalledWith('R-1', 'renewed'));
+  await fireEvent.press(screen.getByTestId('lease-done-leaving'));
+  await waitFor(() => expect(m.unitLeaseDone).toHaveBeenCalledWith('R-1', 'leaving'));
 });
 
 test('a new deal keeps its prefill when an old lease loads', async () => {
@@ -56,4 +56,19 @@ test('a new deal keeps its prefill when an old lease loads', async () => {
   expect(screen.getByDisplayValue('New')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('lease-save'));
   await waitFor(() => expect(m.saveUnitLease).toHaveBeenCalledWith('R-1', expect.objectContaining({ dealId: 'deal-1', tenantName: 'New', rent: '20000' })));
+});
+
+test('after saving, the lease form shows the new copy, not the old one', async () => {
+  const lease = { startDate: '2026-01-01', months: 12, rent: 20000, increasePct: null, tenantName: 'Omar', tenantPhone: '', remind: true, done: false };
+  m.unitLease.mockReset().mockResolvedValueOnce({ rent: true, lease }).mockResolvedValue({ rent: true, lease: { ...lease, tenantName: 'Sara' } });
+  m.unitLeaseContacts.mockReset().mockResolvedValue({});
+  m.saveUnitLease.mockResolvedValue({ ok: true });
+  await wrap();
+  await fireEvent.press(await screen.findByText('عقد الإيجار'));
+  await fireEvent.changeText(screen.getByDisplayValue('Omar'), 'Sara');
+  await fireEvent.press(screen.getByTestId('lease-save'));
+  await waitFor(() => expect(m.unitLease).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByDisplayValue('Sara')).toBeTruthy());
+  // The WhatsApp numbers are read again too.
+  await waitFor(() => expect(m.unitLeaseContacts).toHaveBeenCalledTimes(2));
 });

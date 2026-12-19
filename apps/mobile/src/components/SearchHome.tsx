@@ -326,7 +326,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const shown = (id: string) => !hiddenSlot(column, slotOf(id));
   const expiredLeases = data?.expiredLeases ?? 0;
   const soonLeases = data?.leasesSoon ?? decisions.find(({ p }) => p.id === 'leases-soon')?.p.count ?? 0;
-  const hasLeases = !entry && (expiredLeases > 0 || soonLeases > 0);
+  const unassignedLeases = data?.unassignedLeases ?? 0;
+  const hasLeases = !entry && (expiredLeases > 0 || soonLeases > 0 || unassignedLeases > 0);
   const leaseUrgent = expiredLeases > 0 || (soonLeases > 0 && data?.nearestLeaseDays != null && data.nearestLeaseDays <= 7);
   const tileMetrics = metrics.filter((m) => shown(m.key) && (!hasLeases || slotOf(m.key) !== 'leases'));
   // A priority with the same list as a number tile is that tile; any other gets a tile of its own.
@@ -468,6 +469,9 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
               {soonLeases > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="quiet" testID="home-leases-soon"
                 label={`${lang === 'ar' ? 'عقود قربت تنتهي' : 'Ending soon'} (${n(soonLeases)})`}
                 onPress={() => nav.navigate('Leases', { soon: true, scope: effectiveScope })} /></View> : null}
+              {unassignedLeases > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="warn" testID="home-leases-unassigned"
+                label={`${t(lang, 'leaseUnassigned')} (${n(unassignedLeases)})`}
+                onPress={() => nav.navigate('Leases', { unassigned: true })} /></View> : null}
             </View>
           </Card>
         </View>
@@ -628,6 +632,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         <Text testID="home-decisions" variant="body" style={{ color: colors.muted }}>{priorityCount ? priorityLabel : tiles.length || live?.total
           ? (lang === 'ar' ? 'مفيش حاجة عاجلة دلوقتي' : 'No urgent categories right now') : t(lang, 'pc_sumClear')}</Text>
       ) : null}
+      {!all && entry && data ? <Button home variant={expiredLeases > 0 ? 'critical' : 'secondary'} icon="key" testID="home-entry-leases"
+        label={expiredLeases + soonLeases > 0 ? `${lang === 'ar' ? 'عقود محتاجة متابعة' : 'Leases to follow up'} (${n(expiredLeases + soonLeases)})` : t(lang, 'leasesTitle')} onPress={() => nav.navigate('Leases')} /> : null}
       {!all && entry && data?.unitsAdded ? <HeroMetricCard
         title={lang === 'ar' ? 'وحدات اتضافت ولسه متاحة' : 'Active units added'}
         value={n(data.unitsAdded.total)}

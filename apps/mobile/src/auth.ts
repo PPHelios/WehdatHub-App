@@ -21,6 +21,8 @@ interface AuthState {
   setLang: (lang: ApiBroker['lang']) => Promise<void>;
   /** The profile photo changed (or was removed): keep it with the saved session. */
   setAvatar: (avatarUrl: string | null) => Promise<void>;
+  /** A role changed on the server: take it from /me. True when it did change. */
+  syncRole: (fresh: ApiBroker) => Promise<boolean>;
 }
 
 /** The session token lives in the phone's secure storage (Keychain / Keystore), never in plain storage. */
@@ -63,6 +65,14 @@ export const useAuth = create<AuthState>((set, get) => ({
     const next = { ...broker, avatarUrl };
     set({ broker: next });
     await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: SERVICE, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
+  },
+  async syncRole(fresh) {
+    const { token, broker, agencyName } = get();
+    if (!token || !broker || broker.id !== fresh.id || broker.role === fresh.role) return false;
+    const next = { ...broker, role: fresh.role };
+    set({ broker: next });
+    await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: SERVICE, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
+    return true;
   },
   async signOut() {
     await Keychain.resetGenericPassword({ service: SERVICE }).catch(() => {});

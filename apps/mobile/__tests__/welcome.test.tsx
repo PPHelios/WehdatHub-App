@@ -1,3 +1,5 @@
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import React from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -40,6 +42,17 @@ test('three slides: Next moves along and the last button says Start', async () =
   expect(screen.getByText('Send a unit to a client')).toBeTruthy();
   expect(screen.getByTestId('welcome-sent')).toBeTruthy();
   expect(screen.getByText('Let’s start')).toBeTruthy();
+});
+
+test('a swipe goes the way the slides move: leftwards forward, rightwards back (English)', async () => {
+  await open({});
+  const swipe = (translationX: number) => act(async () => {
+    fireGestureHandler(getByGestureTestId('welcome-pan'), [{ state: State.BEGAN }, { state: State.ACTIVE }, { translationX }, { state: State.END, translationX, velocityX: 0 }]);
+  });
+  await swipe(-600);
+  await waitFor(() => expect(screen.getByTestId('welcome-arrow-prev')).toBeTruthy());
+  await swipe(600);
+  await waitFor(() => expect(screen.queryByTestId('welcome-arrow-prev')).toBeNull());
 });
 
 test('it is shown once: the flag is stored on finish, and read back as done', async () => {

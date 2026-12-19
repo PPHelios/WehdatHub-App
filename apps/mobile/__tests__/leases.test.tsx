@@ -5,10 +5,11 @@ import { Linking } from 'react-native';
 import { extendedEnd } from '../src/components/LeaseActions';
 import { LeasesScreen } from '../src/screens/LeasesScreen';
 import { api } from '../src/api';
+import { useAuth } from '../src/auth';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: undefined }), useNavigation: () => ({ navigate: mockNavigate }) }));
-jest.mock('../src/api', () => ({ api: { leases: jest.fn(), unitLeaseContacts: jest.fn(), dismissLease: jest.fn(), extendLease: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { leases: jest.fn(), unitLeaseContacts: jest.fn(), dismissLease: jest.fn(), extendLease: jest.fn(), leaseAssignees: jest.fn(), assignLeases: jest.fn(), addLeaseNote: jest.fn() } }));
 const m = api as unknown as { leases: jest.Mock };
 
 test('the leases list opens the unit lease card', async () => {
@@ -72,4 +73,26 @@ test.each(['owner', 'tenant'])('only requests the chosen %s and dials on explici
   await fireEvent.press(await screen.findByTestId('lease-call'));
   expect(dial).toHaveBeenCalledWith('tel:+201000000000');
   dial.mockRestore();
+});
+
+test('the follow-up note button opens the note box and saves it', async () => {
+  (api.unitLeaseContacts as jest.Mock).mockResolvedValue({ tenant: null, notes: [] });
+  (api as unknown as { addLeaseNote: jest.Mock }).addLeaseNote.mockResolvedValue({ ok: true });
+  await openLease('tenant');
+  expect(screen.queryByTestId('lease-lead')).toBeNull();
+  await fireEvent.press(await screen.findByTestId('lease-note-open'));
+  await fireEvent.changeText(screen.getByTestId('lease-note-text'), 'Will renew');
+  await fireEvent.press(screen.getByTestId('lease-note-save'));
+  expect((api as unknown as { addLeaseNote: jest.Mock }).addLeaseNote).toHaveBeenCalledWith('R-4', 'Will renew');
+});
+
+test('a manager assigns a lease to one person or shares it out', async () => {
+  useAuth.setState({ broker: { role: 'owner' } as never });
+  m.leases.mockResolvedValue({ items: [{ ...lease, unassigned: true }] });
+  (api as unknown as { leaseAssignees: jest.Mock }).leaseAssignees.mockResolvedValue({ items: [{ id: 'b1', name: 'Sara', role: 'broker', away: false, me: false, leases: 3, open_leads: 12 }] });
+  (api as unknown as { assignLeases: jest.Mock }).assignLeases.mockResolvedValue({ assigned: 1 });
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LeasesScreen /></QueryClientProvider>);
+  await fireEvent.press(await screen.findByTestId('lease-assign-R-4'));
+  await fireEvent.press(await screen.findByTestId('lease-assign-to-b1'));
+  expect(api.assignLeases).toHaveBeenCalledWith({ codes: ['R-4'], brokerId: 'b1' });
 });

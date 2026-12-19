@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { normalizePhoneDigits } from './phone';
 
 /** Arabic-Indic and Persian digits to 0-9, so a phone or code typed on an Arabic keyboard is accepted. */
-const latinDigits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660));
+export const latinDigits = (v: string) => v.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660));
 
 /** An Egyptian mobile as typed by a person (01012345678, +20 101 234 5678, 201012345678): 01 then 0, 1, 2 or 5, then 8 digits (11 digits with the leading 0). */
 export const phoneSchema = z

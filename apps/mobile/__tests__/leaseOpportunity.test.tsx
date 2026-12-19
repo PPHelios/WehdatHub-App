@@ -6,7 +6,7 @@ import { api } from '../src/api';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
-jest.mock('../src/auth', () => ({ currentLang: () => 'en' }));
+jest.mock('../src/auth', () => ({ currentLang: () => 'en', useAuth: (s: (v: unknown) => unknown) => s({ broker: { role: 'broker' } }) }));
 jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadNote: jest.fn() } }));
 
 const wrap = (party: 'tenant' | 'owner', contact: { name: string; phone: string; ref?: string } | null) =>

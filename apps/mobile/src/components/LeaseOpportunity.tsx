@@ -5,7 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import type { RootStackParams } from '../navigation';
 import { api } from '../api';
-import { currentLang } from '../auth';
+import { currentLang, useAuth } from '../auth';
 import { t } from '../i18n';
 import { errorText } from '../errors';
 import { spacing, useTheme } from '../theme';
@@ -21,6 +21,7 @@ export function LeaseOpportunity({ code, party, contact, onClose }: {
   onClose: () => void;
 }) {
   const lang = currentLang();
+  const assigns = useAuth((s) => ['owner', 'manager', 'admin', 'team_lead'].includes(s.broker?.role ?? ''));
   const { colors } = useTheme();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const queries = useQueryClient();
@@ -53,9 +54,9 @@ export function LeaseOpportunity({ code, party, contact, onClose }: {
     }
   };
 
-  return <View style={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}>
+  return <View style={{ gap: spacing.sm }}>
     <Text style={{ color: colors.muted }}>{contact?.ref
-      ? (t(lang, 'leaseActionNoteHint'))
+      ? (t(lang, assigns ? 'leaseActionNoteHint' : 'leaseActionNoteHintOwn'))
       : (t(lang, 'leaseActionIntentHint'))}</Text>
     {choices.map(({ kind, label }) => <Button key={kind} testID={`lease-opportunity-${kind}`} variant="secondary" home disabled={busy} label={label} onPress={() => open(kind, label)} />)}
     {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}

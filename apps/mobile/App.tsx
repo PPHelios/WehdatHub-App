@@ -13,7 +13,7 @@ import { OfflineBanner } from './src/offline';
 import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
 import { isOutdated } from '@wehdathub/shared';
-import type { AppConfig } from '@wehdathub/shared';
+import type { ApiBroker, AppConfig } from '@wehdathub/shared';
 import { configOptions, meOptions } from './src/queries';
 import { api } from './src/api';
 import { useAuth } from './src/auth';
@@ -84,6 +84,13 @@ export default function App() {
     });
     return () => sub.remove();
   }, []);
+
+  // Every fresh /me carries the current role; what was loaded for the old role is read again.
+  useEffect(() => queries.getQueryCache().subscribe((e) => {
+    if (e.type !== 'updated' || e.action.type !== 'success' || e.query.queryKey[0] !== 'me') return;
+    const fresh = (e.query.state.data as { broker?: ApiBroker } | undefined)?.broker;
+    if (fresh) void useAuth.getState().syncRole(fresh).then((changed) => { if (changed) void queries.invalidateQueries(); });
+  }), []);
 
   // Something shared in from another app (WhatsApp photos, a voice note, text) opens Add unit with it.
   useEffect(() => {
