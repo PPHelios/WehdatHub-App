@@ -20,6 +20,11 @@ import { toast } from './Toast';
 
 const TICK_MS = 30_000;
 
+// Old leads stay on the card, so the wait is said in hours or days, not thousands of minutes.
+const waitedLine = (mins: number, lang: Lang) => mins < 60 ? t(lang, 'll_waiting').replace('{n}', String(mins))
+  : mins < 1440 ? t(lang, 'll_waitingHours').replace('{n}', String(Math.floor(mins / 60)))
+    : t(lang, 'll_waitingDays').replace('{n}', String(Math.floor(mins / 1440)));
+
 /**
  * The home's live lead card (server services/liveLeads.js; the website's Today shows the same): new leads to contact with
  * the working time left before they move on, or, for owners and managers, leads waiting for a broker with the one to suggest.
@@ -120,7 +125,7 @@ export function LiveLeadsCard({ live, lang, mineId }: { live: LiveLeads | null |
   const timerLine = (it: LiveLeadItem) => {
     const waited = it.waitingMinutes + Math.floor(elapsed / 60);
     if (live.kind === 'assign' || !it.timer) {
-      return <Text testID={`live-wait-${it.ref}`} variant="bodySm" style={{ color: colors.warnInk }}>{t(lang, 'll_waiting').replace('{n}', String(waited))}</Text>;
+      return <Text testID={`live-wait-${it.ref}`} variant="bodySm" style={{ color: colors.warnInk }}>{waitedLine(waited, lang)}</Text>;
     }
     if (!it.timer.running) return <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'll_startsAt').replace('{time}', it.timer.startsAt ?? '')}</Text>;
     const left = Math.max(0, it.timer.secondsLeft - elapsed);

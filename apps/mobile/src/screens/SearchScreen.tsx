@@ -288,6 +288,9 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   /** A home shortcut answers in the chat like a question would. */
   const openHomeReport = (value: 'leads' | 'deals' | 'dashboard' | 'ranking', queue?: LeadQueue) => {
     setReport(null);
+    // The report has no scroll that would bring a hidden search box back.
+    hidden.value = false;
+    slide.value = 0;
     thread.addReport(t(lang, HOME_REPORT_LABEL[value]), { kind: value, ...(queue ? { leadFilters: { queue } } : {}) });
   };
   /** The full screen for a report shown in the chat. */

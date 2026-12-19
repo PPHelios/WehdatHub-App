@@ -90,3 +90,9 @@ test('a team lead hands a lead to a teammate from the card', async () => {
   expect(assignLead).toHaveBeenCalledWith(expect.anything(), 'L-7', 'b2', 3);
   await result.unmount();
 });
+
+test('an old lead says how many days it has waited', async () => {
+  const result = await wrap({ kind: 'assign', total: 1, more: 0, suggested: null, choices: [], items: [{ ...item, broker: null, timer: null, waitingMinutes: 113852 }] });
+  expect(screen.getByText('Waiting 79 days')).toBeTruthy();
+  await result.unmount();
+});
