@@ -6,7 +6,7 @@ import { COLORS, PALETTE } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
-import { spacing, useTheme } from '../theme';
+import { spacing } from '../theme';
 
 /** The five-bar mark, the same in light and dark: mint bars (action-1 to action-2) and a gold centre bar, from the tokens. */
 function Mark({ height }: { height: number }) {
@@ -35,12 +35,11 @@ function Mark({ height }: { height: number }) {
 
 /** The name in one language: "Wehdat" + "Hub" (one word) or "وحدات" + "هب", with Hub/هب in the logo mint and the rest in fixed navy. */
 function Word({ lang, fontSize }: { lang: Lang; fontSize: number }) {
-  const edge = useTheme().scheme === 'dark' && styles.edge;
   const text = [styles.word, { fontSize }];
   // The English word always reads left to right, so "Wehdat" comes before "Hub" even in an RTL layout.
   return (
     <View style={[styles.wordRow, lang === 'en' && styles.ltr]}>
-      <Text style={[...text, edge, { color: COLORS.light.ink }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
+      <Text style={[...text, { color: COLORS.light.ink }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
       <Text style={[...text, { color: PALETTE.light['action-1'] }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
     </View>
   );
@@ -87,7 +86,6 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
 }
 
 const styles = StyleSheet.create({
-  edge: { textShadowColor: COLORS.light.card, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 2 },
   wrap: { alignItems: 'center' },
   stacked: { gap: 12 },
   splash: { gap: spacing.lg },
