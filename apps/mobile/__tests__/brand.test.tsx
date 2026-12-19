@@ -70,7 +70,7 @@ test.each(['light', 'dark'] as const)('keeps the logo colours in %s mode', async
     await render(<Logo lang="en" bar />);
     expect(StyleSheet.flatten(screen.getByText('Wehdat').props.style).color).toBe(COLORS.light.ink);
     expect(StyleSheet.flatten(screen.getByText('Hub').props.style).color).toBe(PALETTE.light['action-1']);
-    if (appearance === 'dark') expect(StyleSheet.flatten(screen.getByTestId('logo').props.style).backgroundColor).toBe(COLORS.light.card);
+    expect(StyleSheet.flatten(screen.getByTestId('logo').props.style).backgroundColor).toBeUndefined();
   } finally {
     await act(async () => { usePrefs.setState({ appearance: previous }); });
   }
