@@ -28,7 +28,7 @@ test('didn\'t come: confirms, closes the showing, notes it and opens a new showi
   await tap('showing-noshow-L-7');
   expect(api.completeLeadFollowUp).not.toHaveBeenCalled();
   await tap('showing-confirm');
-  expect(api.completeLeadFollowUp).toHaveBeenCalledWith('L-7', 3, 'The client did not come to the showing', true);
+  expect(api.completeLeadFollowUp).toHaveBeenCalledWith('L-7', 3, 'The client did not come to the showing', true, false);
   expect(mockNavigate).toHaveBeenCalledWith('Lead', { ref: 'L-7', schedule: 'viewing' });
   await result.unmount();
 });

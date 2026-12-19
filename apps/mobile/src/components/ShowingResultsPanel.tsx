@@ -29,7 +29,7 @@ export function useShowingResult(lang: Lang) {
     try {
       const { lead } = await api.lead(v.leadRef);
       // The server closes only a showing that is already past, so one moved since the list loaded is refused.
-      await api.completeLeadFollowUp(v.leadRef, lead.version, t(lang, came ? 'sr_noteCame' : 'sr_noteNoShow'), true);
+      await api.completeLeadFollowUp(v.leadRef, lead.version, t(lang, came ? 'sr_noteCame' : 'sr_noteNoShow'), true, came);
       saved = true;
     } catch (e) {
       toast(errorText(e, lang), true);
