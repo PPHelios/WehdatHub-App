@@ -4,7 +4,7 @@ import { AppText as Text } from './AppText';
 import { PressableScale } from './PressableScale';
 import { Icon, type IconName } from './Icon';
 import { useBusy } from '../busy';
-import { buttonHeight, buttonRadius, spacing, typeScale, useTheme } from '../theme';
+import { buttonHeight, buttonRadius, radius, spacing, typeScale, useTheme } from '../theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'whatsapp' | 'warn' | 'critical' | 'tonal' | 'raised';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -24,10 +24,12 @@ interface Props {
   icon?: IconName;
   /** Set on a button that opens and closes something under it. */
   expanded?: boolean;
+  /** Compact Home actions keep the same hit area with less visual weight. */
+  home?: boolean;
 }
 
 /** Every button shows a spinner while its action runs and ignores taps until it ends (no double submits). */
-export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress, icon, expanded }: Props) {
+export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress, icon, expanded, home }: Props) {
   const { colors, elev, fills } = useTheme();
   const busy = useRef(false);
   const alive = useRef(true);
@@ -75,19 +77,25 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
         styles.base,
         (variant === 'primary' || variant === 'raised' || wa) && !down ? elev('sm') : null,
         { minHeight: buttonHeight[size], backgroundColor: soft ? soft[0] : wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : variant === 'raised' ? colors.card : 'transparent', borderColor: soft ? soft[0] : wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : variant === 'danger' ? fill : variant === 'quiet' ? 'transparent' : variant === 'raised' ? colors.card : colors.primaryLine, opacity: blocked ? 0.6 : 1 },
-        variant === 'primary' && fills.action,
+        variant === 'primary' && !home && fills.action,
+        home && styles.home,
+        home && variant === 'secondary' && { backgroundColor: colors.card, borderColor: colors.border },
+        home && variant === 'quiet' && { backgroundColor: colors.primarySoft, borderColor: colors.primaryLine },
       ]}
     >
       {progress !== undefined ? <View testID="button-progress" pointerEvents="none" style={[styles.fill, { width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`, backgroundColor: filled ? ink : colors.primary }]} /> : null}
       {spin && progress === undefined ? <ActivityIndicator testID="button-spinner" color={filled ? ink : colors.spinner} /> : null}
       {icon && !spin ? <Icon name={icon} color={ink} size={size === 'sm' ? 16 : 18} /> : null}
-      <Text style={[styles.label, { color: ink, fontSize: size === 'sm' ? 14 : 16 }]}>{label}</Text>
+      <Text style={[styles.label, home && styles.homeLabel, home && !filled && styles.secondaryLabel, { color: ink, fontSize: size === 'sm' ? 14 : 16 }]}>{label}</Text>
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   base: { overflow: 'hidden', borderRadius: buttonRadius, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  home: { borderRadius: radius.md, paddingHorizontal: spacing.sm, gap: spacing.xs },
+  homeLabel: { flexShrink: 1 },
+  secondaryLabel: { fontWeight: '400' },
   label: { fontSize: typeScale.body.fontSize, fontWeight: '700', textAlign: 'center', includeFontPadding: false, paddingHorizontal: 2 },
   fill: { position: 'absolute', start: 0, top: 0, bottom: 0, opacity: 0.22 },
 });

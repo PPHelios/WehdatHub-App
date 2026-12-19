@@ -57,6 +57,7 @@ test.each([[4, false], [6, true]])('a manager card with 4 waiting leads: the una
     await screen.findByTestId('live-leads');
     await settle();
     expect(Boolean(screen.queryByTestId('home-unassigned'))).toBe(tileShown);
+    if (!tileShown) await fireEvent.press(screen.getByTestId('live-actions-L-1'));
     expect(Boolean(screen.queryByTestId('live-ask'))).toBe(!tileShown);
     await result.unmount();
   } finally {

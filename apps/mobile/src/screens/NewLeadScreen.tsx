@@ -68,8 +68,8 @@ export function NewLeadScreen() {
       pastedPhone.current = undefined;
     }
   }, [picked]);
-  const [kind, setKind] = useState<ApiLead['kind']>('buyer');
-  const [notes, setNotes] = useState('');
+  const [kind, setKind] = useState<ApiLead['kind']>(picked?.kind ?? 'buyer');
+  const [notes, setNotes] = useState(picked?.notes ?? '');
   const [requestCriteria, setRequestCriteria] = useState<LeadRequestCriteria>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);

@@ -127,7 +127,7 @@ export function MetricStrip({ items }: { items: { label: string; value: string }
 const isBlankFigure = (value: string) => !/[1-9١-٩%]/.test(value);
 
 /** Compact metric tile with icon badge, tabular numerals, status pill, and optional tap-through. */
-export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID, compact = false, keepZero = false, note, fullValue, change }: {
+export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID, compact = false, keepZero = false, note, fullValue, change, footer }: {
   label: string;
   value: string;
   hint?: string;
@@ -136,6 +136,7 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   onPress?: () => void;
   testID?: string;
   compact?: boolean;
+  footer?: React.ReactNode;
   /** Assistant answers keep their zeros: there \"0\" is the answer. */
   keepZero?: boolean;
   /** One short plain-words line under the label, saying what the number counts. */
@@ -160,13 +161,13 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.kpiValue, { color: colors.text }]}>{value}</Text>
         {icon ? (
           <View style={[styles.kpiIcon, compact && styles.compactIcon, { backgroundColor: palette.bg }]}>
-            <Icon name={icon} size={compact ? 11 : 14} color={tone === 'neutral' ? colors.primaryInk : palette.ink} />
+            <Icon name={icon} size={compact ? 16 : 14} color={tone === 'neutral' ? colors.primaryInk : palette.ink} />
           </View>
         ) : null}
         {onPress && !compact ? <Chevron rtl={rtl} color={colors.muted} /> : null}
       </View>
-      <Text style={[styles.kpiLabel, { color: colors.muted }]}>{label}</Text>
-      {note ? <Text style={[styles.kpiNote, { color: colors.muted }]}>{note}</Text> : null}
+      <Text style={[styles.kpiLabel, compact && styles.compactLabel, { color: compact ? colors.text : colors.muted }]}>{label}</Text>
+      {note ? <Text style={[styles.kpiNote, compact && styles.compactNote, { color: colors.muted }]}>{note}</Text> : null}
       {change ? (
         <Text testID={testID ? `${testID}-change` : undefined} style={[styles.kpiNote, { color: change.pct > 0 ? colors.okInk : change.pct < 0 ? colors.badInk : colors.muted }]}>
           {`${change.pct > 0 ? '↑' : change.pct < 0 ? '↓' : ''}\u2066${Math.abs(change.pct)}%\u2069 ${change.text}`}
@@ -188,6 +189,18 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
       borderColor: colors.border,
     },
   ];
+  if (footer) {
+    return (
+      <View style={tileStyle}>
+        <Pressable testID={testID} accessibilityRole={onPress ? 'button' : undefined}
+          accessibilityLabel={fullValue ? `${label}: ${fullValue}` : undefined} onPress={onPress}
+          style={({ pressed }) => [{ gap: spacing.xs, flexGrow: 1, opacity: pressed ? 0.78 : 1 }]}>
+          {body}
+        </Pressable>
+        {footer}
+      </View>
+    );
+  }
   if (onPress) {
     return (
       <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={fullValue ? `${label}: ${fullValue}${hint ? ', ' + hint : ''}` : undefined} onPress={onPress} style={({ pressed }) => [...tileStyle, { opacity: pressed ? 0.78 : 1 }]}>
@@ -225,8 +238,10 @@ const styles = StyleSheet.create({
   stripValue: { fontSize: typeScale.body.fontSize, lineHeight: typeScale.body.lineHeight, fontWeight: '800', fontVariant: ['tabular-nums'] },
   stripLabel: { fontSize: typeScale.micro.fontSize, lineHeight: typeScale.micro.lineHeight + 2, fontWeight: '600', textAlign: 'center' },
   kpi: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%', minHeight: 104, justifyContent: 'space-between', borderRadius: 14, padding: spacing.md, gap: 6 },
-  compactKpi: { flexBasis: 0, maxWidth: '100%', minWidth: 0, minHeight: 70, padding: spacing.sm },
-  compactIcon: { width: 20, height: 20, borderRadius: 10 },
+  compactKpi: { justifyContent: 'flex-start', flexBasis: 'auto', maxWidth: '100%', minWidth: 0, minHeight: 70, padding: spacing.sm },
+  compactLabel: { flex: 0, fontSize: typeScale.bodySm.fontSize, lineHeight: typeScale.bodySm.lineHeight },
+  compactNote: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight },
+  compactIcon: { width: 28, height: 28, borderRadius: 10 },
   kpiTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   kpiIcon: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   kpiNote: { fontSize: typeScale.micro.fontSize, lineHeight: typeScale.micro.lineHeight },

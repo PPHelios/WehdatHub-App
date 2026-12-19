@@ -10,7 +10,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { api } from '../api';
-import { currentLang } from '../auth';
+import { currentLang, useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
@@ -80,6 +80,7 @@ export function DealsScreen() {
     if (route.params?.showMoneyOverview) setShowMoneyOverview(true);
   }, [route.params?.showMoneyOverview]);
   const rights = useRights();
+  const broker = useAuth(s => s.broker);
   const [fix, setFix] = useState<Record<string, string>>({});
   const [draftSold, setDraftSold] = useState<Record<string, string>>({});
   const [moneyRef, setMoneyRef] = useState<string | null>(null);
@@ -244,8 +245,8 @@ export function DealsScreen() {
             shareView={Boolean(filters.shareOnly) || !rights.manager && !rights.agencyOwner}
             onMoney={closingScope !== 'team' && !rights.dataEntry && ['signed', 'paid'].includes(str(x.status))
               ? () => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`) : undefined}
-            onLease={closingScope !== 'team' && str(x.deal_type) === 'rent' && x.unit_code && !x.has_active_lease
-              ? () => nav.navigate('Unit', { code: str(x.unit_code), lease: { tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(str(x.closed_at))), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })
+            onLease={closingScope !== 'team' && str(x.deal_type) === 'rent' && x.status !== 'cancelled' && (rights.manager || rights.agencyOwner || x.closing_broker_id === broker?.id) && x.unit_code && !x.has_active_lease
+              ? () => nav.navigate('Unit', { code: str(x.unit_code), lease: { ...(x.id ? { dealId: str(x.id) } : {}), tenantName: x.lead_ref ? `L-${String(x.lead_ref).padStart(4, '0')}` : str(x.client_name), startDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(str(x.closed_at))), rent: x.price === null || x.price === undefined ? '' : String(Math.round(Number(x.price))) } })
               : undefined}>
               {x.finance_draft && str(x.status) === 'pending' ? (
                 <Section title={t(lang, 'dealSaveDraft')}>

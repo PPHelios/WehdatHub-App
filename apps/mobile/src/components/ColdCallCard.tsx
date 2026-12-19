@@ -57,7 +57,7 @@ export function ColdCallCard({ lang, due, campaigns, outputs }: {
         {output('lead_created', t(lang, 'iA_ccoLeads'), found.leads)}
         {output('unit_created', t(lang, 'iA_ccoUnits'), found.units)}
       </View> : null}
-      <Button testID="home-cold-continue" size="sm" variant={overdue ? 'critical' : 'primary'} label={t(lang, due?.due ? 'ccd_continue' : 'ccd_open')} onPress={go} />
+      <Button home testID="home-cold-continue" size="sm" label={t(lang, due?.due ? 'ccd_continue' : 'ccd_open')} onPress={go} />
     </Card>
   );
 }

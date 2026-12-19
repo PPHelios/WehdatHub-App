@@ -465,7 +465,10 @@ test('owner Search home renders server priorities in order, deduplicates Today c
   try {
     const result = await wrap();
     await screen.findByTestId('home-metric-waiting');
-    expect(screen.getByText('Includes 1 over 24h')).toBeTruthy();
+    expect(screen.queryByText(/1 over 24 hours/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-metric-waiting-hint'));
+    expect(await screen.findByText(/1 over 24 hours/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('home-sheet-close'));
     expect(screen.getByTestId('home-intake')).toBeTruthy();
     expect(screen.getByTestId('home-approvals')).toBeTruthy();
     expect(screen.getByTestId('home-owner-names')).toBeTruthy();
@@ -481,7 +484,7 @@ test('owner Search home renders server priorities in order, deduplicates Today c
 
     await fireEvent.press(screen.getByTestId('home-intake'));
     expect(mockNavigate).toHaveBeenCalledWith('Sources');
-    // Requests are answered under their own tiles (homeSections), not on another screen.
+    // Requests are answered in their Home sheets (homeSections), not on another screen.
     expect(screen.getByTestId('home-approvals-menu')).toBeTruthy();
     expect(screen.getByTestId('home-owner-names-menu')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-missing-photos'));
@@ -511,8 +514,10 @@ test('Search home hides unknown priority ids and lets a nav priority ask the cha
     const result = await wrap();
     await screen.findByTestId('home-late');
     expect(screen.queryByText(/brand-new-thing/)).toBeNull();
-    expect(screen.getByTestId('home-decisions')).toHaveTextContent('2 priorities');
-    expect(screen.getByText('4 unit(s) not updated in over 30 days')).toBeTruthy();
+    expect(screen.getByTestId('home-decisions')).toHaveTextContent('1 urgent category');
+    expect(screen.queryByText(/not updated in over 30 days/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-stale-units-hint'));
+    expect(await screen.findByText('4 unit(s) not updated in over 30 days')).toBeTruthy();
     await result.unmount();
   } finally {
     useAuth.setState({ broker: previous });

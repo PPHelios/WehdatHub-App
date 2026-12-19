@@ -138,6 +138,10 @@ test('Home agenda mode renders My agenda today with All/Calls/Viewings totals an
   expect(screen.getByText('Omar Call')).toBeTruthy();
   expect(screen.getByTestId('agenda-noanswer-L-11')).toBeTruthy();
   expect(screen.queryByTestId('agenda-noanswer-L-10')).toBeNull();
+  await fireEvent.press(screen.getByTestId('agenda-noanswer-L-11'));
+  expect(await screen.findByTestId('agenda-confirm-noanswer')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('agenda-outcome-cancel'));
+  expect(mockNavigate).not.toHaveBeenCalledWith('Lead', { ref: 'L-11', schedule: 'call' });
   await fireEvent.press(screen.getByText(/^(Calls|مكالمات)$/));
   await waitFor(() => expect(mocked.today).toHaveBeenCalledWith({ agenda: 'calls', scope: 'me', offset: 0, limit: 8 }));
   await few.unmount();

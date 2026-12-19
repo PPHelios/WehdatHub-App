@@ -1,4 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
+import type { LeaseRow } from '@wehdathub/shared';
+import { Avatar } from '../components/Avatar';
+import { Button } from '../components/Button';
+import { LeaseActions, type LeaseAction } from '../components/LeaseActions';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -14,21 +18,24 @@ import { radius, spacing, useTheme } from '../theme';
 
 /** Leases being tracked (own, the team's for a team lead, all for managers), soonest end first. Tap opens the unit's lease card. */
 export function LeasesScreen() {
-  const { colors, elev } = useTheme();
+  const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const params = useRoute().params as RootStackParams['Leases'];
   const expired = Boolean(params?.expired);
   const soon = Boolean(params?.soon);
+  const ar = lang === 'ar';
+  const [action, setAction] = useState<{ lease: LeaseRow; mode: LeaseAction } | null>(null);
   const q = useInfiniteQuery({
-    queryKey: ['leases', expired, soon], initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.leases(soon, expired, pageParam),
+    queryKey: ['leases', expired, soon, params?.scope], initialPageParam: 0,
+    queryFn: ({ pageParam }) => api.leases(soon, expired, pageParam, params?.scope),
     getNextPageParam: (page) => page.nextOffset ?? undefined,
   });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const items = [...new Map(q.data.pages.flatMap((page) => page.items).map((item) => [item.code, item])).values()];
   return (
+    <>
     <FlatList
       testID="leases-list"
       style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}
@@ -37,26 +44,57 @@ export function LeasesScreen() {
       onEndReached={() => { if (q.hasNextPage && !q.isFetching && !q.isFetchNextPageError) void q.fetchNextPage({ cancelRefetch: false }); }}
       ListFooterComponent={q.isFetchNextPageError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.fetchNextPage({ cancelRefetch: false }); }} /> : undefined}
       ListHeaderComponent={expired || soon ? <View style={styles.header}>
-        {expired ? <Text weight="bold">{lang === 'ar' ? 'عقود إيجار منتهية للمراجعة' : 'Expired leases to review'}</Text> : null}
-        {soon ? <Text weight="bold">{lang === 'ar' ? 'عقود قربت تخلص (خلال 90 يوم)' : 'Leases ending within 90 days'}</Text> : null}
+        {expired ? <Text weight="bold">{t(lang, 'leaseActionExpired')}</Text> : null}
+        {soon ? <Text weight="bold">{t(lang, 'leaseActionSoon')}</Text> : null}
       </View> : undefined}
       ListEmptyComponent={<EmptyView title={t(lang, 'leasesEmpty')} icon="key" actionLabel={t(lang, 'openUnits')} onAction={() => nav.navigate('UnitsList')} />}
-      renderItem={({ item: z }) => (
-        <Pressable testID={`lease-${z.code}`} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: z.code })} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.row}>
-            <Text variant="body" weight="bold" style={{ color: colors.text }}>{z.code}</Text>
-            <Text style={{ color: z.done ? colors.muted : z.daysLeft <= 60 ? colors.danger : colors.accentInk, fontWeight: '700' }}>{z.done ? '✅' : `${z.daysLeft} ${t(lang, 'daysN')}`}</Text>
+      renderItem={({ item: z }) => {
+        const days = z.daysLeft;
+        const status = z.done ? (t(lang, 'leaseActionHandled'))
+          : days < 0 ? (ar ? `انتهى من ${duration(-days, ar)}` : `Ended ${duration(-days, ar)} ago`)
+          : days === 0 ? (t(lang, 'leaseActionToday'))
+          : ar ? `فاضل ${duration(days, ar)}` : `${duration(days, ar)} left`;
+        return <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Pressable testID={`lease-${z.code}`} accessibilityRole="button" accessibilityLabel={`${t(lang, 'leaseActionOpenUnit')} ${z.code} · ${status}`}
+            onPress={() => nav.navigate('Unit', { code: z.code })} style={styles.header}>
+            <View style={styles.row}>
+              <Text variant="body" weight="bold" style={{ color: colors.text }}>{z.code}</Text>
+              <Text weight="bold" style={{ color: z.done ? colors.muted : days <= 0 ? colors.danger : days <= 7 ? colors.warnInk : colors.accentInk }}>{status}</Text>
+            </View>
+            <Text style={{ color: colors.muted }}>{t(lang, 'leaseActionEnd')} · {displayDate(z.end)}</Text>
+          </Pressable>
+          <Text style={{ color: colors.text }}>{t(lang, 'leaseActionTenant')} · {z.tenant_name || z.tenant_ref || (t(lang, 'leaseActionUnknown'))}</Text>
+          <View style={styles.person}>
+            {z.broker_name ? <Avatar size={28} name={z.broker_name} uri={z.broker_avatar_url} hidden={z.broker_avatar_hidden} /> : null}
+            <Text style={[styles.grow, { color: colors.text }]}>{t(lang, 'leaseActionBroker')} · {z.broker_name || (t(lang, 'leaseActionUnassigned'))}</Text>
           </View>
-          <Text style={{ color: colors.muted }}>{[z.tenant_name, z.broker_name, z.end].filter(Boolean).join(' · ')}</Text>
-        </Pressable>
-      )}
+          {z.doneNote ? <Text style={{ color: colors.muted }}>{t(lang, 'leaseActionReasonLabel')} · {z.doneNote}</Text> : null}
+          <View style={styles.row}>
+            {(['tenant', 'owner'] as const).map(mode => <View key={mode} style={styles.grow}>
+              <Button home size="sm" icon="phone" variant="secondary" testID={`lease-${mode}-${z.code}`}
+                label={mode === 'tenant' ? (t(lang, 'leaseActionTenant')) : (t(lang, 'leaseActionOwner'))} onPress={() => setAction({ lease: z, mode })} />
+            </View>)}
+            <View style={styles.grow}><Button home size="sm" variant="quiet" testID={`lease-manage-${z.code}`} label={t(lang, 'leaseActionContract')} onPress={() => setAction({ lease: z, mode: 'manage' })} /></View>
+          </View>
+        </View>;
+      }}
     />
+    {action ? <LeaseActions {...action} onClose={() => setAction(null)} openUnit={() => { setAction(null); nav.navigate('Unit', { code: action.lease.code }); }} /> : null}
+    </>
   );
 }
 
+const displayDate = (iso: string) => iso.split('-').reverse().join('/');
+function duration(n: number, ar: boolean) {
+  if (!ar) return `${n} ${n === 1 ? 'day' : 'days'}`;
+  return n === 1 ? 'يوم' : n === 2 ? 'يومين' : `${n} ${n <= 10 ? 'أيام' : 'يوم'}`;
+}
+
 const styles = StyleSheet.create({
-  pad: { padding: spacing.xl, gap: spacing.md },
-  header: { gap: spacing.md },
+  pad: { padding: spacing.lg, gap: spacing.md },
+  header: { gap: spacing.xs, paddingBottom: spacing.sm },
+  grow: { flex: 1 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  row: { gap: spacing.sm, flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

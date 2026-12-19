@@ -61,3 +61,12 @@ test('the distribute confirm never promises more than one press moves', async ()
   fireEvent.press(await screen.findByTestId('unassigned-distribute'));
   expect(await screen.findByText(/^100 leads will be spread/)).toBeTruthy();
 });
+
+test('a single reminder identifies the broker and lead before sending', async () => {
+  const result = await wrap(<HomeLeadActions stacked lang="en" p={{
+    id: 'waiting-over-1h', count: 15, urgency: 'high', action: { kind: 'queue', queue: 'waiting-over-1h' },
+    canNudge: true, lead: { ref: 'L-7', assigneeId: 'b1' }, byBroker: [{ id: 'b1', name: 'Sara', count: 2 }],
+  }} />);
+  expect(screen.getByText('Sara · L-7')).toBeTruthy();
+  await result.unmount();
+});

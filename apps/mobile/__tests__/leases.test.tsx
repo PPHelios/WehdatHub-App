@@ -1,12 +1,14 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Linking } from 'react-native';
+import { extendedEnd } from '../src/components/LeaseActions';
 import { LeasesScreen } from '../src/screens/LeasesScreen';
 import { api } from '../src/api';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: undefined }), useNavigation: () => ({ navigate: mockNavigate }) }));
-jest.mock('../src/api', () => ({ api: { leases: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { leases: jest.fn(), unitLeaseContacts: jest.fn(), dismissLease: jest.fn(), extendLease: jest.fn() } }));
 const m = api as unknown as { leases: jest.Mock };
 
 test('the leases list opens the unit lease card', async () => {
@@ -30,4 +32,44 @@ test('a failed lease page keeps the current rows and can be retried', async () =
   await fireEvent.press(retry);
   expect(await screen.findByTestId('lease-R-2')).toBeTruthy();
   expect(m.leases.mock.calls.map((args) => args[2])).toEqual([0, 50, 50]);
+});
+
+const lease = { code: 'R-4', startDate: '2026-01-31', months: 1, end: '2026-02-28', daysLeft: -4, canManage: true,
+  tenant_name: 'Omar', broker_name: 'Sara', done: false, doneKind: null, rent: null, tenant_ref: null };
+async function openLease(action: string) {
+  m.leases.mockResolvedValue({ items: [lease] });
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LeasesScreen /></QueryClientProvider>);
+  await fireEvent.press(await screen.findByTestId(`lease-${action}-R-4`));
+}
+
+test('extension previews the original day of month, and sends the expected end', async () => {
+  expect(extendedEnd(lease, 1)).toBe('2026-03-31');
+  expect(extendedEnd(lease, 120)).toBeNull();
+  await openLease('manage');
+  await fireEvent.press(screen.getByTestId('lease-extend'));
+  await fireEvent.changeText(screen.getByTestId('lease-months'), '١');
+  expect(screen.getByText(/31\/03\/2026/)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('lease-confirm-extend'));
+  expect(api.extendLease).toHaveBeenCalledWith('R-4', '2026-02-28', 1);
+});
+
+test('dismissal needs a reason and never deletes the lease', async () => {
+  await openLease('manage');
+  await fireEvent.press(screen.getByTestId('lease-dismiss'));
+  await fireEvent.changeText(screen.getByTestId('lease-note'), '   ');
+  await fireEvent.press(screen.getByTestId('lease-confirm-dismiss'));
+  expect(api.dismissLease).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByTestId('lease-note'), '  Client declined ');
+  await fireEvent.press(screen.getByTestId('lease-confirm-dismiss'));
+  expect(api.dismissLease).toHaveBeenCalledWith('R-4', '2026-02-28', 'Client declined');
+});
+
+test.each(['owner', 'tenant'])('only requests the chosen %s and dials on explicit tap', async party => {
+  const dial = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  (api.unitLeaseContacts as jest.Mock).mockResolvedValue({ [party]: { name: 'A', phone: '01000000000' } });
+  await openLease(party);
+  expect(api.unitLeaseContacts).toHaveBeenLastCalledWith('R-4', party);
+  await fireEvent.press(await screen.findByTestId('lease-call'));
+  expect(dial).toHaveBeenCalledWith('tel:+201000000000');
+  dial.mockRestore();
 });

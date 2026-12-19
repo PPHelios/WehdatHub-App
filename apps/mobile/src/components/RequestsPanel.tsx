@@ -5,7 +5,6 @@ import type { Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
 import { t } from '../i18n';
-import { ot } from '../ownerText';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -19,11 +18,12 @@ export function ageLabel(iso: string | null | undefined, lang: Lang): string | u
   if (!iso) return undefined;
   const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
   if (!Number.isFinite(mins)) return undefined;
-  if (mins < 60) return lang === 'ar' ? `منذ ${mins} د` : `${mins}m ago`;
+  if (mins < 1) return lang === 'ar' ? 'حالًا' : 'Just now';
+  if (mins < 60) return lang === 'ar' ? (mins === 1 ? 'من دقيقة' : mins === 2 ? 'من دقيقتين' : `من ${mins} ${mins <= 10 ? 'دقايق' : 'دقيقة'}`) : `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return lang === 'ar' ? `منذ ${hrs} س` : `${hrs}h ago`;
+  if (hrs < 24) return lang === 'ar' ? (hrs === 1 ? 'من ساعة' : hrs === 2 ? 'من ساعتين' : `من ${hrs} ${hrs <= 10 ? 'ساعات' : 'ساعة'}`) : `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
-  return lang === 'ar' ? `منذ ${days} يوم` : `${days}d ago`;
+  return lang === 'ar' ? (days === 1 ? 'من يوم' : days === 2 ? 'من يومين' : `من ${days} ${days <= 10 ? 'أيام' : 'يوم'}`) : `${days}d ago`;
 }
 
 interface Item { id: number; title: string; detail: string }
@@ -62,11 +62,11 @@ export function RequestsPanel({ kind, lang, onSeeAll }: { kind: RequestKind; lan
   };
   // Approving access shows a broker the owner's private details: confirm first.
   const approve = (id: number) => (access
-    ? setAsk({ title: t(lang, 'hr_approveAsk'), body: t(lang, 'hr_approveBody'), actions: [{ label: ot(lang, 'approve'), variant: 'primary', testID: `home-approve-confirm-${id}`, onPress: () => { void answer(id, true); } }] })
+    ? setAsk({ title: t(lang, 'hr_approveAsk'), body: t(lang, 'hr_approveBody'), actions: [{ label: lang === 'ar' ? 'موافقة' : 'Approve', variant: 'primary', testID: `home-approve-confirm-${id}`, onPress: () => { void answer(id, true); } }] })
     : void answer(id, true));
 
   if (list.isPending) return <ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} />;
-  if (list.isError && !list.data) return <Button label={t(lang, 'sh_retry')} variant="tonal" size="sm" onPress={() => { void list.refetch(); }} />;
+  if (list.isError && !list.data) return <Button home label={t(lang, 'sh_retry')} variant="secondary" size="sm" onPress={() => { void list.refetch(); }} />;
   return (
     <View style={styles.list}>
       {items.slice(0, SHOWN).map((r) => (
@@ -74,13 +74,13 @@ export function RequestsPanel({ kind, lang, onSeeAll }: { kind: RequestKind; lan
           <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{r.title}</Text>
           {r.detail ? <Text variant="caption" style={{ color: colors.muted }}>{r.detail}</Text> : null}
           <View style={styles.row}>
-            <View style={styles.grow}><Button testID={`home-approve-${r.id}`} size="sm" label={ot(lang, 'approve')} disabled={busy !== null} loading={busy === r.id} onPress={() => approve(r.id)} /></View>
-            <View style={styles.grow}><Button testID={`home-decline-${r.id}`} size="sm" variant="critical" label={ot(lang, 'decline')} disabled={busy !== null} onPress={() => { void answer(r.id, false); }} /></View>
+            <View style={styles.grow}><Button home testID={`home-approve-${r.id}`} size="sm" label={lang === 'ar' ? 'موافقة' : 'Approve'} disabled={busy !== null} loading={busy === r.id} onPress={() => approve(r.id)} /></View>
+            <View style={styles.grow}><Button home testID={`home-decline-${r.id}`} size="sm" variant="critical" label={lang === 'ar' ? 'رفض' : 'Reject'} disabled={busy !== null} onPress={() => { void answer(r.id, false); }} /></View>
           </View>
         </View>
       ))}
-      {total > SHOWN ? <Button testID={`home-requests-all-${kind}`} size="sm" variant="tonal" label={t(lang, 'seeAllN').replace('{n}', String(total))} onPress={onSeeAll} /> : null}
-      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="home-approve-sheet" />
+      {total > SHOWN ? <Button home testID={`home-requests-all-${kind}`} size="md" variant="quiet" label={t(lang, 'homeSeeAllN').replace('{n}', String(total))} onPress={onSeeAll} /> : null}
+      <ChoiceSheet home ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="home-approve-sheet" />
     </View>
   );
 }

@@ -10,6 +10,7 @@ import { currentLang, useAuth } from '../auth';
 import { toast } from './Toast';
 import { bannerText, preEndStatus, unitWarnPct, usePlanState } from '../planState';
 import { planT, preEndText, unitCapText } from '../planText';
+import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { Button } from './Button';
 import { SegmentedControl } from './Charts';
 import { TodayCards } from './TodayCards';
@@ -29,12 +30,12 @@ const PAGE_SIZE = 8;
 const KIND_LABEL: Record<TodayTask['kind'], StringKey> = { late: 'late', viewing: 'viewing', hot: 'hot', call: 'callTask', matches: 'matches' };
 const KIND_ICON: Record<TodayTask['kind'], IconName> = { late: 'bell', viewing: 'calendar', hot: 'pulse', call: 'phone', matches: 'units' };
 
-export function TodayCall({ phone, label, late = false }: { phone: string; label: string; late?: boolean }) {
-  return <Button label={label} variant={late ? 'critical' : 'tonal'} icon="phone" size="sm" onPress={() => Linking.openURL(`tel:+${phone}`)} />;
+export function TodayCall({ phone, label }: { phone: string; label: string }) {
+  return <Button home label={label} variant="primary" icon="phone" size="sm" onPress={() => Linking.openURL(`tel:+${phone}`)} />;
 }
 
 export function TodayWhatsApp({ phone, label }: { phone: string; label: string }) {
-  return <Button label={label} variant="whatsapp" icon="chat" size="sm" onPress={() => Linking.openURL(`https://wa.me/${phone}`)} />;
+  return <Button home label={label} variant="secondary" icon="chat" size="sm" onPress={() => Linking.openURL(`https://wa.me/${phone}`)} />;
 }
 
 export function TodayDetails({ brief, scope, entry = false, suppressLoading = false, part }: {
@@ -50,6 +51,7 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
   const locale = lang === 'ar' ? AR_LOCALE : 'en-GB';
   const stack = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const [agenda, setAgenda] = useState<TodayAgendaFilter>('all');
+  const [outcome, setOutcome] = useState<ChoiceAsk | null>(null);
   const [open, setOpen] = useState(false);
   const me = useAuth((s) => s.broker?.id);
   const queries = useQueryClient();
@@ -162,6 +164,7 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
       </View> : null}
       {isAgenda ? (
         <View testID="home-agenda" style={styles.list}>
+          <ChoiceSheet home ask={outcome} onClose={() => setOutcome(null)} cancelLabel={t(lang, 'cancel')} testID="agenda-outcome" />
           <View style={styles.headRow}>
             <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>{t(lang, 'ag_title')}</Text>
             <UrgencyBadge testID="agenda-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />
@@ -192,9 +195,13 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
             >
               {task.phone ? (
                 <View style={styles.actionRow}>
-                  <View style={styles.grow}><TodayCall phone={task.phone} label={t(lang, 'call')} late={task.kind === 'late'} /></View>
+                  <View style={styles.grow}><TodayCall phone={task.phone} label={t(lang, 'call')} /></View>
                   <View style={styles.grow}><TodayWhatsApp phone={task.phone} label={t(lang, 'ag_whatsapp')} /></View>
-                  {task.kind !== 'viewing' ? <View style={styles.grow}><Button testID={`agenda-noanswer-${task.ref}`} size="sm" variant="warn" label={t(lang, 'll_noAnswer')} onPress={() => { void noAnswer(task.ref); }} /></View> : null}
+                  {task.kind !== 'viewing' ? <View style={styles.grow}><Button home testID={`agenda-noanswer-${task.ref}`} size="sm" variant="quiet" label={lang === 'ar' ? 'نتيجة الاتصال' : 'Call result'} onPress={() => setOutcome({
+                    title: task.name || task.ref,
+                    body: lang === 'ar' ? 'سجّل إن العميل ما ردّش وحدّد ميعاد للمكالمة الجاية.' : 'Log no answer and schedule the next call.',
+                    actions: [{ testID: 'agenda-confirm-noanswer', label: t(lang, 'll_noAnswer'), onPress: () => { void noAnswer(task.ref); } }],
+                  })} /></View> : null}
                 </View>
               ) : null}
             </HomeRow>
@@ -210,12 +217,12 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
           )}
           {many ? (
             <View testID="home-agenda-links" style={styles.actionRow}>
-              {calls ? <Button testID="home-agenda-calls" size="sm" variant="raised" label={`${t(lang, 'seeAllN').replace('{n}', calls.toLocaleString(locale))} · ${t(lang, 'ag_calls')}`} onPress={() => stack.navigate('LeadsList', { tab: 'calls_today', ...scopeNav })} /> : null}
-              {counts.viewings ? <Button testID="home-agenda-viewings" size="sm" variant="raised" label={`${t(lang, 'seeAllN').replace('{n}', counts.viewings.toLocaleString(locale))} · ${t(lang, 'ag_viewings')}`} onPress={() => stack.navigate('Calendar', { homeQueue: 'today', scope })} /> : null}
-              {!calls && !counts.viewings ? <Button testID="home-agenda-late" size="sm" variant="critical" label={t(lang, 'late')} onPress={() => stack.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav })} /> : null}
+              {calls ? <Button home testID="home-agenda-calls" size="sm" variant="quiet" label={`${t(lang, 'homeSeeAllN').replace('{n}', calls.toLocaleString(locale))} · ${t(lang, 'ag_calls')}`} onPress={() => stack.navigate('LeadsList', { tab: 'calls_today', ...scopeNav })} /> : null}
+              {counts.viewings ? <Button home testID="home-agenda-viewings" size="sm" variant="quiet" label={`${t(lang, 'homeSeeAllN').replace('{n}', counts.viewings.toLocaleString(locale))} · ${t(lang, 'ag_viewings')}`} onPress={() => stack.navigate('Calendar', { homeQueue: 'today', scope })} /> : null}
+              {!calls && !counts.viewings ? <Button home testID="home-agenda-late" size="sm" variant="critical" label={t(lang, 'late')} onPress={() => stack.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav })} /> : null}
             </View>
           ) : remaining.length > 1 || open ? (
-            <Button testID="home-agenda-toggle" size="sm" variant="raised" icon={open ? 'chevron-up' : 'chevron-down'} label={open ? t(lang, 'sh_showLess') : t(lang, 'seeAllN').replace('{n}', remaining.length.toLocaleString(locale))}
+            <Button home testID="home-agenda-toggle" size="sm" variant="quiet" icon={open ? 'chevron-up' : 'chevron-down'} label={open ? t(lang, 'sh_showLess') : t(lang, 'homeSeeAllN').replace('{n}', remaining.length.toLocaleString(locale))}
               onPress={() => { setOpen((v) => !v); setAgenda('all'); }} />
           ) : null}
         </View>
