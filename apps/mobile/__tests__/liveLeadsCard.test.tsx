@@ -11,7 +11,7 @@ const mockNavigate = jest.fn();
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
 jest.mock('../src/api', () => ({ api: { lead: jest.fn().mockResolvedValue({ lead: { version: 3 } }), leadContacted: jest.fn().mockResolvedValue({}), claimLead: jest.fn().mockResolvedValue({}), previewDistribution: jest.fn().mockResolvedValue({ total: 2, recipients: [{ id: 'b2', name: 'Sara', count: 2 }] }) } }));
-jest.mock('../src/leadActions', () => ({ assignLead: jest.fn().mockResolvedValue({}), distributeUnassigned: jest.fn().mockResolvedValue({}) }));
+jest.mock('../src/leadActions', () => ({ ...jest.requireActual('../src/leadActions'), assignLead: jest.fn().mockResolvedValue({}), distributeUnassigned: jest.fn().mockResolvedValue({ assigned: 1, refused: 1 }) }));
 
 const item = { version: 3, ref: 'L-7', name: 'Mona', phone: '01012345678', source: 'Facebook', want: null, broker: { id: 'b1', name: 'Me', me: true }, since: '2026-12-18T08:00:00Z', waitingMinutes: 10 };
 const wrap = (live: LiveLeads) => render(<QueryClientProvider client={new QueryClient()}><LiveLeadsCard live={live} lang="en" /></QueryClientProvider>);

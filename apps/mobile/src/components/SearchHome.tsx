@@ -331,10 +331,14 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const unmatched = decisions.filter((d) => shown(d.p.id) && !tileMetrics.some((m) => 'list' in m && priorityOf(m.list) === d));
   // The live card already is the unassigned tile when it counts the same leads; a different number keeps the tile.
   const live = data?.liveLeads;
-  const tiles: HomeTile[] = entry ? [] : [
+  const allTiles: HomeTile[] = entry ? [] : [
     ...tileMetrics.map((m) => ({ slot: slotOf(m.key), aged: 'aged' in m ? m.aged : undefined, m, d: 'list' in m ? priorityOf(m.list) : undefined })),
     ...unmatched.map((d) => ({ slot: slotOf(d.p.id), aged: d.p.aged, d })),
-  ].filter((x) => !(live?.kind === 'assign' && x.slot === 'unassigned' && ('m' in x ? x.m.value : x.d.p.count) === live.total));
+  ];
+  const liveTile = allTiles.find((x) => live?.kind === 'assign' && x.slot === 'unassigned' && (x.m ? x.m.value : x.d?.p.count) === live.total);
+  const tiles = allTiles.filter((x) => x !== liveTile);
+  // The hidden tile's "ask the assistant" moves to the card.
+  const liveAsk = liveTile?.d?.v.prompt && onTryPrompt ? liveTile.d : undefined;
   const sections = arrange(column, tiles);
   const categories = new Set(tiles.map((x) => x.slot));
   if (!entry && live?.total) categories.add(live.kind === 'assign' ? 'unassigned' : 'live');
@@ -599,7 +603,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       </View>
       <View style={styles.section} onLayout={(e) => { mark('today')(e); setTodayShown(e.nativeEvent.layout.height > 0); }}>
         {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="alerts" /> : null}
-        {!all && !entry && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} mineId={manager && effectiveScope === 'me' ? broker?.id : undefined} /> : null}
+        {!all && !entry && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} mineId={manager && effectiveScope === 'me' ? broker?.id : undefined}
+          onAsk={liveAsk ? () => askAbout(liveAsk.p, liveAsk.v) : undefined} /> : null}
         {agendaLater ? null : agenda}
       </View>
       {!all && entryNames ? <View style={styles.section}>{requestTile(entryNames)}</View> : null}

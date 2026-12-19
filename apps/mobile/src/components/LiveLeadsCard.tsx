@@ -6,7 +6,7 @@ import { ApiClientError, type Lang, type LiveLeadItem, type LiveLeads } from '@w
 import { api } from '../api';
 import { errorText } from '../errors';
 import { t } from '../i18n';
-import { assignLead, distributeUnassigned } from '../leadActions';
+import { assignLead, distributeUnassigned, distributedMessage } from '../leadActions';
 import { spacing, useTheme } from '../theme';
 import { usage } from '../usage';
 import { AppText as Text } from './AppText';
@@ -30,7 +30,7 @@ const waitedLine = (mins: number, lang: Lang) => mins < 60 ? t(lang, 'll_waiting
  * the working time left before they move on, or, for owners and managers, leads waiting for a broker with the one to suggest.
  * A call alone is not contact: after Call the card asks whether they reached the lead.
  */
-export function LiveLeadsCard({ live, lang, mineId }: { live: LiveLeads | null | undefined; lang: Lang; mineId?: string }) {
+export function LiveLeadsCard({ live, lang, mineId, onAsk }: { live: LiveLeads | null | undefined; lang: Lang; mineId?: string; onAsk?: () => void }) {
   const { colors } = useTheme();
   const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   const queries = useQueryClient();
@@ -55,12 +55,12 @@ export function LiveLeadsCard({ live, lang, mineId }: { live: LiveLeads | null |
   }, [live]);
   if (!live?.items?.length) return null;
   const refresh = () => { for (const key of ['today', 'inbox', 'lead']) queries.invalidateQueries({ queryKey: [key] }); };
-  const run = async (key: string, work: () => Promise<unknown>, done: string) => {
+  const run = async (key: string, work: () => Promise<unknown>, done?: string) => {
     if (busy) return false;
     setBusy(key);
     try {
       await work();
-      toast(done);
+      if (done) toast(done);
       return true;
     } catch (e) {
       toast(e instanceof ApiClientError && e.status === 409 ? t(lang, 'll_alreadyTaken') : errorText(e, lang), true);
@@ -100,7 +100,7 @@ export function LiveLeadsCard({ live, lang, mineId }: { live: LiveLeads | null |
         title: t(lang, 'll_distributeTitle').replace('{n}', String(preview.total)),
         body: preview.recipients.map((r) => `${r.name}: ${r.count}`).join('\n'),
         actions: [{ label: t(lang, 'll_distribute'), variant: 'primary', testID: 'live-distribute-confirm',
-          onPress: () => { void run('distribute', () => distributeUnassigned(queries), t(lang, 'll_distributed')); } }],
+          onPress: () => { void run('distribute', async () => { const said = distributedMessage(await distributeUnassigned(queries), lang); if (said.failed) toast(said.text, true); else toast(said.text); }); } }],
       });
     } catch (e) {
       toast(errorText(e, lang), true);
@@ -179,6 +179,7 @@ export function LiveLeadsCard({ live, lang, mineId }: { live: LiveLeads | null |
       ))}
       {live.more && (open || live.items.length < 2) ? <Button testID="live-more" size="sm" variant="tonal" label={t(lang, 'll_more').replace('{n}', String(live.more))}
         onPress={() => nav.navigate('LeadsList', live.kind === 'assign' ? { queue: 'unassigned' } : { queue: 'uncontacted', ...(mineId ? { broker: mineId } : {}) })} /> : null}
+      {onAsk ? <Button testID="live-ask" size="sm" variant="tonal" label={t(lang, 'pc_ask')} onPress={onAsk} /> : null}
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="live-sheet" />
     </Card>
   );

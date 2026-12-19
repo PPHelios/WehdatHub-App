@@ -34,9 +34,10 @@ export function ShowingResultsPanel({ scope, lang, onSeeAll }: { scope: HomeScop
       if (lead.followUpKind !== 'viewing' || !lead.nextFollowUpAt || new Date(lead.nextFollowUpAt).getTime() > Date.now()) {
         toast(t(lang, 'sr_changed'), true);
       } else {
-        const done = await api.completeLeadFollowUp(v.leadRef, lead.version);
+        // The note first: if the second step fails the showing is still listed, so the result is never lost.
+        const noted = await api.leadNote(v.leadRef, lead.version, t(lang, came ? 'sr_noteCame' : 'sr_noteNoShow'));
+        await api.completeLeadFollowUp(v.leadRef, noted.lead.version);
         saved = true;
-        await api.leadNote(v.leadRef, done.lead.version, t(lang, came ? 'sr_noteCame' : 'sr_noteNoShow'));
       }
     } catch (e) {
       toast(errorText(e, lang), true);

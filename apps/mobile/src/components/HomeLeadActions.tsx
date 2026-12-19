@@ -6,7 +6,7 @@ import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { errorText } from '../errors';
 import { failed, sent } from '../haptics';
 import { t } from '../i18n';
-import { distributeUnassigned, assignLead, nudgeLead, nudgeOverdueBrokers } from '../leadActions';
+import { distributeUnassigned, distributedMessage, assignLead, nudgeLead, nudgeOverdueBrokers } from '../leadActions';
 import { configOptions } from '../queries';
 import { reminderLine } from '../reminderLine';
 import { spacing, useTheme } from '../theme';
@@ -71,7 +71,7 @@ export function HomeLeadActions({ p, lang, stacked = false }: { p: SearchHomePri
     <View style={stacked ? styles.column : styles.row}>
       {isUnassigned && p.canAssign && p.count > 1 && !distributed && batch !== undefined ? (
         <Button size="sm" testID={`${p.id}-distribute`} disabled={busy} label={t(lang, 'distributeAll')}
-          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, batch ?? 0))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); const assigned = r.assigned ? t(lang, 'distributedN').replace('{n}', String(r.assigned)) : ''; const refused = r.refused ? (lang === 'ar' ? `ما اتوزعش ${r.refused} ليد.` : `${r.refused} leads could not be assigned.`) : ''; const msg = [assigned, refused].filter(Boolean).join(' ') || t(lang, 'distributedNone'); if (r.refused) toast(msg, true); else toast(msg); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
+          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, batch ?? 0))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); const said = distributedMessage(r, lang); if (said.failed) toast(said.text, true); else toast(said.text); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
       ) : null}
       {isUnassigned && p.canAssign && p.count === 1 && rec && !assignedTo ? (
         <Button size="sm" testID={`${p.id}-assign`} disabled={busy} label={`→ ${rec.name}`}
