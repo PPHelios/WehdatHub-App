@@ -24,6 +24,7 @@ beforeEach(() => jest.clearAllMocks());
 test('didn\'t come: confirms, closes the showing, notes it and opens a new showing time', async () => {
   (api.lead as jest.Mock).mockResolvedValue({ lead: { version: 3, followUpKind: 'viewing', nextFollowUpAt: '2020-01-01T10:00:00Z' } });
   const result = await wrap();
+  expect(api.viewings).toHaveBeenCalledWith({ homeQueue: 'overdue', scope: 'me', limit: 3 });
   await tap('showing-noshow-L-7');
   expect(api.completeLeadFollowUp).not.toHaveBeenCalled();
   await tap('showing-confirm');

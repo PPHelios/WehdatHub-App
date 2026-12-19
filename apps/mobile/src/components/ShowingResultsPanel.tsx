@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AR_LOCALE, type ApiViewing, type HomeScope, type Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
@@ -61,15 +61,15 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
   const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   const [open, setOpen] = useState(false);
   const { buttons, sheet } = useShowingResult(lang);
-  const list = useQuery({ queryKey: ['viewings', 'home-overdue', scope], queryFn: () => api.viewings({ homeQueue: 'overdue', scope }) });
+  // Under 'today' so pull-to-refresh reloads it; the total in the key reloads it when Home's count moves.
+  const list = useQuery({ queryKey: ['today', 'showings', scope, total], queryFn: () => api.viewings({ homeQueue: 'overdue', scope, limit: SHOWN }), placeholderData: keepPreviousData });
   const items = list.data?.items ?? [];
-  const count = list.data ? items.length : total;
   const when = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
 
   return (
     <Card testID="home-showings" style={styles.list}>
       <Pressable testID="home-showings-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={styles.head}>
-        <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.title, { color: colors.badInk }]}>{t(lang, 'sr_title')} · {count}</Text>
+        <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.title, { color: colors.badInk }]}>{t(lang, 'sr_title')} · {total}</Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primaryInk} />
       </Pressable>
       {list.isPending ? <ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /> : null}
@@ -83,7 +83,7 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
           {buttons(v)}
         </View>
       ))}
-      {list.data ? <Button testID="home-showings-all" size="sm" variant="tonal" label={t(lang, 'seeAllN').replace('{n}', String(count))} onPress={onSeeAll} /> : null}
+      {list.data ? <Button testID="home-showings-all" size="sm" variant="tonal" label={t(lang, 'seeAllN').replace('{n}', String(total))} onPress={onSeeAll} /> : null}
       {sheet}
     </Card>
   );

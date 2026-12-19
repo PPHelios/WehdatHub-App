@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiClientError, type Lang, type LiveLeadItem, type LiveLeads } from '@wehdathub/shared';
 import { api } from '../api';
+import { waitDuration } from '../dates';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { assignLead, distributeUnassigned, distributedMessage } from '../leadActions';
@@ -21,9 +22,10 @@ import { toast } from './Toast';
 const TICK_MS = 30_000;
 
 // Old leads stay on the card, so the wait is said in hours or days, not thousands of minutes.
-const waitedLine = (mins: number, lang: Lang) => mins < 60 ? t(lang, 'll_waiting').replace('{n}', String(mins))
-  : mins < 1440 ? t(lang, 'll_waitingHours').replace('{n}', String(Math.floor(mins / 60)))
-    : t(lang, 'll_waitingDays').replace('{n}', String(Math.floor(mins / 1440)));
+const waitedLine = (mins: number, lang: Lang) => {
+  const unit = mins < 60 ? 1 : mins < 1440 ? 60 : 1440; // one unit only: whole hours, then whole days
+  return t(lang, 'll_waiting').replace('{n}', waitDuration(Math.floor(mins / unit) * unit, lang));
+};
 
 /**
  * The home's live lead card (server services/liveLeads.js; the website's Today shows the same): new leads to contact with
