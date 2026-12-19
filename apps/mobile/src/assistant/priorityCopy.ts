@@ -74,7 +74,10 @@ export function formatPriority(p: SearchHomePriority, lang: Lang): PriorityView 
     const due = new Date(p.lead.dueAt).toLocaleString(locale, { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     detail = `${t(lang, 'pc_due')} ${due}`;
   } else if (p.id === 'intake') {
-    detail = [num('disconnected') > 0 ? fill(t(lang, 'pc_disc'), num('disconnected'), locale) : '', num('failed') > 0 ? fill(t(lang, 'pc_failed'), num('failed'), locale) : ''].filter(Boolean).join(' · ') || undefined;
+    const disconnected = num('disconnected');
+    const channels = disconnected === 1 ? (lang === 'ar' ? 'قناة مفصولة' : '1 disconnected channel')
+      : disconnected > 0 ? fill(t(lang, 'pc_disc'), disconnected, locale) : '';
+    detail = [channels, num('failed') > 0 ? fill(t(lang, 'pc_failed'), num('failed'), locale) : ''].filter(Boolean).join(' · ') || undefined;
   } else if (p.id === 'next-viewing') {
     const at = typeof extra.at === 'string' && Number.isFinite(Date.parse(extra.at))
       ? new Date(extra.at).toLocaleTimeString(locale, { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }) : '';

@@ -17,7 +17,7 @@ import { toast } from './Toast';
 const SHOWN = 3;
 
 /** "Came / didn't come" on a past showing: one confirm, then straight to the next step. Render `sheet` once. */
-export function useShowingResult(lang: Lang) {
+export function useShowingResult(lang: Lang, home = false) {
   const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   const queries = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
@@ -47,11 +47,11 @@ export function useShowingResult(lang: Lang) {
 
   const buttons = (v: ApiViewing) => (
     <View style={styles.row}>
-      <View style={styles.grow}><Button testID={`showing-came-${v.leadRef}`} size="sm" label={t(lang, 'sr_came')} disabled={busy !== null} loading={busy === v.leadRef} onPress={() => confirm(v, true)} /></View>
-      <View style={styles.grow}><Button testID={`showing-noshow-${v.leadRef}`} size="sm" variant="warn" label={t(lang, 'sr_noShow')} disabled={busy !== null} onPress={() => confirm(v, false)} /></View>
+      <View style={styles.grow}><Button home={home} testID={`showing-came-${v.leadRef}`} size="sm" label={t(lang, 'sr_came')} disabled={busy !== null} loading={busy === v.leadRef} onPress={() => confirm(v, true)} /></View>
+      <View style={styles.grow}><Button home={home} testID={`showing-noshow-${v.leadRef}`} size="sm" variant={home ? 'secondary' : 'warn'} label={t(lang, 'sr_noShow')} disabled={busy !== null} onPress={() => confirm(v, false)} /></View>
     </View>
   );
-  const sheet = <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="showing-sheet" />;
+  const sheet = <ChoiceSheet home={home} ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="showing-sheet" />;
   return { buttons, sheet };
 }
 
@@ -60,7 +60,7 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
   const { colors } = useTheme();
   const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   const [open, setOpen] = useState(false);
-  const { buttons, sheet } = useShowingResult(lang);
+  const { buttons, sheet } = useShowingResult(lang, true);
   // Under 'today' so pull-to-refresh reloads it; the total in the key reloads it when Home's count moves.
   const list = useQuery({ queryKey: ['today', 'showings', scope, total], queryFn: () => api.viewings({ homeQueue: 'overdue', scope, limit: SHOWN }), placeholderData: keepPreviousData });
   const items = list.data?.items ?? [];
@@ -69,11 +69,11 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
   return (
     <Card testID="home-showings" style={styles.list}>
       <Pressable testID="home-showings-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={styles.head}>
-        <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.title, { color: colors.badInk }]}>{t(lang, 'sr_title')} · {total}</Text>
-        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primaryInk} />
+        <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.title, { color: colors.text }]}>{t(lang, 'sr_title')} · {total}</Text>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
       </Pressable>
       {list.isPending ? <ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /> : null}
-      {list.isError && !list.data ? <Button label={t(lang, 'sh_retry')} variant="tonal" size="sm" onPress={() => { void list.refetch(); }} /> : null}
+      {list.isError && !list.data ? <Button home label={t(lang, 'sh_retry')} variant="secondary" size="sm" onPress={() => { void list.refetch(); }} /> : null}
       {items.slice(0, open ? SHOWN : 1).map((v) => (
         <View key={v.leadRef} testID={`home-showing-${v.leadRef}`} style={[styles.item, { borderColor: colors.border }]}>
           <Pressable accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: v.leadRef })}>
@@ -83,7 +83,7 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
           {buttons(v)}
         </View>
       ))}
-      {list.data ? <Button testID="home-showings-all" size="sm" variant="tonal" label={t(lang, 'seeAllN').replace('{n}', String(total))} onPress={onSeeAll} /> : null}
+      {list.data ? <Button home testID="home-showings-all" size="md" variant="quiet" label={t(lang, 'homeSeeAllN').replace('{n}', String(total))} onPress={onSeeAll} /> : null}
       {sheet}
     </Card>
   );

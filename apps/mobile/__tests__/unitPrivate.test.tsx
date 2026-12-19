@@ -46,3 +46,14 @@ test('an existing lease offers WhatsApp to the tenant and owner and can be marke
   await fireEvent.press(screen.getByTestId('lease-done-renewed'));
   await waitFor(() => expect(m.unitLeaseDone).toHaveBeenCalledWith('R-1', 'renewed'));
 });
+
+test('a new deal keeps its prefill when an old lease loads', async () => {
+  m.unitLease.mockResolvedValue({ rent: true, lease: { startDate: '2024-01-01', months: 6, rent: 10000, increasePct: null, tenantName: 'Old' } });
+  m.unitLeaseContacts.mockResolvedValue({});
+  m.saveUnitLease.mockResolvedValue({ ok: true });
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })}><UnitPrivateForms code="R-1" prefill={{ dealId: 'deal-1', startDate: '2026-01-01', rent: '20000', tenantName: 'New' }} /></QueryClientProvider>);
+  await fireEvent.press(await screen.findByText('عقد الإيجار'));
+  expect(screen.getByDisplayValue('New')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('lease-save'));
+  await waitFor(() => expect(m.saveUnitLease).toHaveBeenCalledWith('R-1', expect.objectContaining({ dealId: 'deal-1', tenantName: 'New', rent: '20000' })));
+});

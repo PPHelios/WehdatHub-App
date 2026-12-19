@@ -107,7 +107,7 @@ export interface DealFinanceDefaults {
   presets: Partial<Record<'resale' | 'rental' | 'developer', string>>;
   defaultRate?: string | null;
 }
-export interface LeaseRow { code: string; tenant_name: string | null; tenant_ref: string | null; broker_name: string | null; rent: number | null; end: string; daysLeft: number; done: boolean; doneKind: string | null }
+export interface LeaseRow { broker_id?: string | null; broker_avatar_url?: string | null; broker_avatar_hidden?: boolean; canManage?: boolean; startDate?: string; months?: number; doneNote?: string | null; code: string; tenant_name: string | null; tenant_ref: string | null; broker_name: string | null; rent: number | null; end: string; daysLeft: number; done: boolean; doneKind: string | null }
 export type SearchHomePriorityUrgency = 'high' | 'medium' | 'low';
 export type SearchHomePriorityAction =
   /** mine: true on the viewer's own items; the list then shows only their leads. */
@@ -216,6 +216,8 @@ export interface SearchHomeData {
   approvals?: { access: number; names: number } | null;
   commissions?: { overdue: number; registrations: number } | null;
   leasesSoon?: number;
+  waitingOver24h?: number;
+  nearestLeaseDays?: number | null;
   expiredLeases?: number | null;
   unitsAdded?: { from: string; to: string; total: number };
   coldCallDue?: TodayData["coldCallDue"];
@@ -1633,10 +1635,12 @@ export function createApiClient(opts: ApiClientOptions) {
     },
     deleteAvatar: () => request<{ avatarUrl: null }>('DELETE', '/me/avatar'),
     removeLogo: () => request<{ ok: true }>('POST', '/settings/logo/remove', {}),
-    leases: (soon = false, expired = false, offset?: number) => request<{ items: LeaseRow[]; nextOffset?: number | null }>('GET', '/leases', undefined, { soon: soon ? '1' : undefined, expired: expired ? '1' : undefined, offset }),
+    leases: (soon = false, expired = false, offset?: number, scope?: HomeScope) => request<{ items: LeaseRow[]; nextOffset?: number | null }>('GET', '/leases', undefined, { soon: soon ? '1' : undefined, expired: expired ? '1' : undefined, offset, scope }),
     unitLeaseDone: (code: string, kind: 'renewed' | 'leaving' | 'relist') => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/done`, { kind }),
-    unitLeaseContacts: (code: string) => request<{ tenant: { name: string | null; ref: string; phone: string } | null; owner: { name: string | null; phone: string } | null }>('GET', `/units/${encodeURIComponent(code)}/lease/contacts`),
-    saveUnitLease: (code: string, l: { startDate: string; months: string; rent: string; increasePct: string; tenantName: string } | { remove: true }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease`, l),
+    extendLease: (code: string, end: string, months: number) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/extend`, { months, end }),
+    dismissLease: (code: string, end: string, note: string) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease/done`, { kind: 'dismissed', note, end }),
+    unitLeaseContacts: (code: string, party?: 'tenant' | 'owner') => request<{ tenant: { name: string | null; ref: string; phone: string } | null; owner: { name: string | null; phone: string } | null }>('GET', `/units/${encodeURIComponent(code)}/lease/contacts`, undefined, { party }),
+    saveUnitLease: (code: string, l: { dealId?: string; startDate: string; months: string; rent: string; increasePct: string; tenantName: string } | { remove: true }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/lease`, l),
     unitPrivate: (code: string) => request<{ pin: string; unitNo: string; address: string }>('GET', `/units/${encodeURIComponent(code)}/private`),
     saveUnitPrivate: (code: string, p: { pin: string; unitNo: string; address: string }) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/private`, p),
     unitFlyer: (code: string, theme: 'dark' | 'light' = 'dark', unbranded = false, lang?: Lang) => request<{ url: string }>('POST', `/units/${encodeURIComponent(code)}/flyer`, { theme, unbranded, ...(lang ? { lang } : {}) }),

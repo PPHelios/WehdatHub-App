@@ -374,7 +374,8 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             </View>
           </Modal>
         ) : null}
-        {(u.canManagePrivate ?? u.canEdit) ? <UnitPrivateForms code={u.code} prefill={routeParams?.lease} /> : null}
+        {(u.canManagePrivate ?? u.canEdit) || routeParams?.lease?.dealId
+          ? <UnitPrivateForms code={u.code} prefill={routeParams?.lease} leaseOnly={!(u.canManagePrivate ?? u.canEdit)} /> : null}
         <Modal visible={pickLead} onRequestClose={() => { if (!leadSharing) setPickLead(false); }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.leadModal, { backgroundColor: colors.bg }]}>
             {recipient ? <>

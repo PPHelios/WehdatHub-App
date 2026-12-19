@@ -76,7 +76,7 @@ export function Sheet({ visible, onClose, title, children, testID }: { visible: 
 export type ChoiceAsk = { title: string; body?: string; actions: { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; render?: (press: () => void) => React.ReactNode }[] };
 
 /** Confirm sheet that replaces Alert.alert: each action closes the sheet, then runs. */
-export function ChoiceSheet({ ask, onClose, cancelLabel, testID = 'choice-sheet' }: { ask: ChoiceAsk | null; onClose: () => void; cancelLabel: string; testID?: string }) {
+export function ChoiceSheet({ ask, onClose, cancelLabel, testID = 'choice-sheet', home }: { home?: boolean; ask: ChoiceAsk | null; onClose: () => void; cancelLabel: string; testID?: string }) {
   const { colors } = useTheme();
   const last = React.useRef(ask);
   if (ask) last.current = ask;
@@ -89,10 +89,10 @@ export function ChoiceSheet({ ask, onClose, cancelLabel, testID = 'choice-sheet'
           const press = () => { onClose(); a.onPress(); };
           return a.render
             ? <React.Fragment key={a.testID ?? i}>{a.render(press)}</React.Fragment>
-            : <Button key={a.testID ?? i} testID={a.testID ?? `${testID}-action-${i}`} variant={a.variant ?? 'secondary'} label={a.label} onPress={press} />;
+            : <Button home={home} key={a.testID ?? i} testID={a.testID ?? `${testID}-action-${i}`} variant={a.variant ?? 'secondary'} label={a.label} onPress={press} />;
         })}
       </ScrollView>
-      <Button testID={`${testID}-cancel`} variant="quiet" label={cancelLabel} onPress={onClose} />
+      <Button home={home} testID={`${testID}-cancel`} variant="quiet" label={cancelLabel} onPress={onClose} />
     </Sheet>
   );
 }

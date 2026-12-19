@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, LayoutAnimation, Pressable, RefreshControl, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { DURATION } from '../motion';
+import { homeTileCopy } from '../assistant/homeCopy';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -19,7 +20,7 @@ import { radius, spacing, useTheme } from '../theme';
 import { HeaderWash, HomeHeaderWash, WashBlob, WashFade } from './HeaderWash';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
-import { Icon } from './Icon';
+import { Chevron, Icon } from './Icon';
 import { Card } from './Card';
 import { ColdCallCard } from './ColdCallCard';
 import { PerformanceGrid } from './PerformanceGrid';
@@ -30,7 +31,7 @@ import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
 import { LiveLeadsCard } from './LiveLeadsCard';
 import { KpiTile, UrgencyBadge } from './SectionCard';
-import { ChoiceSheet, type ChoiceAsk } from './Sheet';
+import { ChoiceSheet, Sheet, type ChoiceAsk } from './Sheet';
 import { ChoiceButton } from './AssistantCards';
 import { OldUnitActions } from './TodayCards';
 import { StarterCard, useStarterDismissed } from './StarterCard';
@@ -46,7 +47,7 @@ const BAR_HEIGHT = 56;
 const TITLE_HEIGHT = 32;
 type Decision = { p: SearchHomePriority; v: PriorityView };
 type HomeTile = {
-  slot: string; aged?: boolean; d?: Decision;
+  slot: string; aged?: boolean; urgent?: boolean; dayLate?: boolean; d?: Decision;
   m?: { key: string; label: string; hint?: string; value: number; open?: () => void; oldestAt?: string };
 };
 
@@ -77,13 +78,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const [all, setAll] = useState(false);
   // `all`: opened from a tile, whose whole list stays one tap away.
   const [breakdown, setBreakdown] = useState<{ p: SearchHomePriority; v: PriorityView; all?: () => void } | null>(null);
-  const [openTile, setOpenTile] = useState<string | null>(null);
+  const [tileSheet, setTileSheet] = useState<{ title: string; hint?: string; d?: Decision; request?: RequestKind; leaseReport?: boolean } | null>(null);
   const reducedMotion = useReducedMotion();
-  // Opening and closing slide the menu and everything under it, instead of jumping.
-  const toggleTile = (id: string) => {
-    if (!reducedMotion) LayoutAnimation.configureNext(LayoutAnimation.create(DURATION.base, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
-    setOpenTile((current) => (current === id ? null : id));
-  };
   const [pulling, setPulling] = useState(false);
   // The bar that stays on top names the section under it.
   const sectionY = useRef<Partial<Record<SectionId, number>>>({});
@@ -136,8 +132,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         };
       }
     },
-    // Polls once a minute while the app is open on this screen (TanStack pauses it in the background).
-    enabled: focused && Boolean(broker?.id), refetchInterval: 60_000, staleTime: 15_000,
+    // Avoid background reordering while reading lower sections or using an action sheet.
+    enabled: focused && Boolean(broker?.id), refetchInterval: (stuck && passed && passed !== 'today') || tileSheet || breakdown ? false : 60_000, staleTime: 15_000,
   });
   const overdue = useInfiniteQuery({
     queryKey: ['today', 'overdue-units', broker?.id, lang], queryFn: ({ pageParam }) => api.overdueUnits(pageParam),
@@ -178,6 +174,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
 
   /** Lead-queue cards with a per-broker count open the breakdown; the broker's list then shows only their leads. */
   const openPriorityAction = (p: SearchHomePriority, v: PriorityView) => {
+    const title = homeTileCopy(p.id, lang).title ?? v.title;
     usage('home_priority_tapped', true, undefined, { screen: p.id });
     if (p.byBroker?.length && !isSolo) {
       setBreakdown({ p, v });
@@ -185,13 +182,13 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     }
     // The viewer's own item: its list shows only their leads.
     if ((p.action.kind === 'queue' || p.action.kind === 'leads_tab') && p.action.mine && broker?.id) {
-      openBrokerLeads(p, broker.id, v.title);
+      openBrokerLeads(p, broker.id, title);
       return;
     }
     const a = p.action;
     // A team card counts the members' leads: open that list, not the assistant (which counts the whole agency).
     if ((a.kind === 'queue' || a.kind === 'leads_tab') && a.team) {
-      nav.navigate('LeadsList', a.kind === 'queue' ? { queue: a.queue, team: a.team, label: v.title } : { tab: a.tab, team: a.team, label: v.title });
+      nav.navigate('LeadsList', a.kind === 'queue' ? { queue: a.queue, team: a.team, label: title } : { tab: a.tab, team: a.team, label: title });
       return;
     }
     if (onTryPrompt && v.chatFirst && v.prompt) {
@@ -199,7 +196,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       return;
     }
     if (a.kind === 'queue') openQueue(a.queue);
-    else if (a.kind === 'leads_tab') nav.navigate('LeadsList', { tab: a.tab, label: v.title });
+    else if (a.kind === 'leads_tab') nav.navigate('LeadsList', { tab: a.tab, label: title });
     else if (a.kind === 'screen') {
       if (a.screen === 'Commissions') nav.navigate('Commissions', { kind: 'developers', overdue: Number(p.extra?.overdue || 0) > 0 });
       else if (a.screen === 'Leases') nav.navigate('Leases', { soon: a.soon });
@@ -288,22 +285,23 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     calls_today: t(lang, 'kpiFollowUpsHint'), viewings_today: t(lang, 'kpiFollowUpsHint'), overdue_viewings: t(lang, 'shShowingOverdueHint'), uncontacted: t(lang, 'kpiUncontactedHint'),
   };
   const metrics = attention && data ? [
-    ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
-    ...attention.items.filter((a) => a.count > 0).map((a) => ({
-      key: a.key, label: a.label, hint: hintOf[a.key] ?? '', value: a.count, oldestAt: a.oldestAt, aged: a.aged,
-      list: a.list?.tab ? `tab:${a.list.tab}` : a.list?.queue ? `queue:${a.list.queue}` : undefined,
-      open: () => a.team ? nav.navigate('Team')
-        : a.calendar
-        ? nav.navigate('Calendar', { homeQueue: a.calendar, scope: effectiveScope, label: a.label })
-        : nav.navigate('LeadsList', { ...(a.list?.tab ? { tab: a.list.tab as LeadTab } : {}), ...(a.list?.queue ? { queue: a.list.queue as LeadQueue } : {}), ...(a.list?.queue === 'unassigned' ? {} : scopeNav), label: a.label }),
-    })),
+    ...attention.items.filter((a) => a.count > 0).map((a) => {
+      const label = homeTileCopy(a.key, lang).title ?? a.label;
+      return {
+        key: a.key, label, hint: hintOf[a.key] ?? '', value: a.count, oldestAt: a.oldestAt, aged: a.aged,
+        list: a.list?.tab ? `tab:${a.list.tab}` : a.list?.queue ? `queue:${a.list.queue}` : undefined,
+        open: () => a.team ? nav.navigate('Team')
+          : a.calendar
+          ? nav.navigate('Calendar', { homeQueue: a.calendar, scope: effectiveScope, label })
+          : nav.navigate('LeadsList', { ...(a.list?.tab ? { tab: a.list.tab as LeadTab } : {}), ...(a.list?.queue ? { queue: a.list.queue as LeadQueue } : {}), ...(a.list?.queue === 'unassigned' ? {} : scopeNav), label }),
+      };
+    }),
     ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
   ].filter((m) => m.value > 0) : entry || !data ? [] : [
-    ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
     ...(effectiveScope === 'agency' ? [{ key: 'unassigned', list: 'queue:unassigned', label: t(lang, 'kpiUnassigned'), hint: t(lang, 'kpiUnassignedHint'), value: data.unassigned ?? 0, open: () => nav.navigate('LeadsList', { queue: 'unassigned' }) }] : []),
     { key: 'waiting', list: 'queue:waiting-over-1h', label: t(lang, 'kpiWaiting'), hint: t(lang, 'kpiWaitingHint'), value: data.waitingOver1h ?? 0, open: () => nav.navigate('LeadsList', { queue: 'waiting-over-1h', ...scopeNav }) },
     ...(data.viewingsToday ? [{ key: 'viewings', label: lang === 'ar' ? 'معاينات النهارده' : 'Today’s showings', hint: lang === 'ar' ? 'مجدولة لباقي اليوم' : 'Still ahead today', value: data.viewingsToday, open: () => nav.navigate('Calendar', { homeQueue: 'today', scope: effectiveScope, label: lang === 'ar' ? 'معاينات النهارده' : 'Today’s showings' }) }] : []),
-    ...(data.overdueViewings ? [{ key: 'overdueViewings', label: lang === 'ar' ? 'معاينات متأخرة' : 'Overdue showings', hint: t(lang, 'shShowingOverdueHint'), value: data.overdueViewings, open: () => nav.navigate('Calendar', { homeQueue: 'overdue', scope: effectiveScope, label: lang === 'ar' ? 'معاينات متأخرة' : 'Overdue showings' }) }] : []),
+    ...(data.overdueViewings ? [{ key: 'overdueViewings', label: t(lang, 'sr_title'), hint: t(lang, 'shShowingOverdueHint'), value: data.overdueViewings, open: () => nav.navigate('Calendar', { homeQueue: 'overdue', scope: effectiveScope, label: t(lang, 'sr_title') }) }] : []),
     { key: 'calls', list: 'tab:calls_today', label: t(lang, 'kpiFollowUps'), hint: t(lang, 'kpiFollowUpsHint'), value: data.calls ?? 0, open: () => nav.navigate('LeadsList', { tab: 'calls_today', ...scopeNav }) },
     { key: 'late', list: 'tab:overdue_calls', label: t(lang, 'kpiLate'), hint: t(lang, 'kpiLateHint'), value: data.overdue ?? 0, open: () => nav.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav }) },
     ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
@@ -324,32 +322,36 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const failed = refresh.isError && !refresh.data;
   const listOf = (a: SearchHomePriority['action']) => a.kind === 'queue' ? `queue:${a.queue}` : a.kind === 'leads_tab' ? `tab:${a.tab}` : undefined;
   const priorityOf = (list?: string) => list ? decisions.find(({ p }) => listOf(p.action) === list) : undefined;
-  const column: HomeColumn = isSolo ? 'solo' : effectiveScope === 'me' ? 'broker' : effectiveScope === 'team' ? 'team' : 'company';
+  const column: HomeColumn = entry ? 'entry' : isSolo ? 'solo' : effectiveScope === 'me' ? 'broker' : effectiveScope === 'team' ? 'team' : 'company';
   const shown = (id: string) => !hiddenSlot(column, slotOf(id));
-  const tileMetrics = metrics.filter((m) => shown(m.key));
+  const expiredLeases = data?.expiredLeases ?? 0;
+  const soonLeases = data?.leasesSoon ?? decisions.find(({ p }) => p.id === 'leases-soon')?.p.count ?? 0;
+  const hasLeases = !entry && (expiredLeases > 0 || soonLeases > 0);
+  const leaseUrgent = expiredLeases > 0 || (soonLeases > 0 && data?.nearestLeaseDays != null && data.nearestLeaseDays <= 7);
+  const tileMetrics = metrics.filter((m) => shown(m.key) && (!hasLeases || slotOf(m.key) !== 'leases'));
   // A priority with the same list as a number tile is that tile; any other gets a tile of its own.
-  const unmatched = decisions.filter((d) => shown(d.p.id) && !tileMetrics.some((m) => 'list' in m && priorityOf(m.list) === d));
+  const unmatched = decisions.filter((d) => shown(d.p.id) && (!hasLeases || slotOf(d.p.id) !== 'leases') && !tileMetrics.some((m) => 'list' in m && priorityOf(m.list) === d));
   // The live card already is the unassigned tile when it counts the same leads; a different number keeps the tile.
   const live = data?.liveLeads;
   const allTiles: HomeTile[] = entry ? [] : [
-    ...tileMetrics.map((m) => ({ slot: slotOf(m.key), aged: 'aged' in m ? m.aged : undefined, m, d: 'list' in m ? priorityOf(m.list) : undefined })),
-    ...unmatched.map((d) => ({ slot: slotOf(d.p.id), aged: d.p.aged, d })),
+    ...tileMetrics.map((m) => {
+      const d = 'list' in m ? priorityOf(m.list) : undefined;
+      return { slot: slotOf(m.key), aged: 'aged' in m ? m.aged : undefined, urgent: d?.p.urgency === 'high', dayLate: m.key === 'waiting' && Number(data?.waitingOver24h ?? d?.p.extra?.over24h) > 0, m, d };
+    }),
+    ...unmatched.map((d) => ({ slot: slotOf(d.p.id), aged: d.p.aged, urgent: d.p.urgency === 'high', dayLate: d.p.id === 'uncontacted-old' || Number(d.p.extra?.over24h) > 0, d })),
   ];
   const liveTile = allTiles.find((x) => live?.kind === 'assign' && x.slot === 'unassigned' && (x.m ? x.m.value : x.d?.p.count) === live.total);
-  const tiles = allTiles.filter((x) => x !== liveTile);
+  const tiles: HomeTile[] = [
+    ...allTiles.filter((x) => x !== liveTile),
+    ...(hasLeases ? [{ slot: 'leases', urgent: leaseUrgent }] : []),
+  ];
   // The hidden tile's "ask the assistant" moves to the card.
   const liveAsk = liveTile?.d?.v.prompt && onTryPrompt ? liveTile.d : undefined;
   const sections = arrange(column, tiles);
-  const categories = new Set(tiles.map((x) => x.slot));
-  if (!entry && live?.total) categories.add(live.kind === 'assign' ? 'unassigned' : 'live');
-  if (!entry && data?.coldCallDue?.due) categories.add('cold-due');
-  if (localDraft.data) categories.add('local-unit-draft');
-  if (data?.developer?.overdue) categories.add('commissions');
-  if (data?.developer?.claimable) categories.add('developer-claims');
-  const priorityCount = categories.size;
-  const priorityWord = priorityCount === 1 ? 'أولوية' : priorityCount === 2 ? 'أولويتين' : priorityCount <= 10 ? 'أولويات' : 'أولوية';
-  // Arabic one and two are words by themselves ("أولوية", "أولويتين"): the number would repeat them.
-  const priorityLabel = lang === 'ar' ? (priorityCount === 1 || priorityCount === 2 ? priorityWord : `${n(priorityCount)} ${priorityWord}`) : n(priorityCount) + (priorityCount === 1 ? ' priority' : ' priorities');
+  const priorityCount = new Set(sections.urgent.map(({ slot }) => slot)).size;
+  const priorityLabel = lang === 'ar'
+    ? `بنود عاجلة · ${n(priorityCount)}`
+    : `${n(priorityCount)} urgent ${priorityCount === 1 ? 'category' : 'categories'}`;
   // Pull to refresh: local state so the spinner shows at once, and the active Today queries (home included) reload.
   const pullRefresh = async () => {
     setPulling(true);
@@ -373,31 +375,38 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     const age = ageLabel(p.oldestAt ?? p.lead?.dueAt, lang);
     return age ? `${t(lang, 'pc_oldest')} ${age}` : undefined;
   };
-  /** Everything the priority card offered beside opening its list, in one menu under its tile; one menu open at a time. */
-  const tileActions = ({ p, v }: { p: SearchHomePriority; v: PriorityView }, ask: boolean, body?: React.ReactNode) => {
-    const canAsk = Boolean(ask && v.prompt && onTryPrompt);
-    const canAct = !isSolo && hasLeadActions(p);
-    if (!canAsk && !canAct && !body) return null;
-    const open = openTile === v.testID;
+  const tileHint = (id: string, title: string, details: (string | undefined | null)[]) => {
+    const hint = details.filter(Boolean).join('\n');
+    if (!hint) return null;
     return (
-      <View>
-        <Button testID={`${v.testID}-menu`} size="sm" expanded={open} icon={open ? 'chevron-up' : 'chevron-down'} label={t(lang, 'pc_actions')}
-          variant={p.urgency === 'high' ? 'critical' : p.urgency === 'medium' ? 'warn' : 'tonal'} onPress={() => toggleTile(v.testID)} />
-        {open ? (
-          <View testID={`${v.testID}-panel`} style={[styles.menuPanel, { borderColor: colors.border, backgroundColor: colors.card }]}>
-            {body}
-            {canAct ? <HomeLeadActions p={p} lang={lang} stacked /> : null}
-            {canAsk ? <Button testID={`${v.testID}-ask`} label={t(lang, 'pc_ask')} variant="tonal" size="sm" onPress={() => askAbout(p, v)} /> : null}
-          </View>
-        ) : null}
-      </View>
+      <Pressable testID={`${id}-hint`} accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + title}
+        onPress={() => setTileSheet({ title, hint })} style={styles.info}>
+        <Icon name="help" size={18} color={colors.primaryInk} />
+      </Pressable>
+    );
+  };
+  const actionFooter = (d: Decision | undefined, title: string, hint?: string, metric = false) => {
+    if (!d) return null;
+    const canAct = !isSolo && hasLeadActions(d.p);
+    const canAsk = d.v.prompt && onTryPrompt && (metric || !d.v.chatFirst);
+    if (!canAct && !canAsk) return null;
+    const label = !canAct ? t(lang, 'pc_ask')
+      : d.p.id === 'unassigned' ? (lang === 'ar' ? 'وزّع الليدز' : 'Assign leads')
+      : d.p.id === 'overdue' && d.p.count > 1 ? (lang === 'ar' ? 'نبّه الفريق' : 'Nudge team')
+      : (lang === 'ar' ? 'نبّه البروكر' : 'Nudge broker');
+    return (
+      <Pressable testID={`${d.v.testID}-menu`} accessibilityRole="button" accessibilityLabel={`${label} · ${title}`}
+        onPress={() => setTileSheet({ title, hint, d })} style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
+        <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{label}</Text>
+        <Icon name="chevron-down" size={16} color={colors.primaryInk} />
+      </Pressable>
     );
   };
 
   const breakdownAsk: ChoiceAsk | null = breakdown?.p.byBroker ? {
     title: breakdown.v.title,
     body: t(lang, 'sh_byBroker'),
-    actions: [...(breakdown.all ? [{ label: t(lang, 'seeAllN').replace('{n}', n(breakdown.p.count)), testID: 'breakdown-all', onPress: breakdown.all }] : []), ...breakdown.p.byBroker.map((b) => {
+    actions: [...(breakdown.all ? [{ label: t(lang, 'homeSeeAllN').replace('{n}', n(breakdown.p.count)), testID: 'breakdown-all', onPress: breakdown.all }] : []), ...breakdown.p.byBroker.map((b) => {
       const name = b.id === 'none' ? t(lang, 'unassigned') : b.name;
       // The list carries no roles: only the viewer's own is known (an owner shows no photo). Unassigned is not a person.
       const role = b.id === 'none' ? undefined : b.id === broker?.id ? broker?.role : '';
@@ -415,58 +424,100 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       approvalsAccess: hasPriority('approvals'),
       approvalsNames: hasPriority('owner-names'),
       commissions: hasPriority('commissions'),
-      leases: hasPriority('leases-soon'),
+      leases: hasLeases || data?.nearestLeaseDays !== undefined,
   };
   const requestsOf = (id: string): RequestKind | null => (id === 'approvals' || id === 'owner-names' ? id : null);
   const requestTile = (d: Decision) => {
     const kind = requestsOf(d.p.id);
     if (!kind) return null;
+    const copy = homeTileCopy(d.p.id, lang);
+    const title = copy.title ?? d.v.title;
     return (
       <>
-        <KpiTile testID={d.v.testID} compact label={d.v.title} value={n(d.p.count)} icon={d.v.icon} note={d.p.why} tone="warn"
-          onPress={() => toggleTile(d.v.testID)} />
-        {tileActions(d, true, <RequestsPanel kind={kind} lang={lang} onSeeAll={() => nav.navigate(kind === 'approvals' ? 'Requests' : 'Owners')} />)}
+      <KpiTile testID={d.v.testID} compact label={title} value={n(d.p.count)} tone="warn"
+        onPress={() => setTileSheet({ title, hint: copy.hint, d, request: kind })}
+        footer={<Pressable testID={`${d.v.testID}-menu`} accessibilityRole="button"
+          onPress={() => setTileSheet({ title, hint: copy.hint, d, request: kind })}
+          style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
+          <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{lang === 'ar' ? 'راجع الطلبات' : 'Review requests'}</Text>
+          <Icon name="chevron-down" size={16} color={colors.primaryInk} />
+        </Pressable>} />
+      {tileHint(d.v.testID, title, [copy.hint ?? d.p.why, ageNote(d.p)])}
       </>
     );
   };
-  const tileCell = ({ m, d }: HomeTile) => {
-    const wideOpen = Boolean(d && openTile === d.v.testID) && styles.wideCell;
+  const tileCell = ({ m, d, slot }: HomeTile) => {
+    if (slot === 'leases' && hasLeases) {
+      const title = lang === 'ar' ? 'عقود الإيجار' : 'Leases';
+      const hint = lang === 'ar'
+        ? 'العقود اللي لسه محتاجة متابعة. «انتهت» يعني تاريخ الانتهاء فات، و«قربت تنتهي» من النهارده لحد ٩٠ يوم. العقد بيظهر في العاجل لو انتهى أو فاضل عليه أسبوع أو أقل.'
+        : 'Unresolved leases only. Expired means before today. Ending soon covers today through the next 90 days. Expired leases and those due within a week are urgent.';
+      return (
+        <View key="leases" style={[styles.metricCell, styles.wideCell]}>
+          <Card testID="home-leases" style={styles.sheetContent}>
+            <Text accessibilityRole="header" variant="body" weight="bold" style={{ color: colors.text }}>{title}</Text>
+            <Pressable testID="home-leases-hint" accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'شرح عقود الإيجار' : 'About leases'}
+              onPress={() => setTileSheet({ title, hint, leaseReport: Boolean(soonLeases && onTryPrompt && (effectiveScope === 'agency' || (effectiveScope === 'me' && (isSolo || !manager && !teamLead)))) })}
+              style={styles.info}>
+              <Icon name="help" size={18} color={colors.primaryInk} />
+            </Pressable>
+            <View style={styles.metrics}>
+              {expiredLeases > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="critical" testID="home-leases-expired"
+                label={`${lang === 'ar' ? 'عقود انتهت' : 'Expired'} (${n(expiredLeases)})`}
+                onPress={() => nav.navigate('Leases', { expired: true, scope: effectiveScope })} /></View> : null}
+              {soonLeases > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="quiet" testID="home-leases-soon"
+                label={`${lang === 'ar' ? 'عقود قربت تنتهي' : 'Ending soon'} (${n(soonLeases)})`}
+                onPress={() => nav.navigate('Leases', { soon: true, scope: effectiveScope })} /></View> : null}
+            </View>
+          </Card>
+        </View>
+      );
+    }
     if (m) {
       const open = d?.p.byBroker?.length && !isSolo && m.open
-        ? () => { usage('home_priority_tapped', true, undefined, { screen: d.p.id }); setBreakdown({ p: d.p, v: d.v, all: m.open }); }
+        ? () => { usage('home_priority_tapped', true, undefined, { screen: d.p.id }); setBreakdown({ p: d.p, v: { ...d.v, title: m.label }, all: m.open }); }
         : m.open;
       // Past showings with no result are a card of their own, answered in place.
       if (m.key === 'overdue_viewings' && m.open) return (
         <View key={m.key} style={[styles.metricCell, styles.wideCell]}>
           <ShowingResultsPanel scope={effectiveScope} lang={lang} total={m.value} onSeeAll={m.open} />
-          {d ? tileActions(d, true) : null}
+          {actionFooter(d, t(lang, 'sr_title'), m.hint, true)}
         </View>
       );
       const oldest = 'oldestAt' in m ? ageLabel(m.oldestAt, lang) : undefined;
+      const copy = homeTileCopy(m.key, lang);
+      const title = copy.title ?? m.label;
+      const hint = copy.hint ?? m.hint;
       return (
-        <View key={m.key} style={[styles.metricCell, wideOpen]}>
-          <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={open}
-            note={d ? [d.p.id === 'overdue' ? null : d.v.detail, ageNote(d.p)].filter(Boolean).join(' · ') || undefined : oldest ? `${t(lang, 'pc_oldest')} ${oldest}` : undefined}
-            tone={['late', 'waiting', 'overdue_calls', 'overdue_viewings'].includes(m.key) && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint} />
-          <Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + m.label} hitSlop={12} style={styles.info}
-            onPress={() => toast(m.label + '\n' + m.hint + t(lang, 'hxLiveCount'))}>
-            <Text style={{ color: colors.primaryText }}>ⓘ</Text>
-          </Pressable>
-          {d ? tileActions(d, true) : null}
+        <View key={m.key} style={styles.metricCell}>
+          <KpiTile testID={`home-metric-${m.key}`} compact label={title} value={n(m.value)} onPress={open}
+            tone={['late', 'waiting', 'overdue_calls', 'overdue_viewings'].includes(m.key) ? 'critical' : m.key === 'unassigned' ? 'warn' : 'neutral'}
+            footer={actionFooter(d, title, hint, true)} />
+          {tileHint(`home-metric-${m.key}`, title, [
+            hint, d?.p.id === 'overdue' ? null : d?.v.detail,
+            d ? ageNote(d.p) : oldest ? `${t(lang, 'pc_oldest')} ${oldest}` : undefined,
+            t(lang, 'hxLiveCount').replace(/^\. /, ''),
+          ])}
         </View>
       );
     }
     if (!d) return null;
     const { p, v } = d;
+    const copy = homeTileCopy(p.id, lang);
+    const title = copy.title ?? v.title;
     return (
-      <View key={v.testID} style={[styles.metricCell, wideOpen]}>
+      <View key={v.testID} style={styles.metricCell}>
         {requestsOf(p.id) ? requestTile(d) : (
           <>
-            <KpiTile testID={v.testID} compact label={v.title} value={n(p.count)} icon={v.icon}
-              note={[p.why, v.detail, ageNote(p)].filter(Boolean).join(' · ') || undefined}
+            <KpiTile testID={v.testID} compact label={title} value={n(p.count)} icon={copy.hint || p.why || v.detail || ageNote(p) ? undefined : v.icon}
               tone={p.urgency === 'high' ? 'critical' : p.urgency === 'medium' ? 'warn' : 'neutral'}
-              onPress={() => openPriorityAction(p, v)} />
-            {tileActions(d, !v.chatFirst)}
+              onPress={() => openPriorityAction(p, v)} footer={p.id === 'intake' ? (
+                <Pressable accessibilityRole="button" onPress={() => openPriorityAction(p, v)} style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
+                  <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{lang === 'ar' ? 'راجع المصادر' : 'Review sources'}</Text>
+                  <Chevron rtl={lang === 'ar'} color={colors.primaryInk} />
+                </Pressable>
+              ) : actionFooter(d, title, copy.hint)} />
+            {tileHint(v.testID, title, [copy.hint || p.why, v.detail, ageNote(p)])}
           </>
         )}
       </View>
@@ -474,9 +525,11 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   };
   // Data entry has no number tiles, only the name changes they may decide.
   const entryNames = entry ? viewsOf((data?.priorities ?? []).filter((p) => p.id === 'owner-names'))[0] : undefined;
-  // A manager's own appointments come after what is urgent for the company; everyone else's come first.
-  const agendaLater = manager && column === 'company';
-  const agenda = !all && !ownerView ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null;
+  // Re-evaluate on Home refresh, keeping positions steady during local interactions.
+  const untilViewing = next?.at ? Date.parse(next.at) - home.dataUpdatedAt : Infinity;
+  const imminent = untilViewing >= 0 && untilViewing <= 60 * 60_000;
+  const agendaLater = (column === 'company' || column === 'team') && !imminent;
+  const agenda = !all && (!ownerView || imminent) ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null;
   // Team numbers: the window switch sits with the figures it changes. Commission and finance live on Dashboard (Dec 18).
   const performance = !entry ? <>
       {data?.newLeadsSeries ? (
@@ -572,7 +625,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       ) : null}
       {!all ? invitation : null}
       {!entry && !all && !loading && !failed && data ? (
-        <Text testID="home-decisions" variant="body" style={{ color: colors.muted }}>{priorityCount ? priorityLabel : t(lang, 'pc_sumClear')}</Text>
+        <Text testID="home-decisions" variant="body" style={{ color: colors.muted }}>{priorityCount ? priorityLabel : tiles.length || live?.total
+          ? (lang === 'ar' ? 'مفيش حاجة عاجلة دلوقتي' : 'No urgent categories right now') : t(lang, 'pc_sumClear')}</Text>
       ) : null}
       {!all && entry && data?.unitsAdded ? <HeroMetricCard
         title={lang === 'ar' ? 'وحدات اتضافت ولسه متاحة' : 'Active units added'}
@@ -656,12 +710,27 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="rest" /> : null}
       {!all && !ownerView ? <View style={styles.section} onLayout={mark('perf')}>{performance}</View> : null}
       {!all && data?.leadStages ? (
-        <Button testID="home-open-dashboard" size="sm" variant="raised" label={t(lang, 'dashboard')} onPress={() => {
+        <Button home testID="home-open-dashboard" size="sm" variant="secondary" label={t(lang, 'dashboard')} onPress={() => {
           if (data.leadStages) nav.navigate('Dashboard', { from: data.leadStages.from, to: data.leadStages.to, tab: 'pipeline', scope: data.scope === 'me' && broker?.id ? 'broker:' + broker.id : undefined });
         }} />
       ) : null}
       {!all ? children : null}
-      {breakdownAsk ? <ChoiceSheet ask={breakdownAsk} onClose={() => setBreakdown(null)} cancelLabel={t(lang, 'cancel')} testID="home-breakdown" /> : null}
+      <Sheet visible={Boolean(tileSheet)} onClose={() => setTileSheet(null)} title={tileSheet?.title} testID="home-tile-sheet">
+        <ScrollView contentContainerStyle={styles.sheetContent}>
+          {tileSheet?.hint ? <Text variant="bodySm" style={{ color: colors.muted }}>{tileSheet.hint}</Text> : null}
+          {tileSheet?.request ? <RequestsPanel kind={tileSheet.request} lang={lang}
+            onSeeAll={() => { const kind = tileSheet.request; setTileSheet(null); nav.navigate(kind === 'approvals' ? 'Requests' : 'Owners'); }} /> : null}
+          {tileSheet?.leaseReport && onTryPrompt ? <Button home variant="quiet" label={lang === 'ar' ? 'تقرير العقود اللي قربت تنتهي' : 'Ending soon report'} onPress={() => {
+            setTileSheet(null); onTryPrompt(t(lang, 'pq_leases'));
+          }} /> : null}
+          {tileSheet?.d && !tileSheet.request && !isSolo && hasLeadActions(tileSheet.d.p) ? <HomeLeadActions p={tileSheet.d.p} lang={lang} stacked /> : null}
+          {tileSheet?.d?.v.prompt && onTryPrompt ? <Button home testID={`${tileSheet.d.v.testID}-ask`} label={lang === 'ar' ? `اعرض تقرير «${tileSheet.d.v.prompt}»` : `View report · ${tileSheet.d.v.prompt}`} variant="quiet" onPress={() => {
+            const d = tileSheet.d; setTileSheet(null); if (d) askAbout(d.p, d.v);
+          }} /> : null}
+        </ScrollView>
+        <Button home testID="home-sheet-close" variant="quiet" label={t(lang, 'cancel')} onPress={() => setTileSheet(null)} />
+      </Sheet>
+      {breakdownAsk ? <ChoiceSheet home ask={breakdownAsk} onClose={() => setBreakdown(null)} cancelLabel={t(lang, 'cancel')} testID="home-breakdown" /> : null}
     </ScrollView>
     </View>
   );
@@ -675,7 +744,7 @@ const styles = StyleSheet.create({
   barEmpty: { minHeight: 0 },
   barStuck: { overflow: 'hidden' },
   barTitle: { flex: 1 },
-  info: { position: 'absolute', top: spacing.sm, end: spacing.md },
+  info: { position: 'absolute', top: 0, end: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   trialPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   brief: { marginTop: spacing.md, gap: spacing.sm },
@@ -685,8 +754,10 @@ const styles = StyleSheet.create({
   loading: { minHeight: 52, justifyContent: 'center' },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   metricCell: { flexBasis: '48%', flexGrow: 1, gap: spacing.xs },
+  footerLabel: { flex: 1 },
+  tileFooter: { borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: spacing.sm, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
+  sheetContent: { gap: spacing.md },
   wideCell: { flexBasis: '100%', minWidth: '100%' },
-  menuPanel: { marginTop: spacing.xs, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm },
   clear: { gap: spacing.sm, alignItems: 'flex-start' },
   nextBtn: { minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

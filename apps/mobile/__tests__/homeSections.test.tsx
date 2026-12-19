@@ -60,7 +60,9 @@ test('owner home on Me shows own items, and zero counts are hidden', async () =>
     expect(screen.queryByTestId('home-calls')).toBeNull();
     expect(screen.queryByTestId('home-waiting-1h')).toBeNull();
     expect(screen.getAllByText('Follow-up past due').length).toBeGreaterThan(0);
-    expect(screen.getByText(/Due:/)).toBeTruthy();
+    expect(screen.queryByText(/Due:/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-late-hint'));
+    expect(await screen.findByText(/Due:/)).toBeTruthy();
     await settle();
     await result.unmount();
   } finally {
@@ -101,6 +103,9 @@ test('Home shows every item with no follow-up tile and syncs solo owner scope to
   jest.mocked(api.searchHome).mockResolvedValue({
     hour: 10,
     scope: 'me',
+    expiredLeases: 2,
+    leasesSoon: 1,
+    nearestLeaseDays: 4,
     priorities: [
       { id: 'overdue', urgency: 'high', count: 2, action: { kind: 'leads_tab', tab: 'overdue_calls', mine: true } },
       { id: 'waiting-over-1h', urgency: 'high', count: 1, action: { kind: 'queue', queue: 'waiting-over-1h', mine: true } },
@@ -117,6 +122,10 @@ test('Home shows every item with no follow-up tile and syncs solo owner scope to
     expect(screen.queryByTestId('home-calls')).toBeNull();
     expect(screen.queryByTestId('home-new-leads')).toBeNull();
     expect(screen.getByTestId('home-leases')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('home-leases-expired'));
+    expect(mockNavigate).toHaveBeenCalledWith('Leases', { expired: true, scope: 'me' });
+    await fireEvent.press(screen.getByTestId('home-leases-soon'));
+    expect(mockNavigate).toHaveBeenCalledWith('Leases', { soon: true, scope: 'me' });
     await settle();
     await result.unmount();
   } finally {
@@ -217,10 +226,11 @@ test('a follow-up tile takes over its card: split by broker, the whole list and 
     await fireEvent.press(screen.getByTestId('home-waiting-1h-menu'));
     expect(screen.getByTestId('home-waiting-1h-ask')).toBeTruthy();
     expect(screen.queryByTestId('home-all-clear')).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-sheet-close'));
     await fireEvent.press(screen.getByTestId('home-metric-waiting'));
     expect(await screen.findByTestId('breakdown-b1')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('breakdown-all'));
-    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', expect.objectContaining({ queue: 'waiting-over-1h', label: 'Waiting' }));
+    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', expect.objectContaining({ queue: 'waiting-over-1h', label: 'First contact overdue' }));
     await settle();
     await result.unmount();
   } finally {

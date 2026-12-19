@@ -14,7 +14,6 @@ import { AppText as Text } from './AppText';
 import { Button } from './Button';
 import { Card } from './Card';
 import { waNumber } from './ContactRow';
-import { Icon } from './Icon';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { StatRow } from './StatRow';
 import { toast } from './Toast';
@@ -137,16 +136,39 @@ export function LiveLeadsCard({ live, lang, mineId, onAsk }: { live: LiveLeads |
     return <StatRow testID={`live-timer-${it.ref}`} color={color} pct={share * 100} value=""
       label={minutes > 0 ? t(lang, 'll_movesIn').replace('{n}', String(minutes)) : t(lang, 'll_movingNow')} />;
   };
+  const moreLabel = lang === 'ar' ? 'المزيد' : 'More';
+  const whatsapp = (it: LiveLeadItem) => {
+    usage('whatsapp_tap', true, undefined, { kind: 'lead' });
+    return Linking.openURL(`https://wa.me/${waNumber(it.phone ?? '')}`).catch(() => undefined);
+  };
+  const showActions = (it: LiveLeadItem) => {
+    const actions: ChoiceAsk['actions'] = [];
+    if (live.kind === 'assign' && it.phone) {
+      actions.push(
+        { label: t(lang, 'call'), testID: `live-call-${it.ref}`, onPress: () => call(it) },
+        { label: t(lang, 'ag_whatsapp'), testID: `live-wa-${it.ref}`, onPress: () => whatsapp(it) },
+      );
+    }
+    if (it.phone) actions.push({ label: t(lang, 'll_noAnswer'), testID: `live-noanswer-${it.ref}`, onPress: () => { void noAnswer(it); } });
+    if (live.kind !== 'assign') {
+      if (it.phone) actions.push({ label: t(lang, 'll_contacted'), testID: `live-contacted-${it.ref}`, onPress: () => { void contacted(it); } });
+      if (others(it).length || (it.broker && !it.broker.me)) {
+        actions.push({ label: t(lang, 'll_reassign'), testID: `live-reassign-${it.ref}`, onPress: () => {
+          if (others(it).length) chooseBroker(it);
+          else nav.navigate('Lead', { ref: it.ref });
+        } });
+      }
+      if (it.broker && !it.broker.me) actions.push({ label: t(lang, 'll_takeIt'), testID: `live-take-${it.ref}`, onPress: () => { void claim(it); } });
+    }
+    if (onAsk) actions.push({ label: lang === 'ar' ? 'اعرض تقرير الليدز اللي لسه متوزعتش' : 'View unassigned leads report', testID: 'live-ask', onPress: onAsk });
+    if (actions.length) setAsk({ title: moreLabel, body: it.name, actions });
+  };
   const title = live.kind === 'assign' ? t(lang, 'll_waitingBroker') : t(lang, 'll_toContact');
   return (
     <Card testID="live-leads" style={styles.card}>
       <View style={styles.head}>
-        <Pressable testID="live-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }} disabled={live.items.length < 2}
-          onPress={() => setOpen((v) => !v)} style={styles.toggle}>
-          <Text accessibilityRole="header" variant="body" weight="bold" style={{ color: colors.text, flexShrink: 1 }}>{title} · {live.total}</Text>
-          {live.items.length > 1 ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primaryInk} /> : null}
-        </Pressable>
-        {live.kind === 'assign' && live.total >= 2 ? <Button testID="live-distribute" size="sm" variant="tonal" label={t(lang, 'll_distribute')}
+        <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.title, { color: colors.text }]}>{title} · {live.total}</Text>
+        {live.kind === 'assign' && live.total >= 2 ? <Button home testID="live-distribute" size="sm" variant="quiet" label={t(lang, 'll_distribute')}
           loading={busy === 'distribute'} onPress={() => { void distribute(); }} /> : null}
       </View>
       {(open ? live.items : live.items.slice(0, 1)).map((it) => (
@@ -156,33 +178,39 @@ export function LiveLeadsCard({ live, lang, mineId, onAsk }: { live: LiveLeads |
             <Text variant="bodySm" style={{ color: colors.muted }}>{[it.source, it.want].filter(Boolean).join(' · ') || t(lang, 'll_newLead')}</Text>
           </Pressable>
           {timerLine(it)}
-          {it.phone ? <View style={styles.actions}>
-            <View style={styles.grow}><Button testID={`live-call-${it.ref}`} size="sm" variant="tonal" icon="phone" label={t(lang, 'call')} onPress={() => call(it)} /></View>
-            <View style={styles.grow}><Button testID={`live-wa-${it.ref}`} size="sm" variant="whatsapp" icon="chat" label={t(lang, 'ag_whatsapp')}
-              onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'lead' }); Linking.openURL(`https://wa.me/${waNumber(it.phone ?? '')}`).catch(() => undefined); }} /></View>
-            <View style={styles.grow}><Button testID={`live-noanswer-${it.ref}`} size="sm" variant="warn" label={t(lang, 'll_noAnswer')} onPress={() => { void noAnswer(it); }} /></View>
-          </View> : null}
-          {live.kind === 'assign' ? <>
-            {live.suggested ? <Button testID={`live-assign-${it.ref}`} size="sm" label={t(lang, 'll_assignTo').replace('{name}', live.suggested.name)}
-              loading={busy === `a-${it.ref}`} onPress={() => { if (live.suggested) void assign(it, live.suggested); }} /> : null}
-            <View style={styles.actions}>
-              {live.choices?.length ? <View style={styles.grow}><Button testID={`live-choose-${it.ref}`} size="sm" variant="tonal" label={t(lang, 'll_chooseBroker')} onPress={() => chooseBroker(it)} /></View> : null}
-              <View style={styles.grow}><Button testID={`live-take-${it.ref}`} size="sm" variant="tonal" label={t(lang, 'll_takeIt')} loading={busy === `t-${it.ref}`} onPress={() => { void claim(it); }} /></View>
-            </View>
-          </> : <>
-            <Button testID={`live-contacted-${it.ref}`} size="sm" label={t(lang, 'll_contacted')} loading={busy === `c-${it.ref}`} onPress={() => { void contacted(it); }} />
-            {others(it).length || (it.broker && !it.broker.me) ? <View style={styles.actions}>
-              <View style={styles.grow}><Button testID={`live-reassign-${it.ref}`} size="sm" variant="tonal" label={t(lang, 'll_reassign')} loading={busy === `a-${it.ref}`}
-                onPress={() => { if (others(it).length) chooseBroker(it); else nav.navigate('Lead', { ref: it.ref }); }} /></View>
-              {it.broker && !it.broker.me ? <View style={styles.grow}><Button testID={`live-take-${it.ref}`} size="sm" variant="tonal" label={t(lang, 'll_takeIt')} loading={busy === `t-${it.ref}`} onPress={() => { void claim(it); }} /></View> : null}
+          {live.kind === 'assign' ? (
+            live.suggested ? <Button home testID={`live-assign-${it.ref}`} size="sm" label={t(lang, 'll_assignTo').replace('{name}', live.suggested.name)}
+              loading={busy === `a-${it.ref}`} onPress={() => { if (live.suggested) void assign(it, live.suggested); }} />
+              : live.choices?.length ? <Button home size="sm" label={t(lang, 'll_chooseBroker')} onPress={() => chooseBroker(it)} />
+                : <Button home testID={`live-take-${it.ref}`} size="sm" label={t(lang, 'll_takeIt')} onPress={() => claim(it)} />
+          ) : it.phone ? <Button home testID={`live-call-${it.ref}`} size="sm" icon="phone" label={t(lang, 'call')} onPress={() => call(it)} />
+            : <Button home testID={`live-contacted-${it.ref}`} size="sm" label={t(lang, 'll_contacted')} onPress={() => contacted(it)} />}
+          <View style={styles.actions}>
+            {live.kind === 'assign' ? <>
+              {live.choices?.length && live.suggested ? <View style={styles.grow}>
+                <Button home testID={`live-choose-${it.ref}`} size="sm" variant="secondary" label={t(lang, 'll_chooseBroker')} onPress={() => chooseBroker(it)} />
+              </View> : null}
+              {live.suggested || live.choices?.length ? <View style={styles.grow}>
+                <Button home testID={`live-take-${it.ref}`} size="sm" variant="secondary" label={t(lang, 'll_takeIt')} loading={busy === `t-${it.ref}`} onPress={() => claim(it)} />
+              </View> : null}
+            </> : it.phone ? <View style={styles.grow}>
+              <Button home testID={`live-wa-${it.ref}`} size="sm" variant="secondary" icon="chat" label={t(lang, 'ag_whatsapp')} onPress={() => whatsapp(it)} />
             </View> : null}
-          </>}
+            {it.phone || onAsk || (live.kind !== 'assign' && (others(it).length > 0 || (it.broker && !it.broker.me))) ? (
+              <Button home testID={`live-actions-${it.ref}`} size="sm" variant="quiet"
+                loading={busy === `c-${it.ref}` || (live.kind !== 'assign' && (busy === `a-${it.ref}` || busy === `t-${it.ref}`))}
+                label={moreLabel} onPress={() => showActions(it)} />
+            ) : null}
+          </View>
         </View>
       ))}
-      {live.more && (open || live.items.length < 2) ? <Button testID="live-more" size="sm" variant="tonal" label={t(lang, 'll_more').replace('{n}', String(live.more))}
+      {live.items.length > 1 ? <Button home testID="live-toggle" size="sm" variant="quiet" expanded={open}
+        label={open ? (lang === 'ar' ? 'عرض أقل' : 'Show less')
+          : lang === 'ar' ? `عرض ليدز تانية (${live.items.length - 1})` : `Show more leads (${live.items.length - 1})`}
+        onPress={() => setOpen((v) => !v)} /> : null}
+      {live.more && (open || live.items.length < 2) ? <Button home testID="live-more" size="sm" variant="quiet" label={t(lang, 'homeSeeAllN').replace('{n}', String(live.total))}
         onPress={() => nav.navigate('LeadsList', live.kind === 'assign' ? { queue: 'unassigned' } : { queue: 'uncontacted', ...(mineId ? { broker: mineId } : {}) })} /> : null}
-      {onAsk ? <Button testID="live-ask" size="sm" variant="tonal" label={t(lang, 'pc_ask')} onPress={onAsk} /> : null}
-      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="live-sheet" />
+      <ChoiceSheet home ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="live-sheet" />
     </Card>
   );
 }
@@ -191,7 +219,7 @@ const styles = StyleSheet.create({
   card: { gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   row: { gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
-  toggle: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  title: { flex: 1 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  grow: { flexGrow: 1, flexBasis: 0, minWidth: 96 },
+  grow: { flexGrow: 1, flexBasis: 98 },
 });

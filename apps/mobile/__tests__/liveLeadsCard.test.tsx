@@ -22,6 +22,7 @@ test('a broker sees the time left and marks a lead as reached', async () => {
   const result = await wrap({ kind: 'countdown', total: 1, more: 0, items: [{ ...item, timer: { dueAt: '', secondsLeft: 1200, totalSeconds: 1800, running: true, startsAt: null } }] });
   expect(screen.getByText('Moves to a colleague in 20 min')).toBeTruthy();
   expect(screen.queryByTestId('live-take-L-7')).toBeNull();
+  await act(async () => { fireEvent.press(screen.getByTestId('live-actions-L-7')); });
   await act(async () => { fireEvent.press(screen.getByTestId('live-contacted-L-7')); });
   expect(api.leadContacted).toHaveBeenCalledWith('L-7', 3, undefined);
   await result.unmount();
@@ -60,12 +61,17 @@ test('nothing shows with no leads', async () => {
   await result.unmount();
 });
 
-test('the list is collapsed to the first lead; "No answer" records it and opens scheduling', async () => {
+test('the list is collapsed and No answer requires opening More before recording', async () => {
   const timed = { ...item, timer: null };
   const result = await wrap({ kind: 'countdown', total: 2, more: 0, items: [timed, { ...timed, ref: 'L-8', name: 'Omar' }] });
   expect(screen.queryByTestId('live-lead-L-8')).toBeNull();
+  expect(screen.getByText('Show more leads (1)')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('live-toggle'));
+  expect(screen.getByText('Show less')).toBeTruthy();
   expect(screen.getByTestId('live-lead-L-8')).toBeTruthy();
+  expect(screen.queryByTestId('live-noanswer-L-7')).toBeNull();
+  await act(async () => { fireEvent.press(screen.getByTestId('live-actions-L-7')); });
+  expect(api.leadContacted).not.toHaveBeenCalled();
   await act(async () => { fireEvent.press(screen.getByTestId('live-noanswer-L-7')); });
   expect(api.leadContacted).toHaveBeenCalledWith('L-7', 3, 'no_answer');
   expect(mockNavigate).toHaveBeenCalledWith('Lead', { ref: 'L-7', schedule: 'call' });
@@ -85,6 +91,7 @@ test('distributing shows who gets how many and waits for a yes', async () => {
 test('a team lead hands a lead to a teammate from the card', async () => {
   const result = await wrap({ kind: 'countdown', total: 1, more: 0, items: [{ ...item, timer: null }], choices: [{ id: 'b2', name: 'Sara', openLeads: 1 }] });
   expect(screen.queryByTestId('live-take-L-7')).toBeNull();
+  await act(async () => { fireEvent.press(screen.getByTestId('live-actions-L-7')); });
   await act(async () => { fireEvent.press(screen.getByTestId('live-reassign-L-7')); });
   await act(async () => { fireEvent.press(screen.getByTestId('live-choose-b2')); });
   expect(assignLead).toHaveBeenCalledWith(expect.anything(), 'L-7', 'b2', 3);
@@ -94,5 +101,24 @@ test('a team lead hands a lead to a teammate from the card', async () => {
 test('an old lead says how many days it has waited', async () => {
   const result = await wrap({ kind: 'assign', total: 1, more: 0, suggested: null, choices: [], items: [{ ...item, broker: null, timer: null, waitingMinutes: 113852 }] });
   expect(screen.getByText('Waiting 79 days')).toBeTruthy();
+  await result.unmount();
+});
+
+test('assignment keeps alternatives visible and puts the assistant in More', async () => {
+  const onAsk = jest.fn();
+  const live: LiveLeads = { kind: 'assign', total: 1, more: 0, suggested: { id: 'b2', name: 'Sara', openLeads: 1 },
+    choices: [{ id: 'b2', name: 'Sara', openLeads: 1 }], items: [{ ...item, broker: null, timer: null }] };
+  const result = await render(<QueryClientProvider client={new QueryClient()}><LiveLeadsCard live={live} lang="en" onAsk={onAsk} /></QueryClientProvider>);
+  expect(screen.getByTestId('live-choose-L-7')).toBeTruthy();
+  expect(screen.getByTestId('live-take-L-7')).toBeTruthy();
+  expect(screen.queryByTestId('live-ask')).toBeNull();
+  expect(screen.queryByTestId('live-call-L-7')).toBeNull();
+  expect(screen.queryByTestId('live-wa-L-7')).toBeNull();
+  await act(async () => { fireEvent.press(screen.getByTestId('live-actions-L-7')); });
+  expect(screen.getByTestId('live-call-L-7')).toBeTruthy();
+  expect(screen.getByTestId('live-wa-L-7')).toBeTruthy();
+  expect(screen.getByText('View unassigned leads report')).toBeTruthy();
+  await act(async () => { fireEvent.press(screen.getByTestId('live-ask')); });
+  expect(onAsk).toHaveBeenCalled();
   await result.unmount();
 });
