@@ -30,15 +30,9 @@ export function ShowingResultsPanel({ scope, lang, onSeeAll }: { scope: HomeScop
     let saved = false;
     try {
       const { lead } = await api.lead(v.leadRef);
-      // Rescheduled or closed since the list loaded: never close a showing that is still ahead.
-      if (lead.followUpKind !== 'viewing' || !lead.nextFollowUpAt || new Date(lead.nextFollowUpAt).getTime() > Date.now()) {
-        toast(t(lang, 'sr_changed'), true);
-      } else {
-        // The note first: if the second step fails the showing is still listed, so the result is never lost.
-        const noted = await api.leadNote(v.leadRef, lead.version, t(lang, came ? 'sr_noteCame' : 'sr_noteNoShow'));
-        await api.completeLeadFollowUp(v.leadRef, noted.lead.version);
-        saved = true;
-      }
+      // The server closes only a showing that is already past, so one moved since the list loaded is refused.
+      await api.completeLeadFollowUp(v.leadRef, lead.version, t(lang, came ? 'sr_noteCame' : 'sr_noteNoShow'), true);
+      saved = true;
     } catch (e) {
       toast(errorText(e, lang), true);
     }

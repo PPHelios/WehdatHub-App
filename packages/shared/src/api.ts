@@ -1377,7 +1377,7 @@ export function createApiClient(opts: ApiClientOptions) {
     leadUpdate: (ref: string, change: LeadUpdateInput) =>
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, { ...change, ...voice(change.text) }),
     leadStage: (ref: string, version: number, stage: LeadStage, lostReason?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/stage`, { version, stage, lostReason }),
-    completeLeadFollowUp: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version }),
+    completeLeadFollowUp: (ref: string, version: number, note?: string, showing?: boolean) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version, ...(note ? { note } : {}), ...(showing ? { showing } : {}) }),
     /** Moves the open follow-up one Cairo day on (the website's Postpone a day). */
     postponeLeadFollowUp: (ref: string, version?: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/postpone`, version === undefined ? {} : { version }),
     leadFollowUp: (ref: string, version: number, at: string, kind: 'call' | 'viewing', note?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up`, { version, at, kind, note }),
