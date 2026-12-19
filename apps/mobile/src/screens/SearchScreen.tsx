@@ -113,8 +113,10 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
       slide.value = 0;
     }
   }, [hidden, keyboardOpen, keyboardVisible, slide]);
-  const onScroll = useAnimatedScrollHandler((e) => {
-    const y = Math.max(0, e.contentOffset.y);
+  // A worklet for the chat lists; Home's plain ScrollView calls it from JS.
+  const followScroll = (offset: number) => {
+    'worklet';
+    const y = Math.max(0, offset);
     const dy = y - lastY.value;
     lastY.value = y;
     if (keyboardOpen.value) return;
@@ -123,7 +125,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
       hidden.value = hide;
       slide.value = withTiming(hide ? 220 : 0, { duration: reduceMotion ? 0 : 180 });
     }
-  });
+  };
+  const onScroll = useAnimatedScrollHandler((e) => { followScroll(e.contentOffset.y); });
   const barSlide = useAnimatedStyle(() => ({ transform: [{ translateY: slide.value }] }));
 
   const clearedRecents = useRef(false);
@@ -301,7 +304,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   if (practicing) return <SearchPractice onClose={() => { Keyboard.dismiss(); setPracticing(false); }} />;
 
   const home = (
-    <SearchHome scrollRef={homeScrollRef} onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); sendFrom(prompt, 'chip', 'auto'); }}
+    <SearchHome scrollRef={homeScrollRef} onScrollY={followScroll} onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); sendFrom(prompt, 'chip', 'auto'); }}
       invitation={showInvitation ? <View style={styles.invitation}>
         <Button label={t(lang, 'tryPractice')} onPress={startPractice} variant="secondary" size="sm" testID="practice-start" />
         <Button label={t(lang, 'skipPractice')} onPress={dismissInvitation} variant="quiet" size="sm" testID="practice-skip" />

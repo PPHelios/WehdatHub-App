@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
-import type { Lang, LiveLeadItem, LiveLeads } from '@wehdathub/shared';
+import { ApiClientError, type Lang, type LiveLeadItem, type LiveLeads } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -25,7 +25,7 @@ const TICK_MS = 30_000;
  * the working time left before they move on, or, for owners and managers, leads waiting for a broker with the one to suggest.
  * A call alone is not contact: after Call the card asks whether they reached the lead.
  */
-export function LiveLeadsCard({ live, lang }: { live: LiveLeads | null | undefined; lang: Lang }) {
+export function LiveLeadsCard({ live, lang, mineId }: { live: LiveLeads | null | undefined; lang: Lang; mineId?: string }) {
   const { colors } = useTheme();
   const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   const queries = useQueryClient();
@@ -56,12 +56,13 @@ export function LiveLeadsCard({ live, lang }: { live: LiveLeads | null | undefin
     try {
       await work();
       toast(done);
-      refresh();
       return true;
     } catch (e) {
-      toast(errorText(e, lang));
+      toast(e instanceof ApiClientError && e.status === 409 ? t(lang, 'll_alreadyTaken') : errorText(e, lang), true);
       return false;
     } finally {
+      // Also after a failure: the card must drop a lead someone else got to first.
+      refresh();
       setBusy(null);
     }
   };
@@ -78,10 +79,30 @@ export function LiveLeadsCard({ live, lang }: { live: LiveLeads | null | undefin
   }, t(lang, 'll_taken'));
   const assign = (it: LiveLeadItem, broker: { id: string; name: string }) =>
     run(`a-${it.ref}`, () => assignLead(queries, it.ref, broker.id, it.version), t(lang, 'll_assignedTo').replace('{name}', broker.name));
+  const others = (it: LiveLeadItem) => (live.choices ?? []).filter((b) => b.id !== it.broker?.id);
   const chooseBroker = (it: LiveLeadItem) => setAsk({
     title: t(lang, 'll_chooseBroker'),
-    actions: (live.choices ?? []).map((b) => ({ label: `${b.name} · ${t(lang, 'll_open').replace('{n}', String(b.openLeads))}`, onPress: () => { void assign(it, b); }, testID: `live-choose-${b.id}` })),
+    actions: others(it).map((b) => ({ label: `${b.name} · ${t(lang, 'll_open').replace('{n}', String(b.openLeads))}`, onPress: () => { void assign(it, b); }, testID: `live-choose-${b.id}` })),
   });
+  // Nothing moves until the manager has seen who gets how many.
+  const distribute = async () => {
+    if (busy) return;
+    setBusy('distribute');
+    try {
+      const preview = await api.previewDistribution();
+      if (!preview.total) { toast(t(lang, 'distributedNone')); refresh(); return; }
+      setAsk({
+        title: t(lang, 'll_distributeTitle').replace('{n}', String(preview.total)),
+        body: preview.recipients.map((r) => `${r.name}: ${r.count}`).join('\n'),
+        actions: [{ label: t(lang, 'll_distribute'), variant: 'primary', testID: 'live-distribute-confirm',
+          onPress: () => { void run('distribute', () => distributeUnassigned(queries), t(lang, 'll_distributed')); } }],
+      });
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    } finally {
+      setBusy(null);
+    }
+  };
   const askReached = (it: LiveLeadItem) => setAsk({
     title: t(lang, 'll_reached').replace('{name}', it.name),
     actions: [
@@ -119,7 +140,7 @@ export function LiveLeadsCard({ live, lang }: { live: LiveLeads | null | undefin
           {live.items.length > 1 ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primaryInk} /> : null}
         </Pressable>
         {live.kind === 'assign' && live.total >= 2 ? <Button testID="live-distribute" size="sm" variant="tonal" label={t(lang, 'll_distribute')}
-          loading={busy === 'distribute'} onPress={() => run('distribute', () => distributeUnassigned(queries), t(lang, 'll_distributed'))} /> : null}
+          loading={busy === 'distribute'} onPress={() => { void distribute(); }} /> : null}
       </View>
       {(open ? live.items : live.items.slice(0, 1)).map((it) => (
         <View key={it.ref} testID={`live-lead-${it.ref}`} style={[styles.row, { borderColor: colors.border }]}>
@@ -143,15 +164,16 @@ export function LiveLeadsCard({ live, lang }: { live: LiveLeads | null | undefin
             </View>
           </> : <>
             <Button testID={`live-contacted-${it.ref}`} size="sm" label={t(lang, 'll_contacted')} loading={busy === `c-${it.ref}`} onPress={() => { void contacted(it); }} />
-            {it.broker && !it.broker.me ? <View style={styles.actions}>
-              <View style={styles.grow}><Button testID={`live-reassign-${it.ref}`} size="sm" variant="tonal" label={t(lang, 'll_reassign')} onPress={() => nav.navigate('Lead', { ref: it.ref })} /></View>
-              <View style={styles.grow}><Button testID={`live-take-${it.ref}`} size="sm" variant="tonal" label={t(lang, 'll_takeIt')} loading={busy === `t-${it.ref}`} onPress={() => { void claim(it); }} /></View>
+            {others(it).length || (it.broker && !it.broker.me) ? <View style={styles.actions}>
+              <View style={styles.grow}><Button testID={`live-reassign-${it.ref}`} size="sm" variant="tonal" label={t(lang, 'll_reassign')} loading={busy === `a-${it.ref}`}
+                onPress={() => { if (others(it).length) chooseBroker(it); else nav.navigate('Lead', { ref: it.ref }); }} /></View>
+              {it.broker && !it.broker.me ? <View style={styles.grow}><Button testID={`live-take-${it.ref}`} size="sm" variant="tonal" label={t(lang, 'll_takeIt')} loading={busy === `t-${it.ref}`} onPress={() => { void claim(it); }} /></View> : null}
             </View> : null}
           </>}
         </View>
       ))}
       {live.more && (open || live.items.length < 2) ? <Button testID="live-more" size="sm" variant="tonal" label={t(lang, 'll_more').replace('{n}', String(live.more))}
-        onPress={() => nav.navigate('LeadsList', { queue: live.kind === 'assign' ? 'unassigned' : 'uncontacted' })} /> : null}
+        onPress={() => nav.navigate('LeadsList', live.kind === 'assign' ? { queue: 'unassigned' } : { queue: 'uncontacted', ...(mineId ? { broker: mineId } : {}) })} /> : null}
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="live-sheet" />
     </Card>
   );

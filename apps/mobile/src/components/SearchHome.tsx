@@ -52,7 +52,7 @@ type HomeTile = {
 /** Whose numbers Home starts with: owner/manager Agency, team lead Team, broker Me (the server clamps to what the role may see). */
 export const defaultHomeScope = (role?: string): HomeScope => (role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(role ?? '') ? 'agency' : 'me');
 
-export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope, scrollRef, onViewportHeight }: {
+export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope, scrollRef, onViewportHeight, onScrollY }: {
   // Held by the parent: Home is unmounted while a chat shows and must come back with the same window and scope.
   leadWindow: HomeWindow; setLeadWindow: (value: HomeWindow) => void;
   scope: HomeScope; setScope: (value: HomeScope) => void;
@@ -63,6 +63,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   children?: React.ReactNode;
   scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
   onViewportHeight?: (height: number) => void;
+  // The floating search box hides on the way down, like in a chat.
+  onScrollY?: (y: number) => void;
 }) {
   const { colors } = useTheme();
   const broker = useAuth((s) => s.broker);
@@ -90,6 +92,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const [todayShown, setTodayShown] = useState(false);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
+    onScrollY?.(y);
     setStuck(y > 0 && y >= barY.current);
     const under = (Object.entries(sectionY.current) as [SectionId, number][]).filter(([, top]) => top <= y + BAR_HEIGHT - TITLE_HEIGHT).sort((a, b) => b[1] - a[1]);
     setPassed(under[0]?.[0] ?? null);
@@ -325,12 +328,15 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const tileMetrics = metrics.filter((m) => shown(m.key));
   // A priority with the same list as a number tile is that tile; any other gets a tile of its own.
   const unmatched = decisions.filter((d) => shown(d.p.id) && !tileMetrics.some((m) => 'list' in m && priorityOf(m.list) === d));
+  // The live card already is the unassigned tile when it counts the same leads; a different number keeps the tile.
+  const live = data?.liveLeads;
   const tiles: HomeTile[] = entry ? [] : [
     ...tileMetrics.map((m) => ({ slot: slotOf(m.key), aged: 'aged' in m ? m.aged : undefined, m, d: 'list' in m ? priorityOf(m.list) : undefined })),
     ...unmatched.map((d) => ({ slot: slotOf(d.p.id), aged: d.p.aged, d })),
-  ];
+  ].filter((x) => !(live?.kind === 'assign' && x.slot === 'unassigned' && ('m' in x ? x.m.value : x.d.p.count) === live.total));
   const sections = arrange(column, tiles);
   const categories = new Set(tiles.map((x) => x.slot));
+  if (!entry && live?.total) categories.add(live.kind === 'assign' ? 'unassigned' : 'live');
   if (!entry && data?.coldCallDue?.due) categories.add('cold-due');
   if (localDraft.data) categories.add('local-unit-draft');
   if (data?.developer?.overdue) categories.add('commissions');
@@ -583,7 +589,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       </View>
       <View style={styles.section} onLayout={(e) => { mark('today')(e); setTodayShown(e.nativeEvent.layout.height > 0); }}>
         {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="alerts" /> : null}
-        {!all && !entry && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} /> : null}
+        {!all && !entry && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} mineId={manager && effectiveScope === 'me' ? broker?.id : undefined} /> : null}
         {agendaLater ? null : agenda}
       </View>
       {!all && entryNames ? <View style={styles.section}>{requestTile(entryNames)}</View> : null}
@@ -619,7 +625,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         {loading ? <Card style={styles.loading}><ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /></Card> :
           failed ? row('home-retry', t(lang, 'sh_retry'), () => { refresh.refetch(); }) :
           entry ? <>{rows}</> :
-          tiles.length ? null :
+          tiles.length || live?.total ? null :
             <Card testID="home-all-clear" style={styles.clear}>
               <Icon name="check" size={20} color={colors.primaryInk} />
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{allClearLine(lang)}</Text>

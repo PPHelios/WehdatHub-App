@@ -1360,6 +1360,7 @@ export function createApiClient(opts: ApiClientOptions) {
     leadCalled: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, ...(outcome ? { outcome } : {}) }),
     nudgeBroker: (id: string) => request<void>('POST', `/brokers/${encodeURIComponent(id)}/nudge`, {}),
     nudgeLead: (ref: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/nudge`, {}),
+    previewDistribution: () => request<{ total: number; recipients: { id: string; name: string; count: number }[] }>('GET', '/leads/distribute-unassigned'),
     distributeUnassigned: () => request<{ assigned: number; refused?: number }>('POST', '/leads/distribute-unassigned', {}),
     nudgeOverdueBrokers: () => request<{ nudged: number; skipped: number; totalBrokers: number; capped: boolean }>('POST', '/leads/nudge-overdue', {}),
     assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null; homeContext?: HomeAssistantContext; actionId?: string; selection?: string; channel?: 'text' | 'voice' }) => request<AssistantQueryResponse>('POST', '/assistant/query', { ...body, ...voice(body.q) }),
