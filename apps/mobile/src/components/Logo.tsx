@@ -35,11 +35,12 @@ function Mark({ height }: { height: number }) {
 
 /** The name in one language: "Wehdat" + "Hub" (one word) or "وحدات" + "هب", with Hub/هب in the logo mint and the rest in fixed navy. */
 function Word({ lang, fontSize }: { lang: Lang; fontSize: number }) {
-  const text = [styles.word, useTheme().scheme === 'dark' && styles.edge, { fontSize }];
+  const edge = useTheme().scheme === 'dark' && styles.edge;
+  const text = [styles.word, { fontSize }];
   // The English word always reads left to right, so "Wehdat" comes before "Hub" even in an RTL layout.
   return (
     <View style={[styles.wordRow, lang === 'en' && styles.ltr]}>
-      <Text style={[...text, { color: COLORS.light.ink }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
+      <Text style={[...text, edge, { color: COLORS.light.ink }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
       <Text style={[...text, { color: PALETTE.light['action-1'] }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
     </View>
   );
