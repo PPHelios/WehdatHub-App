@@ -1,5 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, LayoutAnimation, Pressable, RefreshControl, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import { DURATION } from '../motion';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,16 +14,18 @@ import { toast } from './Toast';
 import { usage } from '../usage';
 import type { RootStackParams } from '../navigation';
 import { useRightsState } from '../rights';
-import { useColumns, useWide } from '../layout';
+import { useWide } from '../layout';
 import { radius, spacing, useTheme } from '../theme';
+import { HeaderWash, HomeHeaderWash, WashBlob, WashFade } from './HeaderWash';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { Card } from './Card';
-import { ColdCallOutputCards } from './ColdCallOutputs';
+import { ColdCallCard } from './ColdCallCard';
 import { PerformanceGrid } from './PerformanceGrid';
 import { MonthlyTargetCard } from './MonthlyTargetCard';
 import { HeroMetricCard, SegmentedControl } from './Charts';
+import { ShowingResultsPanel } from './ShowingResultsPanel';
 import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
 import { LiveLeadsCard } from './LiveLeadsCard';
@@ -30,26 +34,26 @@ import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { ChoiceButton } from './AssistantCards';
 import { OldUnitActions } from './TodayCards';
 import { StarterCard, useStarterDismissed } from './StarterCard';
-import { DecisionCard } from './DecisionCard';
-import { HomeLeadActions } from './HomeLeadActions';
+import { HomeLeadActions, hasLeadActions } from './HomeLeadActions';
 import { allClearLine, formatPriority, nextStepForRole, type PriorityView } from '../assistant/priorityCopy';
-import { TodayCall, TodayDetails } from './TodayDetails';
+import { TodayDetails } from './TodayDetails';
+import { RequestsPanel, ageLabel, type RequestKind } from './RequestsPanel';
+import { arrange, hiddenSlot, slotOf, type HomeColumn } from '../homeOrder';
 
-function ageLabel(iso: string | null | undefined, lang: Lang): string | undefined {
-  if (!iso) return undefined;
-  const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
-  if (!Number.isFinite(mins)) return undefined;
-  if (mins < 60) return lang === 'ar' ? `منذ ${mins} د` : `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return lang === 'ar' ? `منذ ${hrs} س` : `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return lang === 'ar' ? `منذ ${days} يوم` : `${days}d ago`;
-}
+type SectionId = 'today' | 'urgent' | 'rest' | 'perf';
+const BAR_HEIGHT = 56;
+// The bar takes a section's name only once that section's own title is under it, so the name never shows twice.
+const TITLE_HEIGHT = 32;
+type Decision = { p: SearchHomePriority; v: PriorityView };
+type HomeTile = {
+  slot: string; aged?: boolean; d?: Decision;
+  m?: { key: string; label: string; hint?: string; value: number; open?: () => void; oldestAt?: string };
+};
 
 /** Whose numbers Home starts with: owner/manager Agency, team lead Team, broker Me (the server clamps to what the role may see). */
 export const defaultHomeScope = (role?: string): HomeScope => (role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(role ?? '') ? 'agency' : 'me');
 
-export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope, scrollRef, onViewportHeight }: {
+export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope, scrollRef, onViewportHeight, onScrollY }: {
   // Held by the parent: Home is unmounted while a chat shows and must come back with the same window and scope.
   leadWindow: HomeWindow; setLeadWindow: (value: HomeWindow) => void;
   scope: HomeScope; setScope: (value: HomeScope) => void;
@@ -60,6 +64,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   children?: React.ReactNode;
   scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
   onViewportHeight?: (height: number) => void;
+  // The floating search box hides on the way down, like in a chat.
+  onScrollY?: (y: number) => void;
 }) {
   const { colors } = useTheme();
   const broker = useAuth((s) => s.broker);
@@ -69,12 +75,44 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const locale = lang === 'ar' ? AR_LOCALE : 'en-GB';
   const n = (value: number) => value.toLocaleString(locale);
   const [all, setAll] = useState(false);
-  const [expandedScope, setExpandedScope] = useState<HomeScope | null>(null);
-  const [breakdown, setBreakdown] = useState<{ p: SearchHomePriority; v: PriorityView } | null>(null);
+  // `all`: opened from a tile, whose whole list stays one tap away.
+  const [breakdown, setBreakdown] = useState<{ p: SearchHomePriority; v: PriorityView; all?: () => void } | null>(null);
+  const [openTile, setOpenTile] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
+  // Opening and closing slide the menu and everything under it, instead of jumping.
+  const toggleTile = (id: string) => {
+    if (!reducedMotion) LayoutAnimation.configureNext(LayoutAnimation.create(DURATION.base, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
+    setOpenTile((current) => (current === id ? null : id));
+  };
   const [pulling, setPulling] = useState(false);
+  // The bar that stays on top names the section under it.
+  const sectionY = useRef<Partial<Record<SectionId, number>>>({});
+  const barY = useRef(0);
+  const [stuck, setStuck] = useState(false);
+  const [passed, setPassed] = useState<SectionId | null>(null);
+  const [todayShown, setTodayShown] = useState(false);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    onScrollY?.(y);
+    setStuck(y > 0 && y >= barY.current);
+    const under = (Object.entries(sectionY.current) as [SectionId, number][]).filter(([, top]) => top <= y + BAR_HEIGHT - TITLE_HEIGHT).sort((a, b) => b[1] - a[1]);
+    setPassed(under[0]?.[0] ?? null);
+  };
+  const mark = (id: SectionId) => (e: LayoutChangeEvent) => { sectionY.current[id] = e.nativeEvent.layout.y; };
   const queries = useQueryClient();
-  const grid = useColumns() >= 2;
   const wide = useWide();
+
+  // How far the page starts below the window top: where the header's circle continues.
+  const pageRef = useRef<React.ComponentRef<typeof View>>(null);
+  const [pageY, setPageY] = useState(0);
+  useEffect(() => {
+    const header = (flat: boolean) => nav.setOptions?.({
+      headerBackground: () => (flat ? <HomeHeaderWash rtl={lang === 'ar'} /> : <HeaderWash rtl={lang === 'ar'} />),
+      headerStyle: { backgroundColor: colors.bg, borderBottomWidth: flat ? 0 : StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    } as object);
+    header(true);
+    return () => header(false);
+  }, [nav, colors, lang]);
 
   // One window for the three tiles and the chart: a tap on a tile opens the list with this same window.
   const home = useQuery({
@@ -209,13 +247,10 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     .map((p) => ({ p, v: formatPriority(p, lang) }))
     .filter((x): x is { p: SearchHomePriority; v: PriorityView } => x.v !== null);
   const mappedDecisions = viewsOf(serverPriorities ?? legacyPriorities());
-  // Owner/manager/team lead on a server that splits the list: `decisions` is the agency or team, this is the viewer's own.
-  // Solo has one list (its `mine` is empty), so it never gets section titles.
+  // Owner/manager/team lead: the viewer's own items, shown when the scope is Me. Solo has one list (its `mine` is empty).
   const mine = (manager || teamLead) && !isSolo ? data?.mine : undefined;
   const personalDecisions = Array.isArray(mine) ? viewsOf(mine) : null;
-  const splitMine = data?.scope ? null : personalDecisions;
-  const decisions = data?.scope === 'me' && personalDecisions?.length ? personalDecisions : mappedDecisions;
-  const allDecisions = [...decisions, ...(splitMine ?? [])];
+  const decisions = data?.scope === 'me' && personalDecisions ? personalDecisions : mappedDecisions;
 
   if (entry) {
     const units = all ? overdue.data?.pages.flatMap((page) => page.items) ?? [] : data?.units?.items ?? [];
@@ -230,34 +265,10 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         onPress={() => nav.navigate('UnitsList', { missingPhotos: true })} />);
     }
   }
-  const card = ({ p, v }: { p: SearchHomePriority; v: PriorityView }) => {
-    const isViewing = p.id === 'next-viewing';
-    const sideAge = ageLabel(p.oldestAt ?? p.lead?.dueAt, lang);
-    return (
-      <DecisionCard
-        key={v.testID}
-        testID={v.testID}
-        urgency={p.urgency}
-        label={isViewing ? v.value : t(lang, p.urgency === 'high' ? 'pc_urgent' : p.urgency === 'medium' ? 'pc_today' : 'pc_update')}
-        value={isViewing ? undefined : sideAge}
-        title={v.title}
-        why={[p.why, v.detail].filter(Boolean).join(' · ') || undefined}
-        icon={v.icon}
-        primary={{ label: t(lang, 'pc_open'), onPress: () => openPriorityAction(p, v) }}
-        secondary={!v.chatFirst && v.prompt && onTryPrompt ? { label: t(lang, 'pc_ask'), testID: `${v.testID}-ask`, onPress: () => askAbout(p, v) } : undefined}
-        extra={v.callPhone ? <TodayCall phone={v.callPhone} label={t(lang, 'call')} /> : isSolo ? null : <HomeLeadActions p={p} lang={lang} />}
-      />
-    );
-  };
   // Each tile is the list count behind its tap, with the same scope and window. The four never overlap.
   const effectiveScope = data?.scope ?? scope;
-  const showAllPriorities = expandedScope === effectiveScope;
-  const TOP_PRIORITIES = 3;
-  const visibleDecisions = showAllPriorities ? decisions : decisions.slice(0, TOP_PRIORITIES);
-  const visibleSplitMine = splitMine ? (showAllPriorities ? splitMine : splitMine.slice(0, TOP_PRIORITIES)) : null;
-
-  const urgentCount = allDecisions.filter(({ p }) => p.urgency === 'high').length;
-  const hasPriority = (id: string) => allDecisions.some(({ p }) => p.id === id);
+  const urgentCount = decisions.filter(({ p }) => p.urgency === 'high').length;
+  const hasPriority = (id: string) => decisions.some(({ p }) => p.id === id);
   const selectedSeries = data?.newLeadsSeries?.[leadWindow];
   const from = selectedSeries?.from;
   const to = selectedSeries?.to;
@@ -269,16 +280,18 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const hasFinancials = Boolean(data?.closings);
   // "What needs attention": the server's one ordered list (the website's Today shows the same), zeros hidden.
   const attention = !entry && data?.attention ? data.attention : null;
-  // Owners of a team office look at the team: numbers first, no personal agenda (Solo owners and "Me" keep the agenda).
+  // Owners of a team office look at the team: team numbers, no personal agenda (Solo owners and "Me" keep the agenda).
   const ownerView = broker?.role === 'owner' && !isSolo && effectiveScope !== 'me';
   const hintOf: Record<string, string> = {
+    hot: t(lang, 'kpiHotHint'), after_viewing: t(lang, 'kpiAfterViewingHint'), quiet_brokers: t(lang, 'kpiQuietHint'), no_next_step: t(lang, 'kpiNoStepHint'),
     overdue_calls: t(lang, 'kpiLateHint'), waiting: t(lang, 'kpiWaitingHint'), unassigned: t(lang, 'kpiUnassignedHint'),
     calls_today: t(lang, 'kpiFollowUpsHint'), viewings_today: t(lang, 'kpiFollowUpsHint'), overdue_viewings: t(lang, 'shShowingOverdueHint'), uncontacted: t(lang, 'kpiUncontactedHint'),
   };
   const metrics = attention && data ? [
     ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
     ...attention.items.filter((a) => a.count > 0).map((a) => ({
-      key: a.key, label: a.label, hint: hintOf[a.key] ?? '', value: a.count,
+      key: a.key, label: a.label, hint: hintOf[a.key] ?? '', value: a.count, oldestAt: a.oldestAt, aged: a.aged,
+      list: a.list?.tab ? `tab:${a.list.tab}` : a.list?.queue ? `queue:${a.list.queue}` : undefined,
       open: () => a.team ? nav.navigate('Team')
         : a.calendar
         ? nav.navigate('Calendar', { homeQueue: a.calendar, scope: effectiveScope, label: a.label })
@@ -287,12 +300,12 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
   ].filter((m) => m.value > 0) : entry || !data ? [] : [
     ...(data.expiredLeases ? [{ key: 'expired', label: lang === 'ar' ? 'إيجارات منتهية' : 'Expired leases', hint: lang === 'ar' ? 'محتاجة مراجعة' : 'Needs review', value: data.expiredLeases, open: () => nav.navigate('Leases', { expired: true }) }] : []),
-    ...(effectiveScope === 'agency' ? [{ key: 'unassigned', label: t(lang, 'kpiUnassigned'), hint: t(lang, 'kpiUnassignedHint'), value: data.unassigned ?? 0, open: () => nav.navigate('LeadsList', { queue: 'unassigned' }) }] : []),
-    { key: 'waiting', label: t(lang, 'kpiWaiting'), hint: t(lang, 'kpiWaitingHint'), value: data.waitingOver1h ?? 0, open: () => nav.navigate('LeadsList', { queue: 'waiting-over-1h', ...scopeNav }) },
+    ...(effectiveScope === 'agency' ? [{ key: 'unassigned', list: 'queue:unassigned', label: t(lang, 'kpiUnassigned'), hint: t(lang, 'kpiUnassignedHint'), value: data.unassigned ?? 0, open: () => nav.navigate('LeadsList', { queue: 'unassigned' }) }] : []),
+    { key: 'waiting', list: 'queue:waiting-over-1h', label: t(lang, 'kpiWaiting'), hint: t(lang, 'kpiWaitingHint'), value: data.waitingOver1h ?? 0, open: () => nav.navigate('LeadsList', { queue: 'waiting-over-1h', ...scopeNav }) },
     ...(data.viewingsToday ? [{ key: 'viewings', label: lang === 'ar' ? 'معاينات النهارده' : 'Today’s showings', hint: lang === 'ar' ? 'مجدولة لباقي اليوم' : 'Still ahead today', value: data.viewingsToday, open: () => nav.navigate('Calendar', { homeQueue: 'today', scope: effectiveScope, label: lang === 'ar' ? 'معاينات النهارده' : 'Today’s showings' }) }] : []),
     ...(data.overdueViewings ? [{ key: 'overdueViewings', label: lang === 'ar' ? 'معاينات متأخرة' : 'Overdue showings', hint: t(lang, 'shShowingOverdueHint'), value: data.overdueViewings, open: () => nav.navigate('Calendar', { homeQueue: 'overdue', scope: effectiveScope, label: lang === 'ar' ? 'معاينات متأخرة' : 'Overdue showings' }) }] : []),
-    { key: 'calls', label: t(lang, 'kpiFollowUps'), hint: t(lang, 'kpiFollowUpsHint'), value: data.calls ?? 0, open: () => nav.navigate('LeadsList', { tab: 'calls_today', ...scopeNav }) },
-    { key: 'late', label: t(lang, 'kpiLate'), hint: t(lang, 'kpiLateHint'), value: data.overdue ?? 0, open: () => nav.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav }) },
+    { key: 'calls', list: 'tab:calls_today', label: t(lang, 'kpiFollowUps'), hint: t(lang, 'kpiFollowUpsHint'), value: data.calls ?? 0, open: () => nav.navigate('LeadsList', { tab: 'calls_today', ...scopeNav }) },
+    { key: 'late', list: 'tab:overdue_calls', label: t(lang, 'kpiLate'), hint: t(lang, 'kpiLateHint'), value: data.overdue ?? 0, open: () => nav.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav }) },
     ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
   ].filter((m) => m.value > 0);
   const nextStep = nextStepForRole(broker?.role, lang);
@@ -302,16 +315,34 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     else nav.navigate('LeadsList', { tab: 'all' });
   };
 
-  const heading = t(lang, entry ? 'sh_headEntry' : 'sh_headPrio');
+  const heading = t(lang, 'sh_headEntry');
   const completed = data?.completed;
   const summary = completed === undefined ? null
     : t(lang, entry ? 'sh_doneEntry' : manager ? 'sh_doneMgr' : 'sh_doneBroker').replace('{n}', n(completed));
-  const categories = new Set(allDecisions.filter(({ p }) => p.count > 0).map(({ p }) => p.id));
-  for (const item of metrics) {
-    if (item.value <= 0) continue;
-    categories.add(({ waiting: 'waiting-over-1h', late: 'overdue', overdue_calls: 'overdue', viewings: 'next-viewing', viewings_today: 'next-viewing' } as Record<string, string>)[item.key] ?? item.key);
-  }
-  if (data?.coldCallDue?.due) categories.add('cold-calls');
+  const refresh = all ? overdue : home;
+  const loading = all ? overdue.isPending : home.isPending && Boolean(broker?.id);
+  const failed = refresh.isError && !refresh.data;
+  const listOf = (a: SearchHomePriority['action']) => a.kind === 'queue' ? `queue:${a.queue}` : a.kind === 'leads_tab' ? `tab:${a.tab}` : undefined;
+  const priorityOf = (list?: string) => list ? decisions.find(({ p }) => listOf(p.action) === list) : undefined;
+  const column: HomeColumn = isSolo ? 'solo' : effectiveScope === 'me' ? 'broker' : effectiveScope === 'team' ? 'team' : 'company';
+  const shown = (id: string) => !hiddenSlot(column, slotOf(id));
+  const tileMetrics = metrics.filter((m) => shown(m.key));
+  // A priority with the same list as a number tile is that tile; any other gets a tile of its own.
+  const unmatched = decisions.filter((d) => shown(d.p.id) && !tileMetrics.some((m) => 'list' in m && priorityOf(m.list) === d));
+  // The live card already is the unassigned tile when it counts the same leads; a different number keeps the tile.
+  const live = data?.liveLeads;
+  const allTiles: HomeTile[] = entry ? [] : [
+    ...tileMetrics.map((m) => ({ slot: slotOf(m.key), aged: 'aged' in m ? m.aged : undefined, m, d: 'list' in m ? priorityOf(m.list) : undefined })),
+    ...unmatched.map((d) => ({ slot: slotOf(d.p.id), aged: d.p.aged, d })),
+  ];
+  const liveTile = allTiles.find((x) => live?.kind === 'assign' && x.slot === 'unassigned' && (x.m ? x.m.value : x.d?.p.count) === live.total);
+  const tiles = allTiles.filter((x) => x !== liveTile);
+  // The hidden tile's "ask the assistant" moves to the card.
+  const liveAsk = liveTile?.d?.v.prompt && onTryPrompt ? liveTile.d : undefined;
+  const sections = arrange(column, tiles);
+  const categories = new Set(tiles.map((x) => x.slot));
+  if (!entry && live?.total) categories.add(live.kind === 'assign' ? 'unassigned' : 'live');
+  if (!entry && data?.coldCallDue?.due) categories.add('cold-due');
   if (localDraft.data) categories.add('local-unit-draft');
   if (data?.developer?.overdue) categories.add('commissions');
   if (data?.developer?.claimable) categories.add('developer-claims');
@@ -319,10 +350,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const priorityWord = priorityCount === 1 ? 'أولوية' : priorityCount === 2 ? 'أولويتين' : priorityCount <= 10 ? 'أولويات' : 'أولوية';
   // Arabic one and two are words by themselves ("أولوية", "أولويتين"): the number would repeat them.
   const priorityLabel = lang === 'ar' ? (priorityCount === 1 || priorityCount === 2 ? priorityWord : `${n(priorityCount)} ${priorityWord}`) : n(priorityCount) + (priorityCount === 1 ? ' priority' : ' priorities');
-  const refresh = all ? overdue : home;
-  const loading = all ? overdue.isPending : home.isPending && Boolean(broker?.id);
-  const failed = refresh.isError && !refresh.data;
-  const hasRows = entry ? rows.length > 0 : allDecisions.length > 0;
   // Pull to refresh: local state so the spinner shows at once, and the active Today queries (home included) reload.
   const pullRefresh = async () => {
     setPulling(true);
@@ -332,11 +359,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       setPulling(false);
     }
   };
-  /** Rows in two columns on wide screens; a plain stack otherwise. */
-  const cells = (items: React.ReactNode[]) => grid && !entry
-    ? <View style={styles.grid}>{items.map((r, i) => <View key={i} style={styles.cell}>{r}</View>)}</View>
-    : <>{items}</>;
-
   const [starterDismissed, dismissStarter] = useStarterDismissed(broker?.id);
   const meQ = useQuery({ queryKey: ['me'], queryFn: ({ signal }) => api.me(signal), staleTime: 60_000 });
   const planQ = useQuery({ queryKey: ['plan'], queryFn: () => api.plan(), enabled: rights.manager || rights.agencyOwner, staleTime: 60_000 });
@@ -347,10 +369,35 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     return Math.max(0, Math.ceil((new Date(a.until).getTime() - Date.now()) / 86_400_000));
   }, [planQ.data]);
 
+  const ageNote = (p: SearchHomePriority) => {
+    const age = ageLabel(p.oldestAt ?? p.lead?.dueAt, lang);
+    return age ? `${t(lang, 'pc_oldest')} ${age}` : undefined;
+  };
+  /** Everything the priority card offered beside opening its list, in one menu under its tile; one menu open at a time. */
+  const tileActions = ({ p, v }: { p: SearchHomePriority; v: PriorityView }, ask: boolean, body?: React.ReactNode) => {
+    const canAsk = Boolean(ask && v.prompt && onTryPrompt);
+    const canAct = !isSolo && hasLeadActions(p);
+    if (!canAsk && !canAct && !body) return null;
+    const open = openTile === v.testID;
+    return (
+      <View>
+        <Button testID={`${v.testID}-menu`} size="sm" expanded={open} icon={open ? 'chevron-up' : 'chevron-down'} label={t(lang, 'pc_actions')}
+          variant={p.urgency === 'high' ? 'critical' : p.urgency === 'medium' ? 'warn' : 'tonal'} onPress={() => toggleTile(v.testID)} />
+        {open ? (
+          <View testID={`${v.testID}-panel`} style={[styles.menuPanel, { borderColor: colors.border, backgroundColor: colors.card }]}>
+            {body}
+            {canAct ? <HomeLeadActions p={p} lang={lang} stacked /> : null}
+            {canAsk ? <Button testID={`${v.testID}-ask`} label={t(lang, 'pc_ask')} variant="tonal" size="sm" onPress={() => askAbout(p, v)} /> : null}
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
   const breakdownAsk: ChoiceAsk | null = breakdown?.p.byBroker ? {
     title: breakdown.v.title,
     body: t(lang, 'sh_byBroker'),
-    actions: breakdown.p.byBroker.map((b) => {
+    actions: [...(breakdown.all ? [{ label: t(lang, 'seeAllN').replace('{n}', n(breakdown.p.count)), testID: 'breakdown-all', onPress: breakdown.all }] : []), ...breakdown.p.byBroker.map((b) => {
       const name = b.id === 'none' ? t(lang, 'unassigned') : b.name;
       // The list carries no roles: only the viewer's own is known (an owner shows no photo). Unassigned is not a person.
       const role = b.id === 'none' ? undefined : b.id === broker?.id ? broker?.role : '';
@@ -358,18 +405,78 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         label: name, testID: `breakdown-${b.id}`, onPress: () => openBrokerLeads(breakdown.p, b.id, `${breakdown.v.title} · ${name}`),
         render: (press: () => void) => <ChoiceButton testID={`breakdown-${b.id}`} label={name} value={n(b.count)} role={role} onPress={press} />,
       };
-    }),
+    })],
   } : null;
 
   const todayBrief = failed ? undefined : {
       ops: Boolean(data?.ops) || hasPriority('waiting-over-1h') || hasPriority('overdue'),
       units: entry && Boolean(data?.units),
-      viewing: !entry && next?.at ? next : null,
+      viewing: null,
       approvalsAccess: hasPriority('approvals'),
       approvalsNames: hasPriority('owner-names'),
       commissions: hasPriority('commissions'),
       leases: hasPriority('leases-soon'),
   };
+  const requestsOf = (id: string): RequestKind | null => (id === 'approvals' || id === 'owner-names' ? id : null);
+  const requestTile = (d: Decision) => {
+    const kind = requestsOf(d.p.id);
+    if (!kind) return null;
+    return (
+      <>
+        <KpiTile testID={d.v.testID} compact label={d.v.title} value={n(d.p.count)} icon={d.v.icon} note={d.p.why} tone="warn"
+          onPress={() => toggleTile(d.v.testID)} />
+        {tileActions(d, true, <RequestsPanel kind={kind} lang={lang} onSeeAll={() => nav.navigate(kind === 'approvals' ? 'Requests' : 'Owners')} />)}
+      </>
+    );
+  };
+  const tileCell = ({ m, d }: HomeTile) => {
+    const wideOpen = Boolean(d && openTile === d.v.testID) && styles.wideCell;
+    if (m) {
+      const open = d?.p.byBroker?.length && !isSolo && m.open
+        ? () => { usage('home_priority_tapped', true, undefined, { screen: d.p.id }); setBreakdown({ p: d.p, v: d.v, all: m.open }); }
+        : m.open;
+      // Past showings with no result are a card of their own, answered in place.
+      if (m.key === 'overdue_viewings' && m.open) return (
+        <View key={m.key} style={[styles.metricCell, styles.wideCell]}>
+          <ShowingResultsPanel scope={effectiveScope} lang={lang} total={m.value} onSeeAll={m.open} />
+          {d ? tileActions(d, true) : null}
+        </View>
+      );
+      const oldest = 'oldestAt' in m ? ageLabel(m.oldestAt, lang) : undefined;
+      return (
+        <View key={m.key} style={[styles.metricCell, wideOpen]}>
+          <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={open}
+            note={d ? [d.p.id === 'overdue' ? null : d.v.detail, ageNote(d.p)].filter(Boolean).join(' · ') || undefined : oldest ? `${t(lang, 'pc_oldest')} ${oldest}` : undefined}
+            tone={['late', 'waiting', 'overdue_calls', 'overdue_viewings'].includes(m.key) && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint} />
+          <Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + m.label} hitSlop={12} style={styles.info}
+            onPress={() => toast(m.label + '\n' + m.hint + t(lang, 'hxLiveCount'))}>
+            <Text style={{ color: colors.primaryText }}>ⓘ</Text>
+          </Pressable>
+          {d ? tileActions(d, true) : null}
+        </View>
+      );
+    }
+    if (!d) return null;
+    const { p, v } = d;
+    return (
+      <View key={v.testID} style={[styles.metricCell, wideOpen]}>
+        {requestsOf(p.id) ? requestTile(d) : (
+          <>
+            <KpiTile testID={v.testID} compact label={v.title} value={n(p.count)} icon={v.icon}
+              note={[p.why, v.detail, ageNote(p)].filter(Boolean).join(' · ') || undefined}
+              tone={p.urgency === 'high' ? 'critical' : p.urgency === 'medium' ? 'warn' : 'neutral'}
+              onPress={() => openPriorityAction(p, v)} />
+            {tileActions(d, !v.chatFirst)}
+          </>
+        )}
+      </View>
+    );
+  };
+  // Data entry has no number tiles, only the name changes they may decide.
+  const entryNames = entry ? viewsOf((data?.priorities ?? []).filter((p) => p.id === 'owner-names'))[0] : undefined;
+  // A manager's own appointments come after what is urgent for the company; everyone else's come first.
+  const agendaLater = manager && column === 'company';
+  const agenda = !all && !ownerView ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null;
   // Team numbers: the window switch sits with the figures it changes. Commission and finance live on Dashboard (Dec 18).
   const performance = !entry ? <>
       {data?.newLeadsSeries ? (
@@ -416,10 +523,31 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         onPress={() => { const series = data.newLeadsSeries?.[leadWindow]; if (series) nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', from: series.from, to: series.to } }); }}
       /> : null}
     </> : null;
+  const scopeSwitch = !all && ((broker?.role === 'owner' && !isSolo && !(scope === 'agency' && data?.scope === 'me')) || broker?.role === 'team_lead') ? (
+    <SegmentedControl testID="home-scope" value={effectiveScope} onChange={setScope}
+      options={broker?.role === 'owner'
+        ? [{ value: 'agency', label: t(lang, 'scopeAgency') }, { value: 'me', label: t(lang, 'scopeMe') }]
+        : [{ value: 'team', label: t(lang, 'scopeTeam') }, { value: 'me', label: t(lang, 'scopeMe') }]} />
+  ) : null;
+  const ready = !all && !loading && !failed;
+  const restTitle = attention ? `${t(lang, 'hxAttention')} · ${attention.scopeName}` : t(lang, 'sh_rightNow');
+  const titles: Record<SectionId, string | null> = {
+    today: todayShown ? t(lang, 'sh_secToday') : null,
+    urgent: ready && sections.urgent.length ? t(lang, 'pc_urgent') : null,
+    rest: ready && sections.rest.length ? restTitle : null,
+    perf: !all && !entry && data?.newLeadsSeries ? t(lang, 'sh_secPerf') : null,
+  };
+  const first = (['today', 'urgent', 'rest'] as const).find((id) => titles[id]);
+  const current = passed && titles[passed] ? passed : first;
+  const barTitle = !entry && current ? titles[current] : null;
   return (
+    <View ref={pageRef} style={styles.page} onLayout={() => pageRef.current?.measureInWindow?.((_x, y) => setPageY(y || 0))}>
+    <WashFade offset={pageY} />
     <ScrollView ref={scrollRef} testID="search-home" keyboardShouldPersistTaps="handled" alwaysBounceVertical contentContainerStyle={styles.content}
       onLayout={(e) => onViewportHeight?.(e.nativeEvent.layout.height)}
+      stickyHeaderIndices={[1]} onScroll={onScroll} scrollEventThrottle={16}
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullRefresh} />}>
+      <View style={styles.intro}>
       <View style={styles.topRow}>
         <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{date}</Text>
         {trialDaysLeft !== null ? (
@@ -456,89 +584,61 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         ]} />}
         onPress={() => nav.navigate('UnitsList', { addedFrom: data.unitsAdded?.from, addedTo: data.unitsAdded?.to })}
       /> : null}
-      {!all && ((broker?.role === 'owner' && !isSolo && !(scope === 'agency' && data?.scope === 'me')) || broker?.role === 'team_lead') ? (
-        <SegmentedControl testID="home-scope" value={effectiveScope} onChange={setScope}
-          options={broker?.role === 'owner'
-            ? [{ value: 'agency', label: t(lang, 'scopeAgency') }, { value: 'me', label: t(lang, 'scopeMe') }]
-            : [{ value: 'team', label: t(lang, 'scopeTeam') }, { value: 'me', label: t(lang, 'scopeMe') }]} />
-      ) : null}
-      {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="alerts" /> : null}
-      {!all && !entry && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} /> : null}
-      {!all && ownerView ? performance : null}
-      {!all && !ownerView ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null}
-      {!all && !loading && !failed && metrics.length ? (
-        <View testID="home-metrics-wrap" style={styles.section}>
-          <View style={styles.sectionHead}>
-            {attention ? <Text testID="home-attention-title" accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'hxAttention')} · {attention.scopeName}</Text>
-              : <UrgencyBadge testID="metrics-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />}
-          </View>
-          <View testID="home-metrics" style={styles.metrics}>
-            {metrics.map((m) => (
-              <View key={m.key} style={styles.metricCell}>
-                <Pressable accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + m.label} hitSlop={8}
-                  onPress={() => toast(m.label + '\n' + m.hint + t(lang, 'hxLiveCount'))}>
-                  <Text style={{ color: colors.primaryText, alignSelf: 'flex-end' }}>ⓘ</Text>
-                </Pressable>
-                <KpiTile testID={`home-metric-${m.key}`} compact label={m.label} value={n(m.value)} onPress={m.open}
-                tone={['late', 'waiting', 'overdue_calls', 'overdue_viewings'].includes(m.key) && m.value > 0 ? 'critical' : m.key === 'unassigned' && m.value > 0 ? 'warn' : 'neutral'} hint={m.hint}
-                icon={['calls', 'viewings', 'calls_today', 'viewings_today'].includes(m.key) ? 'bell' : undefined} /></View>
-            ))}
-          </View>
+      </View>
+      {/* The sticky header moves its child's own style to a wrapper, so the row is one level in. */}
+      <View testID="home-bar" onLayout={(e) => { barY.current = e.nativeEvent.layout.y; }}>
+      <View style={[styles.bar, !barTitle && !scopeSwitch && styles.barEmpty, stuck && [styles.barStuck, { backgroundColor: colors.headerSolid }]]}>
+        {stuck ? <WashBlob offset={pageY} /> : null}
+        <View style={styles.barTitle}>
+          {barTitle ? (
+            <Animated.View key={barTitle} entering={reducedMotion ? undefined : FadeInDown.duration(DURATION.base)}>
+              <Text testID={current === 'rest' ? 'home-attention-title' : 'home-bar-title'} accessibilityRole="header" variant="body" weight="bold" numberOfLines={1} style={{ color: colors.text }}>{barTitle}</Text>
+            </Animated.View>
+          ) : null}
+        </View>
+        {scopeSwitch}
+      </View>
+      </View>
+      <View style={styles.section} onLayout={(e) => { mark('today')(e); setTodayShown(e.nativeEvent.layout.height > 0); }}>
+        {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="alerts" /> : null}
+        {!all && !entry && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} mineId={manager && effectiveScope === 'me' ? broker?.id : undefined}
+          onAsk={liveAsk ? () => askAbout(liveAsk.p, liveAsk.v) : undefined} /> : null}
+        {agendaLater ? null : agenda}
+      </View>
+      {!all && entryNames ? <View style={styles.section}>{requestTile(entryNames)}</View> : null}
+      {!all && !loading && !failed && sections.urgent.length ? (
+        <View testID="home-urgent" style={styles.section} onLayout={mark('urgent')}>
+          {first !== 'urgent' || entry ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'pc_urgent')}</Text> : null}
+          <View style={styles.metrics}>{sections.urgent.map(tileCell)}</View>
         </View>
       ) : null}
+      {agendaLater ? agenda : null}
+      {!all && !loading && !failed && sections.rest.length ? (
+        <View testID="home-metrics-wrap" style={styles.section} onLayout={mark('rest')}>
+          {first !== 'rest' ? <View style={styles.sectionHead}>
+            {attention ? <Text testID="home-attention-title" accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{restTitle}</Text>
+              : <UrgencyBadge testID="metrics-right-now" tone="neutral" label={restTitle} />}
+          </View> : null}
+          <View testID="home-metrics" style={styles.metrics}>{sections.rest.map(tileCell)}</View>
+        </View>
+      ) : null}
+      {/* Under the follow-up tiles: the window switch does not change them. */}
+      {!all && ownerView ? <View style={styles.section} onLayout={mark('perf')}>{performance}</View> : null}
       {!all && entry && localDraft.data ? <HomeRow icon="units"
         title={lang === 'ar' ? 'كمّل مسودة الوحدة' : 'Resume unit draft'}
         detail={lang === 'ar' ? 'مسودة محفوظة على الجهاز ده' : 'Draft saved on this device'} value="1"
         onPress={() => nav.navigate('AddUnit')} /> : null}
-      {!all ? <ColdCallOutputCards lang={lang} data={data?.coldOutputs} /> : null}
-      {!all && data?.coldCallDue?.due ? <HomeRow testID="home-cold-calls-due" icon="phone"
-        title={lang === 'ar' ? 'مكالماتي المستحقة' : 'My due cold calls'} value={n(data.coldCallDue.due)}
-        onPress={() => nav.navigate('ColdCallSheet', { id: 'all-due', title: lang === 'ar' ? 'مكالماتي المستحقة' : 'My due cold calls' })} /> : null}
-      {!all ? data?.coldCallCampaigns?.map((campaign) => (
-        <HomeRow key={campaign.runId} icon="phone" title={campaign.campaign}
-          detail={campaign.sheet}
-          value={n(campaign.attempted) + ' / ' + (campaign.eligible == null ? '—' : n(campaign.eligible))}
-          onPress={() => nav.navigate('ColdCallSheet', { id: campaign.sheetId, title: campaign.sheet })}
-        />
-      )) : null}
+      {!all ? <ColdCallCard lang={lang} due={data?.coldCallDue} campaigns={data?.coldCallCampaigns} outputs={data?.coldOutputs} /> : null}
       {summary && !all ? <Text style={{ color: colors.muted }}>{summary}</Text> : null}
       <View style={styles.brief}>
         {!loading && !failed && entry && total > 0 ? <>
           <HomeRow testID="home-overdue-total" title={heading} value={n(total)} icon="units" featured />
           {!all ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'sh_longest')}</Text> : null}
         </> : null}
-        {!entry || loading || failed ? (
-          <View style={styles.sectionHead}>
-            <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{heading}</Text>
-            <View style={styles.badgeRow}>
-              <UrgencyBadge testID="priorities-right-now" tone="neutral" label={t(lang, 'sh_rightNow')} />
-              {priorityCount > 0 ? <UrgencyBadge testID="home-urgent-badge" tone="neutral" label={priorityLabel} /> : null}
-            </View>
-          </View>
-        ) : null}
         {loading ? <Card style={styles.loading}><ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /></Card> :
           failed ? row('home-retry', t(lang, 'sh_retry'), () => { refresh.refetch(); }) :
-          hasRows ? <>
-            {splitMine ? <>
-              {visibleDecisions.length ? <View testID={`home-section-${teamLead ? 'team' : 'agency'}`} style={styles.section}>
-                <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, teamLead ? 'sh_secTeam' : 'sh_secAgency')}</Text>
-                {cells(visibleDecisions.map(card))}
-              </View> : null}
-              {visibleSplitMine?.length ? <View testID="home-section-mine" style={styles.section}>
-                <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'sh_secMine')}</Text>
-                {cells(visibleSplitMine.map(card))}
-              </View> : null}
-            </> : cells(entry ? rows : visibleDecisions.map(card))}
-            {!entry && (decisions.length > TOP_PRIORITIES || (splitMine?.length ?? 0) > TOP_PRIORITIES) ? (
-              <HomeRow
-                testID="home-see-all-priorities"
-                subtle
-                title={showAllPriorities ? t(lang, 'sh_showLess') : t(lang, 'seeAllN').replace('{n}', n(allDecisions.length))}
-                onPress={() => setExpandedScope((s) => (s === effectiveScope ? null : effectiveScope))}
-              />
-            ) : null}
-          </> :
-          entry ? null :
+          entry ? <>{rows}</> :
+          tiles.length || live?.total ? null :
             <Card testID="home-all-clear" style={styles.clear}>
               <Icon name="check" size={20} color={colors.primaryInk} />
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{allClearLine(lang)}</Text>
@@ -554,32 +654,39 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         {all ? row('home-back', t(lang, 'sh_back'), () => setAll(false)) : null}
       </View>
       {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="rest" /> : null}
-      {!all && !ownerView ? performance : null}
+      {!all && !ownerView ? <View style={styles.section} onLayout={mark('perf')}>{performance}</View> : null}
       {!all && data?.leadStages ? (
-        <Button testID="home-open-dashboard" size="sm" variant="quiet" label={t(lang, 'dashboard')} onPress={() => {
+        <Button testID="home-open-dashboard" size="sm" variant="raised" label={t(lang, 'dashboard')} onPress={() => {
           if (data.leadStages) nav.navigate('Dashboard', { from: data.leadStages.from, to: data.leadStages.to, tab: 'pipeline', scope: data.scope === 'me' && broker?.id ? 'broker:' + broker.id : undefined });
         }} />
       ) : null}
       {!all ? children : null}
       {breakdownAsk ? <ChoiceSheet ask={breakdownAsk} onClose={() => setBreakdown(null)} cancelLabel={t(lang, 'cancel')} testID="home-breakdown" /> : null}
     </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: 90, gap: spacing.sm, flexGrow: 1 },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: 90, gap: spacing.sm, flexGrow: 1 },
+  page: { flex: 1 },
+  intro: { gap: spacing.sm },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: BAR_HEIGHT, marginHorizontal: -spacing.lg, paddingHorizontal: spacing.lg },
+  barEmpty: { minHeight: 0 },
+  barStuck: { overflow: 'hidden' },
+  barTitle: { flex: 1 },
+  info: { position: 'absolute', top: spacing.sm, end: spacing.md },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   trialPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   brief: { marginTop: spacing.md, gap: spacing.sm },
   section: { gap: spacing.sm },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
   sectionTitle: { paddingVertical: spacing.xs },
   loading: { minHeight: 52, justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  cell: { flexBasis: '48%', flexGrow: 1 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  metricCell: { flexBasis: '48%', flexGrow: 1 },
+  metricCell: { flexBasis: '48%', flexGrow: 1, gap: spacing.xs },
+  wideCell: { flexBasis: '100%', minWidth: '100%' },
+  menuPanel: { marginTop: spacing.xs, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm },
   clear: { gap: spacing.sm, alignItems: 'flex-start' },
   nextBtn: { minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

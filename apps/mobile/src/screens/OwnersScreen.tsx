@@ -68,7 +68,8 @@ export function OwnersScreen() {
     queryFn: ({ pageParam }) => api.owners({ q: term, page: pageParam, coldCallUnitless }),
     getNextPageParam: (last, all) => (last.more ? all.length : undefined),
   });
-  const renames = useQuery({ queryKey: ['ownerRenames'], queryFn: () => api.ownerRenames(), enabled: rights.manager || rights.agencyOwner });
+  // Data entry too, where the agency gives them the owners (the server answers 403 otherwise).
+  const renames = useQuery({ queryKey: ['ownerRenames'], queryFn: () => api.ownerRenames(), enabled: rights.manager || rights.agencyOwner || rights.dataEntry });
   if (list.isError && !list.data) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
@@ -146,9 +147,12 @@ function RenameRequests({ items }: { items: { id: number; code: string; old_valu
   const { colors } = useTheme();
   const lang = currentLang();
   const qc = useQueryClient();
+  const [busy, setBusy] = useState<number | null>(null);
   const decide = async (id: number, ok: boolean) => {
+    setBusy(id);
     await api.decideRename(id, ok).catch((e) => toast(errorText(e, lang), true));
     await Promise.all([qc.invalidateQueries({ queryKey: ['ownerRenames'] }), qc.invalidateQueries({ queryKey: ['owners'] })]);
+    setBusy(null);
   };
   return (
     <View testID="rename-requests" style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -157,8 +161,8 @@ function RenameRequests({ items }: { items: { id: number; code: string; old_valu
         <View key={r.id} style={styles.gap}>
           <Text style={{ color: colors.text }}>{r.code} · {r.old_value || '—'} {lang === 'ar' ? '←' : '→'} {r.new_value}</Text>
           <View style={styles.row}>
-            <Button testID={`rename-ok-${r.id}`} label={ot(lang, 'approve')} onPress={() => decide(r.id, true)} />
-            <Button label={ot(lang, 'decline')} variant="secondary" onPress={() => decide(r.id, false)} />
+            <Button testID={`rename-ok-${r.id}`} label={ot(lang, 'approve')} disabled={busy !== null} onPress={() => decide(r.id, true)} />
+            <Button label={ot(lang, 'decline')} variant="secondary" disabled={busy !== null} onPress={() => decide(r.id, false)} />
           </View>
         </View>
       ))}

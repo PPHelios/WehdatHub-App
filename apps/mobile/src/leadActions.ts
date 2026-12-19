@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { usage } from './usage';
+import { t } from './i18n';
+import type { Lang } from '@wehdathub/shared';
 
 /** Nudge / assign calls shared by the assistant cards and the Home decision cards. */
 export async function nudgeLead(ref: string): Promise<void> {
@@ -27,6 +29,13 @@ export async function distributeUnassigned(queries: QueryClient): Promise<{ assi
   usage('assistant_action_tapped', true, undefined, { action: 'distribute_unassigned' });
   for (const key of [['leads'], ['today'], ['dashboard']]) queries.invalidateQueries({ queryKey: key });
   return res;
+}
+
+/** What a "distribute evenly" press really did; `failed` when the server refused any lead. */
+export function distributedMessage(r: { assigned: number; refused?: number }, lang: Lang): { text: string; failed: boolean } {
+  const assigned = r.assigned ? t(lang, 'distributedN').replace('{n}', String(r.assigned)) : '';
+  const refused = r.refused ? t(lang, 'distributeRefused').replace('{n}', String(r.refused)) : '';
+  return { text: [assigned, refused].filter(Boolean).join(' ') || t(lang, 'distributedNone'), failed: Boolean(r.refused) };
 }
 
 export async function nudgeOverdueBrokers(): Promise<{ nudged: number; skipped: number; totalBrokers: number; capped: boolean }> {

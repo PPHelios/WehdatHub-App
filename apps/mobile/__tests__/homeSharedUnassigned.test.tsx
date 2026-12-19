@@ -43,3 +43,23 @@ test('the unassigned leads a broker can take show as a card that opens the unass
     useAuth.setState({ broker: previous });
   }
 });
+
+test.each([[4, false], [6, true]])('a manager card with 4 waiting leads: the unassigned tile of %i shows: %s', async (count, tileShown) => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'boss', role: 'owner', name: 'Boss', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockReset().mockResolvedValue({
+    hour: 10,
+    priorities: [{ id: 'unassigned', urgency: 'high', count, action: { kind: 'queue', queue: 'unassigned' } }],
+    liveLeads: { kind: 'assign', total: 4, more: 3, items: [{ ref: 'L-1', name: 'Mona', phone: null, source: null, want: null, broker: null, since: '2026-12-18T08:00:00Z', waitingMinutes: 5, timer: null }] },
+  });
+  try {
+    const result = await wrap();
+    await screen.findByTestId('live-leads');
+    await settle();
+    expect(Boolean(screen.queryByTestId('home-unassigned'))).toBe(tileShown);
+    expect(Boolean(screen.queryByTestId('live-ask'))).toBe(!tileShown);
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});

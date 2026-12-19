@@ -39,11 +39,16 @@ export function withAlpha(hex: string, alpha: number) {
   return `${hex}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`;
 }
 
+/** `top` at `alpha` over `under`, as an opaque #rrggbb. */
+function over(top: string, under: string, alpha: number) {
+  return `#${[1, 3, 5].map((i) => Math.round(parseInt(top.slice(i, i + 2), 16) * alpha + parseInt(under.slice(i, i + 2), 16) * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** Page, card and line colours: the same tokens as the website (domain/designTokens.js). */
 export const emeraldSurfaces = {
   // The logo gold, the middle stop of the logo's gold bar, in both themes.
-  light: { bg: COLORS.light.bg, card: COLORS.light.card, cardSubtle: COLORS.light['card-sub'], border: COLORS.light.line, logoGold: PALETTE.light['logo-gold-2'], headerWash: withAlpha(PALETTE.light['action-1'], 0.14), headerBlob: withAlpha(PALETTE.light['action-1'], 0.12) },
-  dark: { bg: COLORS.dark.bg, card: COLORS.dark.card, cardSubtle: COLORS.dark['card-sub'], border: COLORS.dark.line, logoGold: PALETTE.dark['logo-gold-2'], headerWash: withAlpha(COLORS.dark['brand-hi'], 0.42), headerBlob: withAlpha(COLORS.dark['brand-hi'], 0.28) },
+  light: { bg: COLORS.light.bg, card: COLORS.light.card, cardSubtle: COLORS.light['card-sub'], border: COLORS.light.line, logoGold: PALETTE.light['logo-gold-2'], headerWash: withAlpha(PALETTE.light['action-1'], 0.14), headerBlob: withAlpha(PALETTE.light['action-1'], 0.12), headerSolid: over(PALETTE.light['action-1'], COLORS.light.bg, 0.14) },
+  dark: { bg: COLORS.dark.bg, card: COLORS.dark.card, cardSubtle: COLORS.dark['card-sub'], border: COLORS.dark.line, logoGold: PALETTE.dark['logo-gold-2'], headerWash: withAlpha(COLORS.dark['brand-hi'], 0.42), headerBlob: withAlpha(COLORS.dark['brand-hi'], 0.28), headerSolid: over(COLORS.dark['brand-hi'], COLORS.dark.bg, 0.42) },
 } as const;
 
 /**

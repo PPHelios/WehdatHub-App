@@ -22,7 +22,44 @@ export function HeaderWash({ rtl, fullScreen = false }: { rtl?: boolean; fullScr
   );
 }
 
+/** Home: one big soft circle, drawn at the same window position by the header, the page and the stuck bar, so it reads as one shape. */
+export function WashBlob({ offset = 0 }: { offset?: number }) {
+  const { colors } = useTheme();
+  return <View pointerEvents="none" style={[styles.blob, styles.homeBlob, { top: -65 - offset, backgroundColor: colors.headerBlob }]} />;
+}
+
+export function HomeHeaderWash({ rtl }: { rtl: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View pointerEvents="none" style={[styles.background, { backgroundColor: colors.headerSolid, direction: rtl ? 'rtl' : 'ltr' }]}>
+      <WashBlob />
+    </View>
+  );
+}
+
+/** Home: the header's colour and circle carried on behind the page; `offset` is the page's distance from the window top. */
+export function WashFade({ offset = 0 }: { offset?: number }) {
+  const { colors } = useTheme();
+  return (
+    <View pointerEvents="none" style={styles.fade}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="wash-fade" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor={colors.headerSolid} />
+            <Stop offset="45%" stopColor={colors.headerSolid} />
+            <Stop offset="100%" stopColor={colors.bg} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#wash-fade)" />
+      </Svg>
+      <WashBlob offset={offset} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  fade: { position: 'absolute', top: 0, left: 0, right: 0, height: 320, overflow: 'hidden' },
+  homeBlob: { width: 340, height: 380 },
   background: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   fullScreen: { bottom: undefined, height: '36%' },
   blob: {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SearchScreen } from '../src/screens/SearchScreen';
 import { useAuth } from '../src/auth';
@@ -21,29 +21,6 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   jest.clearAllMocks();
   mockNavigate.mockReset();
-});
-
-test('team lead home: a Team section for the team items and a Mine section for their own', async () => {
-  const previous = useAuth.getState().broker;
-  useAuth.setState({ broker: { id: 'lead-sec', role: 'team_lead', name: 'Hany', lang: 'en' } as ApiBroker });
-  jest.mocked(api.searchHome).mockReset().mockResolvedValueOnce({
-    hour: 10,
-    priorities: [{ id: 'overdue', urgency: 'high', count: 3, action: { kind: 'leads_tab', tab: 'overdue' },
-      byBroker: [{ id: 'b1', name: 'Ali', count: 2 }, { id: 'b2', name: 'Sara', count: 1 }] }],
-    mine: [{ id: 'calls', urgency: 'medium', count: 1, action: { kind: 'leads_tab', tab: 'due_today', mine: true } }],
-  });
-  try {
-    const result = await wrap();
-    await screen.findByTestId('home-section-team');
-    expect(within(screen.getByTestId('home-section-team')).getByText('Team')).toBeTruthy();
-    expect(screen.getByTestId('home-section-mine')).toBeTruthy();
-    expect(screen.getByText('Mine')).toBeTruthy();
-    expect(screen.getByTestId('home-late')).toBeTruthy();
-    await settle();
-    await result.unmount();
-  } finally {
-    useAuth.setState({ broker: previous });
-  }
 });
 
 test('solo home: one list with no section titles, and no assign or breakdown', async () => {
