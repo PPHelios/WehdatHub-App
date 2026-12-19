@@ -177,6 +177,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
       {shown === 'overview' ? <>
       <HeroMetricCard
         testID="dash-hero"
+        mint
         title={t(lang, d.deals.commission ? 'ixRecordedComm' : 'ixNewLeads')}
         value={d.deals.commission ? `${num(d.deals.commission)} ${t(lang, 'egp')}` : num(d.leads)}
         subtitle={[d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${num(d.deals.expected)} ${t(lang, 'egp')}` : '', d.deals.n ? `${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')}` : '', d.deals.commission && d.leads ? `${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}` : ''].filter(Boolean).join(' · ')}

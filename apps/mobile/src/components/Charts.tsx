@@ -207,6 +207,7 @@ export function VerticalBarChart({
 
 /** Gradient hero card for headline metrics + optional period switcher + sparkline. */
 export function HeroMetricCard({
+  mint = false,
   title,
   value,
   subtitle,
@@ -218,6 +219,8 @@ export function HeroMetricCard({
   onPress,
   testID,
 }: {
+  /** A light card instead of the dark gradient. */
+  mint?: boolean;
   title: string;
   value?: string;
   subtitle?: string;
@@ -230,24 +233,26 @@ export function HeroMetricCard({
   testID?: string;
 }) {
   const { colors, elev, fills } = useTheme();
+  const ink = mint ? colors.primaryText : colors.onPrimary;
+  const label = mint ? { color: colors.text } : styles.heroTitle;
   const content = (
-    <View testID={testID} style={[styles.hero, fills.hero, elev('md')]}>
+    <View testID={testID} style={[styles.hero, mint ? { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryLine } : [fills.hero, elev('md')]]}>
       <View style={styles.heroTop}>
-        <Text variant="bodySm" weight="bold" style={styles.heroTitle}>{title}</Text>
+        <Text variant="bodySm" weight="bold" style={label}>{title}</Text>
         {headerRight}
       </View>
       {value !== undefined ? <View style={styles.heroValueRow}>
-        <Text style={[styles.heroValue, { color: colors.onPrimary }]}>{value}</Text>
+        <Text style={[styles.heroValue, { color: ink }]}>{value}</Text>
         {subtitle ? (
           <View style={styles.heroPill}>
-            <Text variant="caption" weight="bold" style={[styles.heroPillText, { color: colors.onPrimary }]}>{subtitle}</Text>
+            <Text variant="caption" weight="bold" style={[styles.heroPillText, { color: ink }]}>{subtitle}</Text>
           </View>
         ) : null}
       </View> : null}
       {values.length > 1 ? (
         <View style={styles.sparkWrap}>
-          {chartLabel ? <Text variant="caption" style={styles.heroTitle}>{chartLabel}</Text> : null}
-          <Sparkline values={values} height={48} stroke={colors.onPrimary} fillId={testID} />
+          {chartLabel ? <Text variant="caption" style={label}>{chartLabel}</Text> : null}
+          <Sparkline values={values} height={48} stroke={ink} fillId={testID} />
         </View>
       ) : null}
       {children}

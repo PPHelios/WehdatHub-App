@@ -84,6 +84,8 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSelect, onSea
         if (target === 'Search' && typeof params?.q === 'string') { onSend(params.q, 'chip'); return; }
         // A lead-list link may carry the dated calendar list that replaces it here.
         if (target === 'LeadsList' && params?.calendar) { nav.navigate('Calendar', params.calendar as never); return; }
+        // A lead-list link may carry the dated calendar list that replaces it here.
+        if (target === 'LeadsList' && params?.calendar) { nav.navigate('Calendar', params.calendar as never); return; }
         if (ASSISTANT_NAV_SCREENS.has(target)) nav.navigate(...(params ? [target, params] : [target]) as never);
       },
       onSelectOption: (q) => onSend(q, 'chip'),
