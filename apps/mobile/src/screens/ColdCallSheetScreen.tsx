@@ -519,7 +519,7 @@ export function ColdCallSheetScreen() {
                 if (calling && canAct) setLogRow(item);
               }}
             /></View>
-          {canAct && !blocked && dialPhone && !/^\+?20[2-9]\d{8}$/.test(dialPhone) ? (
+          {canAct && !blocked && dialPhone && !/^\+?20(?!1)/.test(dialPhone) ? (
             <View style={styles.flex}><Button home testID={`cc-whatsapp-${item.id}`} size="sm" variant="secondary" icon="chat" label={t(lang, 'ag_whatsapp')}
               onPress={() => { Linking.openURL(`https://wa.me/${dialPhone.replace(/\D/g, '')}`).catch(() => undefined); }} /></View>
           ) : null}
