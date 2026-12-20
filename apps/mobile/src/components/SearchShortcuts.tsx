@@ -55,7 +55,35 @@ export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang:
   if (!list.data) return <HomeRow testID="shortcuts-retry" title={t(lang, 'shortcutsFailed')} onPress={() => { list.refetch(); }} />;
 
   const groups = [...list.data.groups].sort((a, b) => (used[b.id] ?? 0) - (used[a.id] ?? 0));
-  return <>{groups.map((group) => {
+  const suggested = list.data.suggested ?? [];
+  const favorites = list.data.favorites ?? [];
+  const recent = list.data.recent ?? [];
+  return <>
+    {suggested.length > 0 ? <View testID="shortcut-section-suggested" style={{ gap: spacing.xs }}>
+      <HomeRow testID="shortcut-group-suggested" title={t(lang, 'shortcutsSuggested')} expanded={open === '__suggested'} onPress={() => setOpen(open === '__suggested' ? undefined : '__suggested')} />
+      {open === '__suggested' ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
+        {suggested.map((item) => (
+          <HomeRow key={item.id} testID={`shortcut-suggested-${item.id}`} title={item[lang]} icon="send" subtle chevron={false} onPress={() => onAsk(item.query[lang])} />
+        ))}
+      </View> : null}
+    </View> : null}
+    {favorites.length > 0 ? <View testID="shortcut-section-favorites" style={{ gap: spacing.xs }}>
+      <HomeRow testID="shortcut-group-favorites" title={t(lang, 'shortcutsFavorites')} expanded={open === '__favorites'} onPress={() => setOpen(open === '__favorites' ? undefined : '__favorites')} />
+      {open === '__favorites' ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
+        {favorites.map((item) => (
+          <HomeRow key={item.id} testID={`shortcut-favorite-${item.id}`} title={item.name} icon="star" subtle onPress={() => nav.navigate('SavedSearches')} />
+        ))}
+      </View> : null}
+    </View> : null}
+    {recent.length > 0 ? <View testID="shortcut-section-recent" style={{ gap: spacing.xs }}>
+      <HomeRow testID="shortcut-group-recent" title={t(lang, 'shortcutsRecent')} expanded={open === '__recent'} onPress={() => setOpen(open === '__recent' ? undefined : '__recent')} />
+      {open === '__recent' ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
+        {recent.map((q) => (
+          <HomeRow key={q} testID={`shortcut-recent-${q}`} title={q} icon="search" subtle chevron={false} onPress={() => onFill(q)} />
+        ))}
+      </View> : null}
+    </View> : null}
+    {groups.map((group) => {
     const items = [...group.items].sort((a, b) => Number(Boolean(a.need)) - Number(Boolean(b.need)) || (used[`${group.id}:${b.id}`] ?? 0) - (used[`${group.id}:${a.id}`] ?? 0));
     const expanded = open === group.id;
     return (

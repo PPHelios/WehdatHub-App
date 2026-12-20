@@ -539,6 +539,14 @@ export interface SearchShortcutGroup {
   helpUrl: string;
   items: { id: string; ar: string; en: string; need: 'client' | 'unit' | null }[];
 }
+export interface SearchShortcutFavorite { id: string; name: string; alerts: boolean }
+export interface SearchShortcutSuggestion { id: string; count: number; ar: string; en: string; query: { ar: string; en: string } }
+export interface SearchShortcutsResponse {
+  groups: SearchShortcutGroup[];
+  favorites?: SearchShortcutFavorite[];
+  recent?: string[];
+  suggested?: SearchShortcutSuggestion[];
+}
 
 export interface AssistantFeedback { q: string; lang: Lang; intent: string; route?: string; verdict: 'down'; reason: AssistantFeedbackReason }
 export interface AssistantSuggestion { label: string; q: string }
@@ -1380,7 +1388,7 @@ export function createApiClient(opts: ApiClientOptions) {
     distributeUnassigned: () => request<{ assigned: number; refused?: number }>('POST', '/leads/distribute-unassigned', {}),
     nudgeOverdueBrokers: () => request<{ nudged: number; skipped: number; totalBrokers: number; capped: boolean }>('POST', '/leads/nudge-overdue', {}),
     assistantQuery: (body: { q: string; mode?: AssistantMode; lang?: Lang; previousContext?: AssistantContext | null; homeContext?: HomeAssistantContext; actionId?: string; selection?: string; channel?: 'text' | 'voice' }) => request<AssistantQueryResponse>('POST', '/assistant/query', { ...body, ...voice(body.q) }),
-    searchShortcuts: (lang: Lang, scope?: HomeScope) => request<{ groups: SearchShortcutGroup[] }>('GET', '/assistant/shortcuts', undefined, { lang, ...(scope ? { scope } : {}) }),
+    searchShortcuts: (lang: Lang, scope?: HomeScope) => request<SearchShortcutsResponse>('GET', '/assistant/shortcuts', undefined, { lang, ...(scope ? { scope } : {}) }),
     assistantConfirm: (actionId: string) => request<{ ok: boolean; status?: string }>('POST', '/assistant/confirm', { actionId }),
     assistantCancel: (actionId: string) => request<{ ok: boolean; confirmStatus?: string }>('POST', '/assistant/cancel', { actionId }),
     assistantEvidence: (filter: AssistantEvidenceFilter, offset: number) =>
