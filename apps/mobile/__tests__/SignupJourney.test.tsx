@@ -1,10 +1,11 @@
 import React from 'react';
 import { Linking } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiClientError } from '@wehdathub/shared';
 import { LoginScreen } from '../src/screens/LoginScreen';
 import { api } from '../src/api';
-import { useAuth } from '../src/auth';
+import { SAVED_LANG_KEY, useAuth } from '../src/auth';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('react-native-keychain', () => ({ setGenericPassword: jest.fn().mockResolvedValue(true), getGenericPassword: jest.fn().mockResolvedValue(false), resetGenericPassword: jest.fn(), ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'x' } }));
@@ -14,8 +15,9 @@ const mockedApi = api as jest.Mocked<typeof api>;
 const tiers = { solo: { enabled: true, days: 14, credits: 80, seats: 1, units: 50 }, team: { enabled: true, days: 14, credits: 200, seats: 5, units: 50 } };
 const ok = { ok: true, channel: 'telegram' as const, verifyUrl: 'https://t.me/Wehdat_Hub_bot?start=su_abc', phone: '+201012345678', codeMinutes: 10 };
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await AsyncStorage.removeItem(SAVED_LANG_KEY);
   useAuth.setState({ status: 'signedOut', token: null, broker: null, agencyName: null });
   jest.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ locale: 'ar-EG' } as never);
   jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
@@ -66,7 +68,7 @@ test('validation: empty name and bad phone are told plainly and nothing is sent'
 
 test.each([
   [409, 'phone_taken', 'الرقم ده متسجل بالفعل. دوس «عندي حساب — دخول».'],
-  [409, 'trial_used', 'الرقم ده استخدم التجربة المجانية قبل كده. تواصل معانا لاختيار باقة.'],
+  [409, 'trial_used', 'الرقم ده استخدم التجربة المجانية قبل كده.'],
   [429, 'too_many', 'محاولات كتير. استنى شوية وحاول تاني.'],
   [503, 'telegram_off', 'التسجيل مش متاح دلوقتي. جرب بعد شوية.'],
   [403, 'closed', 'التجربة المجانية مقفولة دلوقتي. جرب بعد شوية.'],
