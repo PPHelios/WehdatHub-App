@@ -80,13 +80,13 @@ test('brokers land on the tabs (Search, where practice is offered)', async () =>
   expect(units).not.toHaveBeenCalled();
 });
 
-test('an owner with no units goes to Add unit; with units, to Home', async () => {
+test('an owner or solo broker lands on Home even with no units', async () => {
   units.mockResolvedValueOnce({ total: 0 });
   await open({ agencyOwner: true });
   await skip();
-  await waitFor(() => expect(mockReset).toHaveBeenCalledWith({ index: 1, routes: [{ name: 'Tabs' }, { name: 'AddUnit' }] }));
+  await waitFor(() => expect(mockReset).toHaveBeenCalledWith({ index: 0, routes: [{ name: 'Tabs' }] }));
   expect(welcomeTarget({ ...base, manager: true }, false, 3)).toBe('Tabs');
-  expect(welcomeTarget(base, true, 0)).toBe('AddUnit');
+  expect(welcomeTarget(base, true, 0)).toBe('Tabs');
   expect(welcomeTarget({ ...base, teamLead: true }, false, 0)).toBe('Tabs');
 });
 

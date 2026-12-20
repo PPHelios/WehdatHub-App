@@ -19,6 +19,7 @@ export type OnboardingStatus = {
 
 type Props = {
   onboarding: OnboardingStatus;
+  optionalTelegram?: boolean;
   onAddUnit: () => void;
   /** Opens the units list (used when the broker already has units). */
   onShareSample: () => void;
@@ -51,7 +52,7 @@ export function useStarterDismissed(brokerId?: string): [boolean, () => void] {
   return [dismissed, () => { setDismissed(true); AsyncStorage.setItem(starterDismissKey(brokerId), '1').catch(() => undefined); }];
 }
 
-export function StarterCard({ onboarding, onAddUnit, onShareSample, onConnectTelegram, onAsk, onAddPhotos, onDismiss }: Props) {
+export function StarterCard({ onboarding, optionalTelegram, onAddUnit, onShareSample, onConnectTelegram, onAsk, onAddPhotos, onDismiss }: Props) {
   const { colors } = useTheme();
   const broker = useAuth((s) => s.broker);
   const lang = broker?.lang ?? 'ar';
@@ -70,7 +71,7 @@ export function StarterCard({ onboarding, onAddUnit, onShareSample, onConnectTel
         : id === 'ask' ? (onAsk ?? (() => undefined))
           : (onAddPhotos ?? onShareSample);
   const ids = starterSteps(broker?.role);
-  const allDone = ids.every(doneOf);
+  const allDone = ids.every((id) => (optionalTelegram && id === 'telegram') || doneOf(id));
 
   const before = useRef<Set<StepId> | null>(null);
   useEffect(() => {
@@ -103,10 +104,11 @@ export function StarterCard({ onboarding, onAddUnit, onShareSample, onConnectTel
         {ids.map((id, i) => {
           const done = doneOf(id);
           return (
-            <Pressable key={id} testID={`starter-step-${i + 1}`} onPress={press(id)} style={[styles.row, { borderColor: colors.border }]}>
+            <Pressable accessibilityRole="button" key={id} testID={`starter-step-${i + 1}`} onPress={press(id)} style={[styles.row, { borderColor: colors.border }]}>
               <Text style={[styles.check, { color: done ? colors.primaryText : colors.muted }]}>{done ? '✓' : '○'}</Text>
               <Text style={[styles.stepText, { color: done ? colors.muted : colors.text, textDecorationLine: done ? 'line-through' : 'none' }]}>
                 {t(lang, LABEL[id])}
+                {optionalTelegram && id === 'telegram' ? (lang === 'ar' ? ' (اختياري)' : ' (optional)') : ''}
               </Text>
             </Pressable>
           );
@@ -122,7 +124,7 @@ const styles = StyleSheet.create({
   title: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
   dismiss: { fontSize: typeScale.bodySm.fontSize },
   list: { gap: spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth },
   check: { fontSize: typeScale.body.fontSize, fontWeight: '700', width: 20, textAlign: 'center' },
   stepText: { flex: 1, fontSize: typeScale.bodySm.fontSize },
 });

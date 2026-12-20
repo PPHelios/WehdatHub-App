@@ -433,7 +433,11 @@ export function AddUnitScreen() {
       // A compound the list does not know is saved as pending on the server; show it on this phone straight away.
       if (fields.compound_new === '1' && str(fields.compound)) addPendingPlace(str(fields.compound)).catch(() => undefined);
       if (!fresh) await clearDraft();
-      await qc.invalidateQueries({ queryKey: ['units'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['units'] }),
+        qc.invalidateQueries({ queryKey: ['me'] }),
+        qc.invalidateQueries({ queryKey: ['usage'] }),
+      ]);
       if (importId) return nav.popTo('WhatsAppImport', { saved: { id: importId, code: r.code } });
       nav.replace('Unit', firstUnit && await claimOnce('firstClientLink', firstUnit) ? { code: r.code, firstLink: true } : { code: r.code });
     } catch (e) {

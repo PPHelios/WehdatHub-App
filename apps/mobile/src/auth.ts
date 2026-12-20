@@ -7,6 +7,7 @@ import { usePlanLock } from './planLock';
 import type { ApiBroker, LoginResult } from '@wehdathub/shared';
 
 const SERVICE = 'wehdathub.session';
+export const SAVED_LANG_KEY = 'wehdathub.lang';
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
 interface AuthState {
@@ -50,10 +51,12 @@ export const useAuth = create<AuthState>((set, get) => ({
       accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
     set({ status: 'signedIn', token: r.token, broker: r.broker, agencyName });
+    AsyncStorage.setItem(SAVED_LANG_KEY, r.broker.lang).catch(() => undefined);
     track('sign_in');
   },
   async setLang(lang) {
     const { token, broker, agencyName } = get();
+    AsyncStorage.setItem(SAVED_LANG_KEY, lang).catch(() => undefined);
     if (!token || !broker) return;
     const next = { ...broker, lang };
     set({ broker: next });
@@ -75,6 +78,8 @@ export const useAuth = create<AuthState>((set, get) => ({
     return true;
   },
   async signOut() {
+    const lang = get().broker?.lang;
+    if (lang) await AsyncStorage.setItem(SAVED_LANG_KEY, lang).catch(() => undefined);
     await Keychain.resetGenericPassword({ service: SERVICE }).catch(() => {});
     // Saved assistant threads belong to the signed-out broker.
     try { await AsyncStorage.removeMany((await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('wehdathub.thread.v1:'))); } catch { /* best effort */ }

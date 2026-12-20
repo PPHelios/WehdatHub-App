@@ -59,7 +59,7 @@ export type Step = 1 | 2 | 3 | 4;
 export const stepsFor = (fields: UnitFields): Step[] => (fields.listing_type === 'rent' ? [1, 2, 4] : [1, 2, 3, 4]);
 
 const STEP_OF: Record<string, Step> = {
-  listing_type: 1, market: 1, property_type: 1, location: 1, compound: 1,
+  listing_type: 1, market: 1, property_type: 1, location: 1, compound: 1, area: 1, area_id: 1, subzone_id: 1, district: 1, city: 1,
   price_value: 2, monthly_rent: 2, area_value: 2, bua: 2, bedrooms: 2, bathrooms: 2, floor: 2, finishing: 2, furnishing: 2, land_area: 2,
   delivery: 3, delivery_or_ready: 3, installment_value: 3, installment_details: 3, installments_question: 3, installments_end: 3,
   payment_frequency: 3, primary_plan: 3, project_or_developer: 3, maintenance: 3, resale_two_of_three: 3,

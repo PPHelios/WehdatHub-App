@@ -38,6 +38,7 @@ describe('signupSchema and auth signup API', () => {
 
     const api = createApiClient({ baseUrl: 'https://example.test', fetchImpl: fetchMock as unknown as typeof fetch, getToken: () => null });
     const opts = await api.trialOptions();
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/auth/trial-options?waPoll=1');
     expect(opts.enabled).toBe(true);
     expect(opts.tiers.solo.credits).toBe(80);
 

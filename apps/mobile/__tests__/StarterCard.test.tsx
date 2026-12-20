@@ -58,6 +58,15 @@ test('finishing the last step toasts, then hides the card', async () => {
   expect(screen.queryByTestId('starter-card')).toBeNull();
 });
 
+test('a trial owner can finish the starter steps without connecting Telegram', async () => {
+  asRole('owner');
+  const p = props();
+  const { rerender } = await render(<StarterCard optionalTelegram onboarding={{ hasUnit: true, hasSharedLink: false, telegramConnected: false }} {...p} />);
+  expect(screen.getByText(/Telegram.*optional/)).toBeTruthy();
+  await rerender(<StarterCard optionalTelegram onboarding={{ hasUnit: true, hasSharedLink: true, telegramConnected: false }} {...p} />);
+  expect(useToastStore.getState().text).toBe('All set! You finished every step.');
+});
+
 test('dismiss is remembered per broker', async () => {
   const a = await renderHook(() => useStarterDismissed('b1'));
   await waitFor(() => expect(a.result.current[0]).toBe(false));

@@ -9,6 +9,7 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AR_LOCALE, ApiClientError, type Lang, type LeadQueue, type LeadTab, type HomeAssistantContext, type HomeScope, type HomeWindow, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
 import { api } from '../api';
+import { usageOptions } from '../queries';
 import { isEmptyDraft, loadDraft } from '../draft';
 import { useAuth } from '../auth';
 import { t } from '../i18n';
@@ -362,20 +363,24 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const pullRefresh = async () => {
     setPulling(true);
     try {
-      await queries.refetchQueries({ queryKey: ['today'], type: 'active' });
+      await Promise.all([
+        queries.refetchQueries({ queryKey: ['today'], type: 'active' }),
+        queries.refetchQueries({ queryKey: ['usage'], type: 'active' }),
+      ]);
     } finally {
       setPulling(false);
     }
   };
   const [starterDismissed, dismissStarter] = useStarterDismissed(broker?.id);
   const meQ = useQuery({ queryKey: ['me'], queryFn: ({ signal }) => api.me(signal), staleTime: 60_000 });
-  const planQ = useQuery({ queryKey: ['plan'], queryFn: () => api.plan(), enabled: rights.manager || rights.agencyOwner, staleTime: 60_000 });
+  const canViewQuota = rights.manager || rights.agencyOwner;
+  const usageQ = useQuery(usageOptions(canViewQuota));
   const onboarding = meQ.data?.onboarding;
+  const allowance = canViewQuota ? usageQ.data?.allowance : undefined;
   const trialDaysLeft = useMemo(() => {
-    const a = planQ.data?.allowance;
-    if (!a || a.source !== 'trial' || !a.until) return null;
-    return Math.max(0, Math.ceil((new Date(a.until).getTime() - Date.now()) / 86_400_000));
-  }, [planQ.data]);
+    if (allowance?.source !== 'trial' || !allowance.until) return null;
+    return Math.max(0, Math.ceil((new Date(allowance.until).getTime() - Date.now()) / 86_400_000));
+  }, [allowance]);
 
   const ageNote = (p: SearchHomePriority) => {
     const age = ageLabel(p.oldestAt ?? p.lead?.dueAt, lang);
@@ -616,7 +621,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       <View style={styles.topRow}>
         <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{date}</Text>
         {trialDaysLeft !== null ? (
-          <Pressable testID="trial-status-pill" onPress={() => nav.navigate('Usage')} style={[styles.trialPill, { borderColor: colors.border, backgroundColor: colors.card }]}>
+          <Pressable testID="trial-status-pill" accessibilityRole="button" onPress={() => nav.navigate('Usage')} style={[styles.trialPill, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <Text variant="caption" weight="bold" style={{ color: trialDaysLeft <= 3 ? colors.warn : colors.muted }}>
               {`${t(lang, 'trialPill')} · ${n(trialDaysLeft)}${t(lang, 'sh_daysShort')}`}
             </Text>
@@ -624,9 +629,18 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         ) : null}
       </View>
       <Text accessibilityRole="header" variant="title" style={{ color: colors.text }}>{greeting}{name ? t(lang, 'sh_withName').replace('{n}', name) : ''}</Text>
+      {!all && trialDaysLeft !== null && allowance?.units && allowance.credits ? (
+        <Text testID="trial-quota" variant="bodySm" style={{ color: colors.muted }}>
+          {lang === 'ar'
+            ? `فاضل ${n(Math.max(0, allowance.units.limit - allowance.units.used))} وحدة و${n(Math.max(0, allowance.credits.limit - allowance.credits.used))} رصيد للذكاء الاصطناعي`
+            : `${n(Math.max(0, allowance.units.limit - allowance.units.used))} units and ${n(Math.max(0, allowance.credits.limit - allowance.credits.used))} AI credits left`}
+        </Text>
+      ) : null}
+      {!all ? invitation : null}
       {!all && !starterDismissed && onboarding ? (
         <StarterCard
           onboarding={onboarding}
+          optionalTelegram={trialDaysLeft !== null && rights.agencyOwner}
           onAddUnit={() => nav.navigate('AddUnit')}
           onShareSample={() => nav.navigate('UnitsList', {})}
           onConnectTelegram={() => nav.navigate('ConnectTelegram')}
@@ -635,7 +649,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
           onDismiss={dismissStarter}
         />
       ) : null}
-      {!all ? invitation : null}
       {!entry && !all && !loading && !failed && data ? (
         <Text testID="home-decisions" variant="body" style={{ color: colors.muted }}>{priorityCount ? priorityLabel : tiles.length || live?.total
           ? (lang === 'ar' ? 'مفيش حاجة عاجلة دلوقتي' : 'No urgent categories right now') : t(lang, 'pc_sumClear')}</Text>
@@ -773,7 +786,7 @@ const styles = StyleSheet.create({
   barTitle: { flex: 1 },
   info: { position: 'absolute', top: 0, end: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  trialPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+  trialPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, minHeight: 44, justifyContent: 'center' },
   brief: { marginTop: spacing.md, gap: spacing.sm },
   section: { gap: spacing.sm },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

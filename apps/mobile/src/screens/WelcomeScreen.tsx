@@ -39,10 +39,9 @@ export function useWelcomeState(brokerId?: string): 'checking' | 'show' | 'done'
   return brokerId && state.id !== brokerId ? 'checking' : state.v;
 }
 
-/** Where the broker lands after the welcome. Data entry and a manager, owner or solo broker with no unit yet start by adding a unit; brokers and team leads land on Home, where Search practice is offered. */
-export function welcomeTarget(rights: Rights, solo: boolean, unitCount: number): 'AddUnit' | 'Tabs' {
+/** Where the broker lands after the welcome. Data entry starts on AddUnit; everyone else lands on Home so they can explore or pick their first step. */
+export function welcomeTarget(rights: Rights, _solo: boolean, _unitCount: number): 'AddUnit' | 'Tabs' {
   if (rights.dataEntry) return 'AddUnit';
-  if (rights.agencyOwner || rights.manager || solo) return unitCount === 0 ? 'AddUnit' : 'Tabs';
   return 'Tabs';
 }
 

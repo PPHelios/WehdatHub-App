@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, I18nManager, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { ApiClientError, codeSchema, phoneSchema, signupSchema } from '@wehdathub/shared';
 import { api } from '../api';
 import { track } from '../analytics';
-import { useAuth } from '../auth';
+import { SAVED_LANG_KEY, useAuth } from '../auth';
 import type { Lang } from '@wehdathub/shared';
 import { Button } from '../components/Button';
 import { SegmentedControl } from '../components/Charts';
@@ -12,7 +13,6 @@ import { HeaderWash } from '../components/HeaderWash';
 import { Logo } from '../components/Logo';
 import { errorText } from '../errors';
 import { t } from '../i18n';
-import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 import { API_BASE_URL } from '../config';
@@ -50,34 +50,119 @@ export function LoginScreen() {
   const [agency, setAgency] = useState('');
   const [tier, setTier] = useState<'solo' | 'team'>('solo');
   const [trialOpts, setTrialOpts] = useState<TrialOptions | null>(null);
+  const [trialError, setTrialError] = useState(false);
   const [phone, setPhone] = useState('');
   const [referral, setReferral] = useState('');
+  const [showReferral, setShowReferral] = useState(false);
+  const [showCreditsInfo, setShowCreditsInfo] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [tgMissing, setTgMissing] = useState(false);
   const [returned, setReturned] = useState(false);
-  const [ask, setAsk] = useState<ChoiceAsk | null>(null);
+  const [activeChannel, setActiveChannel] = useState<'telegram' | 'whatsapp'>('telegram');
+  const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
+  const [waPollToken, setWaPollToken] = useState<string | null>(null);
+  const [waPaused, setWaPaused] = useState(false);
+  const [showSignInHint, setShowSignInHint] = useState(false);
+  const waAttempt = useRef<{ token: string; checking: boolean; failures: number } | null>(null);
+
+  const setWaAttempt = useCallback((token: string | null) => {
+    waAttempt.current = token ? { token, checking: false, failures: 0 } : null;
+    setWaPollToken(token);
+    setWaPaused(false);
+  }, []);
   const codeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [message, setMessage] = useState<{ text: (lang: Lang) => string; bad: boolean } | null>(null);
 
+  // Restore last chosen/broker language after sign-out so Arabic doesn't flip back to English on EN phones.
   useEffect(() => {
     let alive = true;
-    api.trialOptions().then((o) => {
-      if (!alive || !o?.enabled) return;
-      setTrialOpts(o);
-      if (!o.tiers.solo.enabled && o.tiers.team.enabled) setTier('team');
+    AsyncStorage.getItem(SAVED_LANG_KEY).then((v) => {
+      if (alive && (v === 'ar' || v === 'en')) setLangOverride((cur) => cur ?? v);
     }).catch(() => undefined);
     return () => { alive = false; };
   }, []);
 
-  // Coming back from Telegram or WhatsApp: land on the code field.
+  const loadTrialOptions = useCallback(() => {
+    setTrialError(false);
+    api.trialOptions().then((o) => {
+      if (!o) { setTrialOpts(null); return; }
+      // Keep trialOpts even when signup is closed so returning users still see waAvailable.
+      setTrialOpts(o);
+      if (o.enabled && !o.tiers.solo.enabled && o.tiers.team.enabled) setTier('team');
+    }).catch(() => setTrialError(true));
+  }, []);
+
+  useEffect(() => {
+    loadTrialOptions();
+  }, [loadTrialOptions]);
+
+  useEffect(() => () => { waAttempt.current = null; }, []);
+
+  const checkWaStatus = useCallback(async () => {
+    const attempt = waAttempt.current;
+    if (!attempt || attempt.token !== waPollToken || attempt.checking || attempt.failures >= 2) return;
+    attempt.checking = true;
+    try {
+      const r = mode === 'signup' ? await api.signupStatus(attempt.token) : await api.whatsappLoginStatus(attempt.token);
+      if (waAttempt.current !== attempt) return;
+      attempt.failures = 0;
+      if (r.status === 'verified') {
+        setWaAttempt(null);
+        setBusy(true);
+        if (mode === 'signup') track('signup_verified');
+        try {
+          await signIn({ token: r.token, expiresAt: r.expiresAt, broker: r.broker, agency: r.agency });
+          if (langOverride && langOverride !== r.broker.lang) {
+            api.setLang(langOverride).catch(() => undefined);
+            useAuth.getState().setLang(langOverride).catch(() => undefined);
+          }
+        } catch (e) {
+          setMessage({ text: (lang) => errorText(e, lang), bad: true });
+        } finally {
+          setBusy(false);
+        }
+      } else if (r.status === 'expired' || r.status === 'not_found') {
+        setWaAttempt(null);
+        if (r.status === 'not_found') {
+          setVerifyUrl(null);
+          setStep('phone');
+        }
+        setMessage({ text: (lang) => t(lang, r.status === 'not_found' ? 'waNumberNotFound' : 'waExpired'), bad: true });
+      }
+    } catch {
+      if (waAttempt.current !== attempt) return;
+      attempt.failures += 1;
+      if (attempt.failures >= 2) {
+        setWaPaused(true);
+        setMessage({ text: (lang) => t(lang, 'waCheckFailed'), bad: true });
+      }
+    } finally {
+      attempt.checking = false;
+    }
+  }, [waPollToken, mode, signIn, langOverride, setWaAttempt]);
+
+  useEffect(() => {
+    if (step !== 'code' || activeChannel !== 'whatsapp' || !waPollToken || waPaused) return;
+    const id = setInterval(() => { checkWaStatus(); }, 2500);
+    return () => clearInterval(id);
+  }, [step, activeChannel, waPollToken, waPaused, checkWaStatus]);
+
+  // Coming back from Telegram or WhatsApp: focus the code field (Telegram) or immediately poll (WhatsApp).
   useEffect(() => {
     if (step !== 'code') { setReturned(false); return; }
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') { setReturned(true); codeRef.current?.focus(); } });
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') return;
+      setReturned(true);
+      if (activeChannel === 'whatsapp') checkWaStatus();
+      else codeRef.current?.focus();
+    });
     return () => sub.remove();
-  }, [step]);
+  }, [step, activeChannel, checkWaStatus]);
 
   const canSignup = Boolean(trialOpts?.enabled && (trialOpts.tiers.solo.enabled || trialOpts.tiers.team.enabled));
+  const enabledTiers = trialOpts ? (['solo', 'team'] as const).filter((k) => trialOpts.tiers[k].enabled) : [];
+  const activeTierOpt = trialOpts?.tiers[tier];
 
   const startSignup = async (channel: 'telegram' | 'whatsapp') => {
     const parsed = signupSchema.safeParse({ name, phone, agency: tier === 'team' ? agency : undefined, tier, channel, lang: LANG, referral });
@@ -92,6 +177,7 @@ export function LoginScreen() {
     setTgMissing(false);
     setBusy(true);
     setMessage(null);
+    setShowSignInHint(false);
     try {
       const res = await api.signup({
         name: parsed.data.name,
@@ -103,22 +189,40 @@ export function LoginScreen() {
         referral: parsed.data.referral,
       });
       track('signup_submitted', { channel });
+      setActiveChannel(channel);
+      setVerifyUrl(res.verifyUrl);
+      setWaAttempt(channel === 'whatsapp' && res.pollToken ? res.pollToken : null);
       await Linking.openURL(res.verifyUrl).catch(() => undefined);
       setStep('code');
       setMessage({ text: (lang) => t(lang, channel === 'whatsapp' ? 'waVerifyHint' : 'tgVerifyHint'), bad: false });
     } catch (e) {
+      if (e instanceof ApiClientError && (e.code === 'trial_used' || e.code === 'phone_taken')) {
+        setShowSignInHint(true);
+      }
       setMessage({ text: (lang) => signupError(e, lang), bad: true });
     } finally {
       setBusy(false);
     }
   };
 
-  const confirmWhatsAppFallback = () => {
-    setAsk({
-      title: t(LANG, 'waWarnTitle'),
-      body: t(LANG, 'waWarnBody'),
-      actions: [{ label: t(LANG, 'waWarnContinue'), variant: 'primary', onPress: () => { startSignup('whatsapp'); } }],
-    });
+  const startWaLogin = async () => {
+    const p = phoneSchema.safeParse(phone);
+    if (!p.success) return setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true });
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await api.whatsappLoginStart(p.data);
+      setActiveChannel('whatsapp');
+      setVerifyUrl(res.loginUrl);
+      setWaAttempt(res.pollToken);
+      await Linking.openURL(res.loginUrl).catch(() => undefined);
+      setStep('code');
+      setMessage({ text: (lang) => t(lang, 'waVerifyHint'), bad: false });
+    } catch (e) {
+      setMessage({ text: (lang) => errorText(e, lang), bad: true });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const requestCode = async () => {
@@ -128,6 +232,9 @@ export function LoginScreen() {
     setMessage(null);
     try {
       await api.requestCode(p.data);
+      setActiveChannel('telegram');
+      setWaAttempt(null);
+      setVerifyUrl(null);
       setStep('code');
       setMessage({ text: (lang) => t(lang, 'codeSent'), bad: false });
     } catch (e) {
@@ -172,7 +279,7 @@ export function LoginScreen() {
           <SegmentedControl
             testID="login-lang"
             value={LANG}
-            onChange={setLangOverride}
+            onChange={(v) => { setLangOverride(v); AsyncStorage.setItem(SAVED_LANG_KEY, v).catch(() => undefined); }}
             options={[{ value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }]}
           />
         </View>
@@ -197,22 +304,45 @@ export function LoginScreen() {
             <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
             <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneHint')}</Text>
             <Button testID="send-code" label={t(LANG, 'sendCode')} onPress={requestCode} loading={busy} />
+            {trialOpts?.waAvailable ? <Button testID="signin-whatsapp" label={t(LANG, 'waLoginLink')} onPress={startWaLogin} variant="secondary" disabled={busy} /> : null}
             {canSignup ? <Button testID="mode-signup" label={t(LANG, 'startTrial')} onPress={() => { setMode('signup'); setMessage(null); track('signup_started'); }} variant="secondary" disabled={busy} /> : null}
+            {trialError ? (
+              <View style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'trialLoadFailed')}</Text>
+                <Button testID="trial-retry" label={t(LANG, 'retryLoad')} onPress={loadTrialOptions} variant="secondary" />
+              </View>
+            ) : null}
           </View>
         ) : step === 'phone' && mode === 'signup' ? (
           <View style={styles.form}>
-            {trialOpts?.tiers.solo.enabled && trialOpts?.tiers.team.enabled ? (
+            {enabledTiers.length > 1 ? (
               <View style={styles.tierRow}>
-                {(['solo', 'team'] as const).map((k) => {
-                  const opt = trialOpts.tiers[k];
+                {enabledTiers.map((k) => {
+                  const opt = trialOpts!.tiers[k];
                   const active = tier === k;
                   return (
                     <Pressable key={k} testID={`tier-${k}`} onPress={() => setTier(k)} style={[styles.tierCard, { borderColor: active ? colors.primary : colors.border, backgroundColor: colors.card }]}>
                       <Text style={[{ color: colors.text }, sx.fontWeight700, copyDirection]}>{t(LANG, k === 'solo' ? 'tierSolo' : 'tierTeam')}</Text>
-                      <Text variant="caption" style={[{ color: colors.muted }, copyDirection]}>{t(LANG, 'tierLine').replace('{d}', String(opt.days)).replace('{u}', String(opt.units)).replace('{c}', String(opt.credits))}</Text>
+                      <Text variant="caption" style={[{ color: colors.muted }, copyDirection]}>{t(LANG, 'tierLine').replace('{d}', String(opt.days)).replace('{s}', String(opt.seats)).replace('{u}', String(opt.units)).replace('{c}', String(opt.credits))}</Text>
                     </Pressable>
                   );
                 })}
+              </View>
+            ) : null}
+            {activeTierOpt ? (
+              <View testID="trial-summary" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                <Text style={[{ color: colors.text }, sx.fontWeight700, copyDirection]}>
+                  {t(LANG, 'tierLine').replace('{d}', String(activeTierOpt.days)).replace('{s}', String(activeTierOpt.seats)).replace('{u}', String(activeTierOpt.units)).replace('{c}', String(activeTierOpt.credits))}
+                </Text>
+                <View style={styles.summaryRow}>
+                  <Text style={[styles.hint, { color: colors.muted }]}>✓ {t(LANG, 'noCard')}</Text>
+                  <Pressable testID="credits-what" onPress={() => setShowCreditsInfo((v) => !v)} hitSlop={8}>
+                    <Text style={[styles.hint, { color: colors.primaryText }]}>{t(LANG, 'creditsWhat')}</Text>
+                  </Pressable>
+                </View>
+                {showCreditsInfo ? (
+                  <Text testID="credits-explain" style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, tier === 'team' ? 'teamTrialCredits' : 'soloTrialCredits')} {t(LANG, 'creditsExplain')}</Text>
+                ) : null}
               </View>
             ) : null}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'yourName')}</Text>
@@ -223,19 +353,21 @@ export function LoginScreen() {
                 <TextInput testID="signup-agency" style={input} value={agency} onChangeText={setAgency} placeholder={t(LANG, 'agencyName')} placeholderTextColor={colors.muted} editable={!busy} />
               </>
             ) : null}
-            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
+            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabelSignup')}</Text>
             <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { setPhone(v); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
-            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'referralLabel')}</Text>
-            <TextInput testID="signup-referral" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={referral} onChangeText={(v) => { setReferral(v); if (message?.bad) setMessage(null); }} autoCapitalize="characters" autoCorrect={false} maxLength={6} placeholder="ABC123" placeholderTextColor={colors.muted} editable={!busy} />
-            <View testID="tg-pitch-card" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
-              <Text style={[{ color: colors.text }, sx.fontWeight700, copyDirection]}>{t(LANG, 'tgPitchTitle')}</Text>
-              <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>• {t(LANG, 'tgPitch1')}</Text>
-              <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>• {t(LANG, 'tgPitch2')}</Text>
-              <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>• {t(LANG, 'tgPitch3')}</Text>
-            </View>
+            {showReferral ? (
+              <>
+                <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'referralLabel')}</Text>
+                <TextInput testID="signup-referral" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={referral} onChangeText={(v) => { setReferral(v); if (message?.bad) setMessage(null); }} autoCapitalize="characters" autoCorrect={false} maxLength={6} placeholder="ABC123" placeholderTextColor={colors.muted} editable={!busy} />
+              </>
+            ) : (
+              <Pressable testID="referral-toggle" onPress={() => setShowReferral(true)} hitSlop={8}>
+                <Text style={[styles.hint, copyDirection, { color: colors.primaryText }]}>{t(LANG, 'referralToggle')}</Text>
+              </Pressable>
+            )}
             {tgMissing ? (
               <View testID="tg-install-hint" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
-                <Text style={[styles.hint, copyDirection, { color: colors.text }]}>{t(LANG, 'tgInstallHint')}</Text>
+                <Text style={[styles.hint, copyDirection, { color: colors.text }]}>{t(LANG, trialOpts?.waAvailable ? 'tgInstallHint' : 'tgInstallOnly')}</Text>
                 <Button testID="tg-install" label={t(LANG, 'tgInstallBtn')} onPress={() => { Linking.openURL(TELEGRAM_STORE).catch(() => undefined); }} variant="secondary" />
               </View>
             ) : null}
@@ -245,40 +377,71 @@ export function LoginScreen() {
               {' '}{t(LANG, 'consentAnd')}{' '}
               <Text style={{ color: colors.primaryText }} onPress={() => { Linking.openURL(`${API_BASE_URL}/privacy?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'privacyLink')}</Text>
             </Text>
+            <Text style={[styles.label, copyDirection, { color: colors.text }, sx.fontWeight700]}>{t(LANG, 'verifyMethodLabel')}</Text>
             <Button testID="signup-telegram" label={t(LANG, 'continueTelegram')} onPress={() => startSignup('telegram')} loading={busy} />
-            {trialOpts?.waAvailable ? <Button testID="signup-whatsapp" label={t(LANG, 'tryWhatsappInstead')} onPress={confirmWhatsAppFallback} variant="secondary" disabled={busy} /> : null}
+            {trialOpts?.waAvailable ? <Button testID="signup-whatsapp" label={t(LANG, 'tryWhatsappInstead')} onPress={() => startSignup('whatsapp')} variant="secondary" disabled={busy} /> : null}
             <Button testID="mode-signin" label={t(LANG, 'haveAccount')} onPress={() => { setMode('signin'); setMessage(null); }} variant="secondary" disabled={busy} />
+          </View>
+        ) : activeChannel === 'whatsapp' ? (
+          <View style={styles.form}>
+            {waPollToken ? (
+              <>
+                {waPaused ? (
+                  <Button testID="wa-check-retry" label={t(LANG, 'waCheckAgain')} onPress={() => {
+                    if (!waAttempt.current) return;
+                    waAttempt.current.failures = 0;
+                    setWaPaused(false);
+                    setMessage(null);
+                    checkWaStatus();
+                  }} />
+                ) : <Text testID="wa-waiting" style={[styles.message, { color: colors.text }]}>{t(LANG, 'waWaitingHint')}</Text>}
+                {verifyUrl ? <Button testID="reopen-wa" variant={waPaused ? "secondary" : "primary"} label={t(LANG, 'reopenWa')} onPress={() => { Linking.openURL(verifyUrl).catch(() => undefined); }} /> : null}
+              </>
+            ) : (
+              <Button testID="wa-retry" label={t(LANG, 'waNewRequest')} onPress={() => (mode === 'signup' ? startSignup('whatsapp') : startWaLogin())} loading={busy} />
+            )}
+            <Button testID="wa-change-number" label={t(LANG, 'changeNumber')} onPress={() => { setWaAttempt(null); setStep('phone'); setVerifyUrl(null); setActiveChannel('telegram'); setMessage(null); }} variant="secondary" disabled={busy} />
           </View>
         ) : (
           <View style={styles.form}>
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'codeLabel')}</Text>
             <TextInput ref={codeRef} autoFocus testID="code-input" style={input} value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} editable={!busy} />
             <Button testID="verify" label={t(LANG, 'verify')} onPress={verify} loading={busy} />
-            <Button label={t(LANG, 'resend')} onPress={requestCode} variant="secondary" disabled={busy} />
-            <Button label={t(LANG, 'changeNumber')} onPress={() => { setStep('phone'); setCode(''); setMessage(null); }} variant="secondary" disabled={busy} />
+            {mode === 'signup' && verifyUrl ? (
+              <>
+                <Button testID="resend-signup-code" label={t(LANG, 'resend')} onPress={requestCode} variant="secondary" disabled={busy} />
+                <Button testID="reopen-tg" label={t(LANG, 'reopenTg')} onPress={() => { Linking.openURL(verifyUrl).catch(() => undefined); }} variant="secondary" disabled={busy} />
+              </>
+            ) : (
+              <Button label={t(LANG, 'resend')} onPress={requestCode} variant="secondary" disabled={busy} />
+            )}
+            <Button label={t(LANG, 'changeNumber')} onPress={() => { setStep('phone'); setCode(''); setVerifyUrl(null); setWaAttempt(null); setMessage(null); }} variant="secondary" disabled={busy} />
           </View>
         )}
         {message ? <Text testID="login-message" accessibilityLiveRegion="polite" style={[styles.message, { color: message.bad ? colors.danger : colors.muted }]}>{message.text(LANG)}</Text> : null}
+        {showSignInHint && mode === 'signup' ? (
+          <Button testID="switch-to-signin-recovery" label={t(LANG, 'haveAccount')} onPress={() => { setMode('signin'); setStep('phone'); setShowSignInHint(false); setMessage(null); }} variant="secondary" />
+        ) : null}
       </ScrollView>
-      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(LANG, 'cancel')} testID="wa-warn-sheet" />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  langRow: { alignItems: 'flex-end', marginBottom: spacing.xs },
-  body: { flexGrow: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
-  title: { textAlign: 'center', marginBottom: spacing.md },
-  form: { gap: spacing.md },
+  langRow: { alignItems: 'flex-end', marginBottom: 0 },
+  body: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
+  title: { textAlign: 'center', marginBottom: spacing.xs },
+  form: { gap: spacing.sm },
   label: { fontSize: typeScale.bodySm.fontSize },
   hint: { fontSize: typeScale.bodySm.fontSize },
-  input: { minHeight: 52, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, fontSize: typeScale.heading.fontSize, writingDirection: 'ltr', textAlign: 'left' },
+  input: { minHeight: 46, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: typeScale.heading.fontSize, writingDirection: 'ltr', textAlign: 'left' },
   message: { fontSize: typeScale.body.fontSize, textAlign: 'center' },
   tierRow: { flexDirection: 'row', gap: spacing.sm },
-  tierCard: { flex: 1, borderWidth: 1.5, borderRadius: radius.md, padding: spacing.md, gap: 4 },
+  tierCard: { flex: 1, borderWidth: 1.5, borderRadius: radius.md, padding: spacing.sm, gap: 2 },
   steps: { flexDirection: 'row', gap: spacing.sm },
   stepCell: { flex: 1, gap: 4, alignItems: 'center' },
   stepBar: { height: 4, borderRadius: 2, alignSelf: 'stretch' },
-  pitchCard: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: 4 },
+  pitchCard: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: 4 },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
 });
