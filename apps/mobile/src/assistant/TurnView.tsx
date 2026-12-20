@@ -243,7 +243,7 @@ function Answer({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandlers }) 
   const unitView = r.intent === 'unit_search' && r.units && r.units.status !== 'none';
   const quickReader = r.units?.source === 'fallback' && /QUOTA|AI_OFF/.test(r.units.aiError ?? '');
   const primary = r.intent === 'primary_answer';
-  const projects = r.projects && r.projects.total_projects > 0 ? r.projects : undefined;
+  const projects = r.projects && (r.projects.total_projects > 0 || (r.projects.total_incomplete ?? 0) > 0 || (r.projects.incomplete_projects?.length ?? 0) > 0) ? r.projects : undefined;
   const feedback = <FeedbackButton turn={turn} lang={lang} onRate={h.onRate} />;
   const choices = r.choices?.length && !unitView ? (
     <View testID="answer-choices">

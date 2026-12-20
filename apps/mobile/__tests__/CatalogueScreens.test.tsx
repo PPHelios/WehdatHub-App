@@ -55,12 +55,12 @@ test('a manager sees New project; a broker does not', async () => {
   expect(mockNav.navigate).toHaveBeenCalledWith('ProjectForm', {});
 });
 
-test('the box offers areas (never compounds) and features; a pick becomes a chip and filters the list', async () => {
+test('the box offers places (including compounds) and features; a pick becomes a chip and filters the list', async () => {
   await wrap(<ProjectsScreen />);
   await waitFor(() => expect(screen.getByTestId('project-card')).toBeTruthy());
   await fireEvent.changeText(screen.getByTestId('project-search'), 'obo');
   await waitFor(() => expect(screen.getByTestId('cbox-opt-place-a-obour')).toBeTruthy());
-  expect(m.placeBox).toHaveBeenCalledWith('obo', expect.any(String), 'areas');
+  expect(m.placeBox).toHaveBeenCalledWith('obo', expect.any(String));
   await fireEvent.press(screen.getByTestId('cbox-opt-place-a-obour'));
   await waitFor(() => expect(m.catalogue).toHaveBeenLastCalledWith(expect.objectContaining({ place: 'a-obour', page: 1 })));
   expect(screen.getByTestId('cbox-chip-place')).toBeTruthy();

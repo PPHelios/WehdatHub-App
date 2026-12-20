@@ -83,10 +83,10 @@ export interface CatalogueSearch { q: string; place: { id: string; label: string
 export const EMPTY_SEARCH: CatalogueSearch = { q: '', place: null, features: [], developer: null };
 export const isFiltered = (s: CatalogueSearch) => Boolean(s.q || s.place || s.features.length || s.developer || s.bed || s.max);
 
-/** The suggestions under the catalogue box: places (areas and sub-areas, never compounds), then features, developers and projects. The shown items are held locally. */
+/** The suggestions under the catalogue box: places (areas, sub-areas and compounds), then features, developers and projects. The shown items are held locally. */
 export function boxGroups(items: CatalogueBoxItem[]) {
   return {
-    places: items.filter((i): i is BoxPlace => i.kind === 'area' || i.kind === 'subzone'),
+    places: items.filter((i): i is BoxPlace => i.kind === 'area' || i.kind === 'subzone' || i.kind === 'compound'),
     features: items.filter((i): i is Extract<CatalogueBoxItem, { kind: 'feature' }> => i.kind === 'feature'),
     developers: items.filter((i): i is Extract<CatalogueBoxItem, { kind: 'developer' }> => i.kind === 'developer'),
     projects: items.filter((i): i is Extract<CatalogueBoxItem, { kind: 'project' }> => i.kind === 'project'),

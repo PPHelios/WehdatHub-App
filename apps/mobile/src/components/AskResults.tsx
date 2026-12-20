@@ -18,6 +18,7 @@ import { Field } from './Field';
 import { EmptyView, ErrorView, Loading } from './StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
+import { ALL_TYPES } from '../unitOptions';
 import { Count, Pager, ProjectCardView } from './ProjectList';
 
 const SORTS: ProjectSort[] = ['best', 'cheap', 'pricey', 'small', 'big', 'down'];
@@ -35,6 +36,13 @@ const chipLabel = (c: { key: string; value: unknown }, lang: 'ar' | 'en'): strin
   const v = (c.value ?? {}) as Record<string, unknown>;
   if (c.key === 'years') return `${pt(lang).longestTermChip} ${v.payment_years}+ ${pt(lang).years}`;
   if (c.key === 'down' && v.payment_down_pct != null) return chipText({ ...v, payment_down_pct: `${v.payment_down_pct}%` });
+  if (c.key === 'type' && Array.isArray(v.property_types)) {
+    const names = v.property_types.map((k) => {
+      const opt = ALL_TYPES.find((o) => o.value === k);
+      return opt ? (lang === 'en' ? opt.en : opt.ar) : String(k);
+    });
+    return `${pt(lang).m_type}: ${names.join(' · ')}`;
+  }
   return chipText(c.value);
 };
 
@@ -76,7 +84,7 @@ export function AskResults({ q, onOpenProject, showStatus = false, initial, hide
   if (showStatus && r.isError) return <ErrorView message={errorText(r.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => r.refetch()} />;
   if (showStatus && r.isPending) return <Loading label={t(lang, 'loading')} />;
   if (!showStatus && r.isError && !r.data) return <Text accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(r.error, lang)}</Text>;
-  if (!r.data || (!r.data.projects.length && !drop.length && !active)) return showStatus ? <EmptyView title={T.noMatch} icon="search" actionLabel={t(lang, 'retry')} onAction={() => { r.refetch(); }} /> : null;
+  if (!r.data || (!r.data.projects.length && !(r.data.incomplete_projects?.length) && !drop.length && !active)) return showStatus ? <EmptyView title={T.noMatch} icon="search" actionLabel={t(lang, 'retry')} onAction={() => { r.refetch(); }} /> : null;
   const d = r.data;
   const reset = () => setPage(1);
   // What the broker does next goes to the search log; a failure never shows.
@@ -121,7 +129,23 @@ export function AskResults({ q, onOpenProject, showStatus = false, initial, hide
       </View>
       {d.projects.length ? d.projects.map((p, i) => (
         <ProjectCardView key={p.id ?? `${p.name}-${i}`} p={p} lang={lang} onOpen={p.id && onOpenProject ? () => { log('open', p.id); onOpenProject(p.id as string, p.name); } : undefined} onSend={() => log('send', p.id)} />
-      )) : <Text testID="ask-none" style={{ color: colors.muted }}>{T.noResults}</Text>}
+      )) : <Text testID="ask-none" style={{ color: colors.muted }}>{d.incomplete_projects?.length ? T.noExactWithIncomplete : T.noResults}</Text>}
+      {d.incomplete_projects?.length ? (
+        <View testID="ask-incomplete" style={styles.wrap}>
+          <Text style={[styles.title, { color: colors.text }]}>{`${T.incompleteHeading} (${d.total_incomplete ?? d.incomplete_projects.length})`}</Text>
+          <Text style={[styles.label, { color: colors.muted }]}>{T.incompleteNote}</Text>
+          {d.incomplete_projects.map((p, i) => (
+            <View key={`inc-${p.id ?? `${p.name}-${i}`}`} style={styles.incompleteItem}>
+              {p.missing?.length ? (
+                <Text testID="ask-missing" style={[styles.label, { color: colors.muted }]}>
+                  {`${T.missingLabel}: ${p.missing.map((k) => (T as Record<string, string>)[`m_${k}`] ?? k).join(t(lang, 'iA_plSep'))}`}
+                </Text>
+              ) : null}
+              <ProjectCardView p={p} lang={lang} onOpen={p.id && onOpenProject ? () => { log('open', p.id); onOpenProject(p.id as string, p.name); } : undefined} onSend={() => log('send', p.id)} />
+            </View>
+          ))}
+        </View>
+      ) : null}
       <View style={styles.filters}>
         {report === 'closed' ? <Button testID="ask-wrong" variant="secondary" label={T.wrongResults} onPress={() => setReport('open')} /> : null}
         {report === 'open' ? (
@@ -148,4 +172,5 @@ const styles = StyleSheet.create({
   filters: { gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
+  incompleteItem: { gap: spacing.xs },
 });

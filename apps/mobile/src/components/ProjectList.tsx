@@ -60,7 +60,15 @@ export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; l
           ) : null}
           {p.matched?.length ? <Text testID="project-matched" variant="bodySm" style={{ color: colors.primaryInk }}>{T.matches}: {p.matched.map((k) => (T as Record<string, string>)[`m_${k}`] ?? k).join(t(lang, 'iA_plSep'))}</Text> : null}
           {delivery ? <Text variant="bodySm" style={{ color: colors.muted }}>{T.delivery}: {delivery}</Text> : null}
-          {p.units !== undefined || p.plans !== undefined ? <Text variant="bodySm" style={{ color: colors.muted }}>{p.units ?? 0} {T.units} · {p.plans ?? 0} {T.plans}</Text> : null}
+          {p.units !== undefined || p.plans !== undefined || (p.offers_count ?? 0) > 0 ? (
+            <Text variant="bodySm" style={{ color: colors.muted }}>
+              {[
+                (p.offers_count ?? 0) > 0 ? `${p.offers_count} ${T.offersCount}` : null,
+                p.units !== undefined ? `${p.units} ${T.units}` : null,
+                p.plans !== undefined ? `${p.plans} ${T.plans}` : null,
+              ].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
       {offers.length ? (

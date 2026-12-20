@@ -344,6 +344,7 @@ export interface ProjectCard {
   cover_url?: string | null;
   units?: number;
   plans?: number;
+  offers_count?: number;
   offers?: AskOffer[];
   /** How many offers match in all (offers lists at most 5). */
   offers_total?: number;
@@ -353,6 +354,8 @@ export interface ProjectCard {
   client_text?: string;
   /** Why the project is listed: place, features, developer, price, area, bedrooms, down, installment. */
   matched?: string[];
+  /** Asked fields missing on an incomplete (needs-check) project. */
+  missing?: string[];
 }
 export type ProjectSort = 'best' | 'cheap' | 'pricey' | 'small' | 'big' | 'down';
 /** The filters of a project list (the catalogue and Ask): the server answers one list for both. */
@@ -370,6 +373,10 @@ export interface AskResults {
   pages: number;
   per_page?: number;
   projects: ProjectCard[];
+  total_incomplete?: number;
+  incomplete_page?: number;
+  incomplete_pages?: number;
+  incomplete_projects?: ProjectCard[];
   /** Send back as `f` (with `log_id` as `sl`) on every later page, sort and filter: the question is then not read or logged again. */
   token?: string;
   log_id?: string | null;
@@ -1273,7 +1280,10 @@ export function createApiClient(opts: ApiClientOptions) {
     savePortalAlerts: (on: boolean) => request<{ on: boolean }>('PUT', '/settings/portal-alerts', { on }),
     saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
     trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options'),
-    signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
+    signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; pollToken?: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', body),
+    signupStatus: (pollToken: string) => request<{ status: 'pending' | 'expired' } | ({ status: 'verified' } & LoginResult)>('POST', '/auth/signup/status', { pollToken }),
+    whatsappLoginStart: (phone: string) => request<{ ok: true; loginUrl: string; pollToken: string; expiresMinutes: number }>('POST', '/auth/whatsapp-login/start', { phone }),
+    whatsappLoginStatus: (pollToken: string) => request<{ status: 'pending' | 'expired' } | ({ status: 'verified' } & LoginResult)>('POST', '/auth/whatsapp-login/status', { pollToken }),
     requestCode: (phone: string) => request<{ ok: true; codeMinutes: number }>('POST', '/auth/code/request', { phone }),
     verifyCode: (phone: string, code: string) => request<LoginResult>('POST', '/auth/code/verify', { phone, code }),
     logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),

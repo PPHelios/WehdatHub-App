@@ -153,3 +153,29 @@ test('creditRatioColor maps the quota ratio to the theme colours', () => {
   expect(creditRatioColor(0.15, c)).toBe('bad');
   expect(creditRatioColor(0, c)).toBe('bad');
 });
+
+test('incomplete_projects render with missing field labels even when exact matches are empty', async () => {
+  m.askResults.mockResolvedValue(page({
+    total_projects: 0,
+    total_options: 0,
+    projects: [],
+    total_incomplete: 1,
+    incomplete_projects: [{ id: 'p-inc', name: 'Sparse Project', missing: ['price', 'area'], free_text: 'Details coming soon' }],
+  }));
+  await wrap();
+  expect(await screen.findByTestId('ask-incomplete')).toBeTruthy();
+  expect(screen.getByText('Sparse Project')).toBeTruthy();
+  expect(screen.getByTestId('ask-none').props.children).toMatch(/تفاصيل|detail check/i);
+  expect(screen.getByTestId('ask-missing').props.children).toMatch(/(price.*area|السعر.*المساحة)/i);
+});
+
+test('property_types chip renders localized Arabic labels instead of raw keys', async () => {
+  m.askResults.mockResolvedValue(page({
+    chips: [{ key: 'type', value: { property_types: ['villa', 'townhouse'] } }],
+  }));
+  await wrap();
+  const chip = await screen.findByTestId('ask-chip-type');
+  expect(chip.props.accessibilityLabel).toMatch(/فيلا/);
+  expect(chip.props.accessibilityLabel).toMatch(/تاون هاوس/);
+  expect(chip.props.accessibilityLabel).not.toMatch(/townhouse/);
+});

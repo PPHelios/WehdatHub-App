@@ -27,7 +27,7 @@ export function CatalogueBox({ search, onChange, lang, onOpenProject }: {
   const T = pt(lang);
   const [input, setInput] = useState('');
   const typed = input.trim();
-  const found = useBoxItems(typed, lang, true);
+  const found = useBoxItems(typed, lang, false);
   const slow = useDebounced(typed, 180);
   const named = useQuery({ queryKey: ['catalogue-search', slow], queryFn: () => api.catalogueSearch(slow), enabled: slow.length >= 2, staleTime: 60_000 });
   const others = typed.length >= 2 ? (named.data?.items ?? []).filter((i) => i.kind === 'developer' || i.kind === 'project') : [];
