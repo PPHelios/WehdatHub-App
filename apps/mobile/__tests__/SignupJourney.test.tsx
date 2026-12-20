@@ -40,7 +40,7 @@ test('team trial: agency name is required, then Telegram opens the verify link a
   await fireEvent.press(screen.getByTestId('tier-team'));
   await fill('Kareem', '01012345678');
   await fireEvent.press(screen.getByTestId('signup-telegram'));
-  expect(await screen.findByText('اكتب اسم المكتب / الشركة.')).toBeTruthy();
+  expect(await screen.findByText('اكتب اسم الشركة.')).toBeTruthy();
   expect(mockedApi.signup).not.toHaveBeenCalled();
 
   await fireEvent.changeText(screen.getByTestId('signup-agency'), 'Delta');
@@ -65,7 +65,7 @@ test('validation: empty name and bad phone are told plainly and nothing is sent'
 });
 
 test.each([
-  [409, 'phone_taken', 'الرقم ده متسجل بالفعل. اضغط «عندي حساب — دخول».'],
+  [409, 'phone_taken', 'الرقم ده متسجل بالفعل. دوس «عندي حساب — دخول».'],
   [409, 'trial_used', 'الرقم ده استخدم التجربة المجانية قبل كده. تواصل معانا لاختيار باقة.'],
   [429, 'too_many', 'محاولات كتير. استنى شوية وحاول تاني.'],
   [503, 'telegram_off', 'التسجيل مش متاح دلوقتي. جرب بعد شوية.'],

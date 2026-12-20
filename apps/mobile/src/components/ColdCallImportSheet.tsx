@@ -63,14 +63,14 @@ export function ColdCallImportSheet({ lang, onClose, onImported }: {
   // Numbers marked do-not-contact after the preview: the next press confirms the smaller import.
   const changed = apply.error instanceof ApiClientError && apply.error.code === 'cold_call_import_changed';
   return (
-    <Sheet visible title={label('أضف شيت', 'Add sheet')} onClose={busy ? () => {} : onClose}>
+    <Sheet visible title={label('ضيف شيت', 'Add sheet')} onClose={busy ? () => {} : onClose}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md }}>
         {step ? (
           <>
-            <Text>{label('صفوف جاهزة', 'Rows ready')} · {(counts?.ready ?? 0) + (counts?.existing_lead_flagged ?? 0)}</Text>
+            <Text>{label('أرقام جاهزة', 'Rows ready')} · {(counts?.ready ?? 0) + (counts?.existing_lead_flagged ?? 0)}</Text>
             <Text>{label('أرقام مكررة في شيتات تانية', 'Cross-sheet duplicates')} · {counts?.cross_sheet_dupes ?? 0}</Text>
             <Text>{label('ليدز موجودة بالفعل', 'Existing leads')} · {(counts?.existing_lead ?? 0) + (counts?.existing_lead_flagged ?? 0)}</Text>
-            <Text>{label('صفوف غير صالحة', 'Invalid rows')} · {counts?.invalid ?? 0}</Text>
+            <Text>{label('أرقام فيها أخطاء', 'Invalid rows')} · {counts?.invalid ?? 0}</Text>
             {counts?.do_not_contact ? <Text>{label('ممنوع الاتصال (مستبعدة)', 'Do not contact (excluded)')} · {counts.do_not_contact}</Text> : null}
             {counts?.with_unit_details ? <Text>{label('فيها بيانات وحدة', 'With unit details')} · {counts.with_unit_details}</Text> : null}
             <Text>{label('صفوف متوزعة من الملف', 'Rows assigned by the file')} · {step.assigned}</Text>

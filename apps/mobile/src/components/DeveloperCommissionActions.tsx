@@ -39,9 +39,9 @@ export function DeveloperCommissionActions({ status, id, version, expected, paid
     <View style={styles.form}>
       {action === 'postpone'
         ? <DateField testID="commission-remind" lang={lang} label={l('Follow-up date', 'تاريخ المتابعة')} value={value} onChange={setValue} required />
-        : <Field label={action === 'payment' ? l('Amount received (EGP)', 'المبلغ المستلم بالجنيه') : l('Why remove the last payment?', 'ليه تمسح آخر دفعة؟')}
+        : <Field label={action === 'payment' ? l('Amount received (EGP)', 'المبلغ اللي اتحصّل (جنيه)') : l('Why remove the last payment?', 'ليه تمسح آخر دفعة؟')}
           value={value} onChangeText={(v) => { setValue(v); setOver(false); }} keyboardType={action === 'payment' ? 'number-pad' : 'default'} />}
-      {over ? <Button label={l('Confirm the bigger amount', 'أأكد المبلغ الأكبر')} variant="danger" loading={busy} onPress={() => save(true)} /> : <Button label={l('Save', 'حفظ')} loading={busy} disabled={!value.trim()} onPress={() => save()} />}
+      {over ? <Button label={l('Confirm the bigger amount', 'أكّد المبلغ الأكبر')} variant="danger" loading={busy} onPress={() => save(true)} /> : <Button label={l('Save', 'حفظ')} loading={busy} disabled={!value.trim()} onPress={() => save()} />}
       <Button label={l('Cancel', 'إلغاء')} variant="quiet" disabled={busy} onPress={() => { setAction(null); setOver(false); }} />
     </View>
   );

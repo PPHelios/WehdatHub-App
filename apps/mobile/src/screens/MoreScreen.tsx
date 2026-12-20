@@ -31,9 +31,9 @@ import { enter, layout } from '../motion';
 const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
   owner: { ar: 'مالك', en: 'Owner' },
   manager: { ar: 'مدير', en: 'Manager' },
-  team_lead: { ar: 'قائد فريق', en: 'Team lead' },
+  team_lead: { ar: 'تيم ليد', en: 'Team lead' },
   broker: { ar: 'بروكر', en: 'Broker' },
-  data_entry: { ar: 'إدخال بيانات', en: 'Data entry' },
+  data_entry: { ar: 'مدخل بيانات', en: 'Data entry' },
 };
 
 function HubCard({

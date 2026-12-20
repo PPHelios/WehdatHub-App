@@ -32,7 +32,7 @@ test('results are grouped by project with the count, its offers and how many mor
   await wrap();
   await waitFor(() => expect(screen.getByText('Jazeel')).toBeTruthy());
   expect(screen.getByTestId('project-count').props.children.join('')).toContain('12');
-  expect(screen.getByText(/و 6 خيار تانية/)).toBeTruthy();
+  expect(screen.getByText(/و 6 خيارات تانية/)).toBeTruthy();
   expect(screen.getByText(/153 m²/)).toBeTruthy();
 });
 

@@ -74,7 +74,7 @@ const ROW_ERRORS: Record<string, { ar: string; en: string }> = {
   price: { ar: 'سعر ناقص أو مش مفهوم', en: 'Missing or unreadable price' },
   area: { ar: 'مساحة مش مفهومة', en: 'Unreadable area' },
   property_type: { ar: 'نوع مش معروف (أو موديل من غير نوع)', en: 'Unknown type (or a model without a type)' },
-  status: { ar: 'حالة مش مفهومة (متاح / مباع)', en: 'Unreadable status (available / sold)' },
+  status: { ar: 'حالة مش مفهومة (متاحة / اتباعت)', en: 'Unreadable status (available / sold)' },
 };
 
 export function PriceSheetScreen() {
@@ -111,7 +111,7 @@ export function PriceSheetScreen() {
             <View key={i} style={styles.item}>
               <Text style={{ color: colors.text }}>{line(e)}</Text>
               <Text testID={`ps-${action}-${e.code ?? e.devCode ?? i}`} style={{ color: colors.primaryInk }}>
-                {e.oldPrice !== null ? `${money(e.oldPrice)} → ` : e.priceFrom ? `${lang === 'ar' ? 'من' : 'from'} ` : ''}{money(e.price)}{e.sold ? ` · ${lang === 'ar' ? 'مباعة' : 'sold'}` : ''}{!e.sold && e.oldStatus === 'sold' ? ` · ${lang === 'ar' ? 'هترجع متاحة' : 'back to available'}` : ''}
+                {e.oldPrice !== null ? `${money(e.oldPrice)} → ` : e.priceFrom ? `${lang === 'ar' ? 'من' : 'from'} ` : ''}{money(e.price)}{e.sold ? ` · ${lang === 'ar' ? 'اتباعت' : 'sold'}` : ''}{!e.sold && e.oldStatus === 'sold' ? ` · ${lang === 'ar' ? 'هترجع متاحة' : 'back to available'}` : ''}
               </Text>
             </View>
           ))}

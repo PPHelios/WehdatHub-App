@@ -8,11 +8,11 @@ export const PROPERTY_TYPES: Opt[] = [
   { value: 'office', ar: 'مكتب', en: 'Office' }, { value: 'shop', ar: 'محل', en: 'Shop' }, { value: 'clinic', ar: 'عيادة', en: 'Clinic' }, { value: 'land', ar: 'أرض', en: 'Land' }, { value: 'roof', ar: 'روف', en: 'Roof' },
 ];
 export const FINISHING: Opt[] = [
-  { value: 'core_and_shell', ar: 'بدون تشطيب', en: 'Core & shell' }, { value: 'semi_finished', ar: 'نصف تشطيب', en: 'Semi-finished' }, { value: 'fully_finished', ar: 'تشطيب كامل', en: 'Fully finished' },
-  { value: 'super_lux', ar: 'سوبر لوكس', en: 'Super lux' }, { value: 'ultra_super_lux', ar: 'الترا سوبر لوكس', en: 'Ultra super lux' },
+  { value: 'core_and_shell', ar: 'على الطوب (بدون تشطيب)', en: 'Core & shell' }, { value: 'semi_finished', ar: 'نصف تشطيب', en: 'Semi-finished' }, { value: 'fully_finished', ar: 'تشطيب كامل', en: 'Fully finished' },
+  { value: 'super_lux', ar: 'سوبر لوكس', en: 'Super lux' }, { value: 'ultra_super_lux', ar: 'ألترا سوبر لوكس', en: 'Ultra super lux' },
 ];
 export const FURNISHING: Opt[] = [
-  { value: 'furnished', ar: 'مفروشة', en: 'Furnished' }, { value: 'semi_furnished', ar: 'نصف مفروشة', en: 'Semi-furnished' }, { value: 'unfurnished', ar: 'غير مفروشة', en: 'Unfurnished' },
+  { value: 'furnished', ar: 'مفروشة', en: 'Furnished' }, { value: 'semi_furnished', ar: 'نص مفروش', en: 'Semi-furnished' }, { value: 'unfurnished', ar: 'مش مفروشة', en: 'Unfurnished' },
   { value: 'ac_kitchen', ar: 'تكييفات ومطبخ', en: 'ACs & kitchen' }, { value: 'ac', ar: 'تكييفات', en: 'ACs' }, { value: 'kitchen', ar: 'مطبخ', en: 'Kitchen' },
 ];
 /** Types the server also stores (domain/describe.js TYPE_LABELS) that the add form does not offer as chips: labels only. */

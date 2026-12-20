@@ -9,7 +9,7 @@ export const AD_LANGS: AdLang[] = ['ar', 'en', 'both'];
 export const AD_PRICES: AdPrice[] = ['show', 'request', 'down'];
 export const AD_CONTACTS: AdContact[] = ['me', 'whatsapp', 'agency', 'none'];
 
-const PLATFORM: Record<AdPlatform, Pair> = { facebook: ['فيسبوك', 'Facebook'], instagram: ['إنستجرام', 'Instagram'], whatsapp: ['حالة واتساب', 'WhatsApp status'], dubizzle: ['دوبيزل', 'Dubizzle'], portal: ['بوابات العقارات', 'Property portals'] };
+const PLATFORM: Record<AdPlatform, Pair> = { facebook: ['فيسبوك', 'Facebook'], instagram: ['إنستجرام', 'Instagram'], whatsapp: ['حالة واتساب', 'WhatsApp status'], dubizzle: ['دوبيزل', 'Dubizzle'], portal: ['مواقع العقارات', 'Property portals'] };
 const LANGS: Record<AdLang, Pair> = { ar: ['عربي', 'Arabic'], en: ['إنجليزي', 'English'], both: ['الاتنين', 'Both'] };
 const PRICE: Record<AdPrice, Pair> = { show: ['اظهر السعر', 'Show price'], request: ['السعر عند التواصل', 'On request'], down: ['المقدم بس', 'Down payment only'] };
 const CONTACT: Record<AdContact, Pair> = { me: ['رقمي', 'My number'], whatsapp: ['لينك واتساب بتاعي', 'My WhatsApp link'], agency: ['رقم الشركة', 'Agency number'], none: ['من غير رقم', 'No number'] };
@@ -33,7 +33,7 @@ export const adWarnHint = (kind: string, lang: Lang) => (WARN_HINT[kind] ? pick(
 
 // The Ads page (server web/routes/adsPage.js).
 const BLOCK: Record<string, Pair> = {
-  hook: ['جملة الجذب', 'Hook'], intro: ['المقدمة', 'Intro'], unit: ['بيانات الوحدة', 'Unit facts'], price: ['السعر والدفع', 'Price and payment'],
+  hook: ['جملة بداية تشد العميل', 'Hook'], intro: ['المقدمة', 'Intro'], unit: ['بيانات الوحدة', 'Unit facts'], price: ['السعر والدفع', 'Price and payment'],
   compound: ['وصف الكمبوند', 'Compound description'], summary: ['ملخص الوحدة', 'Unit summary'], agency: ['سطر الشركة', 'Agency line'],
   code: ['كود الوحدة', 'Unit code'], contact: ['رقم التواصل', 'Contact number'], outro: ['الخاتمة', 'Closing line'],
 };
@@ -43,7 +43,7 @@ const FILTER: Record<AdCompoundFilter, Pair> = { ours: ['فيها وحدات ل�
 const STYLE_TEXT: Record<AdTextKey, Pair> = {
   intro_ar: ['مقدمة (عربي)', 'Intro (Arabic)'], intro_en: ['مقدمة (إنجليزي)', 'Intro (English)'], outro_ar: ['خاتمة (عربي)', 'Closing line (Arabic)'], outro_en: ['خاتمة (إنجليزي)', 'Closing line (English)'],
   bio_ar: ['سطر عن الشركة (عربي)', 'Agency bio (Arabic)'], bio_en: ['سطر عن الشركة (إنجليزي)', 'Agency bio (English)'],
-  about_ar: ['«عن الشركة» لدوبيزل والبوابات (عربي)', 'About us for Dubizzle and portals (Arabic)'], about_en: ['«عن الشركة» لدوبيزل والبوابات (إنجليزي)', 'About us for Dubizzle and portals (English)'],
+  about_ar: ['«عن الشركة» لدوبيزل ومواقع العقارات (عربي)', 'About us for Dubizzle and portals (Arabic)'], about_en: ['«عن الشركة» لدوبيزل ومواقع العقارات (إنجليزي)', 'About us for Dubizzle and portals (English)'],
 };
 const COMPOUND_FIELD: Record<keyof AdCompoundTexts, Pair> = { short_ar: ['وصف قصير (عربي)', 'Short (Arabic)'], short_en: ['وصف قصير (إنجليزي)', 'Short (English)'], long_ar: ['وصف كامل (عربي)', 'Long (Arabic)'], long_en: ['وصف كامل (إنجليزي)', 'Long (English)'] };
 export const AD_POSITIONS: AdLogoPosition[] = ['tl', 'tr', 'bl', 'br', 'center'];

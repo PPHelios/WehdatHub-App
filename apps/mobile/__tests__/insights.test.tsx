@@ -141,8 +141,8 @@ test('shows waitingOver1h KPI, disciplineSummary, updates sort chip, and handles
 
   m.dashboard.mockResolvedValueOnce(dashPayload);
   await wrap(<DashboardScreen ranking />);
-  await waitFor(() => expect(screen.getByText(/Fewest updates|الأقل تحديثاً/)).toBeTruthy());
-  await fireEvent.press(screen.getByText(/Fewest updates|الأقل تحديثاً/));
+  await waitFor(() => expect(screen.getByText(/Fewest updates|الأقل في التحديث/)).toBeTruthy());
+  await fireEvent.press(screen.getByText(/Fewest updates|الأقل في التحديث/));
   expect(screen.getByText('Silent Broker')).toBeTruthy();
   expect(screen.queryByText('Legacy Broker')).toBeNull();
 });

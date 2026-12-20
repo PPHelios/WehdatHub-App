@@ -28,7 +28,7 @@ export function phraseFor(turnId: string, lang: Lang, r: AssistantQueryResponse)
   const n = countOf(r);
   const win = r.windowLabel?.trim();
   const role = r.understood?.brokerRole;
-  const roleText = role === 'closer' ? (ar ? 'كقافل' : 'as closer') : role === 'participant' ? (ar ? 'كمشارك' : 'as participant') : '';
+  const roleText = role === 'closer' ? (ar ? 'قافل الصفقة' : 'as closer') : role === 'participant' ? (ar ? 'كمشارك' : 'as participant') : '';
   const tail = [win, roleText].filter(Boolean).join(' · ');
   const withTail = (line: string) => (tail ? `${line} (${tail})` : line);
 

@@ -4,7 +4,7 @@ import type { Lang } from '@wehdathub/shared';
 const TEXT = {
   ar: {
     step1: 'الوحدة والمكان', step2: 'المساحة والسعر', step3: 'التسليم والدفع', step4: 'المالك والصور',
-    next: 'التالي', back: 'رجوع', jump: 'أقسام الفورم',
+    next: 'التالي', back: 'رجوع', jump: 'أقسام البيانات',
     boxLabel: 'المكان والمميزات *', boxPlaceholder: 'اكتب كمبوند، منطقة، أو ميزة… (مثال: ميفيدا، بحري، روف)',
     boxRequest: 'اطلب مكان جديد: «{s}»', boxOther: 'ضيف «{s}» كميزة تانية', boxNotInList: 'مش في القائمة', boxNew: 'جديد',
     boxSwap: 'اتغير المكان: {a} بقى {b}', boxPlaces: 'الأماكن', boxFeatures: 'المميزات', boxNoPlace: 'اختار مكان من القايمة',

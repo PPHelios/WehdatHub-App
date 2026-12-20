@@ -125,7 +125,7 @@ test('every post is read by the server reader once: a summary shows, and a post 
   expect(screen.getByTestId('wa-missing-note-4')).toBeTruthy();
   // The update (HP-1), the taken (HP-2) and the incomplete post (4) are opened by hand: only HP-3 is ready.
   // The 2 left out (update, taken) are blocked and said so: the header total is the 4 unsaved posts, the bar splits them 1 + 1 + 2.
-  expect(await ready()).toMatch(/Will save 1 \(1 new, 0 updated\) · skipping 3 \(errors 2, unchanged 1, discarded 0\)|هيتحفظ 1 \(1 جديدة، 0 متحدّثة\) · هيتخطى 3/);
+  expect(await ready()).toMatch(/Will save 1 \(1 new, 0 updated\) · skipping 3 \(errors 2, unchanged 1, discarded 0\)|هيتحفظ 1 \(1 جديدة، 0 متحدّثة\) · ومش هيتحفظ 3/);
   expect(summary()).toMatch(/1 ready to save · 2 need editing|1 جاهزة للحفظ · 2 محتاجة تعديل/);
   expect(screen.queryByTestId('wa-ai-review')).toBeNull();
 });
@@ -390,7 +390,7 @@ test('the Tools group is closed by default and opens on tap', async () => {
   expect(screen.queryByTestId('wa-select-valid')).toBeNull();
   await openTools();
   // The label says both counts it drops: posts with errors and unchanged posts.
-  expect(screen.getByText(/Leave out \d+ with errors and \d+ unchanged|سيب \d+ فيها أخطاء و\d+ من غير تغيير/)).toBeTruthy();
+  expect(screen.getByText(/Leave out \d+ with errors and \d+ unchanged|استبعد \d+ فيها أخطاء و\d+ من غير تغيير/)).toBeTruthy();
   expect(screen.getByTestId('wa-discard-errors')).toBeTruthy();
   expect(screen.getByTestId('wa-select-valid')).toBeTruthy();
   expect(screen.getByTestId('wa-hide-unchanged')).toBeTruthy();

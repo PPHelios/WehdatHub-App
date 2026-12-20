@@ -93,7 +93,7 @@ export function ColdCallsScreen() {
           value={status}
           onChange={setStatus}
         />
-        {q.data?.pages[0]?.canUpload ? <Button label={lang === 'ar' ? 'أضف شيت' : 'Add sheet'} onPress={() => setShowImport(true)} /> : null}
+        {q.data?.pages[0]?.canUpload ? <Button label={lang === 'ar' ? 'ضيف شيت' : 'Add sheet'} onPress={() => setShowImport(true)} /> : null}
       </View>
 
       {showImport ? <ColdCallImportSheet lang={lang} onClose={() => setShowImport(false)} onImported={(sheet) => { setShowImport(false); void q.refetch(); openSheet(sheet); }} /> : null}

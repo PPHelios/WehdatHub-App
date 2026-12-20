@@ -46,7 +46,7 @@ test('booked commission and developer rows render in Arabic', async () => {
   );
   expect(screen.getByText('عمولة الريسيل والإيجارات')).toBeTruthy();
   expect(screen.getByText('عمولة المطور المتوقعة')).toBeTruthy();
-  expect(screen.getByText('عمولات جاهزة للمطالبة')).toBeTruthy();
+  expect(screen.getByText('عمولات جاهزة للتحصيل')).toBeTruthy();
 });
 
 test('stage breakdown shows total, preserves 0-count open pipeline rows, and hides 0-count cohort rows', async () => {

@@ -3,8 +3,8 @@ import type { Lang } from '@wehdathub/shared';
 // The lead sources the server stores by English name (WehdatHub-Server domain/leadStages.js SOURCES); other text is shown as typed.
 const AR: Record<string, string> = {
   WhatsApp: 'واتساب', Facebook: 'فيسبوك', Instagram: 'إنستجرام', TikTok: 'تيك توك', Google: 'جوجل', 'OLX-Dubizzle': 'أوليكس-دوبيزل',
-  'Property Finder': 'بروبرتي فايندر', Bayut: 'بيوت', Nawy: 'نوّي', Referral: 'ترشيح', 'Walk-in': 'زيارة المكتب', Call: 'مكالمة',
-  'Cold Call': 'قائمة مكالمات', 'Unit link': 'لينك وحدة',
+  'Property Finder': 'بروبرتي فايندر', Bayut: 'بيوت', Nawy: 'نوّي', Referral: 'ترشيح', 'Walk-in': 'زيارة الشركة', Call: 'مكالمة',
+  'Cold Call': 'قوائم المكالمات', 'Unit link': 'لينك وحدة',
 };
 
 /** A lead source in the person's language; '-' is a lead with no source. */

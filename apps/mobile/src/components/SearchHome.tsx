@@ -351,7 +351,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const sections = arrange(column, tiles);
   const priorityCount = new Set(sections.urgent.map(({ slot }) => slot)).size;
   const priorityLabel = lang === 'ar'
-    ? `بنود عاجلة · ${n(priorityCount)}`
+    ? `حاجات عاجلة · ${n(priorityCount)}`
     : `${n(priorityCount)} urgent ${priorityCount === 1 ? 'category' : 'categories'}`;
   // Pull to refresh: local state so the spinner shows at once, and the active Today queries (home included) reload.
   const pullRefresh = async () => {

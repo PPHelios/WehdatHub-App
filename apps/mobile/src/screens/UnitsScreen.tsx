@@ -39,7 +39,7 @@ const STATUSES = ['active', 'sold', 'archived'] as const;
 /** The website's deal-type filter (domain/dealType.js). */
 const DEALS = [
   { value: 'rent', ar: 'إيجار', en: 'Rent' }, { value: 'resale_cash', ar: 'ريسيل كاش', en: 'Resale, cash' },
-  { value: 'resale_installments', ar: 'ريسيل بالتقسيط', en: 'Resale with installments' }, { value: 'primary', ar: 'من المطوّر', en: 'Primary' },
+  { value: 'resale_installments', ar: 'ريسيل بالتقسيط', en: 'Resale with installments' }, { value: 'primary', ar: 'برايمري (من المطور)', en: 'Primary' },
 ];
 const BEDS = ['1', '2', '3', '4', '5'];
 /** Money typed as "3m", "3,500,000" or "3500000" → a whole number (0 when empty or unclear). */
