@@ -1,4 +1,5 @@
 // Single source for Home priority wording: titles, chat prompts, row details and the all-clear next step.
+import { intakeChannels, intakeReason, intakeTitle } from './intakeCopy';
 import { AR_LOCALE } from '@wehdathub/shared';
 import type { Lang, SearchHomePriority } from '@wehdathub/shared';
 import type { IconName } from '../components/Icon';
@@ -21,6 +22,7 @@ const ENTRIES: Record<string, Entry> = {
   'waiting-over-1h': { testID: 'home-waiting-1h', icon: 'pulse', title: 'pc_waiting', prompt: 'pq_waiting', chatFirst: true },
   'uncontacted-old': { testID: 'home-uncontacted', icon: 'pulse', title: 'pc_uncontactedOld', prompt: 'pq_uncontactedOld', chatFirst: true },
   overdue: { testID: 'home-late', icon: 'bell', title: 'pc_overdue', prompt: 'pq_overdue', chatFirst: true },
+  'intake-failed': { testID: 'home-intake-failed', icon: 'link', title: 'pc_intake' },
   intake: { testID: 'home-intake', icon: 'link', title: 'pc_intake' },
   approvals: { testID: 'home-approvals', icon: 'lock', title: 'pc_approvals' },
   'owner-names': { testID: 'home-owner-names', icon: 'owners', title: 'pc_ownerNames' },
@@ -73,11 +75,9 @@ export function formatPriority(p: SearchHomePriority, lang: Lang): PriorityView 
   else if (p.id === 'overdue' && p.lead?.dueAt && Number.isFinite(Date.parse(p.lead.dueAt))) {
     const due = new Date(p.lead.dueAt).toLocaleString(locale, { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     detail = `${t(lang, 'pc_due')} ${due}`;
-  } else if (p.id === 'intake') {
-    const disconnected = num('disconnected');
-    const channels = disconnected === 1 ? (lang === 'ar' ? 'قناة مفصولة' : '1 disconnected channel')
-      : disconnected > 0 ? fill(t(lang, 'pc_disc'), disconnected, locale) : '';
-    detail = [channels, num('failed') > 0 ? fill(t(lang, 'pc_failed'), num('failed'), locale) : ''].filter(Boolean).join(' · ') || undefined;
+  } else if (p.id === 'intake' || p.id === 'intake-failed') {
+    const channels = intakeChannels(p);
+    detail = channels.length ? `${channels[0].name} · ${intakeReason(channels[0].reason, lang)}${channels.length > 1 ? ` · +${(channels.length - 1).toLocaleString(locale)}` : ''}` : undefined;
   } else if (p.id === 'next-viewing') {
     const at = typeof extra.at === 'string' && Number.isFinite(Date.parse(extra.at))
       ? new Date(extra.at).toLocaleTimeString(locale, { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }) : '';
@@ -85,7 +85,7 @@ export function formatPriority(p: SearchHomePriority, lang: Lang): PriorityView 
     value = at || value;
     callPhone = typeof extra.phone === 'string' ? extra.phone : null;
   }
-  return { testID: e.testID, title: t(lang, e.title), detail, value, icon: e.icon, callPhone, chatFirst: Boolean(e.chatFirst), prompt: priorityPrompt(p.id, lang) };
+  return { testID: e.testID, title: p.id === 'intake' || p.id === 'intake-failed' ? intakeTitle(lang, p.id === 'intake-failed') : t(lang, e.title), detail, value, icon: e.icon, callPhone, chatFirst: Boolean(e.chatFirst), prompt: priorityPrompt(p.id, lang) };
 }
 
 /** "3 things need your decision"; the all-clear line when there are none. */

@@ -402,6 +402,7 @@ test('owners sheet: Add as owner, Include call notes toggle -> AddUnit navigatio
   await fireEvent.press(screen.getByTestId('cc-convert-owner-r1'));
   await waitFor(() => expect(m.convertColdCallRowToOwner).toHaveBeenCalledWith('r1', { version: 1 }));
 
+  await fireEvent.press(screen.getByTestId('cc-more-r1'));
   // Toggle Include call notes OFF, then press Create Unit
   await fireEvent.press(screen.getByTestId('cc-include-notes-toggle'));
   await fireEvent.press(screen.getByTestId('cc-create-unit-r1'));
@@ -445,7 +446,8 @@ test('do not contact asks first, offers undo, and a manager can lift the block',
   m.unblockColdCallRow.mockResolvedValue({ ok: true, row: { ...row, version: 3 } });
   m.updateColdCallStatus.mockResolvedValue({ ok: true, row: blocked, undoable: true, undoKind: 'dnc' });
 
-  wrap(React.createElement(ColdCallSheetScreen));
+  await wrap(React.createElement(ColdCallSheetScreen));
+  await fireEvent.press(await screen.findByTestId('cc-more-r1'));
   await waitFor(() => expect(screen.getByTestId('cc-status-do_not_contact-r1')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('cc-status-do_not_contact-r1'));
   expect(m.updateColdCallStatus).not.toHaveBeenCalled();
@@ -480,7 +482,7 @@ test('calling: Call opens Log outcome, owner Save and next asks about the unit, 
   wrap(React.createElement(ColdCallSheetScreen));
   await waitFor(() => expect(screen.getByTestId('cc-unit-r1')).toBeTruthy());
   expect(screen.getByTestId('cc-unit-r1')).toHaveTextContent(/300 m²/);
-  await fireEvent.press(screen.getByText('Start calling'));
+  await fireEvent.press(screen.getByTestId('cc-my-calls'));
   await waitFor(() => expect(m.nextColdCallRow).toHaveBeenCalled());
   await waitFor(() => expect(screen.getByTestId('cc-call-r1')).toBeTruthy());
 
@@ -494,8 +496,24 @@ test('calling: Call opens Log outcome, owner Save and next asks about the unit, 
   await waitFor(() => expect(screen.getByTestId('cc-unit-later')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('cc-unit-later'));
 
+  await fireEvent.press(screen.getByTestId('cc-more-r1'));
   await fireEvent.press(screen.getByTestId('cc-removal-r1'));
   expect(m.requestColdCallRemoval).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('cc-removal-confirm'));
   await waitFor(() => expect(m.requestColdCallRemoval).toHaveBeenCalledWith('r1', { phoneSlot: 1, version: 1 }));
+});
+
+test('a personal queue with no assignments hides tabs and All rows clears the previous filter', async () => {
+  m.coldCallRows.mockResolvedValue({ sheet: { id: 's1', title: 'Fresh', source_label: 'Cold', status: 'active', total_rows: 15 },
+    rows: [], counts: { unworked: 15 }, total: 15, more: false, brokers: [], canRoundRobin: false, isDataEntry: false });
+  m.nextColdCallRow.mockResolvedValue({ row: null, assigned: 0, worked: 0, due: 0 });
+  await wrap(React.createElement(ColdCallSheetScreen));
+  await waitFor(() => expect(screen.getByTestId('cc-tab-all')).toHaveTextContent(/15/));
+  expect(screen.getByTestId('cc-tab-no_answer')).toHaveTextContent(/\(0\)/);
+  await fireEvent.press(screen.getByTestId('cc-tab-no_answer'));
+  await fireEvent.press(await screen.findByTestId('cc-my-calls'));
+  expect(await screen.findByText('No numbers assigned to you in this sheet')).toBeTruthy();
+  expect(screen.queryByTestId('cc-tab-all')).toBeNull();
+  await fireEvent.press(screen.getByText('All rows'));
+  await waitFor(() => expect(screen.getByTestId('cc-tab-all').props.accessibilityState.selected).toBe(true));
 });

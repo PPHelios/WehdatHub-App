@@ -6,7 +6,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ColdCallSheet } from '@wehdathub/shared';
 import { api } from '../api';
-import { currentLang } from '../auth';
+import { currentLang, useAuth } from '../auth';
+import { useRightsState } from '../rights';
 import { AppText as Text } from '../components/AppText';
 import { Chips } from '../components/Chips';
 import { Button } from '../components/Button';
@@ -25,6 +26,9 @@ type SheetStatusFilter = 'all' | 'active' | 'archived';
 export function ColdCallsScreen() {
   const { colors, elev } = useTheme();
   const lang = currentLang();
+  const role = useAuth(s => s.broker?.role);
+  const { workspace } = useRightsState();
+  const personal = workspace?.mode === 'solo' || role === 'broker' || role === 'agent';
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const [status, setStatus] = useState<SheetStatusFilter>('active');
   const [showImport, setShowImport] = useState(false);
@@ -39,8 +43,8 @@ export function ColdCallsScreen() {
 
   const sheets = useMemo(() => q.data?.pages.flatMap((p) => p.sheets) ?? [], [q.data]);
   const openSheet = useCallback(
-    (s: ColdCallSheet) => nav.navigate('ColdCallSheet', { id: s.id, title: s.title }),
-    [nav],
+    (s: ColdCallSheet) => nav.navigate('ColdCallSheet', { id: s.id, title: s.title, ...(personal && s.status === 'active' ? { personal: true } : {}) }),
+    [nav, personal],
   );
 
   const renderItem = useCallback(

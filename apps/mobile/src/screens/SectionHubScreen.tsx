@@ -5,7 +5,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
-import { HubTabs, type HubTabItem } from '../components/HubTabs';
+import { HubTabs, orderLeadTabs, type HubTabItem } from '../components/HubTabs';
 import { ACTION_SCREENS, hubRows } from '../navFromServer';
 import { useRightsState } from '../rights';
 import type { MoreScreenName } from '../roleNav';
@@ -74,7 +74,7 @@ export function SectionHubScreen() {
   if (!hub) return null;
   return (
     <View testID={`section-hub-${route.params.section}`} style={[styles.flex, { backgroundColor: colors.bg }]}>
-      {tabs.length > 1 ? <HubTabs tabs={tabs} active={active?.id ?? ''} onSelect={setTab} testID="section-hub-tabs" /> : null}
+      {tabs.length > 1 ? <HubTabs tabs={route.params.section === 'clients' ? orderLeadTabs(tabs) : tabs} active={active?.id ?? ''} onSelect={setTab} testID="section-hub-tabs" /> : null}
       {actions.length ? (
         <View style={styles.actions}>
           {actions.map((r) => <Button key={r.id} testID={`hub-action-${r.id}`} label={r.label[lang]} variant="secondary" size="sm" onPress={() => open(r.screen)} />)}

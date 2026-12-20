@@ -22,6 +22,15 @@ interface HubTabsProps<T extends string> {
   testID?: string;
 }
 
+// Place calls third among visible tabs, including when Pipeline is hidden.
+export function orderLeadTabs<T extends { id: string }>(tabs: readonly T[]): readonly T[] {
+  const calls = tabs.find(tab => tab.id === 'coldcalls' || tab.id === 'coldCalls');
+  if (!calls || tabs[2] === calls) return tabs;
+  const ordered = tabs.filter(tab => tab !== calls);
+  ordered.splice(2, 0, calls);
+  return ordered;
+}
+
 /**
  * Section tabs for a hub or a long screen. Not a filter: no outline, text with a green underline on the open tab.
  * Filters are <FilterChip>; actions are <Button>.

@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SegmentedControl } from '../src/components/Charts';
-import { HubTabs } from '../src/components/HubTabs';
+import { HubTabs, orderLeadTabs } from '../src/components/HubTabs';
 
 const layout = (x: number) => ({ nativeEvent: { layout: { x, y: 0, width: 80, height: 46 } } });
 const options = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
@@ -17,4 +17,11 @@ it('section tabs draw one sliding underline once the open tab is measured', asyn
   await render(<HubTabs active="a" onSelect={() => {}} tabs={[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]} />);
   await fireEvent(screen.getByTestId('hub-tab-a'), 'layout', layout(0));
   expect(screen.getByTestId('hub-tab-underline')).toBeTruthy();
+});
+
+test('calls stay third with or without Pipeline and hidden calls stay hidden', () => {
+  const order = (...ids: string[]) => orderLeadTabs(ids.map(id => ({ id }))).map(tab => tab.id);
+  expect(order('calendar', 'pipeline', 'requests', 'coldcalls')).toEqual(['calendar', 'pipeline', 'coldcalls', 'requests']);
+  expect(order('calendar', 'coldCalls', 'requests', 'compare')).toEqual(['calendar', 'requests', 'coldCalls', 'compare']);
+  expect(order('calendar', 'requests')).toEqual(['calendar', 'requests']);
 });

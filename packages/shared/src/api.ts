@@ -114,6 +114,7 @@ export type SearchHomePriorityAction =
   | { kind: 'queue'; queue: LeadQueue; mine?: boolean; team?: 'members' }
   | { kind: 'leads_tab'; tab: LeadTab; mine?: boolean; team?: 'members' }
   | { kind: 'screen'; screen: 'Sources' | 'Requests' | 'Owners' | 'Commissions' | 'Leases'; soon?: boolean }
+  | { kind: 'intake' }
   | { kind: 'lead'; ref: string }
   | { kind: 'units_missing_photos' }
   | { kind: 'units_old' };
@@ -212,7 +213,7 @@ export interface SearchHomeData {
   nextViewing?: TodayTask | null;
   waitingOver1h?: number;
   missingPhotos?: number;
-  intake?: { disconnected: number; failed: number };
+  intake?: { disconnected: number; failed: number; channels?: { id: string; name: string; reason: string }[] };
   approvals?: { access: number; names: number } | null;
   commissions?: { overdue: number; registrations: number } | null;
   leasesSoon?: number;
@@ -834,6 +835,8 @@ export interface ColdCallRow {
   notes: string | null;
   assigned_broker_id: string | null;
   assignee_name: string | null;
+  assignee_avatar_url?: string | null;
+  assignee_avatar_hidden?: boolean;
   status: ColdCallStatus;
   callback_at: string | null;
   last_called_at: string | null;
@@ -1311,7 +1314,7 @@ export function createApiClient(opts: ApiClientOptions) {
     closeColdCallRun: (sheetId: string, runId: string) => request<{ run: Omit<ColdCallRun, 'campaign_name'> }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs/${encodeURIComponent(runId)}/close`),
     coldCallOutputs: (filter: HomeColdOutputFilter, offset = 0) =>
       request<{ items: { id: string; occurred_at: string; sheet: string; broker: string | null }[]; more: boolean }>('GET', '/cold-calls/outputs', undefined, { ...filter, offset }),
-    nextColdCallRow: (sheetId: string | null) => request<{ row: ColdCallRow | null; assigned: number; worked: number; due: number; scheduled?: number; dropped?: number }>('GET', sheetId === null ? "/cold-calls/next" : `/cold-calls/sheets/${encodeURIComponent(sheetId)}/next`),
+    nextColdCallRow: (sheetId: string | null) => request<{ row: ColdCallRow | null; assigned: number; worked: number; due: number; scheduled?: number; retryTomorrow?: number; dropped?: number }>('GET', sheetId === null ? "/cold-calls/next" : `/cold-calls/sheets/${encodeURIComponent(sheetId)}/next`),
     coldCallRows: (sheetId: string, o: { status?: ColdCallStatus; offset?: number } = {}) => request<ColdCallSheetPage>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/rows`, undefined, { status: o.status, offset: o.offset || undefined }),
     archiveColdCallSheet: (sheetId: string, archived: boolean, version?: number) => request<{ ok: true; sheet: ColdCallSheet }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/archive`, { archived, ...(version !== undefined ? { version } : {}) }),
     assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),

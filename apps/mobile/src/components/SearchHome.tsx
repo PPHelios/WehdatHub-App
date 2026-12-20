@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { DURATION } from '../motion';
+import { failedIntakeChannels, intakeChannels, intakeReason, intakeTitle } from '../assistant/intakeCopy';
 import { homeTileCopy } from '../assistant/homeCopy';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -186,6 +187,10 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       return;
     }
     const a = p.action;
+    if (p.id === 'intake' || p.id === 'intake-failed') {
+      setTileSheet({ title: intakeTitle(lang, p.id === 'intake-failed'), d: { p, v } });
+      return;
+    }
     // A team card counts the members' leads: open that list, not the assistant (which counts the whole agency).
     if ((a.kind === 'queue' || a.kind === 'leads_tab') && a.team) {
       nav.navigate('LeadsList', a.kind === 'queue' ? { queue: a.queue, team: a.team, label: title } : { tab: a.tab, team: a.team, label: title });
@@ -508,18 +513,21 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     if (!d) return null;
     const { p, v } = d;
     const copy = homeTileCopy(p.id, lang);
-    const title = copy.title ?? v.title;
+    const title = p.id === 'intake' || p.id === 'intake-failed' ? v.title : copy.title ?? v.title;
     return (
       <View key={v.testID} style={styles.metricCell}>
         {requestsOf(p.id) ? requestTile(d) : (
           <>
             <KpiTile testID={v.testID} compact label={title} value={n(p.count)} icon={copy.hint || p.why || v.detail || ageNote(p) ? undefined : v.icon}
               tone={p.urgency === 'high' ? 'critical' : p.urgency === 'medium' ? 'warn' : 'neutral'}
-              onPress={() => openPriorityAction(p, v)} footer={p.id === 'intake' ? (
+              onPress={() => openPriorityAction(p, v)} footer={p.id === 'intake' || p.id === 'intake-failed' ? (
+                <View>
+                  {v.detail ? <Text variant="bodySm" style={{ color: colors.muted }}>{v.detail}</Text> : null}
                 <Pressable accessibilityRole="button" onPress={() => openPriorityAction(p, v)} style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
-                  <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{lang === 'ar' ? 'راجع المصادر' : 'Review sources'}</Text>
+                  <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{p.id === 'intake-failed' ? (lang === 'ar' ? 'راجع الطلبات' : 'Review submissions') : (lang === 'ar' ? 'راجع الربط' : 'Review connection')}</Text>
                   <Chevron rtl={lang === 'ar'} color={colors.primaryInk} />
                 </Pressable>
+                </View>
               ) : actionFooter(d, title, copy.hint)} />
             {tileHint(v.testID, title, [copy.hint || p.why, v.detail, ageNote(p)])}
           </>
@@ -724,6 +732,19 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       <Sheet visible={Boolean(tileSheet)} onClose={() => setTileSheet(null)} title={tileSheet?.title} testID="home-tile-sheet">
         <ScrollView contentContainerStyle={styles.sheetContent}>
           {tileSheet?.hint ? <Text variant="bodySm" style={{ color: colors.muted }}>{tileSheet.hint}</Text> : null}
+          {tileSheet?.d && (tileSheet.d.p.id === 'intake' || tileSheet.d.p.id === 'intake-failed') ? <>
+            {failedIntakeChannels(tileSheet.d.p).map(c => <Text key={c.id} variant="body">{c.name} · {n(c.count)}</Text>)}
+            {intakeChannels(tileSheet.d.p).map(c => <View key={c.id}>
+              <Text variant="body">{c.name}</Text>
+              <Text variant="bodySm" style={{ color: colors.muted }}>{intakeReason(c.reason, lang)}</Text>
+            </View>)}
+            <Text variant="bodySm" style={{ color: colors.muted }}>{tileSheet.d.p.id === 'intake-failed'
+              ? (lang === 'ar' ? 'دي طلبات فشلت خلال آخر 24 ساعة. لو المشكلة مستمرة، تواصل مع الدعم.' : 'These submissions failed in the last 24 hours. Contact support if the issue continues.')
+              : (lang === 'ar' ? 'لو الربط لسه واقف، تواصل مع دعم WehdatHub عشان يوصّل الصفحة تاني.' : 'If the connection is still down, contact WehdatHub support to reconnect the Page.')}</Text>
+            <Button home label={lang === 'ar' ? 'تواصل مع الدعم' : 'Contact support'} onPress={() => {
+              setTileSheet(null); nav.navigate('SettingsHub', { initialTab: 'support' });
+            }} />
+          </> : null}
           {tileSheet?.request ? <RequestsPanel kind={tileSheet.request} lang={lang}
             onSeeAll={() => { const kind = tileSheet.request; setTileSheet(null); nav.navigate(kind === 'approvals' ? 'Requests' : 'Owners'); }} /> : null}
           {tileSheet?.leaseReport && onTryPrompt ? <Button home variant="quiet" label={lang === 'ar' ? 'تقرير العقود اللي قربت تنتهي' : 'Ending soon report'} onPress={() => {

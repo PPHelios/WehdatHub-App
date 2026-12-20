@@ -483,7 +483,9 @@ test('owner Search home renders server priorities in order, deduplicates Today c
     expect(screen.queryByTestId('today-card-commissions')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('home-intake'));
-    expect(mockNavigate).toHaveBeenCalledWith('Sources');
+    expect(mockNavigate).not.toHaveBeenCalledWith('Sources');
+    await fireEvent.press(await screen.findByText('Contact support'));
+    expect(mockNavigate).toHaveBeenCalledWith('SettingsHub', { initialTab: 'support' });
     // Requests are answered in their Home sheets (homeSections), not on another screen.
     expect(screen.getByTestId('home-approvals-menu')).toBeTruthy();
     expect(screen.getByTestId('home-owner-names-menu')).toBeTruthy();
