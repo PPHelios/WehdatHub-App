@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiClientError } from '@wehdathub/shared';
 import { AddUnitScreen } from '../src/screens/AddUnitScreen';
@@ -9,9 +9,20 @@ import { api } from '../src/api';
 jest.mock('../src/api', () => ({ api: { unitEditFields: jest.fn(), saveUnitEdit: jest.fn(), unit: jest.fn(), unitContact: jest.fn(), unitAccessRequest: jest.fn(), unitShareLink: jest.fn(), reviewUnit: jest.fn().mockResolvedValue({ ok: true, blockers: [], warnings: [], duplicate: null }) } }));
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
+const mockDispatch = jest.fn();
+let beforeRemove: ((e: { preventDefault: () => void; data: { action: object } }) => void) | undefined;
 let mockParams: object | undefined = { edit: 'A-1' };
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: mockGoBack, navigate: mockNavigate, replace: jest.fn() }), useRoute: () => ({ params: mockParams }) }));
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({
+    goBack: mockGoBack,
+    navigate: mockNavigate,
+    replace: jest.fn(),
+    dispatch: mockDispatch,
+    addListener: (_event: string, fn: typeof beforeRemove) => { beforeRemove = fn; return () => { beforeRemove = undefined; }; },
+  }),
+  useRoute: () => ({ params: mockParams }),
+}));
 jest.mock('../src/voice', () => ({ ensureMic: jest.fn(), startRecording: jest.fn(), stopRecording: jest.fn(), cancelRecording: jest.fn() }));
 const m = api as unknown as Record<string, jest.Mock>;
 
@@ -20,6 +31,7 @@ const unit = { id: 'u1', code: 'A-1', status: 'active', compound: 'Mivida', pric
 
 beforeEach(() => {
   jest.clearAllMocks();
+  beforeRemove = undefined;
   mockParams = { edit: 'A-1' };
 });
 
@@ -69,6 +81,23 @@ test('an owner name that is just the phone loads as the "use phone as name" togg
   await waitFor(() => expect(screen.getByTestId('f-owner_name_from_phone').props.value).toBe(true));
 });
 
+test('removing a photo triggers the unsaved exit warning in edit mode', async () => {
+  m.unit.mockResolvedValue({ images: [{ id: 'img-1', url: 'https://example.com/1.jpg', position: 0 }] });
+  m.unitEditFields.mockResolvedValue({ code: 'A-1', version: 4, fields: { compound: 'Mivida' } });
+  await render(<QueryClientProvider client={client()}><AddUnitScreen /></QueryClientProvider>);
+  await waitFor(() => expect(screen.getByTestId('photo-remove-0')).toBeTruthy());
+
+  // No changes yet: going back is not blocked.
+  const preventClean = jest.fn();
+  await act(async () => { beforeRemove?.({ preventDefault: preventClean, data: { action: { type: 'GO_BACK' } } }); });
+  expect(preventClean).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByTestId('photo-remove-0'));
+  const preventDirty = jest.fn();
+  await act(async () => { beforeRemove?.({ preventDefault: preventDirty, data: { action: { type: 'GO_BACK' } } }); });
+  expect(preventDirty).toHaveBeenCalledTimes(1);
+});
+
 test('the unit page shows Edit only when the server says canEdit', async () => {
   mockParams = undefined;
   m.unit.mockResolvedValue({ ...unit, canEdit: true });
@@ -77,7 +106,8 @@ test('the unit page shows Edit only when the server says canEdit', async () => {
   await waitFor(() => expect(screen.getByTestId('edit-unit')).toBeTruthy());
   first.unmount();
   m.unit.mockResolvedValue({ ...unit, canEdit: false });
-  await render(<QueryClientProvider client={client()}><UnitScreen code="A-1" /></QueryClientProvider>);
+  const second = await render(<QueryClientProvider client={client()}><UnitScreen code="A-1" /></QueryClientProvider>);
   await waitFor(() => expect(screen.getByTestId('share-unit')).toBeTruthy());
   expect(screen.queryByTestId('edit-unit')).toBeNull();
+  second.unmount();
 });

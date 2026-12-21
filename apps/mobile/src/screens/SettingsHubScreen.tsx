@@ -29,7 +29,7 @@ import { NotificationsScreen } from './NotificationsScreen';
 import { FxRatesScreen, UsageScreen } from './MoreScreens';
 import { ReportScreen } from './InsightsScreens';
 
-export type SettingsHubTab = 'app' | 'notifications' | 'plan' | 'money' | 'support';
+export type SettingsHubTab = 'app' | 'business' | 'notifications' | 'plan' | 'money' | 'support';
 
 const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
   owner: { ar: 'مالك', en: 'Owner' },
@@ -67,7 +67,8 @@ export function SettingsHubScreen() {
 
   const signedIn = useAuth((a) => a.status === 'signedIn');
   const me = useQuery(meOptions(signedIn));
-  const { rights, nav } = useRightsState();
+  const { rights, nav, workspace } = useRightsState();
+  const isSolo = workspace?.mode ? workspace.mode === 'solo' : Boolean(workspace?.solo);
   const ts = me.data?.testSwitch ?? null;
 
   const switchRole = async (role: string) => {
@@ -128,12 +129,13 @@ export function SettingsHubScreen() {
   const showPlanTab = nav ? (hasNavApp(nav, 'Plan') || hasNavApp(nav, 'Usage')) : (rights.manager || rights.agencyOwner);
   const tabs: readonly HubTabItem<SettingsHubTab>[] = [
     { id: 'app', label: t(lang, 'hb_appSettings'), testID: 'hub-tab-app' },
+    ...(rights.manager ? [{ id: 'business' as const, label: t(lang, isSolo ? 'hb_business' : 'hb_agency'), testID: 'hub-tab-business' }] : []),
     { id: 'notifications', label: t(lang, 'hb_notif'), testID: 'hub-tab-notifications' },
     ...(showPlanTab ? [{ id: 'plan' as const, label: t(lang, 'hb_plan'), testID: 'hub-tab-plan' }] : []),
-    ...(rights.manager ? [{ id: 'money' as const, label: t(lang, 'hb_rates'), testID: 'hub-tab-money' }] : []),
     { id: 'support', label: t(lang, 'hb_support'), testID: 'hub-tab-support' },
   ];
-  const activeTab: SettingsHubTab = tabs.some((x) => x.id === tab) ? tab : 'app';
+  const mappedTab: SettingsHubTab = tab === 'money' ? 'business' : tab;
+  const activeTab: SettingsHubTab = tabs.some((x) => x.id === mappedTab) ? mappedTab : 'app';
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
@@ -141,7 +143,7 @@ export function SettingsHubScreen() {
       <View style={styles.flex}>
         {activeTab === 'app' ? (
           <ScrollView contentContainerStyle={styles.pad} style={{ backgroundColor: colors.bg }}>
-            <AppSettings />
+            <AppSettings section="personal" />
             <View style={[styles.card, elev('md'), { borderColor: colors.border, backgroundColor: colors.card }]} testID="app-settings">
               <Text style={[styles.cardTitle, { color: colors.text }]}>{t(lang, 'appearance')}</Text>
               <Chips
@@ -217,11 +219,17 @@ export function SettingsHubScreen() {
           </ScrollView>
         ) : null}
 
+        {activeTab === 'business' ? (
+          <ScrollView contentContainerStyle={styles.pad} style={{ backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled">
+            <AppSettings section="business" />
+            {!isSolo ? <AppSettings section="permissions" /> : null}
+            <FxRatesScreen embedded />
+          </ScrollView>
+        ) : null}
+
         {activeTab === 'notifications' ? <NotificationsScreen /> : null}
 
         {activeTab === 'plan' ? <UsageScreen /> : null}
-
-        {activeTab === 'money' ? <FxRatesScreen /> : null}
 
         {activeTab === 'support' ? (
           <ScrollView contentContainerStyle={styles.pad} style={{ backgroundColor: colors.bg }}>

@@ -1,6 +1,7 @@
 import { ChatFingerprint } from '@wehdathub/shared';
 import type { ChatDecisionOutcome } from '@wehdathub/shared';
 import { api } from './api';
+import { useAuth } from './auth';
 import type { ImportPost } from './whatsappImport';
 
 /**
@@ -24,21 +25,26 @@ export const fingerprintOf = (p: { sender: string | null; at: string | null; tex
 
 const cache = new Map<string, Memory>();
 const pending = new Map<string, Map<string, Outcome>>();
+let sessionKey = '';
+const currentSession = () => { const s = useAuth.getState?.(); return `${s?.broker?.id ?? ''}:${s?.token ?? ''}`; };
+const syncSession = () => { const k = currentSession(); if (k !== sessionKey) { cache.clear(); pending.clear(); sessionKey = k; } };
 const mem = (fp: string): Memory => { let m = cache.get(fp); if (!m) { m = {}; cache.set(fp, m); } return m; };
 
 /** Forgets what this phone holds (tests, and a new session). */
-export function resetMemoryCache() { cache.clear(); pending.clear(); }
+export function resetMemoryCache() { cache.clear(); pending.clear(); sessionKey = currentSession(); }
+useAuth.subscribe?.((s, prev) => { if (s.token !== prev.token || s.broker?.id !== prev.broker?.id) resetMemoryCache(); });
 
 const chunks = <T,>(list: T[]): T[][] => Array.from({ length: Math.ceil(list.length / MAX_PER_REQUEST) }, (_, i) => list.slice(i * MAX_PER_REQUEST, (i + 1) * MAX_PER_REQUEST));
 
 /** Sends what could not be sent before, then clears it. Failures keep it for the next call. */
-async function flush(fp: string): Promise<void> {
+async function flush(fp: string, startSession: string): Promise<void> {
   const p = pending.get(fp);
   if (!p || !p.size) return;
   const items = [...p.entries()].map(([post_fp, outcome]) => ({ post_fp, outcome }));
   for (const part of chunks(items)) {
     try {
       await api.saveChatDecisions(fp, part);
+      if (currentSession() !== startSession) return;
       part.forEach((i) => { if (p.get(i.post_fp) === i.outcome) p.delete(i.post_fp); });
     } catch { return; }
   }
@@ -46,38 +52,54 @@ async function flush(fp: string): Promise<void> {
 
 /** What is remembered about the chat, and when it was last imported (the server's ISO time). Offline: what this phone holds. */
 export async function load(chatFp: string): Promise<{ decisions: Memory; lastImportAt: string | null }> {
+  syncSession();
+  const startSession = sessionKey;
   try {
     const r = await api.chatDecisions(chatFp);
     const m: Memory = {};
     Object.entries(r.decisions ?? {}).forEach(([k, v]) => { const at = Date.parse(v.at); m[k] = { o: v.outcome, at: Number.isFinite(at) ? at : 0 }; });
-    pending.get(chatFp)?.forEach((o, k) => { m[k] = { o, at: Date.now() }; });
-    cache.set(chatFp, m);
+    if (currentSession() === startSession) {
+      pending.get(chatFp)?.forEach((o, k) => { m[k] = { o, at: Date.now() }; });
+      cache.set(chatFp, m);
+    }
     return { decisions: { ...m }, lastImportAt: r.last_import_at ?? null };
   } catch {
-    return { decisions: { ...mem(chatFp) }, lastImportAt: null };
+    return { decisions: currentSession() === startSession ? { ...mem(chatFp) } : {}, lastImportAt: null };
   }
 }
 /** Remembers outcomes for posts of the chat (up to 200 per request; what fails is sent again with the next call). */
 export async function record(chatFp: string, items: { pfp: string; outcome: Outcome }[]): Promise<void> {
+  syncSession();
+  const startSession = sessionKey;
   const m = mem(chatFp);
   let p = pending.get(chatFp);
   if (!p) { p = new Map(); pending.set(chatFp, p); }
   items.forEach((i) => { m[i.pfp] = { o: i.outcome, at: Date.now() }; p.set(i.pfp, i.outcome); });
-  await flush(chatFp);
+  await flush(chatFp, startSession);
 }
 /** Forgets the decisions about these posts (they are asked about again). */
 export async function restore(chatFp: string, pfps: string[]): Promise<void> {
+  syncSession();
   const m = mem(chatFp);
   pfps.forEach((k) => { delete m[k]; pending.get(chatFp)?.delete(k); });
   for (const part of chunks(pfps)) {
     try { await api.forgetChatDecisions(chatFp, part); } catch { return; }
   }
 }
-/** Forgets everything remembered about this chat. */
-export async function forgetAll(chatFp: string): Promise<void> {
-  cache.set(chatFp, {});
-  pending.delete(chatFp);
-  try { await api.forgetChatDecisions(chatFp); } catch { /* the phone's copy is already empty */ }
+/** Forgets everything remembered about this chat. Returns false if the server request failed (local copy is kept). */
+export async function forgetAll(chatFp: string): Promise<boolean> {
+  syncSession();
+  const startSession = sessionKey;
+  try {
+    await api.forgetChatDecisions(chatFp);
+  } catch {
+    return false;
+  }
+  if (currentSession() === startSession) {
+    cache.set(chatFp, {});
+    pending.delete(chatFp);
+  }
+  return true;
 }
 
 /**

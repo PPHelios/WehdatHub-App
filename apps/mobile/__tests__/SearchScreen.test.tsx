@@ -34,6 +34,23 @@ test('typed search shows the no-results state with a way forward', async () => {
   expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'villa' }));
 });
 
+test('Home shows the actual trial balance and links to Usage', async () => {
+  const client = new QueryClient();
+  client.setQueryData(['me'], { rights: { agencyOwner: true, manager: true } });
+  client.setQueryData(['usage'], {
+    allowance: {
+      source: 'trial',
+      until: new Date(Date.now() + 172_800_000).toISOString(),
+      units: { limit: 50, used: 7 },
+      credits: { limit: 80, used: 81 },
+    },
+  });
+  await wrap(client);
+  expect(screen.getByText('43 units and 0 AI credits left')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('trial-status-pill'));
+  expect(mockNavigate).toHaveBeenCalledWith('Usage');
+});
+
 test.each([
   ['en', 'Primary apartments in New Cairo'],
   ['ar', 'برايمري شقق في القاهرة الجديدة'],

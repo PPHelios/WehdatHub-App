@@ -14,7 +14,7 @@ import { NotificationLogBox } from '../components/NotificationLogBox';
 import { useRights } from '../rights';
 import { toast } from '../components/Toast';
 import { t } from '../i18n';
-import { usePushStatus } from '../push';
+import { retryPushRegistration, usePushStatus } from '../push';
 import { PortalAlertsBox } from '../components/PortalAlertsBox';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
@@ -104,10 +104,17 @@ export function NotificationsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.body, { backgroundColor: colors.bg }]}>
-      {pushStatus === 'denied' || pushStatus === 'unavailable' ? (
+      <View testID="delivery-status" style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
+        <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'deliveryStatusTitle')}</Text>
+        <View style={styles.row}><Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'phoneNotifLabel')}</Text><Text testID="phone-push-status" style={{ color: pushStatus === 'denied' || pushStatus === 'unavailable' || pushStatus === 'failed' ? colors.danger : colors.muted }}>{pushStatus === 'on' ? t(lang, 'statusOn') : pushStatus === null ? '—' : t(lang, 'statusOff')}</Text></View>
+        {typeof draft.browserPushCount === 'number' ? <View style={styles.row}><Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'browserNotifLabel')}</Text><Text style={{ color: colors.muted }}>{draft.browserPushCount > 0 ? `${t(lang, 'statusOn')} (${draft.browserPushCount})` : t(lang, 'statusOff')}</Text></View> : null}
+        <View style={styles.row}><Text style={[styles.flex, { color: colors.muted }]}>{t(lang, 'telegramAccountLabel')}</Text><Text style={{ color: draft.telegramLinked ? colors.muted : colors.warn }}>{t(lang, draft.telegramLinked ? 'statusConnected' : 'statusDisconnected')}</Text></View>
+        {pushStatus === 'failed' ? <Button testID="push-retry" size="sm" variant="secondary" label={t(lang, 'retry')} onPress={() => { retryPushRegistration(); }} /> : null}
+        {pushStatus === 'denied' ? <Button testID="push-open-settings" size="sm" variant="secondary" label={t(lang, 'openSettings')} onPress={() => { Linking.openSettings().catch(() => undefined); }} /> : null}
+      </View>
+      {pushStatus === 'denied' || pushStatus === 'unavailable' || pushStatus === 'failed' ? (
         <View testID="push-status" style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]}>
-          <Text style={{ color: colors.text }}>{t(lang, pushStatus === 'denied' ? 'pushDenied' : 'pushUnavailable')}</Text>
-          {pushStatus === 'denied' ? <Button testID="push-open-settings" size="sm" variant="secondary" label={t(lang, 'openSettings')} onPress={() => { Linking.openSettings().catch(() => undefined); }} /> : null}
+          <Text style={{ color: colors.text }}>{t(lang, pushStatus === 'denied' ? 'pushDenied' : pushStatus === 'failed' ? 'pushFailed' : 'pushUnavailable')}</Text>
         </View>
       ) : null}
       <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>🔔 {t(lang, 'notifWhere')}</Text>

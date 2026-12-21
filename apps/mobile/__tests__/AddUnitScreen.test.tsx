@@ -239,3 +239,15 @@ test('a delayed paste adds its features without replacing a place chosen while i
   expect(screen.getByTestId('ubox-place').props.accessibilityLabel).toContain('Mivida');
   expect(screen.getByTestId('ubox-feature-roof')).toBeTruthy();
 });
+
+test('discarding a draft resets duplicate confirmation so a subsequent unit must confirm again', async () => {
+  m.reviewUnit.mockResolvedValue({ ok: true, blockers: [], warnings: [], duplicate: 'NH-V12' });
+  await draft.saveDraft({ fields: { listing_type: 'sale', compound: 'Mivida' }, photos: [], describe: '' });
+  await wrap();
+  await waitFor(() => expect(screen.getByTestId('dup-ack')).toBeTruthy());
+  await fireEvent(screen.getByTestId('dup-ack'), 'valueChange', true);
+  expect(screen.getByTestId('dup-ack').props.value).toBe(true);
+
+  await fireEvent.press(screen.getByText(/Discard draft|امسح المسودة/));
+  await waitFor(() => expect(screen.getByTestId('dup-ack').props.value).toBe(false));
+});

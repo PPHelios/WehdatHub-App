@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppSettings } from '../src/components/AppSettings';
 import { api } from '../src/api';
 
-jest.mock('../src/api', () => ({ api: { appSettings: jest.fn(), saveAppSettings: jest.fn(), uploadLogo: jest.fn(), removeLogo: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { appSettings: jest.fn(), saveAppSettings: jest.fn(), uploadLogo: jest.fn(), removeLogo: jest.fn(), saveCodePrefix: jest.fn() } }));
 jest.mock('../src/photos', () => ({ pickPhotos: jest.fn(async () => [{ uri: 'file:///l.png', name: 'l.png', type: 'image/png' }]) }));
 jest.mock('../src/rights', () => ({ useRights: () => ({ manager: true, agencyOwner: true }) }));
 const m = api as unknown as { appSettings: jest.Mock; saveAppSettings: jest.Mock };
@@ -66,4 +66,44 @@ test('a failed load shows a retry button', async () => {
   const view = await wrap();
   await fireEvent.press(await view.findByText('حاول تاني'));
   await waitFor(() => expect(view.getByTestId('quietline-switch')).toBeTruthy());
+});
+
+test('shows logo preview and asks for confirmation before removing logo', async () => {
+  const removeLogo = (api as unknown as { removeLogo: jest.Mock }).removeLogo;
+  removeLogo.mockResolvedValue({ ok: true });
+  m.appSettings.mockResolvedValue({ draftStyle: '', quietLine: true, logoUrl: 'https://example.com/logo.png', switches: null });
+  wrap();
+  await waitFor(() => expect(screen.getByTestId('logo-preview')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('logo-remove'));
+  expect(removeLogo).not.toHaveBeenCalled();
+  await fireEvent.press(await screen.findByTestId('logo-remove-confirm'));
+  await waitFor(() => expect(removeLogo).toHaveBeenCalledTimes(1));
+});
+
+test('unit code prefix validates English letters and saves valid value', async () => {
+  const saveCodePrefix = (api as unknown as { saveCodePrefix: jest.Mock }).saveCodePrefix;
+  saveCodePrefix.mockClear();
+  saveCodePrefix.mockResolvedValue({ ok: true, codePrefix: 'NH' });
+  m.appSettings.mockResolvedValue({ draftStyle: '', quietLine: true, codePrefix: 'OK', switches: null });
+  await wrap();
+  const input = await screen.findByTestId('code-prefix-input');
+  await fireEvent.changeText(input, '12');
+  await fireEvent.press(screen.getByTestId('code-prefix-save'));
+  expect(await screen.findByTestId('code-prefix-bad')).toBeTruthy();
+  expect(saveCodePrefix).not.toHaveBeenCalled();
+  await fireEvent.changeText(input, 'nh');
+  await fireEvent.press(screen.getByTestId('code-prefix-save'));
+  await waitFor(() => expect(saveCodePrefix).toHaveBeenCalledWith('NH'));
+});
+
+test('opening secret details to all brokers requires confirmation', async () => {
+  m.saveAppSettings.mockClear();
+  m.appSettings.mockResolvedValue({ draftStyle: '', quietLine: true, secretDetails: 'restricted', switches: null });
+  m.saveAppSettings.mockResolvedValue({ ok: true });
+  await wrap();
+  await waitFor(() => expect(screen.getByTestId('secret-scope')).toBeTruthy());
+  await fireEvent.press(screen.getByText('كل البروكرز'));
+  expect(m.saveAppSettings).not.toHaveBeenCalled();
+  await fireEvent.press(await screen.findByTestId('secret-all-confirm'));
+  await waitFor(() => expect(m.saveAppSettings).toHaveBeenCalledWith({ secretDetails: 'all' }));
 });

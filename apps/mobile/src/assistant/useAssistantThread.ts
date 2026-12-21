@@ -59,7 +59,10 @@ export function useAssistantThread({ brokerId, lang, onIntent, onRemember, homeC
   const dirty = useRef(false);
   const moreInFlight = useRef(false);
   const voiceAction = useRef<string | null>(null);
-  const refreshCredits = () => { queries.invalidateQueries({ queryKey: ['search-credits'] }); };
+  const refreshCredits = () => {
+    queries.invalidateQueries({ queryKey: ['search-credits'] });
+    queries.invalidateQueries({ queryKey: ['usage'] });
+  };
   const cancelVoice = useCallback(() => {
     const id = voiceAction.current;
     voiceAction.current = null;

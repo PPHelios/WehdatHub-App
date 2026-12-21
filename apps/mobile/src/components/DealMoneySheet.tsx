@@ -197,7 +197,16 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
             {row.can_collect ? <Button label={l('Report a collection', 'سجّل تحصيل')} onPress={() => start('collect', { balanceId: row.id })} /> : null}
           </SectionCard>
         ))}
-        {!form && q.data && !rows.length && !q.data.personal?.length
+        {!form && q.data?.teamSummary ? (
+          <SectionCard testID="team-deal-summary" title={l('Team deal summary (read-only)', 'ملخص صفقة الفريق (للقراءة فقط)')}
+            action={<StatusLine tone={q.data.teamSummary.status === 'paid' ? 'ok' : 'warn'} label={q.data.teamSummary.status === 'paid' ? l('Collected', 'اتحصّلت') : q.data.teamSummary.status === 'signed' ? l('Signed', 'اتمضت') : q.data.teamSummary.status === 'cancelled' ? l('Cancelled', 'اتلغت') : l('Pending', 'لسه')} />}>
+            <MoneyRow label={l('Team share', 'نصيب الفريق')} value={`${Number(q.data.teamSummary.team_share || 0).toLocaleString('en-US')} EGP`} />
+            {q.data.teamSummary.unit_code ? <MoneyRow label={l('Unit', 'الوحدة')} value={q.data.teamSummary.unit_code} /> : null}
+            {q.data.teamSummary.closed_at ? <MoneyRow label={l('Date', 'التاريخ')} value={q.data.teamSummary.closed_at.slice(0, 10)} /> : null}
+            {q.data.teamSummary.closing_broker_name ? <PersonRow label={l('Closed by', 'اللي قفل الصفقة')} name={q.data.teamSummary.closing_broker_name} /> : null}
+          </SectionCard>
+        ) : null}
+        {!form && q.data && !rows.length && !q.data.personal?.length && !q.data.teamSummary
           ? <Text style={{ color: colors.muted }}>{l('No commission on this deal yet.', 'لسه مفيش عمولة متسجلة للصفقة دي.')}</Text> : null}
         {form ? (
           <SectionCard title={titles[form.action]}>

@@ -144,17 +144,31 @@ function Meter({ label, used, limit, testID }: { label: string; used: number; li
   );
 }
 
-const meters = (a: Allowance, lang: Lang, warn: string, muted: string, showAgencyCredits: boolean, showUnits: boolean) => (
+const cairoDate = (v: unknown) => (v ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(String(v))) : '');
+const daysLeftCairo = (v: unknown) => {
+  if (!v) return null;
+  const nowDay = new Date(`${cairoDate(new Date())}T00:00:00Z`).getTime();
+  const endDay = new Date(`${cairoDate(v)}T00:00:00Z`).getTime();
+  return Math.max(0, Math.round((endDay - nowDay) / 86400000));
+};
+
+const meters = (a: Allowance, lang: Lang, warn: string, muted: string, showAgencyCredits: boolean, showUnits: boolean) => {
+  const extraCredits = a.credits ? (Number(a.credits.bundles) || 0) + (Number(a.credits.grants) || 0) : 0;
+  return (
   <>
     {showAgencyCredits && a.credits ? <>
       <Meter testID="meter-credits" label={t(lang, 'mrCredits')} used={a.credits.used} limit={a.credits.limit} />
-      <Text style={{ color: muted }}>{num(Math.max(0, a.credits.limit - a.credits.used))} {t(lang, 'mrRemaining')}</Text>
+      <Text style={{ color: muted }}>{num(Math.max(0, a.credits.limit - a.credits.used))} {t(lang, 'mrRemaining')}{extraCredits > 0 ? ` · ${fill(t(lang, 'planExtraCredits'), { n: num(extraCredits) })}` : ''}</Text>
     </> : null}
     {a.seats ? <Meter testID="meter-seats" label={t(lang, 'mrUsers')} used={a.seats.used} limit={a.seats.limit} /> : null}
-    {showUnits && a.units ? <Meter testID="meter-units" label={t(lang, 'mrUnitsMeter')} used={a.units.used} limit={a.units.limit} /> : null}
-    {showUnits && unitWarnPct(a.units) !== null ?<Text testID="units-warning" weight="bold" style={{ color: warn }}>{planT(lang, 'unitsWarn', unitWarnPct(a.units)!)}</Text> : null}
+    {showUnits && a.units ? <>
+      <Meter testID="meter-units" label={t(lang, 'mrUnitsMeter')} used={a.units.used} limit={a.units.limit} />
+      {a.units.limit < UNLIMITED_UNITS ? <Text style={{ color: muted }}>{num(Math.max(0, a.units.limit - a.units.used))} {t(lang, 'mrRemaining')}</Text> : null}
+    </> : null}
+    {showUnits && unitWarnPct(a.units) !== null ? <Text testID="units-warning" weight="bold" style={{ color: warn }}>{planT(lang, 'unitsWarn', unitWarnPct(a.units)!)}</Text> : null}
   </>
-);
+  );
+};
 
 /** Plan is part of Usage now (one screen): the old Plan entry opens the same page. */
 export function PlanScreen() {
@@ -257,13 +271,16 @@ function AiLimitsEditor({ ai, lang, owner, onSaved }: { ai: AiUsage; lang: Lang;
 }
 
 /** Exchange rates (managers): USD, EUR and an optional third currency; says which currencies the units use that have no rate. */
-export function FxRatesScreen() {
+export function FxRatesScreen({ embedded = false }: { embedded?: boolean }) {
   const { colors } = useTheme();
   const lang = currentLang();
   const query = useQuery({ queryKey: ['fx'], queryFn: () => api.fx() });
   return (
     <Gate q={query}>
-      {(d) => <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled"><FxForm data={d} lang={lang} onSaved={() => { query.refetch(); }} /></ScrollView>}
+      {(d) => {
+        const form = <FxForm data={d} lang={lang} onSaved={() => { query.refetch(); }} />;
+        return embedded ? form : <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">{form}</ScrollView>;
+      }}
     </Gate>
   );
 }
@@ -293,13 +310,44 @@ function FxForm({ data, lang, onSaved }: { data: { rates: Record<string, string 
   );
 }
 
+function BillingPermissionsCard({ renew, credits, lang, onSaved }: { renew: boolean; credits: boolean; lang: Lang; onSaved: () => void }) {
+  const { colors } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const save = async (next: Partial<{ managerCanRenewPlan: boolean; managerCanBuyCredits: boolean }>) => {
+    setBusy(true);
+    try {
+      await api.updateBillingPermissions(next);
+      toast(t(lang, 'saved'));
+      onSaved();
+    } catch (e) {
+      toast(errorText(e, lang, 'server'), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel testID="billing-permissions">
+      <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'billingPermsTitle')}</Text>
+      <Text style={{ color: colors.muted }}>{t(lang, 'billingPermsHint')}</Text>
+      <View style={styles.row}>
+        <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'billingRenewPlan')}</Text>
+        <BusySwitch testID="sw-billing-renew" disabled={busy} value={renew} onValueChange={(v) => { save({ managerCanRenewPlan: v }); }} />
+      </View>
+      <View style={styles.row}>
+        <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'billingBuyCredits')}</Text>
+        <BusySwitch testID="sw-billing-credits" disabled={busy} value={credits} onValueChange={(v) => { save({ managerCanBuyCredits: v }); }} />
+      </View>
+    </Panel>
+  );
+}
+
 /** My usage and limits. Managers and the owner also see the agency's plan (name, source, until). No prices or payment here: paying is on the website only (store rules). */
 export function UsageScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const li = lang === 'ar' ? 0 : 1;
   const { rights, workspace } = useRightsState();
-  const isSolo = Boolean(workspace?.solo || workspace?.mode === 'solo');
+  const isSolo = workspace?.mode ? workspace.mode === 'solo' : Boolean(workspace?.solo);
   const qc = useQueryClient();
   const query = useQuery(usageOptions());
   const planQ = useQuery({ queryKey: ['plan'], queryFn: () => api.plan(), enabled: rights.manager || rights.agencyOwner });
@@ -314,18 +362,31 @@ export function UsageScreen() {
             {pa ? (
               <Panel testID="plan-allowance">
                 <Text variant="body" weight="bold" style={{ color: colors.text }}>{pa.plan?.name ? pa.plan.name[li] : ''}</Text>
-                {src ? <Text style={{ color: colors.muted }}>{src[li]}{pa.until ? ` · ${t(lang, 'mrUntil')} ${str(pa.until).slice(0, 10)}` : ''}</Text> : null}
+                {src ? <Text style={{ color: colors.muted }}>{src[li]}{pa.until ? ` · ${t(lang, 'mrUntil')} ${cairoDate(pa.until)} (${fill(t(lang, 'planDaysLeft'), { d: num(daysLeftCairo(pa.until)) })})` : ''}</Text> : null}
                 {pa.source === 'trial' ? (
                   <Text testID="plan-trial-copy" style={{ color: colors.muted }}>
                     {fill(t(lang, pa.plan.seats === 1 ? 'mrTrialOne' : 'mrTrial'), { s: num(pa.plan.seats), u: num(pa.plan.units), c: num(pa.plan.credits) })}
                   </Text>
                 ) : null}
               </Panel>
+            ) : planQ.isError && (rights.manager || rights.agencyOwner) ? (
+              <Panel testID="plan-error">
+                <Text style={{ color: colors.muted }}>{t(lang, 'planLoadFailed')}</Text>
+                <Button testID="plan-retry" variant="secondary" label={t(lang, 'retry')} onPress={() => { planQ.refetch(); }} />
+              </Panel>
             ) : null}
             <Panel testID="usage-credits">
               {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo)}
             </Panel>
             {d.ai ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} owner={rights.agencyOwner} onSaved={() => { qc.invalidateQueries({ queryKey: ['usage'] }); }} /> : null}
+            {rights.agencyOwner && !isSolo && plan ? (
+              <BillingPermissionsCard
+                renew={Boolean(plan.managerCanRenewPlan)}
+                credits={Boolean(plan.managerCanBuyCredits)}
+                lang={lang}
+                onSaved={() => { qc.invalidateQueries({ queryKey: ['plan'] }); }}
+              />
+            ) : null}
           </ScrollView>
         );
       }}

@@ -18,6 +18,8 @@ test('the agency owner switches who sees secret details', async () => {
   await waitFor(() => expect(screen.getByTestId('secret-section')).toBeTruthy());
   expect(screen.queryByTestId('owner-alerts')).toBeNull();
   await fireEvent.press(screen.getByText('كل البروكرز'));
+  expect(m.saveAppSettings).not.toHaveBeenCalled();
+  await fireEvent.press(await screen.findByTestId('secret-all-confirm'));
   await waitFor(() => expect(m.saveAppSettings).toHaveBeenCalledWith({ secretDetails: 'all' }));
 });
 

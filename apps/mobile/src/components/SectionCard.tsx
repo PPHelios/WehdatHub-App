@@ -143,8 +143,8 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   note?: string;
   /** Exact figure for screen readers when `value` is shortened ("1.08M"). */
   fullValue?: string;
-  /** Change against the period just before, as on the website ("↑ 12% vs the previous 30 days"). */
-  change?: { pct: number; text: string } | null;
+  /** Change against the period just before, as on the website ("↑ 12% vs the previous 30 days" or "New activity"). */
+  change?: { pct?: number | null; text: string } | null;
 }) {
   const { colors } = useTheme();
   const rtl = currentLang() === 'ar';
@@ -169,8 +169,10 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
       <Text style={[styles.kpiLabel, compact && styles.compactLabel, { color: compact ? colors.text : colors.muted }]}>{label}</Text>
       {note ? <Text style={[styles.kpiNote, compact && styles.compactNote, { color: colors.muted }]}>{note}</Text> : null}
       {change ? (
-        <Text testID={testID ? `${testID}-change` : undefined} style={[styles.kpiNote, { color: change.pct > 0 ? colors.okInk : change.pct < 0 ? colors.badInk : colors.muted }]}>
-          {`${change.pct > 0 ? '↑' : change.pct < 0 ? '↓' : ''}\u2066${Math.abs(change.pct)}%\u2069 ${change.text}`}
+        <Text testID={testID ? `${testID}-change` : undefined} style={[styles.kpiNote, { color: change.pct != null && change.pct > 0 ? colors.okInk : change.pct != null && change.pct < 0 ? colors.badInk : colors.muted }]}>
+          {change.pct == null
+            ? change.text
+            : `${change.pct > 0 ? '↑' : change.pct < 0 ? '↓' : ''}\u2066${Math.abs(change.pct)}%\u2069 ${change.text}`}
         </Text>
       ) : null}
       {hint ? (

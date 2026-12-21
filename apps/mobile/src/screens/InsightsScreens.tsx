@@ -12,6 +12,7 @@ import { currentLang } from '../auth';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { HeroMetricCard, VerticalBarChart } from '../components/Charts';
+import { SmartAttentionCard } from '../components/SmartAttentionCard';
 import { ColdCallOutputCards } from '../components/ColdCallOutputs';
 import { FinanceHighlights } from '../components/FinanceHighlights';
 import { PerformanceGrid } from '../components/PerformanceGrid';
@@ -51,7 +52,7 @@ const REASON_KEYS = { price: 'wlrPrice', location: 'wlrLocation', elsewhere: 'wl
 /** The server sends a code ("not_serious"); show its words, or the code itself when it is a new one. */
 export const reasonLabel = (lang: Lang, key: string) => (key in REASON_KEYS ? t(lang, REASON_KEYS[key as keyof typeof REASON_KEYS]) : key.replace(/_/g, ' '));
 
-export type DashboardTab = 'overview' | 'pipeline' | 'team';
+export type DashboardTab = 'overview' | 'pipeline' | 'team' | 'money';
 
 /** The agency dashboard for managers, in three tabs: overview (now and this period), pipeline (stages, money, weekly), team (discipline and leaderboard). */
 export function DashboardScreen({ embedded = false, ranking = false }: { embedded?: boolean; ranking?: boolean } = {}) {
@@ -107,7 +108,11 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   const personal = d.mode === 'solo';
   // "↑ 12% vs the previous 30 days", as on the website: the period of the same length just before; nothing when it had none.
   const vsText = rangeParams ? t(lang, 'ixVsBefore') : daysNum === 1 ? t(lang, 'ixVsYesterday') : t(lang, 'ixVsDays').replace('{n}', String(daysNum));
-  const change = (now: number, before: number | undefined) => (before ? { pct: Math.round(((now - before) / before) * 100), text: vsText } : null);
+  const change = (now: number, before: number | undefined) => {
+    if (before === undefined || before === null) return null;
+    if (!before) return now > 0 ? { pct: null, text: t(lang, 'ixNewActivity') } : null;
+    return { pct: Math.round(((now - before) / before) * 100), text: vsText };
+  };
   const metricVal = (row: (typeof d.board)[number]): number | null =>
     metric === 'updates' ? (row.updates ?? null) : (row[metric] ?? null);
   const ranked = d.board
@@ -125,10 +130,15 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   })).filter((b) => !show || (show === 'telegram-off' ? b.telegramLinked === false : b.discipline === show));
   const maximum = Math.max(1, ...ranked.map((row) => Number(metricVal(row) ?? 0)));
   const title = ranking ? t(lang, 'ixRank') : personal ? t(lang, 'ixMine') : d.mode === 'team' ? t(lang, 'ixTeamDash') : t(lang, 'ixAgencyDash');
-  const tabItems: HubTabItem<DashboardTab>[] = [
+  const tabItems: HubTabItem<DashboardTab>[] = personal ? [
+    { id: 'overview', label: t(lang, 'dashTabMyOverview'), testID: 'dash-tab-overview' },
+    { id: 'pipeline', label: t(lang, 'dashTabMyClients'), testID: 'dash-tab-pipeline' },
+    { id: 'money', label: t(lang, 'dashTabMyEarnings'), testID: 'dash-tab-money' },
+  ] : [
     { id: 'overview', label: t(lang, 'dashTabOverview'), testID: 'dash-tab-overview' },
-    { id: 'pipeline', label: t(lang, 'ixPipeline'), testID: 'dash-tab-pipeline' },
-    ...(personal ? [] : [{ id: 'team' as const, label: t(lang, 'dashTabTeam'), testID: 'dash-tab-team' }]),
+    { id: 'pipeline', label: t(lang, 'dashTabSales'), testID: 'dash-tab-pipeline' },
+    { id: 'team', label: t(lang, 'dashTabTeam'), testID: 'dash-tab-team' },
+    { id: 'money', label: t(lang, 'dashTabMoney'), testID: 'dash-tab-money' },
   ];
   // A personal (solo) dashboard has no team tab, so a team link lands on the overview.
   const shown: DashboardTab = tabItems.some((x) => x.id === tab) ? tab : 'overview';
@@ -182,10 +192,12 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         value={d.deals.commission ? `${num(d.deals.commission)} ${t(lang, 'egp')}` : num(d.leads)}
         subtitle={[d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${num(d.deals.expected)} ${t(lang, 'egp')}` : '', d.deals.n ? `${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')}` : '', d.deals.commission && d.leads ? `${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}` : ''].filter(Boolean).join(' · ')}
         chartLabel={t(lang, 'ixWeekly')}
-        values={[...d.weekly].reverse()}
+        values={d.deals.commission ? (d.trends?.commission ? [...d.trends.commission].reverse() : []) : [...d.weekly].reverse()}
         onPress={d.deals.commission ? openDeals : () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: leadsPeriod })}
       />
+      <SmartAttentionCard data={d.smartAttention} lang={lang} onDashboardTab={setTab} />
       <SectionCard title={t(lang, 'ixNow')}>
+        <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'ixLiveWorkload')}</Text>
         <View style={styles.kpiGrid}>
           {!personal && !scope ? (
             <KpiTile
@@ -231,6 +243,16 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
             tone={d.overdueViewings ? 'critical' : 'ok'}
             onPress={() => nav.navigate('LeadsList', { tab: 'overdue_viewings', ...scopeNav })}
           />
+          {typeof d.disciplineSummary?.totalNoNextStep === 'number' ? (
+            <KpiTile
+              testID="kpi-no-next-step"
+              icon="leads"
+              label={t(lang, 'ixNoNext')}
+              value={num(d.disciplineSummary.totalNoNextStep)}
+              tone={d.disciplineSummary.totalNoNextStep ? 'warn' : 'ok'}
+              onPress={() => nav.navigate('LeadsList', { tab: 'no_next_step', ...scopeNav })}
+            />
+          ) : null}
           <KpiTile testID="kpi-units" icon="units" label={t(lang, 'ixActiveUnits')} note={t(lang, 'ixUnitsHint')} value={num(d.units.active)} hint={d.units.stale ? `${t(lang, 'ixStale')} ${num(d.units.stale)}` : undefined} tone={d.units.stale ? 'warn' : 'neutral'} onPress={scope ? undefined : () => nav.navigate('UnitsList', {})} />
         </View>
       </SectionCard>
@@ -253,6 +275,19 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
       </> : null}
       {shown === 'pipeline' ? <>
       <SectionCard title={t(lang, 'ixPipeline')}>
+        {d.conversion && d.conversion.total > 0 ? (
+          <View style={styles.kpiGrid}>
+            <KpiTile
+              testID="kpi-conversion"
+              icon="chart"
+              label={t(lang, 'ixConversionRate')}
+              value={`${d.conversion.rate ?? 0}%`}
+              hint={`${num(d.conversion.won)} / ${num(d.conversion.total)}`}
+              note={t(lang, 'ixConversionNote')}
+              tone={d.conversion.won > 0 ? 'ok' : 'neutral'}
+            />
+          </View>
+        ) : null}
         {d.closings && d.leadStages ? (() => {
           const { from, to, cohort } = d.leadStages;
           const keys = ['primary', 'resale', 'leases'] as const;
@@ -270,11 +305,6 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           ]} />;
         })() : null}
         <ColdCallOutputCards data={d.coldOutputs} lang={lang} />
-        <FinanceHighlights lang={lang} cash={d.cash} developer={d.developer} booked={d.booked} />
-        {d.targetProgress ? <MonthlyTargetCard lang={lang} target={d.targetProgress} open={(kind) => {
-          const target = d.targetProgress;
-          if (target) nav.navigate('Deals', { from: target.from, to: target.to, closedOnly: true, brokerRole: kind === 'commission' ? 'participant' : 'closer' });
-        }} /> : null}
         {d.leadStages ? <LeadStageBreakdown
           lang={lang}
           stages={d.leadStages}
@@ -292,7 +322,9 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           <VerticalBarChart
             labels={[...d.weekly].reverse().map((_, i) => {
               const idx = d.weekly.length - 1 - i;
-              return d.weeklyRanges?.[idx]?.label ?? `${t(lang, 'ixWeek')} ${idx + 1}`;
+              const range = d.weeklyRanges?.[idx];
+              const base = range?.label ?? `${t(lang, 'ixWeek')} ${idx + 1}`;
+              return range?.partial ? `${base}*` : base;
             })}
             values={[...d.weekly].reverse()}
             barColor={colors.chartBar}
@@ -302,6 +334,24 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
           />
         </SectionCard>
       ) : null}
+      </> : null}
+      {shown === 'money' ? <>
+      <SectionCard testID="dash-money" title={t(lang, personal ? 'dashTabMyEarnings' : 'dashTabMoney')}>
+        <View style={styles.kpiGrid}>
+          <KpiTile testID="money-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} tone={d.deals.n ? 'ok' : 'neutral'} onPress={openDeals} />
+          <KpiTile testID="money-commission" icon="chart" label={t(lang, 'ixRecordedComm')} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
+        </View>
+        {d.personalCommission?.original?.length ? (
+          <Text variant="bodySm" style={{ color: colors.muted }}>
+            {t(lang, 'ixMyCommShare')}{d.personalCommission.display}
+          </Text>
+        ) : null}
+        <FinanceHighlights lang={lang} cash={d.cash} developer={d.developer} booked={d.booked} />
+        {d.targetProgress ? <MonthlyTargetCard lang={lang} target={d.targetProgress} open={(kind) => {
+          const target = d.targetProgress;
+          if (target) nav.navigate('Deals', { from: target.from, to: target.to, closedOnly: true, brokerRole: kind === 'commission' ? 'participant' : 'closer' });
+        }} /> : null}
+      </SectionCard>
       </> : null}
       {shown === 'team' && d.disciplineSummary ? (
         <SectionCard testID="dash-discipline-summary" title={t(lang, 'ixDiscipline')}>

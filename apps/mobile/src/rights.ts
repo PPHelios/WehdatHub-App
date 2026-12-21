@@ -4,7 +4,7 @@ import { meOptions } from './queries';
 import { useAuth } from './auth';
 
 /** Until the server answers, assume a plain broker: the server still refuses anything not allowed. */
-const PLAIN: Rights = { addUnits: true, editUnits: true, leads: true, search: true, team: false, owners: false, manager: false, agencyOwner: false, dataEntry: false, teamLead: false };
+const PLAIN: Rights = { addUnits: true, editUnits: true, leads: true, search: true, team: false, owners: false, manager: false, agencyOwner: false, dataEntry: false, teamLead: false, recordMoney: false };
 
 /** What the signed-in person may do, kept for a day so it also works with no signal. */
 export function useRights(): Rights {

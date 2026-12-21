@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { ChatFingerprint } from '@wehdathub/shared';
 import { WhatsAppImportScreen } from '../src/screens/WhatsAppImportScreen';
 import { api } from '../src/api';
+import { useAuth } from '../src/auth';
 import { openChat, readChat } from '../src/zipImport';
 import { applyMemory, diffDecisions, fingerprintOf, forgetAll, load, MAX_PER_REQUEST, postFingerprint, record, resetMemoryCache, restore } from '../src/whatsappImportMemory';
 import { buildImportPosts } from '../src/whatsappImport';
@@ -128,7 +129,7 @@ describe('the server facade', () => {
     expect((await load('fpX')).decisions).toEqual({});
   });
 
-  test('on a network failure nothing throws: the phone keeps the decisions and sends them with the next call', async () => {
+  test('on a network failure nothing throws: the phone keeps the decisions and sends them with the next call; forgetAll returns false and keeps cache', async () => {
     m.saveChatDecisions.mockRejectedValueOnce(new Error('net'));
     await expect(record('fpX', [{ pfp: 'a', outcome: 'discarded' }])).resolves.toBeUndefined();
     m.chatDecisions.mockRejectedValue(new Error('net'));
@@ -137,9 +138,23 @@ describe('the server facade', () => {
     expect(offline.lastImportAt).toBeNull();
     m.forgetChatDecisions.mockRejectedValue(new Error('net'));
     await expect(restore('fpX', ['zz'])).resolves.toBeUndefined();
-    await expect(forgetAll('fpY')).resolves.toBeUndefined();
+    await expect(forgetAll('fpX')).resolves.toBe(false);
+    expect((await load('fpX')).decisions.a.o).toBe('discarded');
     await record('fpX', [{ pfp: 'b', outcome: 'saved' }]);
     expect(sent().map((x) => x.post_fp)).toEqual(['a', 'a', 'b']);
+  });
+
+  test('switching session clears cached and pending decisions so nothing leaks to another agency', async () => {
+    useAuth.setState({ token: 'tokA', broker: { id: 'bA', name: 'A', role: 'manager', lang: 'ar' } });
+    m.saveChatDecisions.mockRejectedValueOnce(new Error('net'));
+    await record('fpShared', [{ pfp: 'a', outcome: 'discarded' }]);
+    useAuth.setState({ token: 'tokB', broker: { id: 'bB', name: 'B', role: 'manager', lang: 'ar' } });
+    m.chatDecisions.mockResolvedValueOnce({ decisions: {}, last_import_at: null });
+    expect((await load('fpShared')).decisions).toEqual({});
+    m.saveChatDecisions.mockClear();
+    await record('fpShared', [{ pfp: 'b', outcome: 'saved' }]);
+    expect(sent().map((x) => x.post_fp)).toEqual(['b']);
+    useAuth.setState({ token: null, broker: null });
   });
 });
 
@@ -192,8 +207,19 @@ describe('the screen remembers decisions on the server', () => {
     await open();
     await act(async () => { fireEvent.press(screen.getByTestId('wa-forget')); });
     await act(async () => { fireEvent.press(screen.getByTestId('wa-ask-go')); });
-    expect(screen.getByTestId('wa-forgot-note')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('wa-forgot-note')).toBeTruthy());
     expect(m.forgetChatDecisions).toHaveBeenCalledWith('fpR');
+  });
+
+  test('forget failure keeps memory and shows an error instead of success', async () => {
+    m.chatDecisions.mockResolvedValue(remembered({ [fpOf(2)]: 'discarded' }));
+    m.forgetChatDecisions.mockRejectedValueOnce(new Error('net'));
+    await open();
+    await act(async () => { fireEvent.press(screen.getByTestId('wa-forget')); });
+    await act(async () => { fireEvent.press(screen.getByTestId('wa-ask-go')); });
+    await waitFor(() => expect(screen.getByTestId('wa-forgot-failed')).toBeTruthy());
+    expect(screen.queryByTestId('wa-forgot-note')).toBeNull();
+    expect(screen.getByTestId('wa-forget')).toBeTruthy();
   });
 
   test('forget asks first: Cancel clears nothing', async () => {

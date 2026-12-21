@@ -46,7 +46,7 @@ const TEXT = {
     resultPhotosFailed: 'الصور مارفعتش للوحدات دي (الوحدة اتحفظت): {list}',
     planLimit: 'وصلت للحد الأقصى للوحدات في باقتك.', missingCell: 'ناقص', fLand: 'الأرض', fGarden: 'الجنينة', fFloor: 'الدور', fRent: 'الإيجار', monthly: 'شهري', yearly: 'سنوي', fFinishing: 'التشطيب', fFurnishing: 'الفرش',
     leaveTitle: 'تقفل الاستيراد؟', leaveBody: 'فيه وحدات لسه ما اتحفظتش. لو خرجت دلوقتي هتضيع.', leaveStay: 'كمّل', leaveGo: 'اخرج',
-    earlierLine: '{n} بوست اتجاهلوا قبل كده (دوس عشان تعرضهم أو ترجّعهم)', priorLine: '{n} بوست اتحمل قبل كده', priorShow: 'اعرضهم', priorHide: 'اخفيهم', forget: 'امسح إجاباتي المحفوظة للشات ده', forgetGo: 'امسح', forgotten: 'اتمسحت اختياراتك المحفوظة للشات ده.', morePhotos: 'عرض {n} صورة كمان',
+    earlierLine: '{n} بوست اتجاهلوا قبل كده (دوس عشان تعرضهم أو ترجّعهم)', priorLine: '{n} بوست اتحمل قبل كده', priorShow: 'اعرضهم', priorHide: 'اخفيهم', forget: 'امسح اختيارات الشركة المحفوظة للشات ده', forgetBody: 'الخطوة دي هتمسح الاختيارات المحفوظة للشات ده لكل الفريق في الشركة (مش عندك أنت بس).', forgetGo: 'امسح', forgotten: 'اتمسحت اختيارات الشركة المحفوظة للشات ده.', forgetFailed: 'مقدرناش نمسح اختيارات الشات ده من السيرفر. جرب تاني.', morePhotos: 'عرض {n} صورة كمان',
     photoN: 'صورة {n}', selectPost: 'تحديد البوست {c}', discardPost: 'استبعد البوست {c}', restorePost: 'رجّع البوست {c}', postN: 'بوست {n}', progressLabel: 'نسبة القراءة',
   },
   en: {
@@ -93,7 +93,7 @@ const TEXT = {
     resultPhotosFailed: 'Photos did not upload for these units (the unit itself was saved): {list}',
     planLimit: "You reached your plan's unit limit.", missingCell: 'Missing', fLand: 'Land', fGarden: 'Garden', fFloor: 'Floor', fRent: 'Rent', monthly: 'Monthly', yearly: 'Yearly', fFinishing: 'Finishing', fFurnishing: 'Furnishing',
     leaveTitle: 'Leave the import?', leaveBody: 'Some units are not saved yet. If you leave now they are lost.', leaveStay: 'Stay', leaveGo: 'Leave',
-    earlierLine: '{n} discarded earlier (tap to show or restore them)', priorLine: '{n} already imported', priorShow: 'Show them', priorHide: 'Hide them', forget: 'Reset my saved answers for this chat', forgetGo: 'Forget', forgotten: 'Remembered decisions were forgotten.', morePhotos: 'Show {n} more photos',
+    earlierLine: '{n} discarded earlier (tap to show or restore them)', priorLine: '{n} already imported', priorShow: 'Show them', priorHide: 'Hide them', forget: 'Reset agency saved answers for this chat', forgetBody: 'This clears saved import decisions for this chat for the entire agency, not just you.', forgetGo: 'Forget', forgotten: 'Saved decisions for this chat were cleared for the whole agency.', forgetFailed: 'Could not reset saved decisions on the server. Try again.', morePhotos: 'Show {n} more photos',
     photoN: 'Photo {n}', selectPost: 'Select post {c}', discardPost: 'Leave out post {c}', restorePost: 'Put back post {c}', postN: 'Post {n}', progressLabel: 'Reading progress',
   },
 } as const;

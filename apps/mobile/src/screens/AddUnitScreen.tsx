@@ -283,9 +283,12 @@ export function AddUnitScreen() {
     return () => { live = false; clearTimeout(h); };
   }, [fields, kept.length, ready, editCode]);
 
+  const keptRef = useRef(kept);
+  keptRef.current = kept;
   // Leaving with unsaved edits asks first (a new unit keeps its draft, so only edits ask).
   useEffect(() => nav.addListener?.('beforeRemove', (e) => {
-    if (!editCode || !dirty.current || saving || saved.current) return;
+    const photosDirty = photoChanges(originalIds.current, keptRef.current).changed;
+    if (!editCode || (!dirty.current && !photosDirty) || saving || saved.current) return;
     e.preventDefault();
     setLeaveAsk(() => () => nav.dispatch(e.data.action));
   }), [nav, editCode, saving, lang]);
@@ -479,6 +482,8 @@ export function AddUnitScreen() {
     descAuto.current = true;
     setDescribe('');
     setPhotos([]);
+    setDupAck(false);
+    setDuplicate(null);
     setNotice(null);
   };
 

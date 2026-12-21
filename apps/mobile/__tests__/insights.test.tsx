@@ -290,8 +290,41 @@ test('top cards show the change against the period before, as on the website, an
   });
   await wrap(<DashboardScreen />);
   expect((await screen.findByTestId('kpi-leads-change')).props.children).toMatch(/↑.*20%.*(30)/);
-  expect(screen.queryByTestId('kpi-deals-change')).toBeNull(); // nothing before: no change shown
+  expect(screen.getByTestId('kpi-deals-change').props.children).toMatch(/^(New activity|نشاط جديد)$/); // nothing before: new activity label
   expect(screen.getByTestId('kpi-commission-change').props.children).toMatch(/↓.*25%/);
   expect(screen.getByTestId('top-sources')).toBeTruthy();
   expect(screen.getByText(/^(No source|من غير مصدر)$/)).toBeTruthy();
+});
+
+test('smart attention shows top 3 insights, expands to all, and navigates on tap', async () => {
+  const mk = (id: string, severity: 'critical' | 'warning' | 'opportunity', title: string) => ({
+    id,
+    category: 'risk' as const,
+    severity,
+    priority: 100,
+    count: 2,
+    title,
+    detail: 'Detail',
+    actionLabel: 'Open',
+    action: { href: `/app/leads?tab=${id}`, screen: 'LeadsList', params: { tab: id } },
+  });
+  const items = [
+    mk('overdue_viewings', 'critical', 'Insight 1'),
+    mk('overdue_calls', 'critical', 'Insight 2'),
+    mk('no_next_step', 'warning', 'Insight 3'),
+    mk('hot_clients', 'opportunity', 'Insight 4'),
+  ];
+  m.dashboard.mockResolvedValue({
+    days: 30, weekly: [], sources: [], pipeline: {}, unassigned: 0, uncontacted: 0, overdue: 0,
+    units: { active: 0, stale: 0 }, deals: { n: 0, commission: 0, value: 0 }, leads: 0, board: [],
+    smartAttention: { scope: 'agency', allClear: false, total: 4, top: items.slice(0, 3), items },
+  });
+  await wrap(<DashboardScreen />);
+  expect(await screen.findByTestId('smart-attention')).toBeTruthy();
+  expect(screen.getByText('Insight 1')).toBeTruthy();
+  expect(screen.queryByText('Insight 4')).toBeNull();
+  await fireEvent.press(screen.getByTestId('smart-attention-toggle'));
+  expect(screen.getByText('Insight 4')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('smart-insight-overdue_viewings'));
+  expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { tab: 'overdue_viewings' });
 });

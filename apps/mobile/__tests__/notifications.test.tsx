@@ -1,6 +1,6 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NotificationsScreen } from '../src/screens/NotificationsScreen';
 import { api } from '../src/api';
@@ -117,7 +117,7 @@ test('only app and website are offered; an old WhatsApp or Telegram choice is sa
   m.saveNotificationSettings.mockResolvedValue(data);
   await wrap();
   await waitFor(() => expect(screen.getByTestId('kind-follow_up')).toBeTruthy());
-  expect(screen.queryByText(/واتساب|WhatsApp|تيليجرام|Telegram/i)).toBeNull();
+  expect(within(screen.getByTestId('kind-follow_up')).queryByText(/واتساب|WhatsApp|تيليجرام|Telegram/i)).toBeNull();
   await fireEvent(screen.getByTestId('on-follow_up'), 'valueChange', false);
   await waitFor(() => expect(m.saveNotificationSettings).toHaveBeenCalled());
   expect(lastBody().kinds.follow_up.channel).toBe('both');

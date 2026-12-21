@@ -88,7 +88,7 @@ function ColleagueUnitEdit({ unit, edit }: { unit: ApiUnitDetail; edit: NonNulla
       setBusy(false);
     }
   };
-  if (!open) return <Button testID="edit-colleague-unit" variant="secondary" label={t(lang, 'editUnit')} onPress={start} />;
+  if (!open) return <Button testID="edit-colleague-unit" home icon="edit" variant="quiet" label={t(lang, 'editUnit')} onPress={start} />;
   const priceLabel = `${lang === 'ar' ? 'السعر' : 'Price'} (${currencyLabel(unit.currency, lang)})`;
   return <>
     <Field label={priceLabel} value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
@@ -359,9 +359,9 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             </View>
           </View>
         ) : null}
-        {!rights.dataEntry && u.status === 'active' ? <Button testID="unit-prepare-ad" label={adt(lang).prepare} onPress={() => nav.navigate('PrepareAd', { code: u.code })} /> : null}
-        {u.status === 'active' ? <Button testID="share-link" label={t(lang, 'shareLink')} onPress={openClientLink} /> : null}
-        {rights.leads && u.status === 'active' ? <Button testID="unit-send-to-lead" variant="secondary" label={lang === 'ar' ? 'ابعت الوحدة لليد' : 'Send unit to a lead'} onPress={() => { setRecipient(null); setPickLead(true); }} /> : null}
+        {u.status === 'active' ? <Button testID="share-link" home icon="link" variant="primary" label={t(lang, 'shareLink')} onPress={openClientLink} /> : null}
+        {rights.leads && u.status === 'active' ? <Button testID="unit-send-to-lead" home icon="send" variant="secondary" label={lang === 'ar' ? 'ابعت الوحدة لليد' : 'Send unit to a lead'} onPress={() => { setRecipient(null); setPickLead(true); }} /> : null}
+        {!rights.dataEntry && u.status === 'active' ? <Button testID="unit-prepare-ad" home variant="tonal" label={adt(lang).prepare} onPress={() => nav.navigate('PrepareAd', { code: u.code })} /> : null}
         {flyer ? (
           <Modal visible transparent animationType="fade" onRequestClose={() => setFlyer(null)}>
             <View style={styles.flyerBack}>
@@ -389,15 +389,15 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         <ClientLinkModal headline={routeParams?.firstLink ? t(lang, 'firstLinkHeadline') : undefined} visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} />
         <ShareMessageModal visible={msgOpen} code={u.code} startLang={clientLang()} lang={lang} hasLogo={hasLogo} onSend={sendMessage} onCancel={() => setMsgOpen(false)} />
         {u.status === 'active' ? <Section testID="unit-flyers" title={t(lang, 'unitFlyersTitle')}>
-          <Button testID="flyer" label={t(lang, 'unitFlyerBranded')} loading={flyerBusy === 'dark'} disabled={flyerBusy !== null} onPress={() => makeFlyer('dark')} />
+          <Button testID="flyer" home icon="card" variant="secondary" label={t(lang, 'unitFlyerBranded')} loading={flyerBusy === 'dark'} disabled={flyerBusy !== null} onPress={() => makeFlyer('dark')} />
           <View style={styles.flyerVariants}>
-            <View style={styles.flex}><Button testID="flyer-light" size="sm" variant="secondary" label={t(lang, 'unitFlyerLight')} loading={flyerBusy === 'light'} disabled={flyerBusy !== null} onPress={() => makeFlyer('light')} /></View>
-            <View style={styles.flex}><Button testID="flyer-nobrand" size="sm" variant="secondary" label={t(lang, 'flyerNoBrand')} loading={flyerBusy === 'nobrand'} disabled={flyerBusy !== null} onPress={() => makeFlyer('nobrand')} /></View>
+            <View style={styles.flyerOption}><Button size="sm" testID="flyer-light" home icon="sun" variant="quiet" label={t(lang, 'unitFlyerLight')} loading={flyerBusy === 'light'} disabled={flyerBusy !== null} onPress={() => makeFlyer('light')} /></View>
+            <View style={styles.flyerOption}><Button size="sm" testID="flyer-nobrand" home icon="copy" variant="quiet" label={t(lang, 'flyerNoBrand')} loading={flyerBusy === 'nobrand'} disabled={flyerBusy !== null} onPress={() => makeFlyer('nobrand')} /></View>
           </View>
         </Section> : null}
         {u.canEdit || u.canDelete || (u.canEditColleague && u.colleagueEdit) ? (
           <UnitLifecycle code={u.code} status={u.status} canChangeStatus={Boolean(u.canEdit)} canDelete={Boolean(u.canDelete ?? u.canEdit)}>
-            {u.canEdit ? <Button testID="edit-unit" variant="secondary" label={`${t(lang, 'editUnit')}`} onPress={() => nav.navigate('AddUnit', { edit: u.code })} /> : null}
+            {u.canEdit ? <Button testID="edit-unit" home icon="edit" variant="quiet" label={`${t(lang, 'editUnit')}`} onPress={() => nav.navigate('AddUnit', { edit: u.code })} /> : null}
             {u.canEditColleague && u.colleagueEdit ? <ColleagueUnitEdit unit={u} edit={u.colleagueEdit} /> : null}
           </UnitLifecycle>
         ) : null}
@@ -417,7 +417,8 @@ const styles = StyleSheet.create({
   centered: { textAlign: 'center' },
   flyerImg: { flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center' },
   flyerButtons: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg },
-  flyerVariants: { flexDirection: 'row', gap: spacing.sm },
+  flyerVariants: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  flyerOption: { flexGrow: 1, flexBasis: 136 },
   body: { flexGrow: 1, alignItems: 'center' },
   hero: { width: '100%', maxWidth: MAX_WIDTH },
   heroActions: { position: 'absolute', top: spacing.md, start: spacing.md, end: spacing.md, flexDirection: 'row', justifyContent: 'space-between' },

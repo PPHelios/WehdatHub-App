@@ -4,7 +4,7 @@ export type Lang = 'ar' | 'en';
 export type UnitStatus = 'active' | 'sold' | 'archived';
 export type StatusCounts = Record<UnitStatus, number>;
 /** What this person may do. The server decides; the app hides what is not allowed. */
-export interface Rights { addUnits: boolean; editUnits: boolean; leads: boolean; search: boolean; team: boolean; owners: boolean; manager: boolean; agencyOwner: boolean; dataEntry: boolean; teamLead: boolean }
+export interface Rights { addUnits: boolean; editUnits: boolean; leads: boolean; search: boolean; team: boolean; owners: boolean; manager: boolean; agencyOwner: boolean; dataEntry: boolean; teamLead: boolean; recordMoney?: boolean }
 /** The menu the server builds for this role (lib/navSpec.js on the server): the bottom tabs and the grouped More list. */
 export interface NavLabel { ar: string; en: string }
 export interface NavTab { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; fab?: boolean }
@@ -489,7 +489,26 @@ export interface DashboardDisciplineSummary {
   totalNoNextStep: number;
   totalMissed: number;
 }
+export interface SmartAttentionItem {
+  id: string;
+  category: 'risk' | 'money' | 'team' | 'inventory' | 'marketing' | 'positive';
+  severity: 'critical' | 'warning' | 'opportunity' | 'positive';
+  priority: number;
+  count: number | null;
+  title: string;
+  detail: string;
+  actionLabel: string;
+  action: { href: string; screen: string; params: Record<string, unknown> };
+}
+export interface SmartAttentionData {
+  scope: 'agency' | 'team' | 'me';
+  allClear: boolean;
+  total: number;
+  top: SmartAttentionItem[];
+  items: SmartAttentionItem[];
+}
 export interface DashboardData {
+  smartAttention?: SmartAttentionData;
   window?: { from: string; to: string };
   leadStages?: SearchHomeData['leadStages'];
   targetProgress?: SearchHomeData['targetProgress'];
@@ -498,13 +517,15 @@ export interface DashboardData {
   booked?: SearchHomeData['booked'];
   coldOutputs?: HomeColdOutputs | null;
   developer?: SearchHomeData['developer'];
+  personalCommission?: SearchHomeData['booked'];
   team?: { id: string; name: string }[];
   teamLeads?: { id: string; name: string }[];
   mode?: ApiWorkspace['mode'];
   reports?: { sources: boolean; winLoss: boolean };
   days: number;
   weekly: number[];
-  weeklyRanges?: { from: string; to: string; label?: string }[];
+  weeklyRanges?: { from: string; to: string; label?: string; partial?: boolean }[];
+  trends?: { leads: number[]; previous: number[]; deals: number[]; commission: number[]; units: number[] };
   unassignedScope?: 'agency' | 'scope';
   sources: { source: string; n: number }[];
   pipeline: Record<string, number>;
@@ -518,6 +539,7 @@ export interface DashboardData {
   units: { active: number; stale: number };
   deals: { n: number; commission: number; expected?: number; value: number };
   leads: number;
+  conversion?: { total: number; won: number; rate: number | null };
   /** The same counts for the period just before (same length), for the change on the top cards. */
   previous?: { leads: number; deals: number; commission: number };
   disciplineSummary?: DashboardDisciplineSummary;
@@ -713,6 +735,7 @@ export interface DealMoneyData {
   entries?: { id: string; balance_id: string; kind: 'collection' | 'broker_payout' | 'external_payout'; amount_minor: string; on_date: string }[];
   allocations?: { balance_id: string; broker_id: string; name: string; earn_minor?: string; eligible_minor?: string; paid_minor?: string; rate_pct?: string; exception_reason?: string | null; scheduled_on?: string | null }[];
   personal?: { id: string; currency: string; payer: string; earn_minor: string; eligible_minor: string; paid_minor: string; with_broker_minor: string; scheduled_on?: string | null; can_collect: boolean }[];
+  teamSummary?: { ref: number; unit_code?: string | null; deal_type?: string | null; status: string; closed_at?: string | null; closing_broker_name?: string | null; team_share: number };
 }
 /** GET /commissions/money: what the office is owed, what came in during the period, what it owes each broker, and developer claims. Amounts are minor units per currency. */
 export type MinorByCurrency = Record<string, string>;
@@ -1280,7 +1303,8 @@ export function createApiClient(opts: ApiClientOptions) {
   return {
     notificationSettings: () => request<NotificationSettings>('GET', '/notification-settings'),
     saveNotificationSettings: (body: NotificationSettingsInput) => request<NotificationSettings>('PUT', '/notification-settings', body),
-    appSettings: () => request<{ draftStyle: string; quietLine: boolean; secretDetails?: SecretDetailsScope; switches: AppSettingsSwitches | null }>('GET', '/settings'),
+    appSettings: () => request<{ draftStyle: string; quietLine: boolean; logoUrl?: string | null; codePrefix?: string; secretDetails?: SecretDetailsScope; switches: AppSettingsSwitches | null }>('GET', '/settings'),
+    saveCodePrefix: (codePrefix: string) => request<{ ok: true; codePrefix: string }>('POST', '/settings/code-prefix', { codePrefix }),
     ownerAlerts: () => request<OwnerAlerts>('GET', '/settings/owner-alerts'),
     saveOwnerAlerts: (body: { minSeverity?: OwnerAlertSeverity; categories?: Record<string, boolean> }) => request<OwnerAlerts>('PUT', '/settings/owner-alerts', body),
     /** The agency owner's own portal enquiry alerts (Bayut, Dubizzle, Nawy); managers always get them. */
@@ -1495,6 +1519,8 @@ export function createApiClient(opts: ApiClientOptions) {
       const hasScope = Boolean(scope?.broker || scope?.team);
       return request<DashboardData>('GET', '/dashboard', undefined, { days, ...scope, strictScope: hasScope ? '1' : undefined });
     },
+    attention: (scope?: { scope?: 'agency' | 'team' | 'me'; broker?: string; team?: string }) =>
+      request<SmartAttentionData>('GET', '/attention', undefined, scope),
     teamNotificationPolicy: () => request<TeamNotificationPolicy>('GET', '/team/notification-policy'),
     saveTeamNotificationPolicy: (kinds: Record<string, TeamPolicyChange | null>) => request<TeamNotificationPolicy>('PUT', '/team/notification-policy', { kinds }),
     setTeamStyle: (style: ApiWorkspace['teamStyle']) => request<{ ok: true; style: ApiWorkspace['teamStyle'] }>('POST', '/team/style', { style }),
@@ -1715,5 +1741,5 @@ export interface TeamNotificationPolicy { kinds: TeamPolicyKind[] }
 export interface TeamPolicyChange { on?: boolean; channel?: NotifyChannel; frequency?: NotifyFrequency; lock?: boolean }
 export type NotifyFrequency = 'immediate' | 'hourly' | 'daily';
 export interface NotifyKind { label: { ar: string; en: string }; on: boolean; channel: NotifyChannel; frequency: NotifyFrequency; locked: 'owner' | 'manager' | null; urgent: boolean }
-export interface NotificationSettings { agencyUnitChecks?: { enabled: boolean; locked: boolean }; kinds: Record<string, NotifyKind>; reminderMinutes: number[]; quiet: { enabled: boolean; start: number; end: number }; telegramLinked: boolean }
+export interface NotificationSettings { agencyUnitChecks?: { enabled: boolean; locked: boolean }; kinds: Record<string, NotifyKind>; reminderMinutes: number[]; quiet: { enabled: boolean; start: number; end: number }; telegramLinked: boolean; browserPushCount?: number }
 export interface NotificationSettingsInput { agencyUnitChecks?: boolean; kinds: Record<string, { on?: boolean; channel?: NotifyChannel; frequency?: NotifyFrequency }>; reminderMinutes: number[]; quiet: { enabled: boolean; start: number; end: number } }

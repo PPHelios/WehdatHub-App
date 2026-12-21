@@ -119,7 +119,7 @@ export function WhatsAppImportScreen() {
   const [priorSaved, setPriorSaved] = useState<ImportPost[]>([]);
   const [showPrior, setShowPrior] = useState(false);
   const [memCount, setMemCount] = useState(0);
-  const [forgotNote, setForgotNote] = useState(false);
+  const [forgotNote, setForgotNote] = useState<'ok' | 'fail' | null>(null);
   const [earlierN, setEarlierN] = useState(0);
   const [moreOpen, setMoreOpen] = useState<Record<string, boolean>>({});
   // The confirm sheet (save, forget, leave): what it says and what its action does.
@@ -271,7 +271,7 @@ export function WhatsAppImportScreen() {
       const ticked = withDefaultTicks(posts, posts.map((_, i) => codeBadge(posts, i, codeMap, codeState)));
       const applied = applyMemory(ticked, memory.current);
       setMemCount(Object.keys(memory.current).length);
-      setForgotNote(false);
+      setForgotNote(null);
       setShowPrior(false);
       setMoreOpen({});
       setPriorSaved(applied.priorSaved);
@@ -389,14 +389,17 @@ export function WhatsAppImportScreen() {
 
   const forget = async () => {
     if (!info) return;
+    setForgotNote(null);
+    const ok = await forgetAll(info.fingerprint);
+    if (unmounted.current) return;
+    if (!ok) { setForgotNote('fail'); return; }
     noRecord.current = true;
     flushMem.current = null;
     memory.current = {};
     setMemCount(0);
-    setForgotNote(true);
-    await forgetAll(info.fingerprint);
+    setForgotNote('ok');
   };
-  const confirmForget = () => setAsk({ title: W.forget, cancel: W.cancel, go: W.forgetGo, destructive: true, onGo: () => { forget(); } });
+  const confirmForget = () => setAsk({ title: W.forget, body: W.forgetBody, cancel: W.cancel, go: W.forgetGo, destructive: true, onGo: () => { forget(); } });
   // A post that was imported before comes back to the list (not ticked).
   const bringBack = (id: string) => {
     const p = priorSaved.find((x) => x.id === id);
@@ -627,7 +630,7 @@ export function WhatsAppImportScreen() {
 
   const counts = importCounts(list, badges);
   const canSave = counts.willSave > 0;
-  const hasTools = bulkCount.deal + bulkCount.owner > 0 || Boolean(bulkNote) || counts.errors + counts.unchanged > 0 || counts.remaining > 0 || viewCounts.unchanged > 0 || memCount > 0 || forgotNote;
+  const hasTools = bulkCount.deal + bulkCount.owner > 0 || Boolean(bulkNote) || counts.errors + counts.unchanged > 0 || counts.remaining > 0 || viewCounts.unchanged > 0 || memCount > 0 || Boolean(forgotNote);
   const buttonLabel = fill(W.saveN, { n: counts.willSave });
   const willSaveLine = `${fill(W.willSave, { n: counts.willSave, a: counts.newCount, b: counts.updated, m: counts.skipped, x: counts.errors, y: counts.unchanged, z: counts.discarded })}${counts.unticked > 0 ? fill(W.willSaveUnticked, { u: counts.unticked }) : ''}`;
   const confirmSave = () => setAsk({ title: W.confirmTitle, body: counts.updated > 0 ? `${willSaveLine}\n${W.overwriteNote}` : willSaveLine, cancel: W.cancel, go: W.confirmGo, onGo: () => { addSelected(); } });
@@ -790,7 +793,8 @@ export function WhatsAppImportScreen() {
           </Pressable>
         ) : null}
         {memCount > 0 ? <Pressable testID="wa-forget" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={confirmForget}><Text style={[styles.underline, { color: colors.muted }]}>{W.forget}</Text></Pressable> : null}
-        {forgotNote ? <Text testID="wa-forgot-note" style={{ color: colors.muted }}>{W.forgotten}</Text> : null}
+        {forgotNote === 'ok' ? <Text testID="wa-forgot-note" style={{ color: colors.muted }}>{W.forgotten}</Text> : null}
+        {forgotNote === 'fail' ? <Text testID="wa-forgot-failed" style={{ color: colors.danger }}>{W.forgetFailed}</Text> : null}
         </View>
         ) : null}
         {readFailed ? (

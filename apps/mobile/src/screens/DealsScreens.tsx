@@ -238,7 +238,7 @@ export function DealsScreen() {
         </View>
       )}
       renderItem={({ item: x }) => {
-        const allowed = Array.isArray(x.allowed) ? x.allowed as string[] : firstPage.statuses;
+        const allowed = Array.isArray(x.allowed) ? x.allowed as string[] : [];
         return (
         <View style={styles.dealItem}>
           <DealCard deal={x} lang={lang} date={dealFilterDate(str(filters.closedOnly ? x.counted_at : x.closed_at))}
@@ -389,10 +389,15 @@ export function CommissionsScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const rights = useRights();
+  const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const params = useRoute<RouteProp<RootStackParams, 'Commissions'>>().params;
   const [kind, setKind] = useState<'resale' | 'developers' | 'money'>(params?.kind ?? 'resale');
   /** The money view is for the people who record money (the server checks again). */
-  const operator = rights.manager || rights.agencyOwner;
+  const operator = Boolean(rights.recordMoney ?? (rights.manager || rights.agencyOwner));
+  useEffect(() => {
+    const title = operator ? t(lang, 'commissions') : rights.teamLead ? t(lang, 'teamCommissions') : t(lang, 'myCommissions');
+    nav.setOptions?.({ title });
+  }, [nav, lang, operator, rights.teamLead]);
   const [filter, setFilter] = useState<'all' | 'claimable' | 'overdue'>(params?.overdue ? 'overdue' : params?.claimable ? 'claimable' : 'all');
   const [developerId, setDeveloperId] = useState<string | undefined>(params?.developerId);
   const [developerName, setDeveloperName] = useState<string | undefined>(params?.developerName);
@@ -507,10 +512,21 @@ export function CommissionsScreen() {
               <Chips<'week' | 'month' | 'all'> testID="comm-period" value={period} onChange={setPeriod}
                 options={[{ value: 'week', label: t(lang, 'weekShort') }, { value: 'month', label: t(lang, 'monthShort') }, { value: 'all', label: t(lang, 'dlAll') }]} />
               {totals ? (
-                <View style={styles.kpiGrid}>
-                  <KpiTile testID="comm-collected" label={t(lang, 'dlCashCollected')} value={`${num(totals.amount ?? 0)} ${t(lang, 'egp')}`} tone="ok" />
-                  <KpiTile testID="comm-expected" label={t(lang, 'dlCashOutstanding')} value={`${num(totals.expected ?? 0)} ${t(lang, 'egp')}`} tone="warn" />
-                </View>
+                <>
+                  <View style={styles.kpiGrid}>
+                    <KpiTile testID="comm-collected" label={t(lang, 'dlCashCollectedPeriod')} value={`${num(totals.collected ?? totals.amount ?? 0)} ${t(lang, 'egp')}`} tone="ok" />
+                    <KpiTile testID="comm-expected" label={t(lang, 'dlCashOutstandingAll')} value={`${num(totals.outstandingAll ?? totals.expected ?? 0)} ${t(lang, 'egp')}`} tone="warn"
+                      onPress={Number(totals.outstandingAll ?? totals.expected ?? 0) > 0 ? () => nav.navigate('Deals', {}) : undefined} />
+                  </View>
+                  {totals.appliedRates && Object.keys(totals.appliedRates).length > 0 ? (
+                    <Text variant="caption" style={{ color: colors.muted }}>
+                      {`${t(lang, 'dlEgpEstimate')} · ${Object.entries(totals.appliedRates).map(([cur, rate]) => `1 ${cur} = ${rate} EGP`).join(' · ')}`}
+                    </Text>
+                  ) : null}
+                  {Number(totals.outstandingAll ?? totals.expected ?? 0) > 0 ? (
+                    <Button variant="quiet" size="sm" label={t(lang, 'dlViewSigned')} onPress={() => nav.navigate('Deals', {})} />
+                  ) : null}
+                </>
               ) : null}
             </>
           ) : null}

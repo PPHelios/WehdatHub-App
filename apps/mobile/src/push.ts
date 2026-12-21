@@ -33,8 +33,8 @@ export function screenFor(url: unknown): Screen | null {
 
 let current: string | null = null;
 
-/** 'on': alerts reach this phone. 'denied': the person said no. 'unavailable': this build cannot send them. null: not known yet, nothing to say. */
-export type PushStatus = 'on' | 'denied' | 'unavailable';
+/** 'on': alerts reach this phone. 'denied': the person said no. 'failed': permission granted but device registration failed. 'unavailable': this build cannot send them. null: not known yet, nothing to say. */
+export type PushStatus = 'on' | 'denied' | 'unavailable' | 'failed';
 let pushState: PushStatus | null = null;
 const pushListeners = new Set<() => void>();
 function setPushStatus(next: PushStatus) {
@@ -97,6 +97,31 @@ async function allowed(): Promise<boolean> {
   return status === 1 || status === 2; // authorized or provisional
 }
 
+async function registerToken(t: string): Promise<boolean> {
+  const platform = Platform.OS === 'ios' ? 'ios' : 'android';
+  current = t;
+  try {
+    await api.registerDevice(t, platform);
+    setPushStatus('on');
+    return true;
+  } catch {
+    setPushStatus('failed');
+    return false;
+  }
+}
+
+/** Retries registering this phone's push token with the server after a failed registration. */
+export async function retryPushRegistration(): Promise<boolean> {
+  try {
+    const token = current || await getToken(getMessaging());
+    if (!token) { setPushStatus('unavailable'); return false; }
+    return await registerToken(token);
+  } catch {
+    setPushStatus('failed');
+    return false;
+  }
+}
+
 /** Asks for permission, saves this phone's token on the server, keeps it fresh and opens the screen an alert points to. */
 export async function startPush(open: (s: Screen) => void, received: (text: string, screen: Screen | null) => void | Promise<void>): Promise<() => void> {
   const stops: Array<() => void> = [];
@@ -106,14 +131,8 @@ export async function startPush(open: (s: Screen) => void, received: (text: stri
       return () => undefined;
     }
     const m = getMessaging();
-    const platform = Platform.OS === 'ios' ? 'ios' : 'android';
-    const save = async (t: string) => {
-      current = t;
-      await api.registerDevice(t, platform).catch(() => undefined);
-    };
-    await save(await getToken(m));
-    setPushStatus('on');
-    stops.push(onTokenRefresh(m, (t) => { save(t).catch(() => undefined); }));
+    await registerToken(await getToken(m));
+    stops.push(onTokenRefresh(m, (t) => { registerToken(t).catch(() => undefined); }));
     // A read on the website or another phone: clear this phone's tray and icon number, show nothing.
     // A new lead for its holder comes as data only: the app shows it with Call and "I reached them".
     setBackgroundMessageHandler(m, async (msg) => {
