@@ -4,7 +4,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { ApiClientError } from '@wehdathub/shared';
 import { LoginScreen } from '../src/screens/LoginScreen';
 import { api } from '../src/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../src/auth';
+import { INTRO_KEY, introPending, resetIntroForTests } from '../src/firstVisit';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('react-native-keychain', () => ({ setGenericPassword: jest.fn().mockResolvedValue(true), getGenericPassword: jest.fn().mockResolvedValue(false), resetGenericPassword: jest.fn(), ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'x' } }));
@@ -25,8 +27,11 @@ jest.mock('../src/api', () => ({
 
 const mockedApi = api as jest.Mocked<typeof api>;
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  // A returning install; the first-visit choices have their own tests at the end.
+  await AsyncStorage.setItem(INTRO_KEY, '1');
+  resetIntroForTests();
   jest.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ locale: 'ar-EG' } as never);
   mockedApi.trialOptions.mockResolvedValue({
     enabled: true,
@@ -235,4 +240,54 @@ test('WhatsApp status waits out Retry-After, then the monthly limit ends the req
   } finally {
     jest.useRealTimers();
   }
+});
+
+describe('first visit', () => {
+  beforeEach(async () => {
+    jest.useRealTimers();
+    await AsyncStorage.removeItem(INTRO_KEY);
+    resetIntroForTests();
+  });
+
+  it('shows the trial and sign-in choices once, then each takes one tap to its form', async () => {
+    await render(<LoginScreen />);
+    expect(await screen.findByTestId('intro-choices')).toBeTruthy();
+    expect(screen.queryByTestId('phone-input')).toBeNull();
+    expect(screen.getByTestId('login-lang')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('intro-trial'));
+    expect(await screen.findByTestId('signup-name')).toBeTruthy();
+    // Back returns to the choices for this visit.
+    fireEvent.press(screen.getByTestId('intro-back'));
+    expect(await screen.findByTestId('intro-choices')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('intro-signin'));
+    expect(await screen.findByTestId('phone-input')).toBeTruthy();
+    await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalledWith(INTRO_KEY, '1'));
+  });
+
+  it('is not shown again on the next launch, or after a remount in the same run', async () => {
+    await render(<LoginScreen />);
+    await screen.findByTestId('intro-choices');
+    // Same run (a remount) and the next launch both read "seen".
+    expect(await introPending()).toBe(false);
+    resetIntroForTests();
+    expect(await introPending()).toBe(false);
+  });
+
+  it('without an open trial only sign-in is offered', async () => {
+    mockedApi.trialOptions.mockResolvedValue({ enabled: false, waAvailable: false, tiers: { solo: { enabled: false, days: 0, credits: 0, seats: 0, units: 0 }, team: { enabled: false, days: 0, credits: 0, seats: 0, units: 0 } } });
+    await render(<LoginScreen />);
+    await screen.findByTestId('intro-choices');
+    expect(screen.queryByTestId('intro-trial')).toBeNull();
+    expect(screen.getByTestId('intro-signin')).toBeTruthy();
+  });
+
+  it('a storage failure goes straight to sign-in', async () => {
+    const get = AsyncStorage.getItem as jest.Mock;
+    const real = get.getMockImplementation();
+    get.mockImplementation(async (k: string) => { if (k === INTRO_KEY) throw new Error('disk'); return real ? real(k) : null; });
+    await render(<LoginScreen />);
+    get.mockImplementation(real);
+    expect(await screen.findByTestId('phone-input')).toBeTruthy();
+    expect(screen.queryByTestId('intro-choices')).toBeNull();
+  });
 });

@@ -6,6 +6,7 @@ import { ApiClientError } from '@wehdathub/shared';
 import { LoginScreen } from '../src/screens/LoginScreen';
 import { api } from '../src/api';
 import { SAVED_LANG_KEY, useAuth } from '../src/auth';
+import { INTRO_KEY, resetIntroForTests } from '../src/firstVisit';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('react-native-keychain', () => ({ setGenericPassword: jest.fn().mockResolvedValue(true), getGenericPassword: jest.fn().mockResolvedValue(false), resetGenericPassword: jest.fn(), ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'x' } }));
@@ -18,6 +19,9 @@ const ok = { ok: true, channel: 'telegram' as const, verifyUrl: 'https://t.me/We
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.removeItem(SAVED_LANG_KEY);
+  // A returning install: the first-visit choices are covered in LoginScreen.test.tsx.
+  await AsyncStorage.setItem(INTRO_KEY, '1');
+  resetIntroForTests();
   useAuth.setState({ status: 'signedOut', token: null, broker: null, agencyName: null });
   jest.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ locale: 'ar-EG' } as never);
   jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);

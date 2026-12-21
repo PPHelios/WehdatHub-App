@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, I18nManager, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, I18nManager, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { introPending, markIntroSeen } from '../firstVisit';
+import { enter } from '../motion';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { ApiClientError, codeSchema, phoneSchema, signupSchema } from '@wehdathub/shared';
@@ -72,6 +75,10 @@ export function LoginScreen() {
   const [waPollToken, setWaPollToken] = useState<string | null>(null);
   const [waPaused, setWaPaused] = useState(false);
   const [showSignInHint, setShowSignInHint] = useState(false);
+  // First visit: the choices (trial or sign in) before any form; returning visitors go straight to the sign-in form.
+  const [intro, setIntro] = useState(false);
+  const [fromIntro, setFromIntro] = useState(false);
+  const typed = useRef(false);
   const waAttempt = useRef<{ token: string; checking: boolean; failures: number; sent?: boolean; verifying?: boolean; waitUntil?: number } | null>(null);
 
   const setWaAttempt = useCallback((token: string | null) => {
@@ -105,6 +112,40 @@ export function LoginScreen() {
   useEffect(() => {
     loadTrialOptions();
   }, [loadTrialOptions]);
+
+  // The flag is read beside everything else and never waited for: a late answer, or one after someone started typing, is ignored.
+  useEffect(() => {
+    let alive = true;
+    const started = Date.now();
+    introPending().then((pending) => {
+      if (!alive || !pending || typed.current || Date.now() - started > 800) return;
+      setIntro(true);
+      markIntroSeen();
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+
+  // Back from the first form this visit returns to the choices (Android's back button too).
+  const backToIntro = useCallback(() => {
+    if (!fromIntro || step !== 'phone' || busy) return false;
+    setIntro(true);
+    setMode('signin');
+    setMessage(null);
+    return true;
+  }, [fromIntro, step, busy]);
+  useEffect(() => {
+    if (!fromIntro) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', backToIntro);
+    return () => sub.remove();
+  }, [fromIntro, backToIntro]);
+  const leaveIntro = (to: 'signin' | 'signup') => {
+    setIntro(false);
+    setFromIntro(true);
+    setMode(to);
+    setStep('phone');
+    setMessage(null);
+    if (to === 'signup') track('signup_started');
+  };
 
   useEffect(() => () => { waAttempt.current = null; }, []);
 
@@ -323,9 +364,21 @@ export function LoginScreen() {
             options={[{ value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }]}
           />
         </View>
-        <Logo lang={LANG} />
-        <Text variant="title" style={[styles.title, { color: colors.text }]}>{t(LANG, mode === 'signup' ? 'signupTitle' : 'signIn')}</Text>
-        {mode === 'signup' ? (
+        <Logo lang={LANG} animated={intro} />
+        {intro ? (
+          <View testID="intro-choices" style={styles.form}>
+            <Animated.View entering={enter(6)}>
+              <Text variant="title" accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{t(LANG, 'introHeadline')}</Text>
+              <Text style={[styles.introLine, { color: colors.muted }]}>{t(LANG, 'introLine')}</Text>
+            </Animated.View>
+            <Animated.View entering={enter(8)} style={styles.form}>
+              {canSignup ? <Button testID="intro-trial" label={t(LANG, 'introTrial')} onPress={() => leaveIntro('signup')} /> : null}
+              <Button testID="intro-signin" label={t(LANG, 'introSignIn')} onPress={() => leaveIntro('signin')} variant={canSignup ? 'secondary' : 'primary'} />
+            </Animated.View>
+          </View>
+        ) : null}
+        {intro ? null : <Text variant="title" style={[styles.title, { color: colors.text }]}>{t(LANG, mode === 'signup' ? 'signupTitle' : 'signIn')}</Text>}
+        {!intro && mode === 'signup' ? (
           <View testID="signup-progress" style={styles.steps}>
             {(['stepDetails', 'stepTelegram', 'stepCode'] as const).map((k, i) => {
               const at = step === 'phone' ? 0 : returned ? 2 : 1;
@@ -338,14 +391,15 @@ export function LoginScreen() {
             })}
           </View>
         ) : null}
-        {step === 'phone' && mode === 'signin' ? (
+        {intro ? null : step === 'phone' && mode === 'signin' ? (
           <View style={styles.form}>
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
-            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
+            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
             <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneHint')}</Text>
             <Button testID="send-code" label={t(LANG, 'sendCode')} onPress={requestCode} loading={busy} />
             {trialOpts?.waAvailable ? <Button testID="signin-whatsapp" label={t(LANG, 'waLoginLink')} onPress={startWaLogin} variant="secondary" disabled={busy} /> : null}
             {canSignup ? <Button testID="mode-signup" label={t(LANG, 'startTrial')} onPress={() => { setMode('signup'); setMessage(null); track('signup_started'); }} variant="secondary" disabled={busy} /> : null}
+            {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={busy} /> : null}
             {trialError ? (
               <View style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
                 <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'trialLoadFailed')}</Text>
@@ -394,7 +448,7 @@ export function LoginScreen() {
               </>
             ) : null}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabelSignup')}</Text>
-            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { setPhone(v); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
+            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
             {showReferral ? (
               <>
                 <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'referralLabel')}</Text>
@@ -421,6 +475,7 @@ export function LoginScreen() {
             <Button testID="signup-telegram" label={t(LANG, 'continueTelegram')} onPress={() => startSignup('telegram')} loading={busy} />
             {trialOpts?.waAvailable ? <Button testID="signup-whatsapp" label={t(LANG, 'tryWhatsappInstead')} onPress={() => startSignup('whatsapp')} variant="secondary" disabled={busy} /> : null}
             <Button testID="mode-signin" label={t(LANG, 'haveAccount')} onPress={() => { setMode('signin'); setMessage(null); }} variant="secondary" disabled={busy} />
+            {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={busy} /> : null}
           </View>
         ) : activeChannel === 'whatsapp' ? (
           <View style={styles.form}>
@@ -480,6 +535,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: typeScale.bodySm.fontSize },
   input: { minHeight: 46, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: typeScale.heading.fontSize, writingDirection: 'ltr', textAlign: 'left' },
   message: { fontSize: typeScale.body.fontSize, textAlign: 'center' },
+  introLine: { fontSize: typeScale.body.fontSize, textAlign: 'center' },
   tierRow: { flexDirection: 'row', gap: spacing.sm },
   tierCard: { flex: 1, borderWidth: 1.5, borderRadius: radius.md, padding: spacing.sm, gap: 2 },
   steps: { flexDirection: 'row', gap: spacing.sm },
