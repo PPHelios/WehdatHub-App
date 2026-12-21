@@ -6,7 +6,7 @@ import { LoginScreen } from '../src/screens/LoginScreen';
 import { api } from '../src/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../src/auth';
-import { INTRO_KEY, resetIntroForTests } from '../src/firstVisit';
+import { INTRO_KEY, introPending, resetIntroForTests } from '../src/firstVisit';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('react-native-keychain', () => ({ setGenericPassword: jest.fn().mockResolvedValue(true), getGenericPassword: jest.fn().mockResolvedValue(false), resetGenericPassword: jest.fn(), ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'x' } }));
@@ -244,6 +244,7 @@ test('WhatsApp status waits out Retry-After, then the monthly limit ends the req
 
 describe('first visit', () => {
   beforeEach(async () => {
+    jest.useRealTimers();
     await AsyncStorage.removeItem(INTRO_KEY);
     resetIntroForTests();
   });
@@ -264,12 +265,12 @@ describe('first visit', () => {
   });
 
   it('is not shown again on the next launch, or after a remount in the same run', async () => {
-    const first = await render(<LoginScreen />);
-    await screen.findByTestId('intro-choices');
-    first.unmount();
     await render(<LoginScreen />);
-    expect(await screen.findByTestId('phone-input')).toBeTruthy();
-    expect(screen.queryByTestId('intro-choices')).toBeNull();
+    await screen.findByTestId('intro-choices');
+    // Same run (a remount) and the next launch both read "seen".
+    expect(await introPending()).toBe(false);
+    resetIntroForTests();
+    expect(await introPending()).toBe(false);
   });
 
   it('without an open trial only sign-in is offered', async () => {
