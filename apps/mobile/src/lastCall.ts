@@ -13,10 +13,11 @@ const LABELS: Record<NonNullable<ApiLead['lastCallOutcome']>, { ar: string; en: 
 };
 
 /** "آخر مكالمة: ما ردش · منذ ٢ ساعة": null until the lead has a call outcome. */
-export function lastCallLine(lead: Pick<ApiLead, 'lastCallOutcome' | 'lastContactAt'>, lang: Lang, now = Date.now()): string | null {
+export function lastCallLine(lead: Pick<ApiLead, 'lastCallOutcome' | 'lastContactAt' | 'lastAttemptAt'>, lang: Lang, now = Date.now()): string | null {
   if (!lead.lastCallOutcome) return null;
   const outcome = lead.lastCallOutcome === 'no_answer' ? t(lang, 'noAnswerMark') : lead.lastCallOutcome === 'answered' ? t(lang, 'lastCallAnswered') : LABELS[lead.lastCallOutcome][lang];
-  const ts = lead.lastContactAt ? Date.parse(lead.lastContactAt) : NaN;
+  const at = lead.lastCallOutcome === 'busy' || lead.lastCallOutcome === 'no_answer' ? lead.lastAttemptAt : lead.lastContactAt;
+  const ts = at ? Date.parse(at) : NaN;
   const base = `${t(lang, 'lastCall')}: ${outcome}`;
   if (!Number.isFinite(ts)) return base;
   const ago = waitDuration(Math.max(1, Math.round((now - ts) / 60_000)), lang);

@@ -75,6 +75,7 @@ export interface ApiUnitDetail extends ApiUnit {
   colleagueEdit?: { version: number; description: string | null };
   features: string[];
   images:{ id: string; url: string; position: number }[];
+  internalFiles?: { id: string; url: string; position: number; role: string }[];
 }
 export type TodayTaskKind = 'late' | 'viewing' | 'hot' | 'call' | 'matches';
 export type TodayAgendaFilter = 'all' | 'calls' | 'viewings';
@@ -294,6 +295,7 @@ export interface ApiLead {
   followUpKind: 'call' | 'viewing' | null;
   followUpNote: string | null;
   lastContactAt: string | null;
+  lastAttemptAt?: string | null;
   lastCallOutcome?: CallOutcome | null;
   assignee: string | null;
   assigneeId?: string | null;
@@ -1640,7 +1642,10 @@ export function createApiClient(opts: ApiClientOptions) {
     platformNewAgency: (b: { agency: string; ownerName: string; ownerPhone: string; plan?: string }) => request<{ ok: true; url: string | null }>('POST', '/platform/agencies', b),
     activityLog: (page = 0) => request<{ items: ActivityRow[]; more: boolean }>('GET', '/activity-log', undefined, { page }),
     /** Moves a lead to a broker of the team, or back to the managers with null. */
-    assignLead: (ref: string, version: number, brokerId: string | null) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/assign`, { version, brokerId }),
+    assignLead: (ref: string, version: number, brokerId: string | null, note?: string) => {
+      const trimmed = note?.trim();
+      return request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/assign`, { version, brokerId, ...(trimmed ? { note: trimmed } : {}) });
+    },
     leadContacted: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, outcome }),
     claimLead: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/claim`, { version }),
     ask: (question: string) => request<AskAnswer>('POST', '/ask', { question, ...voice(question) }),

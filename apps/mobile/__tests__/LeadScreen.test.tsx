@@ -149,3 +149,19 @@ test('the follow-up picker can push the follow-up one day', async () => {
   await fireEvent.press(screen.getByTestId('lead-follow-up-postpone'));
   await waitFor(() => expect(m.postponeLeadFollowUp).toHaveBeenCalledWith('L-0001', 3));
 });
+
+test.each(['en', 'ar'] as const)('next action opens the dialer in %s', async (lang) => {
+  const old = useAuth.getState().broker;
+  useAuth.setState({ broker: { ...old, lang } as NonNullable<typeof old> });
+  const dial = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  try {
+    m.lead.mockResolvedValue({ lead, timeline: [], nextAction: { code: 'first_contact', action: 'call', title: 'Call', tone: 'warn' } });
+    await wrap();
+    await fireEvent.press(await screen.findByTestId('lead-next-call'));
+    expect(dial).toHaveBeenCalledWith('tel:201012345678');
+    expect(screen.queryByTestId('fu-picker')).toBeNull();
+  } finally {
+    dial.mockRestore();
+    useAuth.setState({ broker: old });
+  }
+});

@@ -448,6 +448,14 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             <View style={styles.flyerOption}><Button size="sm" testID="flyer-nobrand" home icon="copy" variant="quiet" label={t(lang, 'flyerNoBrand')} loading={flyerBusy === 'nobrand'} disabled={flyerBusy !== null} onPress={() => makeFlyer('nobrand')} /></View>
           </View>
         </Section> : null}
+        {u.internalFiles?.length ? (
+          <Section testID="internal-files" title={lang === 'ar' ? 'ملفات داخلية' : 'Internal files'}>
+            <Text variant="caption" style={{ color: colors.muted }}>
+              {lang === 'ar' ? 'للمدير وصاحب الوحدة بس — مبتتبعتش للعميل' : 'For managers and the listing broker only — never shared with clients'}
+            </Text>
+            <PhotoGallery photos={u.internalFiles} closeLabel={t(lang, 'closePanel')} />
+          </Section>
+        ) : null}
         {u.canEdit || u.canDelete || (u.canEditColleague && u.colleagueEdit) ? (
           <UnitLifecycle code={u.code} status={u.status} canChangeStatus={Boolean(u.canEdit)} canDelete={Boolean(u.canDelete ?? u.canEdit)}>
             {u.canEdit ? <Button testID="edit-unit" home icon="edit" variant="quiet" label={`${t(lang, 'editUnit')}`} onPress={() => nav.navigate('AddUnit', { edit: u.code })} /> : null}
