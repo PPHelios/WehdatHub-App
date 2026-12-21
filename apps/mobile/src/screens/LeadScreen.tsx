@@ -38,7 +38,7 @@ import { useRights } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
-function LeadRequests({ lead, canWork }: { lead: ApiLead; canWork: boolean }) {
+function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead; canWork: boolean; initialAdding?: boolean }) {
   const lang = currentLang();
   const { colors } = useTheme();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
@@ -46,7 +46,7 @@ function LeadRequests({ lead, canWork }: { lead: ApiLead; canWork: boolean }) {
   const key = ['lead', lead.ref, 'matches'];
   const q = useQuery({ queryKey: key, queryFn: () => api.leadMatches(lead.ref) });
   const [criteria, setCriteria] = useState<LeadRequestCriteria>({});
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(initialAdding);
   const save = useMutation({
     mutationFn: () => api.addLeadRequest(lead.ref, criteria),
     onSuccess: async () => {
@@ -84,6 +84,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const routeRef = routeParams?.ref;
   const viewingAt = routeParams?.viewingAt;
   const asked = routeParams?.schedule ?? (viewingAt ? 'viewing' : undefined);
+  const autoAddRequest = Boolean(routeParams?.addRequest);
   const [scheduling, setScheduling] = useState(Boolean(asked));
   const scroll = useRef<ScrollViewInstance>(null);
   const jumped = useRef(!asked);
@@ -94,6 +95,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const [lostReason, setLostReason] = useState('');
   const [askLost, setAskLost] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const rights = useRights();
   const meId = useAuth((s) => s.broker?.id);
   /** Asks the server for a file (client data zip, calendar entry) and opens the phone's share sheet with it. */
@@ -122,12 +124,19 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       setMessage(e instanceof ApiClientError && e.status === 409 ? t(lang, 'leadChanged') : e instanceof ApiClientError && e.code === 'past' ? t(lang, 'pastTime') : e instanceof ApiClientError && e.code === 'note_empty' ? t(lang, 'noteEmpty') : errorText(e, lang));
       await qc.invalidateQueries({ queryKey: ['lead', ref] });
     },
+    onSettled: () => setBusyAction(null),
   });
-  const run = (fn: (l: ApiLead) => Promise<{ lead: ApiLead }>) => act.mutateAsync(fn).then(() => true, () => false);
+  const run = (fn: (l: ApiLead) => Promise<{ lead: ApiLead }>, action?: string) => {
+    if (action) setBusyAction(action);
+    return act.mutateAsync(fn).then(() => true, () => false);
+  };
 
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const { lead, timeline } = q.data;
+  const isClosed = lead.stage === 'won' || lead.stage === 'lost' || lead.stage === 'junk';
+  const handoverNote = timeline.find((e) => e.kind === 'assigned' && e.text)?.text ?? null;
+  const hasOpenFollowUp = Boolean(lead.nextFollowUpAt);
   const canWork = q.data.canWork ?? true;
   const canCollaborate = canWork || q.data.canCollaborate;
   const followUp = (at: Date) => act.mutateAsync((l) => api.leadFollowUp(l.ref, l.version, at.toISOString(), 'call')).then(() => true, () => false);
@@ -207,21 +216,28 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           ) : null}
         </View>
       ) : null}
+      {handoverNote ? (
+        <View testID="lead-handover-note" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{lang === 'ar' ? 'ملاحظة التسليم' : 'Handover note'}</Text>
+          <Text variant="bodySm" style={{ color: colors.muted }}>{handoverNote}</Text>
+        </View>
+      ) : null}
       {q.data.showingAt ? <View testID="lead-showing-time" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'shShowingTime')}</Text>
         <Text style={{ color: colors.primaryInk }}>{new Date(q.data.showingAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text>
-        {canCollaborate && lead.followUpKind === 'viewing' && Date.parse(q.data.showingAt) <= Date.now() ? (
-          <Button variant="secondary" label={t(lang, 'shCompleteShowing')} loading={act.isPending}
-            onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version))} />
+        {canCollaborate && !isClosed && Date.parse(q.data.showingAt) <= Date.now() ? (
+          <Button variant="secondary" label={t(lang, 'shCompleteShowing')} loading={busyAction === 'completeShowing'} disabled={act.isPending}
+            onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version), 'completeShowing')} />
         ) : null}
       </View> : null}
       {message ? <Text testID="lead-message" style={{ color: colors.danger }}>{message}</Text> : null}
 
-      {q.data.canClaim ? <Button testID="lead-claim" label={lang === 'ar' ? 'استلم الليد' : 'Take lead'} loading={act.isPending} onPress={() => run((l) => api.claimLead(l.ref, l.version))} /> : null}
+      {q.data.canClaim ? <Button testID="lead-claim" label={lang === 'ar' ? 'استلم الليد' : 'Take lead'} loading={busyAction === 'claim'} disabled={act.isPending} onPress={() => run((l) => api.claimLead(l.ref, l.version), 'claim')} /> : null}
       {canCollaborate ? <>
+        {!isClosed ? <>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={sx.flex1}><Button testID="lead-called" label={t(lang, 'iCalled')} loading={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version))} /></View>
-          <View style={sx.flex1}><Button testID="lead-no-answer" variant="secondary" label={t(lang, 'noAnswerMark')} loading={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version, 'no_answer'))} /></View>
+          <View style={sx.flex1}><Button testID="lead-called" label={t(lang, 'iCalled')} loading={busyAction === 'called'} disabled={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version), 'called')} /></View>
+          <View style={sx.flex1}><Button testID="lead-no-answer" variant="secondary" label={t(lang, 'noAnswerMark')} loading={busyAction === 'no_answer'} disabled={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version, 'no_answer'), 'no_answer')} /></View>
         </View>
         <View style={styles.chips}>
           {([
@@ -231,13 +247,13 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             ['not_interested', 'مش مهتم', 'Not interested'],
             ['wrong_number', 'رقم غلط', 'Wrong number'],
           ] as const).map(([outcome, ar, en]) => (
-            <Button key={outcome} testID={`lead-outcome-${outcome}`} size="sm" variant="secondary" label={lang === 'ar' ? ar : en} disabled={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version, outcome))} />
+            <Button key={outcome} testID={`lead-outcome-${outcome}`} size="sm" variant="secondary" label={lang === 'ar' ? ar : en} loading={busyAction === outcome} disabled={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version, outcome), outcome)} />
           ))}
         </View>
 
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Field label={t(lang, 'addNote')} value={note} onChangeText={setNote} multiline />
-          <Button testID="lead-note" size="sm" variant="secondary" label={t(lang, 'save')} onPress={async () => { if (await run((l) => api.leadNote(l.ref, l.version, note))) setNote(''); }} />
+          <Button testID="lead-note" size="sm" variant="secondary" label={t(lang, 'save')} loading={busyAction === 'note'} disabled={act.isPending} onPress={async () => { if (await run((l) => api.leadNote(l.ref, l.version, note), 'note')) setNote(''); }} />
         </View>
 
         {scheduling ? (
@@ -249,13 +265,27 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
             {lead.followUpKind ? (
               <View style={styles.pair}>
-                <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'خلّصت المتابعة' : 'Complete follow-up'} loading={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version))} /></View>
-                <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={act.isPending} onPress={() => run((l) => api.postponeLeadFollowUp(l.ref, l.version))} /></View>
+                <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'خلّصت المتابعة' : 'Complete follow-up'} loading={busyAction === 'fuDone'} disabled={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version), 'fuDone')} /></View>
+                <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={() => run((l) => api.postponeLeadFollowUp(l.ref, l.version), 'fuPostpone')} /></View>
               </View>
             ) : null}
             <ViewingForm lead={lead} initialAt={viewingAt} initialKind={asked ?? 'call'} canShow={canWork} onCall={followUp} onClose={() => setScheduling(false)} />
           </View>
-        ) : <Button testID="fu-pick" variant="secondary" label={t(lang, 'addFollowUp')} onPress={() => setScheduling(true)} />}
+        ) : hasOpenFollowUp ? (
+          <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt!).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
+            <View style={styles.pair}>
+              <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'خلّصت المتابعة' : 'Complete follow-up'} loading={busyAction === 'fuDone'} disabled={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version), 'fuDone')} /></View>
+              <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={() => run((l) => api.postponeLeadFollowUp(l.ref, l.version), 'fuPostpone')} /></View>
+            </View>
+            <Button testID="fu-pick" variant="secondary" label={lang === 'ar' ? 'إدارة المتابعة' : 'Manage follow-up'} disabled={act.isPending} onPress={() => setScheduling(true)} />
+          </View>
+        ) : <Button testID="fu-pick" variant="secondary" label={t(lang, 'addFollowUp')} disabled={act.isPending} onPress={() => setScheduling(true)} />}
+        </> : (
+          <View testID="lead-closed-note" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text variant="bodySm" style={{ color: colors.muted }}>{lang === 'ar' ? 'الليد مقفول — غيّر المرحلة فوق لو عايز تفتحه وتجدول متابعة.' : 'This lead is closed — change the stage above to reopen and schedule a follow-up.'}</Text>
+          </View>
+        )}
 
       </> : null}
       {(q.data.canAssign ?? rights.team) ? (
@@ -267,13 +297,13 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           />
         </Section>
       ) : null}
-      {canCollaborate && lead.followUpKind === 'viewing' ? <Button testID="lead-calendar" variant="secondary" label={t(lang, 'addToCalendar')} onPress={() => shareFile(() => api.leadCalendar(lead.ref), 'noOpenViewing')} /> : null}
+      {canCollaborate && !isClosed && Boolean(q.data.showingAt) ? <Button testID="lead-calendar" variant="secondary" label={t(lang, 'addToCalendar')} onPress={() => shareFile(() => api.leadCalendar(lead.ref), 'noOpenViewing')} /> : null}
       {rights.agencyOwner ? <Button testID="lead-export" variant="secondary" label={t(lang, 'exportData')} onPress={() => shareFile(() => api.leadExport(lead.ref), 'exportFail')} /> : null}
       {canWork && (rights.manager || rights.agencyOwner) ? <LeadActions lead={lead} /> : null}
 
       {lead.kind === 'buyer' || lead.kind === 'tenant' ? (
         <Section testID="sec-client-requests" title={t(lang, 'clientRequests')}>
-          <LeadRequests lead={lead} canWork={canWork} />
+          <LeadRequests lead={lead} canWork={canWork} initialAdding={autoAddRequest} />
         </Section>
       ) : null}
       <Section testID="sec-history" title={t(lang, 'history')}>

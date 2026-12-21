@@ -116,11 +116,13 @@ export function NewLeadScreen() {
       if (r.outcome === 'created') track('lead_created');
       if (r.outcome === 'merged') {
         toast(r.wasClosed
-          ? (lang === 'ar' ? 'العميل ده كان مقفول قبل كده — راجع المرحلة وحدّد خطوة جديدة' : 'Returning client matched a closed lead — review stage & set a next step')
+          ? (r.previousStage === 'won'
+            ? (lang === 'ar' ? 'العميل ده اشترى قبل كده — تقدر تضيف له طلب جديد دلوقتي' : 'Returning won client — you can add a new requirement now')
+            : (lang === 'ar' ? 'العميل ده كان مقفول قبل كده — راجع المرحلة وحدّد خطوة جديدة' : 'Returning client matched a closed lead — review stage & set a next step'))
           : t(lang, 'leadMerged'));
       }
       for (const key of ['leads', 'today', 'inbox', 'clientRequests']) await qc.invalidateQueries({ queryKey: [key] });
-      nav.replace('Lead', { ref: r.lead.ref });
+      nav.replace('Lead', { ref: r.lead.ref, ...(r.outcome === 'merged' && r.wasClosed && r.previousStage === 'won' ? { addRequest: true } : {}) });
       if (r.requestError) toast(t(lang, 'requestSaveWarning'), true);
     } catch (e) {
       if (e instanceof ApiClientError && e.code === 'colleague') return setMessage(t(lang, 'leadColleague'));
