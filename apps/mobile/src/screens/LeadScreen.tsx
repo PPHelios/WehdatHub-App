@@ -141,6 +141,21 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           <Chips<LeadStage> options={stageOptions} value={lead.stage} onChange={(s) => (s === 'lost' ? setAskLost(true) : run((l) => api.leadStage(l.ref, l.version, s)))} />
           {askLost ? (
             <View style={styles.box}>
+              <View style={styles.chips}>
+                {([
+                  ['السعر عالي عليه', 'Price too high'],
+                  ['الميزانية اتغيّرت', 'Budget changed'],
+                  ['اشترى من مكان تاني', 'Bought elsewhere'],
+                  ['أجّل الشرا', 'Postponed purchase'],
+                  ['ملقيناش حاجة مناسبة', "Couldn't find suitable property"],
+                  ['مبقاش بيرد', 'Stopped responding'],
+                  ['عنده مشكلة في التمويل', 'Financing issue'],
+                ] as const).map(([ar, en]) => {
+                  const label = lang === 'ar' ? ar : en;
+                  return <Button key={en} size="sm" variant="secondary" label={label} onPress={() => setLostReason(label)} />;
+                })}
+              </View>
+              <Text variant="caption" style={{ color: colors.muted }}>{lang === 'ar' ? 'لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».' : "If they're just postponing, use 'Future opportunity' instead of 'Lost'."}</Text>
               <Field label={t(lang, 'lostReason')} value={lostReason} onChangeText={setLostReason} />
               <Button label={t(lang, 'confirmLost')} onPress={async () => { if (await run((l) => api.leadStage(l.ref, l.version, 'lost', lostReason.trim()))) { setAskLost(false); setLostReason(''); } }} />
             </View>
@@ -171,6 +186,27 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         </View>
         {lead.phones.map((phone) => <ContactRow key={phone} phone={phone} kind="lead" lang={lang} />)}
       </View>
+      {q.data.nextAction ? (
+        <View testID="lead-next-action" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.chips}>
+            <Pill
+              tone={q.data.nextAction.tone === 'muted' ? 'neutral' : q.data.nextAction.tone}
+              label={q.data.nextAction.code === 'closed' ? (lang === 'ar' ? 'ملخص الإغلاق' : 'Closure') : (lang === 'ar' ? 'الخطوة الجاية' : 'Next action')}
+            />
+            {q.data.nextAction.at ? <Text variant="caption" style={{ color: colors.muted }}>{new Date(q.data.nextAction.at).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text> : null}
+          </View>
+          <Text weight="bold" style={{ color: colors.text }}>{q.data.nextAction.title}</Text>
+          {q.data.nextAction.reason ? <Text variant="bodySm" style={{ color: colors.muted }}>{q.data.nextAction.reason}</Text> : null}
+          {canCollaborate && q.data.nextAction.action ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              label={q.data.nextAction.action === 'schedule_viewing' || q.data.nextAction.action === 'record_outcome' ? (lang === 'ar' ? 'فتح المواعيد' : 'Open schedule') : (lang === 'ar' ? 'تحديد متابعة' : 'Schedule follow-up')}
+              onPress={() => setScheduling(true)}
+            />
+          ) : null}
+        </View>
+      ) : null}
       {q.data.showingAt ? <View testID="lead-showing-time" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'shShowingTime')}</Text>
         <Text style={{ color: colors.primaryInk }}>{new Date(q.data.showingAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text>
@@ -186,6 +222,17 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={sx.flex1}><Button testID="lead-called" label={t(lang, 'iCalled')} loading={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version))} /></View>
           <View style={sx.flex1}><Button testID="lead-no-answer" variant="secondary" label={t(lang, 'noAnswerMark')} loading={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version, 'no_answer'))} /></View>
+        </View>
+        <View style={styles.chips}>
+          {([
+            ['busy', 'مشغول', 'Busy'],
+            ['call_later', 'كلّمني بعدين', 'Call later'],
+            ['interested', 'مهتم', 'Interested'],
+            ['not_interested', 'مش مهتم', 'Not interested'],
+            ['wrong_number', 'رقم غلط', 'Wrong number'],
+          ] as const).map(([outcome, ar, en]) => (
+            <Button key={outcome} testID={`lead-outcome-${outcome}`} size="sm" variant="secondary" label={lang === 'ar' ? ar : en} disabled={act.isPending} onPress={() => run((l) => api.leadCalled(l.ref, l.version, outcome))} />
+          ))}
         </View>
 
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>

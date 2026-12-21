@@ -2,10 +2,20 @@ import type { ApiLead, Lang } from '@wehdathub/shared';
 import { waitDuration } from './dates';
 import { t } from './i18n';
 
-/** "آخر مكالمة: ما ردش · منذ ٢ ساعة": null until the lead has a call outcome and a contact time. */
+const LABELS: Record<NonNullable<ApiLead['lastCallOutcome']>, { ar: string; en: string }> = {
+  answered: { ar: 'رد واتكلمنا', en: 'Answered' },
+  no_answer: { ar: 'ما ردش', en: 'No answer' },
+  busy: { ar: 'مشغول', en: 'Busy' },
+  interested: { ar: 'مهتم', en: 'Interested' },
+  not_interested: { ar: 'مش مهتم', en: 'Not interested' },
+  wrong_number: { ar: 'رقم غلط', en: 'Wrong number' },
+  call_later: { ar: 'كلّمني بعدين', en: 'Call later' },
+};
+
+/** "آخر مكالمة: ما ردش · منذ ٢ ساعة": null until the lead has a call outcome. */
 export function lastCallLine(lead: Pick<ApiLead, 'lastCallOutcome' | 'lastContactAt'>, lang: Lang, now = Date.now()): string | null {
   if (!lead.lastCallOutcome) return null;
-  const outcome = t(lang, lead.lastCallOutcome === 'no_answer' ? 'noAnswerMark' : 'lastCallAnswered');
+  const outcome = lead.lastCallOutcome === 'no_answer' ? t(lang, 'noAnswerMark') : lead.lastCallOutcome === 'answered' ? t(lang, 'lastCallAnswered') : LABELS[lead.lastCallOutcome][lang];
   const ts = lead.lastContactAt ? Date.parse(lead.lastContactAt) : NaN;
   const base = `${t(lang, 'lastCall')}: ${outcome}`;
   if (!Number.isFinite(ts)) return base;

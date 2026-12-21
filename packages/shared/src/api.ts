@@ -275,7 +275,7 @@ export type LeadCommandResponse =
 export interface LeadUpdateInput extends LeadChange { version: number; requestId?: string; text?: string; readToken?: string }
 export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negotiation' | 'reservation' | 'won' | 'lost' | 'future_opportunity' | 'junk';
 export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'reservation', 'won', 'lost', 'future_opportunity', 'junk'];
-export type CallOutcome = 'answered' | 'no_answer';
+export type CallOutcome = 'answered' | 'no_answer' | 'busy' | 'interested' | 'not_interested' | 'wrong_number' | 'call_later';
 export type LeadMatchField = 'price_min' | 'price_max' | 'area_min' | 'area_max' | 'bedrooms_min';
 export type LeadMatchAdjustments = { requestId: string } & Partial<Record<LeadMatchField, string>>;
 export type LeadQueue = 'unassigned' | 'uncontacted' | 'new-under-1h' | 'delayed-first-contact' | 'waiting-over-1h' | 'late-response' | 'overdue' | 'viewings-tomorrow' | 'viewings' | 'approaching-sla' | 'opened-no-followup' | 'stuck';
@@ -785,7 +785,8 @@ export interface ApiSlot { at: string; kind: 'showing' | 'call'; leadRef: string
 export interface LinkOpen { at: string; device: 'iphone' | 'android' | 'mac' | 'windows' | 'linux' | 'other'; visitor: number }
 export interface SentLink { createdAt: string; unitCode: string; compound: string | null; opens: number; lastOpenedAt: string | null; recipientPhone: string | null; leadRef: string | null; leadName: string | null; note: string | null }
 export interface ViewingSet { lead: ApiLead; viewing: { id: string; startsAt: string; place: string | null; status: string }; url: string; message: string; wa: string | null }
-export interface LeadDetail { lead: ApiLead; showingAt?: string | null; timeline: LeadEvent[]; canClaim?: boolean; canCollaborate?: boolean; canWork?: boolean; canAssign?: boolean }
+export interface LeadNextAction { code: string; tone: 'bad' | 'warn' | 'accent' | 'ok' | 'muted'; title: string; reason: string; action: 'call' | 'schedule_follow_up' | 'schedule_viewing' | 'record_outcome' | null; at: string | null }
+export interface LeadDetail { lead: ApiLead; showingAt?: string | null; nextAction?: LeadNextAction | null; timeline: LeadEvent[]; canClaim?: boolean; canCollaborate?: boolean; canWork?: boolean; canAssign?: boolean }
 export type SecretDetailsScope = 'restricted' | 'all';
 export type OwnerAlertSeverity = 'low' | 'medium' | 'high';
 export interface OwnerAlerts { minSeverity: OwnerAlertSeverity; categories: { id: string; severity: OwnerAlertSeverity; label: { ar: string; en: string }; on: boolean }[] }
@@ -1389,7 +1390,7 @@ export function createApiClient(opts: ApiClientOptions) {
     slots: (from: string, to: string) => request<{ items: ApiSlot[] }>('GET', '/slots', undefined, { from, to }),
     sentLinks: (offset = 0) => request<{ offset: number; hasMore: boolean; items: SentLink[] }>('GET', '/links', undefined, { offset: offset || undefined }),
     extractLead: (message: string) => request<{ aiFailed?: boolean; name: string; phones: string[]; kind: ApiLead['kind'] | null; source: string; note: string; requestCriteria?: LeadRequestCriteria; portal?: undefined } | { portal: true; enquiry: PortalEnquiryRead }>('POST', '/leads/extract', { message }),
-    createLead: (l: NewLead) => request<{ outcome: 'created' | 'merged'; lead: ApiLead; requestError?: string }>('POST', '/leads', { lawfulBasis: 'client_request', ...l }),
+    createLead: (l: NewLead) => request<{ outcome: 'created' | 'merged'; lead: ApiLead; wasClosed?: boolean; previousStage?: LeadStage; requestError?: string }>('POST', '/leads', { lawfulBasis: 'client_request', ...l }),
     askResults: (a: AskQuery) => request<AskResults>('GET', '/ask/results', undefined, { q: a.q, page: a.page ?? 1, per: a.per, sort: a.sort ?? 'best', drop: a.drop?.length ? a.drop.join(',') : undefined, pmin: a.pmin, pmax: a.pmax, amin: a.amin, amax: a.amax, dmax: a.dmax, imax: a.imax, bed: a.bed, units: a.units, f: a.token, sl: a.token ? a.logId : undefined, ...voice(a.q) }),
     /** What the broker did next, for the search log. Never blocks the screen. */
     askAction: (logId: string, action: AskAction, detail?: string) => request<void>('POST', '/ask/action', { log_id: logId, action, detail }),

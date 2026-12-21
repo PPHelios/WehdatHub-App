@@ -114,7 +114,11 @@ export function NewLeadScreen() {
       const assignTo = assignee === NO_ASSIGNEE ? null : assignee;
       const r = await api.createLead({ phone1: phone.trim(), phone2: extraPhones[0]?.trim() || undefined, phone3: extraPhones[1]?.trim() || undefined, name: name.trim() || undefined, kind, requestCriteria, notes: notes.trim() || undefined, ...(pickAssignee ? { assignTo } : {}), ...(allowErased ? { allowErased: true } : {}), ...(campaignId ? { campaignId } : {}) });
       if (r.outcome === 'created') track('lead_created');
-      if (r.outcome === 'merged') toast(t(lang, 'leadMerged'));
+      if (r.outcome === 'merged') {
+        toast(r.wasClosed
+          ? (lang === 'ar' ? 'العميل ده كان مقفول قبل كده — راجع المرحلة وحدّد خطوة جديدة' : 'Returning client matched a closed lead — review stage & set a next step')
+          : t(lang, 'leadMerged'));
+      }
       for (const key of ['leads', 'today', 'inbox', 'clientRequests']) await qc.invalidateQueries({ queryKey: [key] });
       nav.replace('Lead', { ref: r.lead.ref });
       if (r.requestError) toast(t(lang, 'requestSaveWarning'), true);
