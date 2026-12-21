@@ -399,7 +399,7 @@ export function LoginScreen() {
             <Button testID="send-code" label={t(LANG, 'sendCode')} onPress={requestCode} loading={busy} />
             {trialOpts?.waAvailable ? <Button testID="signin-whatsapp" label={t(LANG, 'waLoginLink')} onPress={startWaLogin} variant="secondary" disabled={busy} /> : null}
             {canSignup ? <Button testID="mode-signup" label={t(LANG, 'startTrial')} onPress={() => { setMode('signup'); setMessage(null); track('signup_started'); }} variant="secondary" disabled={busy} /> : null}
-            {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={backToIntro} variant="secondary" disabled={busy} /> : null}
+            {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={busy} /> : null}
             {trialError ? (
               <View style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
                 <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'trialLoadFailed')}</Text>
@@ -475,7 +475,7 @@ export function LoginScreen() {
             <Button testID="signup-telegram" label={t(LANG, 'continueTelegram')} onPress={() => startSignup('telegram')} loading={busy} />
             {trialOpts?.waAvailable ? <Button testID="signup-whatsapp" label={t(LANG, 'tryWhatsappInstead')} onPress={() => startSignup('whatsapp')} variant="secondary" disabled={busy} /> : null}
             <Button testID="mode-signin" label={t(LANG, 'haveAccount')} onPress={() => { setMode('signin'); setMessage(null); }} variant="secondary" disabled={busy} />
-            {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={backToIntro} variant="secondary" disabled={busy} /> : null}
+            {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={busy} /> : null}
           </View>
         ) : activeChannel === 'whatsapp' ? (
           <View style={styles.form}>
