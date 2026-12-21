@@ -32,7 +32,8 @@ import { Split, useColumns, useWide } from '../layout';
 import { UnitScreen } from './UnitScreen';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
-import { useRights } from '../rights';
+import { seesReports, useRights } from '../rights';
+import { unitReportsOptions } from '../queries';
 
 const PAGE = 20;
 const STATUSES = ['active', 'sold', 'archived'] as const;
@@ -60,7 +61,9 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const route = useRoute<RouteProp<RootStackParams, 'UnitsList'>>();
   const [missingPhotos, setMissingPhotos] = useState(Boolean(route.params?.missingPhotos));
-  const [oldOnly, setOldOnly] = useState(Boolean(route.params?.old));
+  // The manager dashboard's "units to confirm": the server's own list (old or auto-hidden), for that broker or team.
+  const [review, setReview] = useState(route.params?.dashboard === 'review');
+  const [oldOnly, setOldOnly] = useState(Boolean(route.params?.old) && route.params?.dashboard !== 'review');
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('active');
   const [text, setText] = useState('');
   const wideColumns = useColumns();
@@ -90,9 +93,9 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   const suggest = useQuery({ queryKey: ['compounds', typed], queryFn: () => api.unitCompounds(typed), enabled: showFilters && !compound });
 
   const list = useInfiniteQuery({
-    queryKey: ['units', status, q, compound, staleDays, oldOnly, missingPhotos, deal, type, beds, finishing, furnishing, mine, pmin, pmax, route.params?.addedFrom, route.params?.addedTo], placeholderData: keepPreviousData,
+    queryKey: ['units', review, route.params?.broker, route.params?.team, status, q, compound, staleDays, oldOnly, missingPhotos, deal, type, beds, finishing, furnishing, mine, pmin, pmax, route.params?.addedFrom, route.params?.addedTo], placeholderData: keepPreviousData,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.units({ status, q, addedFrom: route.params?.addedFrom, addedTo: route.params?.addedTo, compound: compound || undefined, staleDays: staleDays || undefined, deal: deal || undefined, type: type || undefined, bedrooms: beds ? Number(beds) : undefined, finishing: finishing || undefined, furnishing: furnishing || undefined, mine: mine || undefined, missingPhotos: missingPhotos || undefined, pmin: pmin || undefined, pmax: pmax || undefined, old: oldOnly && status === 'active' ? true : undefined, limit: PAGE, offset: pageParam }),
+    queryFn: ({ pageParam }) => api.units({ ...(review ? { dashboard: 'review' as const, broker: route.params?.broker, team: route.params?.team } : {}), status, q, addedFrom: route.params?.addedFrom, addedTo: route.params?.addedTo, compound: compound || undefined, staleDays: staleDays || undefined, deal: deal || undefined, type: type || undefined, bedrooms: beds ? Number(beds) : undefined, finishing: finishing || undefined, furnishing: furnishing || undefined, mine: mine || undefined, missingPhotos: missingPhotos || undefined, pmin: pmin || undefined, pmax: pmax || undefined, old: oldOnly && status === 'active' ? true : undefined, limit: PAGE, offset: pageParam }),
     getNextPageParam: (last: UnitsPage) => {
       const nextOffset = last.offset + last.items.length;
       return nextOffset > last.offset && nextOffset < last.total ? nextOffset : undefined;
@@ -102,6 +105,8 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   const counts = list.data?.pages[0]?.counts;
   const rights = useRights();
   const planState = usePlanState();
+  const reports = useInfiniteQuery(unitReportsOptions(seesReports(rights)));
+  const openReports = reports.data?.pages[0]?.total ?? 0;
   // Data entry has no Today: the units nobody has confirmed (agency-wide) sit above their list instead.
   const old = useQuery({ queryKey: ['today'], queryFn: () => api.today(), enabled: rights.dataEntry && status === 'active' });
   const renderItem = useCallback(
@@ -127,10 +132,16 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
         {statusSelection.highlight}
         {STATUSES.map((s) => (
           <FilterChip key={s} onLayout={statusSelection.measure(s)} label={t(lang, s)} count={counts ? `(${counts[s]})` : undefined} selected={s === status}
-            highlightBehind={s === status && Boolean(statusSelection.highlight)} onPress={() => setStatus(s)} />
+            highlightBehind={s === status && Boolean(statusSelection.highlight)} onPress={() => { setReview(false); setStatus(s); }} />
         ))}
-        <FilterChip testID="units-old" label={t(lang, 'tcOldUnits')} selected={oldOnly} onPress={() => { setStatus('active'); setOldOnly((v) => !v); }} />
+        <FilterChip testID="units-old" label={t(lang, 'tcOldUnits')} selected={oldOnly} onPress={() => { setReview(false); setStatus('active'); setOldOnly((v) => !v); }} />
+        {openReports ? <FilterChip testID="units-reports" selected={false} label={t(lang, 'urTitle')} count={`(${openReports})`} onPress={() => nav.navigate('UnitReports')} /> : null}
       </View>
+      {review ? (
+        <View style={styles.chips}>
+          <FilterChip testID="units-review" removable selected label={t(lang, 'unitsReview')} onPress={() => setReview(false)} />
+        </View>
+      ) : null}
       {missingPhotos ? (
         <View style={styles.chips}>
           <FilterChip removable selected label={lang === 'ar' ? 'من غير صور' : 'Missing photos'} accessibilityLabel={lang === 'ar' ? 'من غير صور · إلغاء' : 'Missing photos · Clear'} onPress={() => setMissingPhotos(false)} />

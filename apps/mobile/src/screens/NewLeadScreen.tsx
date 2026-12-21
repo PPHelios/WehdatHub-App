@@ -77,6 +77,8 @@ export function NewLeadScreen() {
   const [filling, setFilling] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
+  // Where to go if the "reopen?" sheet is closed without a choice: the lead is already saved.
+  const onDismiss = useRef<(() => void) | null>(null);
 
   const fill = async () => {
     setFilling(true);
@@ -114,10 +116,42 @@ export function NewLeadScreen() {
       const assignTo = assignee === NO_ASSIGNEE ? null : assignee;
       const r = await api.createLead({ phone1: phone.trim(), phone2: extraPhones[0]?.trim() || undefined, phone3: extraPhones[1]?.trim() || undefined, name: name.trim() || undefined, kind, requestCriteria, notes: notes.trim() || undefined, ...(pickAssignee ? { assignTo } : {}), ...(allowErased ? { allowErased: true } : {}), ...(campaignId ? { campaignId } : {}) });
       if (r.outcome === 'created') track('lead_created');
-      if (r.outcome === 'merged') toast(t(lang, 'leadMerged'));
+      if (r.outcome === 'merged') {
+        toast(r.wasClosed
+          ? (r.previousStage === 'won'
+            ? (lang === 'ar' ? 'العميل ده اشترى قبل كده — تقدر تضيف له طلب جديد دلوقتي' : 'Returning won client — you can add a new requirement now')
+            : (lang === 'ar' ? 'العميل ده كان مقفول قبل كده — راجع المرحلة وحدّد خطوة جديدة' : 'Returning client matched a closed lead — review stage & set a next step'))
+          : t(lang, 'leadMerged'));
+      }
       for (const key of ['leads', 'today', 'inbox', 'clientRequests']) await qc.invalidateQueries({ queryKey: [key] });
-      nav.replace('Lead', { ref: r.lead.ref });
       if (r.requestError) toast(t(lang, 'requestSaveWarning'), true);
+      if (r.outcome === 'merged' && r.wasClosed && r.previousStage !== 'won') {
+        const stay = () => { onDismiss.current = null; nav.replace('Lead', { ref: r.lead.ref }); };
+        onDismiss.current = stay;
+        setAsk({
+          title: lang === 'ar' ? 'العميل ده كان مقفول قبل كده، تحب تعيد فتحه؟' : 'This client was closed before. Reopen it?',
+          actions: [
+            {
+              label: lang === 'ar' ? 'افتحه كـ «تم التواصل» وحدّد ميعاد' : 'Reopen as contacted and schedule',
+              testID: 'lead-reopen-schedule',
+              onPress: async () => {
+                onDismiss.current = null;
+                try {
+                  await api.leadStage(r.lead.ref, r.lead.version, 'contacted');
+                  for (const key of ['leads', 'today', 'inbox', 'clientRequests']) await qc.invalidateQueries({ queryKey: [key] });
+                  nav.replace('Lead', { ref: r.lead.ref, schedule: 'call' });
+                } catch (e) {
+                  toast(errorText(e, lang), true);
+                  stay();
+                }
+              },
+            },
+            { label: lang === 'ar' ? 'سيبه مقفول' : 'Keep it closed', testID: 'lead-stay-closed', onPress: stay },
+          ],
+        });
+        return;
+      }
+      nav.replace('Lead', { ref: r.lead.ref, ...(r.outcome === 'merged' && r.wasClosed ? { addRequest: true } : {}) });
     } catch (e) {
       if (e instanceof ApiClientError && e.code === 'colleague') return setMessage(t(lang, 'leadColleague'));
       if (e instanceof ApiClientError && e.code === 'erased_before') return setAsk({ title: t(lang, 'erasedAsk'), actions: [{ label: t(lang, 'erasedSave'), testID: 'lead-save-erased', onPress: () => { save(true); } }] });
@@ -141,12 +175,12 @@ export function NewLeadScreen() {
         <PhoneField lang={lang} label={t(lang, 'leadPhone')} value={phone} onChangeText={setPhone} testID="lead-phone" />
         {extraPhones.map((p, i) => <PhoneField lang={lang} key={i} label={`${t(lang, 'leadPhone')} ${i + 2}`} value={p} onChangeText={(value) => setExtraPhones((phones) => phones.map((current, j) => i === j ? value : current))} testID={`lead-phone-${i + 2}`} />)}
         <Chips<ApiLead['kind']> options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k][lang === 'ar' ? 0 : 1] }))} value={kind} onChange={setKind} />
+        {kind === 'buyer' || kind === 'tenant' ? <LeadRequestFields lang={lang} tenant={kind === 'tenant'} expanded value={requestCriteria} onChange={setRequestCriteria} /> : null}
         <Field label={t(lang, 'leadNotes')} value={notes} onChangeText={setNotes} multiline />
         {campaigns.data?.items.length ? <>
           <Text style={{ color: colors.muted }}>{t(lang, 'cp_pick')}</Text>
           <Chips<string> testID="lead-campaign" options={[{ value: '', label: t(lang, 'cp_pickAuto') }, ...campaigns.data.items.map((c) => ({ value: c.id, label: c.name }))]} value={campaignId} onChange={setCampaignId} />
         </> : null}
-        {kind === 'buyer' || kind === 'tenant' ? <LeadRequestFields lang={lang} tenant={kind === 'tenant'} value={requestCriteria} onChange={setRequestCriteria} /> : null}
         {pickAssignee ? <>
           <Text style={{ color: colors.muted }}>{t(lang, 'nl_assignQ')}</Text>
           <Chips<string> testID="lead-assignee" required invalid={Boolean(message) && !assignee} value={assignee}
@@ -160,7 +194,12 @@ export function NewLeadScreen() {
       </View>
       {message ? <Text testID="lead-form-message" style={{ color: colors.danger }}>{message}</Text> : null}
       <Button testID="lead-save" label={t(lang, 'save')} onPress={() => save()} loading={saving} />
-      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lead-erased-sheet" />
+      <ChoiceSheet ask={ask} onClose={() => {
+        setAsk(null);
+        const leave = onDismiss.current;
+        // A choice closes the sheet first and then runs, so wait a tick to see whether one was made.
+        if (leave) setTimeout(() => { if (onDismiss.current === leave) leave(); }, 0);
+      }} cancelLabel={t(lang, 'cancel')} testID="lead-erased-sheet" />
     </ScrollView>
   );
 }

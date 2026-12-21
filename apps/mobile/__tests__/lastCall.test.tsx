@@ -14,6 +14,12 @@ test('last call line reads in both languages and hides when there is no outcome'
   expect(lastCallLine({ lastCallOutcome: null, lastContactAt: twoHoursAgo }, 'en', now)).toBeNull();
 });
 
+test('an unknown result gets a neutral label, and only an older server lends the contact time', () => {
+  expect(lastCallLine({ lastCallOutcome: 'voicemail' as ApiLead['lastCallOutcome'], lastContactAt: null }, 'en', now)).toBe('Last call: logged');
+  expect(lastCallLine({ lastCallOutcome: 'no_answer', lastContactAt: twoHoursAgo, lastAttemptAt: null }, 'en', now)).toBe('Last call: No answer');
+  expect(lastCallLine({ lastCallOutcome: 'busy', lastContactAt: twoHoursAgo }, 'en', now)).toBe('Last call: Busy');
+});
+
 test('lead card tags only no-answer leads', async () => {
   const lead = { ref: 'L-0001', name: 'C', phones: [], kind: 'buyer', stage: 'new', version: 1 } as unknown as ApiLead;
   const { rerender } = await render(<LeadCard lead={{ ...lead, lastCallOutcome: 'no_answer' }} lang="en" onPress={() => undefined} />);

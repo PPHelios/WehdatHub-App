@@ -5,7 +5,7 @@ import { BusySwitch } from './BusySwitch';
 import { ApiClientError } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
-import { errorText } from '../errors';
+import { errorText, missingAlertText } from '../errors';
 import { t } from '../i18n';
 import { spacing, useTheme } from '../theme';
 import { Button } from './Button';
@@ -27,8 +27,8 @@ export function SaveSearchButton({ f }: { f: string }) {
     if (saving) return;
     setSaving(true);
     try {
-      await api.saveSearch(f, name, alerts);
-      setMsg({ text: t(lang, 'savedOk'), failed: false });
+      const { alertsBlocked } = await api.saveSearch(f, name, alerts);
+      setMsg({ text: t(lang, 'savedOk') + (alertsBlocked?.length ? `\n${missingAlertText(alertsBlocked, lang)}` : ''), failed: false });
       setOpen(false);
     } catch (e) {
       setMsg({ text: toastError(e instanceof ApiClientError && e.code === 'limit_alerts' ? t(lang, 'limitAlerts') : errorText(e, lang)), failed: true });

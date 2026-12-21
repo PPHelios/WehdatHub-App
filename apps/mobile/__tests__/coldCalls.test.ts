@@ -517,3 +517,11 @@ test('a personal queue with no assignments hides tabs and All rows clears the pr
   await fireEvent.press(screen.getByText('All rows'));
   await waitFor(() => expect(screen.getByTestId('cc-tab-all').props.accessibilityState.selected).toBe(true));
 });
+
+test('in the all-due queue an owner-sheet row offers the owner action, not the lead one', async () => {
+  mockRouteParams = { id: 'all-due' };
+  m.nextColdCallRow.mockResolvedValue({ row: { id: 'r1', sheet_id: 's1', sheet_kind: 'owners', row_num: 1, name: 'Karim', phone_e164: '+201011122233', status: 'unworked', version: 1, canWork: true, canAssign: false } });
+  wrap(React.createElement(ColdCallSheetScreen));
+  await waitFor(() => expect(screen.getByTestId('cc-convert-owner-r1')).toBeTruthy());
+  expect(screen.queryByTestId('cc-convert-btn-r1')).toBeNull();
+});

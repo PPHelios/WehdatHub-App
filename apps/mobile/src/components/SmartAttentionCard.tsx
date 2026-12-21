@@ -38,7 +38,7 @@ export function SmartAttentionCard({ data, lang, onDashboardTab }: {
     if (screen === 'LeadsList') nav.navigate('LeadsList', params as RootStackParams['LeadsList']);
     else if (screen === 'Deals') nav.navigate('Deals', params as RootStackParams['Deals']);
     else if (screen === 'UnitsList') nav.navigate('UnitsList', (params ?? {}) as RootStackParams['UnitsList']);
-    else if (screen === 'Leases') nav.navigate('Leases');
+    else if (screen === 'Leases') nav.navigate('Leases', params as RootStackParams['Leases']);
     else if (screen === 'Dashboard') nav.navigate('Dashboard', params as RootStackParams['Dashboard']);
   };
 
@@ -66,7 +66,8 @@ export function SmartAttentionCard({ data, lang, onDashboardTab }: {
             <Pressable
               key={item.id}
               testID={`smart-insight-${item.id}`}
-              accessibilityRole="button"
+              accessibilityRole={item.action.screen ? 'button' : undefined}
+              disabled={!item.action.screen}
               onPress={() => openItem(item)}
               style={[styles.item, idx < visible.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
             >
@@ -74,11 +75,13 @@ export function SmartAttentionCard({ data, lang, onDashboardTab }: {
                 <StatusLine tone={TONE[item.severity]} label={item.title} />
               </View>
               <Text variant="caption" style={{ color: colors.muted }}>{item.detail}</Text>
-              <View style={styles.actionRow}>
-                <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>
-                  {item.actionLabel} {t(lang, 'saArrow')}
-                </Text>
-              </View>
+              {item.action.screen ? (
+                <View style={styles.actionRow}>
+                  <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>
+                    {item.actionLabel} {t(lang, 'saArrow')}
+                  </Text>
+                </View>
+              ) : null}
             </Pressable>
           ))}
           {items.length > (data.top?.length ?? 3) ? (

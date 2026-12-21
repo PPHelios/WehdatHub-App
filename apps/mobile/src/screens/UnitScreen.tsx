@@ -20,6 +20,7 @@ import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
 import { LeadPicker } from '../components/LeadPicker';
 import { useRights } from '../rights';
+import { priceNumber } from '../unitRules';
 import type { ApiLead } from '@wehdathub/shared';
 import { waNumber } from '../components/ContactRow';
 import { ClientLinkModal } from '../components/ClientLinkModal';
@@ -43,8 +44,62 @@ import { wantsRtl } from '../direction';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { clientLang } from '../prefs';
 import { toast } from '../components/Toast';
+import { sendUnitToClient } from '../sendToClient';
 
 type FlyerKind = 'dark' | 'light' | 'nobrand';
+
+function ReportUnitCard({ unit }: { unit: ApiUnitDetail }) {
+  const lang = currentLang();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<'price_change' | 'sold' | 'unavailable'>('price_change');
+  const [suggestedPrice, setSuggestedPrice] = useState('');
+  const [currency, setCurrency] = useState('EGP');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  const submit = async () => {
+    if (busy) return;
+    if (kind === 'price_change' && !(priceNumber(suggestedPrice) > 0)) {
+      toast(lang === 'ar' ? 'اكتب السعر الجديد' : 'Enter the new price', true);
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.reportUnit(unit.code, {
+        kind,
+        ...(kind === 'price_change' ? { suggestedPrice: priceNumber(suggestedPrice), suggestedCurrency: currency } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      });
+      setSent(true);
+      setOpen(false);
+      toast(lang === 'ar' ? 'اتبلغت الإدارة للمراجعة' : 'Sent for review');
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (sent) return <Text variant="caption" style={{ textAlign: 'center' }}>{lang === 'ar' ? '⏳ البلاغ قيد المراجعة' : '⏳ Report pending review'}</Text>;
+  if (!open) return <Button testID="report-unit" home variant="secondary" label={lang === 'ar' ? 'بلّغ عن تغيير سعر أو بيع' : 'Report price change / Sold'} onPress={() => setOpen(true)} />;
+  return (
+    <Section title={lang === 'ar' ? 'بلّغ عن تغيير سعر أو بيع' : 'Report price change / Sold'}>
+      <Chips<'price_change' | 'sold' | 'unavailable'> options={[
+        { value: 'price_change', label: lang === 'ar' ? 'السعر اتغير' : 'Price changed' },
+        { value: 'sold', label: lang === 'ar' ? 'اتباعت أو اتأجرت' : 'Sold / Rented' },
+        { value: 'unavailable', label: lang === 'ar' ? 'مش متاحة' : 'Unavailable' },
+      ]} value={kind} onChange={setKind} />
+      {kind === 'price_change' ? <>
+        <Field label={lang === 'ar' ? 'السعر الجديد' : 'New price'} value={suggestedPrice} onChangeText={setSuggestedPrice} keyboardType="numeric" />
+        <Chips value={currency} options={['EGP', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))} onChange={setCurrency} />
+      </> : null}
+      <Field label={lang === 'ar' ? 'ملاحظة (اختياري)' : 'Note (optional)'} value={note} onChangeText={setNote} maxLength={500} />
+      <Button testID="submit-unit-report" label={lang === 'ar' ? 'ابعت للمراجعة' : 'Send for review'} loading={busy} onPress={submit} />
+      <Button variant="quiet" label={t(lang, 'cancel')} disabled={busy} onPress={() => setOpen(false)} />
+    </Section>
+  );
+}
 
 function ColleagueUnitEdit({ unit, edit }: { unit: ApiUnitDetail; edit: NonNullable<ApiUnitDetail['colleagueEdit']> }) {
   const lang = currentLang();
@@ -63,7 +118,7 @@ function ColleagueUnitEdit({ unit, edit }: { unit: ApiUnitDetail; edit: NonNulla
     setOpen(true);
   };
   const save = async () => {
-    const nextPrice = price.trim() === '' ? null : Number(price);
+    const nextPrice = price.trim() === '' ? null : priceNumber(price);
     if (nextPrice !== null && (!Number.isFinite(nextPrice) || nextPrice <= 0)) {
       toast(lang === 'ar' ? 'اكتب سعر صحيح.' : 'Enter a valid price.', true);
       return;
@@ -149,8 +204,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     if (!recipient || leadSharing) return;
     setLeadSharing(true);
     try {
-      const { url } = await api.leadSend(recipient.ref, unitCode, recipient.lang ?? clientLang());
-      await Linking.openURL(url);
+      await sendUnitToClient(qc, recipient.ref, unitCode, recipient.lang ?? clientLang());
       setPickLead(false);
       setRecipient(null);
     } catch {
@@ -395,12 +449,20 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             <View style={styles.flyerOption}><Button size="sm" testID="flyer-nobrand" home icon="copy" variant="quiet" label={t(lang, 'flyerNoBrand')} loading={flyerBusy === 'nobrand'} disabled={flyerBusy !== null} onPress={() => makeFlyer('nobrand')} /></View>
           </View>
         </Section> : null}
+        {u.internalFiles?.length ? (
+          <Section testID="internal-files" title={lang === 'ar' ? 'ملفات داخلية' : 'Internal files'}>
+            <Text variant="caption" style={{ color: colors.muted }}>
+              {lang === 'ar' ? 'للمدير وصاحب الوحدة بس — مبتتبعتش للعميل' : 'For managers and the listing broker only — never shared with clients'}
+            </Text>
+            <PhotoGallery photos={u.internalFiles} closeLabel={t(lang, 'closePanel')} />
+          </Section>
+        ) : null}
         {u.canEdit || u.canDelete || (u.canEditColleague && u.colleagueEdit) ? (
           <UnitLifecycle code={u.code} status={u.status} canChangeStatus={Boolean(u.canEdit)} canDelete={Boolean(u.canDelete ?? u.canEdit)}>
             {u.canEdit ? <Button testID="edit-unit" home icon="edit" variant="quiet" label={`${t(lang, 'editUnit')}`} onPress={() => nav.navigate('AddUnit', { edit: u.code })} /> : null}
             {u.canEditColleague && u.colleagueEdit ? <ColleagueUnitEdit unit={u} edit={u.colleagueEdit} /> : null}
           </UnitLifecycle>
-        ) : null}
+        ) : (!u.isPrimary ? <ReportUnitCard unit={u} /> : null)}
       </View>
     </ScrollView>
   );

@@ -439,7 +439,7 @@ export function ColdCallSheetScreen() {
       const canConvertOwner = item.canWork && !blocked && !item.converted_owner_id;
 
       const showLeadLink = Boolean(item.converted_lead_id) && !isDataEntry && Boolean(item.converted_lead_ref);
-      const sheetKind = sheet?.sheet_kind ?? 'leads';
+      const sheetKind = item.sheet_kind ?? sheet?.sheet_kind ?? 'leads';
       // Older servers omit call_phone; null means no number on this row is callable any more.
       const dialPhone = item.call_phone === undefined ? item.phone_e164 : item.call_phone;
 
@@ -722,11 +722,11 @@ export function ColdCallSheetScreen() {
           return (
             <ScrollView contentContainerStyle={styles.modalBody}>
               {item.canWork && item.status !== 'do_not_contact' && !item.converted_owner_id && !item.converted_lead_id && item.status !== 'existing_lead' ? (
-                sheet?.sheet_kind === 'owners'
+                (item.sheet_kind ?? sheet?.sheet_kind) === 'owners'
                   ? <Button home variant="secondary" label={t(lang, 'cc_addAsLead')} onPress={() => { setMoreRow(null); openConvert(item); }} />
                   : <Button home variant="secondary" label={t(lang, calling ? 'cc_ownerNext' : 'cc_addOwner')} onPress={() => { setMoreRow(null); convertOwnerMut.mutate({ row: item }); }} />
               ) : null}
-              {calling && sheet?.sheet_kind !== 'owners' && item.canWork && !item.converted_owner_id && item.status !== 'do_not_contact' ?
+              {calling && (item.sheet_kind ?? sheet?.sheet_kind) !== 'owners' && item.canWork && !item.converted_owner_id && item.status !== 'do_not_contact' ?
                 <Button home variant="secondary" label={t(lang, 'cc_ownerStay')} onPress={() => { setMoreRow(null); convertOwnerMut.mutate({ row: item, stay: true }); }} /> : null}
               {item.canWork && item.status !== 'unit_collected' ? (
                 <Button

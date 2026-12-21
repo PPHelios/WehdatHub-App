@@ -16,7 +16,7 @@ import { Chips } from '../components/Chips';
 import { ErrorView, Loading } from '../components/StateViews';
 import { ChoiceSheet } from '../components/Sheet';
 import type { ChoiceAsk } from '../components/Sheet';
-import { errorText } from '../errors';
+import { errorText, missingAlertText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { radius, spacing, useTheme } from '../theme';
@@ -33,7 +33,8 @@ function AddRequest({ onDone }: { onDone: () => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const save = async () => {
     try {
-      await api.addClientRequest(q.trim(), lead.trim() || undefined, alerts);
+      const { alertsBlocked } = await api.addClientRequest(q.trim(), lead.trim() || undefined, alerts);
+      if (alerts && alertsBlocked?.length) toast(missingAlertText(alertsBlocked, lang));
       setOpen(false); setQ(''); setLead(''); setMsg(null);
       onDone();
     } catch (e) {

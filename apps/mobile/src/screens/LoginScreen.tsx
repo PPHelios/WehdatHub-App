@@ -6,13 +6,14 @@ import { ApiClientError, codeSchema, phoneSchema, signupSchema } from '@wehdathu
 import { api } from '../api';
 import { track } from '../analytics';
 import { SAVED_LANG_KEY, useAuth } from '../auth';
-import type { Lang } from '@wehdathub/shared';
+import type { Lang, LoginResult, WaStatus } from '@wehdathub/shared';
 import { Button } from '../components/Button';
 import { SegmentedControl } from '../components/Charts';
 import { HeaderWash } from '../components/HeaderWash';
 import { Logo } from '../components/Logo';
 import { errorText } from '../errors';
 import { t } from '../i18n';
+import type { StringKey } from '../i18n';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 import { API_BASE_URL } from '../config';
@@ -25,6 +26,12 @@ const TELEGRAM_STORE = Platform.OS === 'ios' ? 'https://apps.apple.com/app/teleg
 
 type TrialOptions = Awaited<ReturnType<typeof api.trialOptions>>;
 
+/** Status or verify-error codes that end a WhatsApp request, with what to tell the person. */
+const WA_END: Record<string, StringKey> = {
+  not_found: 'waNumberNotFound', capped: 'waOff', whatsapp_off: 'waOff', send_failed: 'waSendFailed', too_many: 'waTooMany',
+  locked: 'waLocked', expired: 'waExpired', trial_used: 'trialUsed', phone_taken: 'signupTaken', closed: 'signupClosed',
+};
+
 /** Friendly text for the signup call: 409 taken/used, 403 closed, 503 channel off; everything else is the shared message. */
 function signupError(e: unknown, lang: Lang): string {
   if (e instanceof ApiClientError) {
@@ -33,6 +40,7 @@ function signupError(e: unknown, lang: Lang): string {
     if (e.code === 'closed') return t(lang, 'signupClosed');
     if (e.code === 'agency') return t(lang, 'needAgency');
     if (e.code === 'referral') return t(lang, 'referralBad');
+    if (e.code === 'whatsapp_off') return t(lang, 'waOff');
     if (e.status === 503) return t(lang, 'signupOff');
   }
   return errorText(e, lang);
@@ -64,12 +72,13 @@ export function LoginScreen() {
   const [waPollToken, setWaPollToken] = useState<string | null>(null);
   const [waPaused, setWaPaused] = useState(false);
   const [showSignInHint, setShowSignInHint] = useState(false);
-  const waAttempt = useRef<{ token: string; checking: boolean; failures: number } | null>(null);
+  const waAttempt = useRef<{ token: string; checking: boolean; failures: number; sent?: boolean; verifying?: boolean; waitUntil?: number } | null>(null);
 
   const setWaAttempt = useCallback((token: string | null) => {
     waAttempt.current = token ? { token, checking: false, failures: 0 } : null;
     setWaPollToken(token);
     setWaPaused(false);
+    if (token) setCode('');
   }, []);
   const codeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [message, setMessage] = useState<{ text: (lang: Lang) => string; bad: boolean } | null>(null);
@@ -99,56 +108,67 @@ export function LoginScreen() {
 
   useEffect(() => () => { waAttempt.current = null; }, []);
 
+  const finishSignIn = useCallback(async (session: LoginResult) => {
+    await signIn(session);
+    if (langOverride && langOverride !== session.broker.lang) {
+      api.setLang(langOverride).catch(() => undefined);
+      useAuth.getState().setLang(langOverride).catch(() => undefined);
+    }
+  }, [signIn, langOverride]);
+
+  const endWaAttempt = useCallback((status: string) => {
+    setWaAttempt(null);
+    // No account: back to the number. Everything else keeps the step with "start a new request".
+    if (status === 'not_found') {
+      setVerifyUrl(null);
+      setStep('phone');
+    }
+    if (status === 'trial_used' || status === 'phone_taken') setShowSignInHint(true);
+    setMessage({ text: (lang) => t(lang, WA_END[status]), bad: true });
+  }, [setWaAttempt]);
+
   const checkWaStatus = useCallback(async () => {
     const attempt = waAttempt.current;
     if (!attempt || attempt.token !== waPollToken || attempt.checking || attempt.failures >= 2) return;
+    if (attempt.verifying || Date.now() < (attempt.waitUntil ?? 0)) return;
     attempt.checking = true;
     try {
-      const r = mode === 'signup' ? await api.signupStatus(attempt.token) : await api.whatsappLoginStatus(attempt.token);
-      if (waAttempt.current !== attempt) return;
+      const { status }: { status: WaStatus } = mode === 'signup' ? await api.signupStatus(attempt.token) : await api.whatsappLoginStatus(attempt.token);
+      if (waAttempt.current !== attempt || attempt.verifying) return;
       attempt.failures = 0;
-      if (r.status === 'verified') {
-        setWaAttempt(null);
-        setBusy(true);
-        if (mode === 'signup') track('signup_verified');
-        try {
-          await signIn({ token: r.token, expiresAt: r.expiresAt, broker: r.broker, agency: r.agency });
-          if (langOverride && langOverride !== r.broker.lang) {
-            api.setLang(langOverride).catch(() => undefined);
-            useAuth.getState().setLang(langOverride).catch(() => undefined);
-          }
-        } catch (e) {
-          setMessage({ text: (lang) => errorText(e, lang), bad: true });
-        } finally {
-          setBusy(false);
-        }
-      } else if (r.status === 'expired' || r.status === 'not_found') {
-        setWaAttempt(null);
-        if (r.status === 'not_found') {
-          setVerifyUrl(null);
-          setStep('phone');
-        }
-        setMessage({ text: (lang) => t(lang, r.status === 'not_found' ? 'waNumberNotFound' : 'waExpired'), bad: true });
+      if (status === 'code_sent') {
+        // Say it once, so a re-check on return does not cover a "wrong code" line.
+        if (!attempt.sent) setMessage({ text: (lang) => t(lang, 'waCodeSent'), bad: false });
+        attempt.sent = true;
+      } else if (status === 'mismatch') {
+        setMessage({ text: (lang) => t(lang, 'waMismatch'), bad: true });
+      } else if (WA_END[status]) {
+        endWaAttempt(status);
       }
-    } catch {
-      if (waAttempt.current !== attempt) return;
+    } catch (e) {
+      if (waAttempt.current !== attempt || attempt.verifying) return;
+      if (e instanceof ApiClientError && e.status === 429) {
+        attempt.waitUntil = Date.now() + (e.retryAfterSec ?? 60) * 1000;
+        return;
+      }
       attempt.failures += 1;
       if (attempt.failures >= 2) {
         setWaPaused(true);
-        setMessage({ text: (lang) => t(lang, 'waCheckFailed'), bad: true });
+        const offline = e instanceof ApiClientError && e.status === 0;
+        setMessage({ text: (lang) => (offline ? t(lang, 'waCheckFailed') : errorText(e, lang)), bad: true });
       }
     } finally {
       attempt.checking = false;
     }
-  }, [waPollToken, mode, signIn, langOverride, setWaAttempt]);
+  }, [waPollToken, mode, endWaAttempt]);
 
   useEffect(() => {
     if (step !== 'code' || activeChannel !== 'whatsapp' || !waPollToken || waPaused) return;
-    const id = setInterval(() => { checkWaStatus(); }, 2500);
+    const id = setInterval(() => { if (!waAttempt.current?.sent) checkWaStatus(); }, 5000);
     return () => clearInterval(id);
   }, [step, activeChannel, waPollToken, waPaused, checkWaStatus]);
 
-  // Coming back from Telegram or WhatsApp: focus the code field (Telegram) or immediately poll (WhatsApp).
+  // Coming back from Telegram or WhatsApp: focus the code field (Telegram) or check once right away (WhatsApp).
   useEffect(() => {
     if (step !== 'code') { setReturned(false); return; }
     const sub = AppState.addEventListener('change', (st) => {
@@ -194,7 +214,7 @@ export function LoginScreen() {
       setWaAttempt(channel === 'whatsapp' && res.pollToken ? res.pollToken : null);
       await Linking.openURL(res.verifyUrl).catch(() => undefined);
       setStep('code');
-      setMessage({ text: (lang) => t(lang, channel === 'whatsapp' ? 'waVerifyHint' : 'tgVerifyHint'), bad: false });
+      setMessage(channel === 'whatsapp' ? null : { text: (lang) => t(lang, 'tgVerifyHint'), bad: false });
     } catch (e) {
       if (e instanceof ApiClientError && (e.code === 'trial_used' || e.code === 'phone_taken')) {
         setShowSignInHint(true);
@@ -217,9 +237,9 @@ export function LoginScreen() {
       setWaAttempt(res.pollToken);
       await Linking.openURL(res.loginUrl).catch(() => undefined);
       setStep('code');
-      setMessage({ text: (lang) => t(lang, 'waVerifyHint'), bad: false });
     } catch (e) {
-      setMessage({ text: (lang) => errorText(e, lang), bad: true });
+      const off = e instanceof ApiClientError && e.code === 'whatsapp_off';
+      setMessage({ text: (lang) => (off ? t(lang, 'waOff') : errorText(e, lang)), bad: true });
     } finally {
       setBusy(false);
     }
@@ -254,14 +274,34 @@ export function LoginScreen() {
     try {
       const session = await api.verifyCode(p.data, c.data);
       if (mode === 'signup') track('signup_verified');
-      await signIn(session);
-      if (langOverride && langOverride !== session.broker.lang) {
-        api.setLang(langOverride).catch(() => undefined);
-        useAuth.getState().setLang(langOverride).catch(() => undefined);
-      }
+      await finishSignIn(session);
     } catch (e) {
       track('sign_in_failed', { stage: 'verify', status: e instanceof ApiClientError ? e.status : 0 });
       setMessage({ text: (lang) => errorText(e, lang), bad: true });
+      setBusy(false);
+    }
+  };
+
+  const verifyWa = async () => {
+    const attempt = waAttempt.current;
+    if (!attempt) return;
+    const c = codeSchema.safeParse(code);
+    if (!c.success) return setMessage({ text: (lang) => t(lang, 'badCode'), bad: true });
+    attempt.verifying = true;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const session = mode === 'signup' ? await api.signupVerify(attempt.token, c.data) : await api.whatsappLoginVerify(attempt.token, c.data);
+      if (mode === 'signup') track('signup_verified');
+      setWaAttempt(null);
+      await finishSignIn(session);
+    } catch (e) {
+      attempt.verifying = false;
+      const err = e instanceof ApiClientError ? e : null;
+      track('sign_in_failed', { stage: 'verify', status: err?.status ?? 0 });
+      // A 429 here is the typing limit, not the daily code limit: the request stays alive.
+      if (err && err.status !== 429 && WA_END[err.code]) endWaAttempt(err.code);
+      else setMessage({ text: (lang) => (err?.code === 'invalid_code' ? t(lang, 'waWrongCode') : errorText(e, lang)), bad: true });
       setBusy(false);
     }
   };
@@ -387,7 +427,7 @@ export function LoginScreen() {
             {waPollToken ? (
               <>
                 {waPaused ? (
-                  <Button testID="wa-check-retry" label={t(LANG, 'waCheckAgain')} onPress={() => {
+                  <Button testID="wa-check-retry" variant="secondary" disabled={busy} label={t(LANG, 'waCheckAgain')} onPress={() => {
                     if (!waAttempt.current) return;
                     waAttempt.current.failures = 0;
                     setWaPaused(false);
@@ -395,7 +435,10 @@ export function LoginScreen() {
                     checkWaStatus();
                   }} />
                 ) : <Text testID="wa-waiting" style={[styles.message, { color: colors.text }]}>{t(LANG, 'waWaitingHint')}</Text>}
-                {verifyUrl ? <Button testID="reopen-wa" variant={waPaused ? "secondary" : "primary"} label={t(LANG, 'reopenWa')} onPress={() => { Linking.openURL(verifyUrl).catch(() => undefined); }} /> : null}
+                <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'codeLabel')}</Text>
+                <TextInput ref={codeRef} testID="code-input" accessibilityLabel={t(LANG, 'codeLabel')} style={input} value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} editable={!busy} />
+                <Button testID="verify" label={t(LANG, 'verify')} onPress={verifyWa} loading={busy} />
+                {verifyUrl ? <Button testID="reopen-wa" variant="secondary" disabled={busy} label={t(LANG, 'reopenWa')} onPress={() => { Linking.openURL(verifyUrl).catch(() => undefined); }} /> : null}
               </>
             ) : (
               <Button testID="wa-retry" label={t(LANG, 'waNewRequest')} onPress={() => (mode === 'signup' ? startSignup('whatsapp') : startWaLogin())} loading={busy} />
