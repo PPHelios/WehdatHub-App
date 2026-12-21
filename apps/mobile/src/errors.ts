@@ -6,6 +6,15 @@ import type { PlanTextKey } from './planText';
 
 const PLAN_ERR: Record<string, PlanTextKey> = { same_plan: 'errSame', downgrade: 'errDowngrade', not_allowed: 'errDowngrade', period_switch: 'errPeriod', upgrade_required: 'errPeriod', upgrade_pending: 'errPending', upgrade_stale: 'errPending', lapsed: 'errLapsed', not_paid: 'errNotPaid', plan: 'errPlan', forbidden: 'errPlan', amount: 'errPlan', too_many: 'errPending' };
 
+/** Why a saved request's alerts are off (the server's `alertsBlocked`). */
+export function missingAlertText(missing: string[], lang: 'ar' | 'en') {
+  if (missing.includes('location')) return lang === 'ar' ? '🔕 اختار الكمبوند أو المنطقة الفرعية عشان نفعّل التنبيهات.' : '🔕 Choose a compound or subarea to turn on alerts.';
+  if (missing.includes('budget')) return lang === 'ar' ? '🔕 حدّد أقصى ميزانية عشان نبلغك بالوحدات المناسبة.' : '🔕 Set a maximum budget to get notified of matching units.';
+  if (missing.includes('property_type')) return lang === 'ar' ? '🔕 اختار نوع الوحدة عشان نفعّل التنبيهات.' : '🔕 Pick at least one unit type to turn on alerts.';
+  if (missing.includes('listing_type')) return lang === 'ar' ? '🔕 حدّد بيع أو إيجار عشان نفعّل التنبيهات.' : '🔕 Choose buy or rent to turn on alerts.';
+  return lang === 'ar' ? '🔕 التنبيهات واقفة لحد ما تكمل المطلوب.' : '🔕 Alerts off until required details are set.';
+}
+
 /** A plain-language message for any failed call (never a raw code). */
 /** `kind` says what the call was for: the voice and unit lines only fit those calls. */
 export function errorText(err: unknown, lang: Lang, kind?: 'voice' | 'unit' | 'server'): string {
@@ -16,6 +25,7 @@ export function errorText(err: unknown, lang: Lang, kind?: 'voice' | 'unit' | 's
     if (err.status === 0) return t(lang, 'offline');
     if (err.status === 429) return t(lang, err.code === 'daily_cap' ? 'dailyCap' : 'tooMany');
     if (err.code === 'invalid_code') return t(lang, 'wrongCode');
+    if (err.code === 'too_many_requests_broker') return t(lang, 'limitAlerts');
     // The server's own sentence for the failure (it adds `message` to every error answer), before the generic lines below.
     const said = err.extra?.message;
     if (typeof said === 'string' && said.trim() && said.length <= 240) return said.trim();

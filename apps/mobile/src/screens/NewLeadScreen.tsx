@@ -77,6 +77,8 @@ export function NewLeadScreen() {
   const [filling, setFilling] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
+  // Where to go if the "reopen?" sheet is closed without a choice: the lead is already saved.
+  const onDismiss = useRef<(() => void) | null>(null);
 
   const fill = async () => {
     setFilling(true);
@@ -122,8 +124,34 @@ export function NewLeadScreen() {
           : t(lang, 'leadMerged'));
       }
       for (const key of ['leads', 'today', 'inbox', 'clientRequests']) await qc.invalidateQueries({ queryKey: [key] });
-      nav.replace('Lead', { ref: r.lead.ref, ...(r.outcome === 'merged' && r.wasClosed && r.previousStage === 'won' ? { addRequest: true } : {}) });
       if (r.requestError) toast(t(lang, 'requestSaveWarning'), true);
+      if (r.outcome === 'merged' && r.wasClosed && r.previousStage !== 'won') {
+        const stay = () => { onDismiss.current = null; nav.replace('Lead', { ref: r.lead.ref }); };
+        onDismiss.current = stay;
+        setAsk({
+          title: lang === 'ar' ? 'العميل ده كان مقفول قبل كده، تحب تعيد فتحه؟' : 'This client was closed before. Reopen it?',
+          actions: [
+            {
+              label: lang === 'ar' ? 'افتحه كـ «تم التواصل» وحدّد ميعاد' : 'Reopen as contacted and schedule',
+              testID: 'lead-reopen-schedule',
+              onPress: async () => {
+                onDismiss.current = null;
+                try {
+                  await api.leadStage(r.lead.ref, r.lead.version, 'contacted');
+                  for (const key of ['leads', 'today', 'inbox', 'clientRequests']) await qc.invalidateQueries({ queryKey: [key] });
+                  nav.replace('Lead', { ref: r.lead.ref, schedule: 'call' });
+                } catch (e) {
+                  toast(errorText(e, lang), true);
+                  stay();
+                }
+              },
+            },
+            { label: lang === 'ar' ? 'سيبه مقفول' : 'Keep it closed', testID: 'lead-stay-closed', onPress: stay },
+          ],
+        });
+        return;
+      }
+      nav.replace('Lead', { ref: r.lead.ref, ...(r.outcome === 'merged' && r.wasClosed ? { addRequest: true } : {}) });
     } catch (e) {
       if (e instanceof ApiClientError && e.code === 'colleague') return setMessage(t(lang, 'leadColleague'));
       if (e instanceof ApiClientError && e.code === 'erased_before') return setAsk({ title: t(lang, 'erasedAsk'), actions: [{ label: t(lang, 'erasedSave'), testID: 'lead-save-erased', onPress: () => { save(true); } }] });
@@ -166,7 +194,12 @@ export function NewLeadScreen() {
       </View>
       {message ? <Text testID="lead-form-message" style={{ color: colors.danger }}>{message}</Text> : null}
       <Button testID="lead-save" label={t(lang, 'save')} onPress={() => save()} loading={saving} />
-      <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lead-erased-sheet" />
+      <ChoiceSheet ask={ask} onClose={() => {
+        setAsk(null);
+        const leave = onDismiss.current;
+        // A choice closes the sheet first and then runs, so wait a tick to see whether one was made.
+        if (leave) setTimeout(() => { if (onDismiss.current === leave) leave(); }, 0);
+      }} cancelLabel={t(lang, 'cancel')} testID="lead-erased-sheet" />
     </ScrollView>
   );
 }

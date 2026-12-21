@@ -34,8 +34,8 @@ export function LeasesScreen() {
   const ar = lang === 'ar';
   const [action, setAction] = useState<{ lease: LeaseRow; mode: LeaseAction } | null>(null);
   const q = useInfiniteQuery({
-    queryKey: ['leases', expired, soon, params?.scope, unassigned], initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.leases(soon, expired, pageParam, params?.scope, unassigned),
+    queryKey: ['leases', expired, soon, params?.scope, unassigned, params?.broker, params?.team], initialPageParam: 0,
+    queryFn: ({ pageParam }) => api.leases(soon, expired, pageParam, params?.scope, unassigned, { broker: params?.broker, team: params?.team }),
     getNextPageParam: (page) => page.nextOffset ?? undefined,
   });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;

@@ -15,8 +15,10 @@ const LABELS: Record<NonNullable<ApiLead['lastCallOutcome']>, { ar: string; en: 
 /** "آخر مكالمة: ما ردش · منذ ٢ ساعة": null until the lead has a call outcome. */
 export function lastCallLine(lead: Pick<ApiLead, 'lastCallOutcome' | 'lastContactAt' | 'lastAttemptAt'>, lang: Lang, now = Date.now()): string | null {
   if (!lead.lastCallOutcome) return null;
-  const outcome = lead.lastCallOutcome === 'no_answer' ? t(lang, 'noAnswerMark') : lead.lastCallOutcome === 'answered' ? t(lang, 'lastCallAnswered') : LABELS[lead.lastCallOutcome][lang];
-  const at = lead.lastCallOutcome === 'busy' || lead.lastCallOutcome === 'no_answer' ? lead.lastAttemptAt : lead.lastContactAt;
+  const outcome = lead.lastCallOutcome === 'no_answer' ? t(lang, 'noAnswerMark') : lead.lastCallOutcome === 'answered' ? t(lang, 'lastCallAnswered') : LABELS[lead.lastCallOutcome]?.[lang] ?? (lang === 'ar' ? 'متسجلة' : 'logged');
+  // An older server sends no lastAttemptAt at all: only then does "no answer" borrow the contact time.
+  const attempt = lead.lastCallOutcome === 'busy' || (lead.lastCallOutcome === 'no_answer' && lead.lastAttemptAt !== undefined);
+  const at = attempt ? lead.lastAttemptAt : lead.lastContactAt;
   const ts = at ? Date.parse(at) : NaN;
   const base = `${t(lang, 'lastCall')}: ${outcome}`;
   if (!Number.isFinite(ts)) return base;

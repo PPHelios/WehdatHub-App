@@ -1,3 +1,4 @@
+import { latinDigits } from '@wehdathub/shared';
 import type { UnitFields } from '@wehdathub/shared';
 
 // The add/edit unit rules, the same as the website (web/static/unitFields.js) and the server's field table (domain/fieldRules.js).
@@ -66,3 +67,6 @@ const STEP_OF: Record<string, Step> = {
 };
 /** The step a blocker from the server belongs to (owner, photos and anything unknown are on step 4). */
 export const stepOf = (field: string): Step => STEP_OF[field] ?? 4;
+
+/** A typed price with Arabic digits and thousands separators; NaN when it is not a number. */
+export const priceNumber = (text: string): number => Number(latinDigits(text).replace(/٫/g, '.').replace(/[,،٬\s]/g, ''));

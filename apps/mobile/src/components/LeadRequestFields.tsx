@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import type { ApiLead, Lang, LeadRequestCriteria } from '@wehdathub/shared';
 import { api } from '../api';
-import { spacing, useTheme } from '../theme';
+import { spacing, typeScale, useTheme } from '../theme';
 import { t } from '../i18n';
 import { options, PROPERTY_TYPES } from '../unitOptions';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
+import { Chip } from './Chip';
 import { Chips } from './Chips';
 import { Field } from './Field';
 
@@ -24,12 +25,14 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
   const [placeSuggestions, setPlaceSuggestions] = useState<{ id: string; kind: string; label: string }[]>([]);
   const seqRef = useRef(0);
   const placeSeqRef = useRef(0);
+  // The label just chosen from the list: asking for it again would only bring the list back.
+  const pickedRef = useRef<string | null>(null);
   useEffect(() => { if (hasCriteria) setOpen(true); }, [hasCriteria]);
 
   useEffect(() => {
     const q = (value.place ?? '').trim();
-    if (q.length < 2) { setPlaceSuggestions([]); return; }
-    const seq = ++placeSeqRef.current;
+    const seq = ++placeSeqRef.current; // before the returns, so a late answer is ignored
+    if (q.length < 2 || q === pickedRef.current) { setPlaceSuggestions([]); return; }
     const timer = setTimeout(() => {
       api.placeSuggest(q)
         .then((res) => {
@@ -63,12 +66,14 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
     onChange({ ...value, type: valid[0], types: valid.length > 1 ? valid : undefined });
   };
 
+  // By content, not identity: a parent that rebuilds the object must not restart the preview.
+  const criteria = JSON.stringify(value);
   useEffect(() => {
-    if (!hasCriteria) { setPreview(null); return; }
     const seq = ++seqRef.current;
+    if (!hasCriteria) { setPreview(null); return; }
     const timer = setTimeout(() => {
       const kind: ApiLead['kind'] = tenant ? 'tenant' : 'buyer';
-      api.previewLeadRequest({ kind, requestCriteria: value })
+      api.previewLeadRequest({ kind, requestCriteria: JSON.parse(criteria) as LeadRequestCriteria })
         .then((res) => {
           if (seqRef.current !== seq) return;
           setPreview(res.empty ? null : { total: res.total, summary: res.summary, alertsEligible: res.alertsEligible, usingDefaultFx: res.usingDefaultFx });
@@ -76,7 +81,7 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
         .catch(() => { if (seqRef.current === seq) setPreview(null); });
     }, 450);
     return () => clearTimeout(timer);
-  }, [hasCriteria, tenant, value.place, value.type, value.types?.join(','), value.budget, value.currency]);
+  }, [hasCriteria, tenant, criteria]);
 
   const currency = value.currency ?? 'EGP';
   const showDefaultFx = preview && currency !== 'EGP' && preview.usingDefaultFx.includes(currency);
@@ -87,23 +92,12 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
         : <Button variant="secondary" size="sm" onPress={() => setOpen(!open)} label={t(lang, 'leadRequestOptional')} />}
       {(open || expanded) && <>
         <Field label={t(lang, 'requestPlace')} value={value.place ?? ''}
-          onChangeText={(place) => onChange({ ...value, place })} maxLength={120} />
+          onChangeText={(place) => { pickedRef.current = null; onChange({ ...value, place }); }} maxLength={120} />
         {placeSuggestions.length > 0 ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
             {placeSuggestions.map((s) => (
-              <Pressable key={s.id} onPress={() => { setPlaceSuggestions([]); onChange({ ...value, place: s.label }); }}
-                style={{
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.card,
-                }}>
-                <Text style={{ color: colors.text, fontSize: 12 }}>
-                  {s.kind === 'compound' ? '🏘 ' : s.kind === 'subzone' ? '📍 ' : '🗺 '}{s.label}
-                </Text>
-              </Pressable>
+              <Chip key={s.id} label={`${s.kind === 'compound' ? '🏘 ' : s.kind === 'subzone' ? '📍 ' : '🗺 '}${s.label}`}
+                onPress={() => { pickedRef.current = s.label.trim(); setPlaceSuggestions([]); onChange({ ...value, place: s.label }); }} />
             ))}
           </View>
         ) : null}
@@ -112,19 +106,7 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
           {GROUPS.map((g) => {
             const active = g.items.length > 0 && g.items.every((k) => selectedTypes.includes(k)) && selectedTypes.length === g.items.length;
             return (
-              <Pressable key={g.key} onPress={() => applyGroup(g.items)}
-                style={{
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: active ? colors.primary : colors.border,
-                  backgroundColor: active ? colors.primarySoft ?? colors.primary : 'transparent',
-                }}>
-                <Text style={{ color: active ? colors.primaryInk : colors.muted, fontSize: 12 }}>
-                  {lang === 'ar' ? g.ar : g.en}
-                </Text>
-              </Pressable>
+              <Chip key={g.key} label={lang === 'ar' ? g.ar : g.en} selected={active} onPress={() => applyGroup(g.items)} />
             );
           })}
         </View>
@@ -132,17 +114,7 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
           {[{ value: '', label: t(lang, 'requestAnyType') }, ...options(PROPERTY_TYPES, lang)].map((opt) => {
             const active = opt.value === '' ? selectedTypes.length === 0 : selectedTypes.includes(opt.value);
             return (
-              <Pressable key={opt.value || '__any'} onPress={() => toggleType(opt.value)}
-                style={{
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: active ? colors.primary : colors.border,
-                  backgroundColor: active ? colors.primary : colors.card,
-                }}>
-                <Text style={{ color: active ? colors.card : colors.text, fontSize: 13 }}>{opt.label}</Text>
-              </Pressable>
+              <Chip key={opt.value || '__any'} label={opt.label} selected={active} onPress={() => toggleType(opt.value)} />
             );
           })}
         </View>
@@ -154,15 +126,15 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
           onChange={(c) => onChange({ ...value, currency: c })} />
         {preview ? (
           <View style={{ gap: 2 }}>
-            <Text style={{ color: colors.text, fontSize: 13 }}>
+            <Text style={{ color: colors.text, fontSize: typeScale.bodySm.fontSize }}>
               {`${preview.summary} · ${preview.total} ${t(lang, 'matchesN')}${showDefaultFx ? ` · ${t(lang, 'requestDefaultFx')}` : ''}`}
             </Text>
-            <Text style={{ color: preview.alertsEligible ? colors.primaryInk : colors.muted, fontSize: 12 }}>
+            <Text style={{ color: preview.alertsEligible ? colors.primaryInk : colors.muted, fontSize: typeScale.caption.fontSize }}>
               {t(lang, preview.alertsEligible ? 'requestAlertsWillTurnOn' : 'requestAlertsBlockedShort')}
             </Text>
           </View>
         ) : null}
-        <Text style={{ color: colors.muted, fontSize: 12 }}>{t(lang, 'requestAlertRule')}</Text>
+        <Text style={{ color: colors.muted, fontSize: typeScale.caption.fontSize }}>{t(lang, 'requestAlertRule')}</Text>
       </>}
     </View>
   );

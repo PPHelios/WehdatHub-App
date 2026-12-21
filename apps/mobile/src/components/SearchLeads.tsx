@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParams } from '../navigation';
@@ -8,11 +8,13 @@ import { Field } from './Field';
 import { normalizeSearchWords } from '../searchCapabilities';
 import { useDebounced } from '../useDebounced';
 import { useReducedMotion } from 'react-native-reanimated';
-import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AR_LOCALE, LEAD_STAGES } from '@wehdathub/shared';
 import type { LeadMatchAdjustments, LeadMatchField, LeadQueue, LeadStage, LeadTab } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
+import { sendUnitToClient } from '../sendToClient';
+import { ToastHost } from './Toast';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { teamOptions } from '../queries';
@@ -56,10 +58,10 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
   const [primaryRequest, setPrimaryRequest] = useState<string>();
   const matches = useQuery({ queryKey: ['lead', matchRef, 'matches', adjustments], queryFn: () => api.leadMatches(matchRef!, adjustments), enabled: Boolean(matchRef) });
   const ar = lang === 'ar';
+  const queries = useQueryClient();
   const shareMatch = useMutation({
     mutationFn: async ({ ref, code }: { ref: string; code: string }) => {
-      const { url } = await api.leadSend(ref, code, lang);
-      await Linking.openURL(url);
+      await sendUnitToClient(queries, ref, code, lang);
     },
   });
   const rights = useRights();
@@ -202,6 +204,8 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
             </View>
             {ref ? <LeadScreen leadRef={ref} key={ref} /> : null}
           </>}
+          {/* The app's own toast sits under this modal (an Undo would be unreachable), so it shows its own. */}
+          <ToastHost />
         </BottomSafe>
       </Modal>
     </ScrollView>

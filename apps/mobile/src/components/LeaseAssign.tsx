@@ -23,9 +23,10 @@ export function LeaseAssign({ codes, onClose, onDone }: { codes: string[]; onClo
     setError('');
     setBusy(true);
     try {
-      const { assigned } = await api.assignLeases({ codes, ...to });
+      const { assigned, kept } = await api.assignLeases({ codes, ...to });
       await Promise.all([['leases'], ['today'], ['dashboard']].map((queryKey) => queries.invalidateQueries({ queryKey })));
-      toast(`${t(lang, 'leaseAssigned')} (${assigned})`);
+      const stayed = kept ? ` · ${kept} ${lang === 'ar' ? 'عقود خاصين فضلوا مكانهم' : 'private leases stayed where they were'}` : '';
+      toast(`${t(lang, 'leaseAssigned')} (${assigned})${stayed}`);
       onDone();
     } catch (e) {
       setError(errorText(e, lang));

@@ -20,6 +20,7 @@ import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
 import { LeadPicker } from '../components/LeadPicker';
 import { useRights } from '../rights';
+import { priceNumber } from '../unitRules';
 import type { ApiLead } from '@wehdathub/shared';
 import { waNumber } from '../components/ContactRow';
 import { ClientLinkModal } from '../components/ClientLinkModal';
@@ -43,6 +44,7 @@ import { wantsRtl } from '../direction';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { clientLang } from '../prefs';
 import { toast } from '../components/Toast';
+import { sendUnitToClient } from '../sendToClient';
 
 type FlyerKind = 'dark' | 'light' | 'nobrand';
 
@@ -58,7 +60,7 @@ function ReportUnitCard({ unit }: { unit: ApiUnitDetail }) {
 
   const submit = async () => {
     if (busy) return;
-    if (kind === 'price_change' && !(Number(suggestedPrice) > 0)) {
+    if (kind === 'price_change' && !(priceNumber(suggestedPrice) > 0)) {
       toast(lang === 'ar' ? 'اكتب السعر الجديد' : 'Enter the new price', true);
       return;
     }
@@ -66,7 +68,7 @@ function ReportUnitCard({ unit }: { unit: ApiUnitDetail }) {
     try {
       await api.reportUnit(unit.code, {
         kind,
-        ...(kind === 'price_change' ? { suggestedPrice: Number(suggestedPrice), suggestedCurrency: currency } : {}),
+        ...(kind === 'price_change' ? { suggestedPrice: priceNumber(suggestedPrice), suggestedCurrency: currency } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
       });
       setSent(true);
@@ -116,7 +118,7 @@ function ColleagueUnitEdit({ unit, edit }: { unit: ApiUnitDetail; edit: NonNulla
     setOpen(true);
   };
   const save = async () => {
-    const nextPrice = price.trim() === '' ? null : Number(price);
+    const nextPrice = price.trim() === '' ? null : priceNumber(price);
     if (nextPrice !== null && (!Number.isFinite(nextPrice) || nextPrice <= 0)) {
       toast(lang === 'ar' ? 'اكتب سعر صحيح.' : 'Enter a valid price.', true);
       return;
@@ -202,8 +204,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     if (!recipient || leadSharing) return;
     setLeadSharing(true);
     try {
-      const { url } = await api.leadSend(recipient.ref, unitCode, recipient.lang ?? clientLang());
-      await Linking.openURL(url);
+      await sendUnitToClient(qc, recipient.ref, unitCode, recipient.lang ?? clientLang());
       setPickLead(false);
       setRecipient(null);
     } catch {

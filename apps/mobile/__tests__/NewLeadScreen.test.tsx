@@ -4,11 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NewLeadScreen } from '../src/screens/NewLeadScreen';
 import { api } from '../src/api';
 
-jest.mock('../src/api', () => ({ api: { extractLead: jest.fn(), createLead: jest.fn(), campaignPick: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { extractLead: jest.fn(), createLead: jest.fn(), leadStage: jest.fn(), campaignPick: jest.fn() } }));
 jest.mock('../src/rights', () => ({ useRightsState: () => ({ rights: {} }) }));
 jest.mock('../src/planState', () => ({ usePlanState: () => ({ phase: 'none' }) }));
 jest.mock('../src/usage', () => ({ timed: (_: unknown, call: () => unknown) => call() }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ replace: jest.fn() }), useRoute: () => ({ params: undefined }) }));
+const mockReplace = jest.fn();
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ replace: mockReplace }), useRoute: () => ({ params: undefined }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 test('replacing a pasted message replaces its previous phone numbers before saving', async () => {
@@ -35,3 +36,15 @@ test('a picked campaign is sent with the lead', async () => {
   await fireEvent.press(screen.getByTestId('lead-save'));
   await waitFor(() => expect(api.createLead).toHaveBeenCalledWith(expect.objectContaining({ campaignId: 'c1' })));
 });
+
+test('a returning closed client can be reopened and scheduled (5.1)', async () => {
+  (api.createLead as jest.Mock).mockResolvedValue({ outcome: 'merged', wasClosed: true, previousStage: 'lost', lead: { ref: 'L-0003', version: 7, stage: 'lost' } });
+  (api.leadStage as jest.Mock).mockResolvedValue({ lead: { ref: 'L-0003' } });
+  await render(<QueryClientProvider client={new QueryClient()}><NewLeadScreen /></QueryClientProvider>);
+  await fireEvent.changeText(screen.getByTestId('lead-phone'), '01012345678');
+  await fireEvent.press(screen.getByTestId('lead-save'));
+  await fireEvent.press(await screen.findByTestId('lead-reopen-schedule'));
+  await waitFor(() => expect(api.leadStage).toHaveBeenCalledWith('L-0003', 7, 'contacted'));
+  await waitFor(() => expect(mockReplace).toHaveBeenLastCalledWith('Lead', { ref: 'L-0003', schedule: 'call' }));
+});
+

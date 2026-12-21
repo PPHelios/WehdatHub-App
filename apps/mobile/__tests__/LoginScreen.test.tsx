@@ -1,10 +1,13 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { ApiClientError } from '@wehdathub/shared';
 import { LoginScreen } from '../src/screens/LoginScreen';
 import { api } from '../src/api';
+import { useAuth } from '../src/auth';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('react-native-keychain', () => ({ setGenericPassword: jest.fn().mockResolvedValue(true), getGenericPassword: jest.fn().mockResolvedValue(false), resetGenericPassword: jest.fn(), ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'x' } }));
 jest.mock('../src/api', () => ({
   api: {
     trialOptions: jest.fn(),
@@ -12,6 +15,9 @@ jest.mock('../src/api', () => ({
     signupStatus: jest.fn(),
     whatsappLoginStart: jest.fn(),
     whatsappLoginStatus: jest.fn(),
+    whatsappLoginVerify: jest.fn(),
+    signupVerify: jest.fn(),
+    setLang: jest.fn(),
     requestCode: jest.fn(),
     verifyCode: jest.fn(),
   },
@@ -32,7 +38,7 @@ beforeEach(() => {
   });
 });
 
-test('switches to Start Free Trial, shows trial summary & credits info, and opens WhatsApp zero-outbound wait', async () => {
+test('switches to Start Free Trial, shows trial summary & credits info, and opens WhatsApp with a code box', async () => {
   mockedApi.signup.mockResolvedValue({
     ok: true,
     channel: 'whatsapp',
@@ -125,16 +131,16 @@ test('resumes the same WhatsApp login after polling pauses and handles an unregi
   try {
     mockedApi.whatsappLoginStart.mockResolvedValue({ ok: true, loginUrl: 'https://wa.me/201099990000', pollToken: 'login-poll', expiresMinutes: 10 });
     mockedApi.whatsappLoginStatus
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new ApiClientError(0, 'network'))
+      .mockRejectedValueOnce(new ApiClientError(0, 'network'))
       .mockResolvedValueOnce({ status: 'not_found' });
     jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
 
     await render(<LoginScreen />);
     await fireEvent.changeText(screen.getByTestId('phone-input'), '01012345678');
     await fireEvent.press(screen.getByTestId('signin-whatsapp'));
-    await act(async () => { jest.advanceTimersByTime(2500); });
-    await act(async () => { jest.advanceTimersByTime(2500); });
+    await act(async () => { jest.advanceTimersByTime(5000); });
+    await act(async () => { jest.advanceTimersByTime(5000); });
     expect(screen.queryByTestId('wa-waiting')).toBeNull();
 
     await act(async () => { jest.advanceTimersByTime(10000); });
@@ -169,6 +175,63 @@ test('WhatsApp ignores a slow status response after the user changes the number'
 
     expect(screen.getByTestId('phone-input')).toBeTruthy();
     expect(screen.queryByTestId('login-message')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+async function startWaSignIn() {
+  jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
+  mockedApi.whatsappLoginStart.mockResolvedValue({ ok: true, loginUrl: 'https://wa.me/201099990000', pollToken: 'code-poll', expiresMinutes: 15 });
+  await render(<LoginScreen />);
+  await fireEvent.changeText(screen.getByTestId('phone-input'), '01012345678');
+  await fireEvent.press(await screen.findByTestId('signin-whatsapp'));
+}
+const tick = (ms = 5000) => act(async () => { jest.advanceTimersByTime(ms); });
+const messageText = () => screen.getByTestId('login-message').props.children;
+
+test('WhatsApp status never signs in; wrong number, then code sent, wrong code, and the right code signs in', async () => {
+  jest.useFakeTimers();
+  try {
+    useAuth.setState({ status: 'signedOut', token: null, broker: null, agencyName: null });
+    mockedApi.whatsappLoginStatus.mockResolvedValueOnce({ status: 'mismatch' }).mockResolvedValue({ status: 'code_sent' });
+    mockedApi.whatsappLoginVerify
+      .mockRejectedValueOnce(new ApiClientError(401, 'invalid_code'))
+      .mockResolvedValueOnce({ status: 'verified', token: 'tok', expiresAt: 'x', broker: { id: 1, name: 'K', role: 'owner', lang: 'ar', avatarUrl: null }, agency: { id: 1, name: 'Delta', slug: 'delta', logoUrl: null } } as never);
+    await startWaSignIn();
+    await tick();
+    expect(messageText()).toBe('الرسالة جت من رقم تاني. ابعتها من الرقم اللي كتبته.');
+    await tick();
+    expect(messageText()).toBe('بعتنالك الكود على واتساب. صالح 10 دقايق.');
+    await tick(30000);
+    expect(mockedApi.whatsappLoginStatus).toHaveBeenCalledTimes(2);
+    expect(useAuth.getState().status).toBe('signedOut');
+
+    await fireEvent.changeText(screen.getByTestId('code-input'), '111111');
+    await fireEvent.press(screen.getByTestId('verify'));
+    expect(messageText()).toBe('الكود مش صح. راجعه وجرّب تاني.');
+    await fireEvent.changeText(screen.getByTestId('code-input'), '١٢٣٤٥٦');
+    await fireEvent.press(screen.getByTestId('verify'));
+    expect(mockedApi.whatsappLoginVerify).toHaveBeenLastCalledWith('code-poll', '123456');
+    expect(useAuth.getState().status).toBe('signedIn');
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('WhatsApp status waits out Retry-After, then the monthly limit ends the request', async () => {
+  jest.useFakeTimers();
+  try {
+    mockedApi.whatsappLoginStatus.mockRejectedValueOnce(new ApiClientError(429, 'too_many', 60)).mockResolvedValue({ status: 'capped' });
+    await startWaSignIn();
+    await tick();
+    await tick(55000);
+    expect(mockedApi.whatsappLoginStatus).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('login-message')).toBeNull();
+    await tick();
+    expect(messageText()).toBe('الدخول بواتساب مش متاح دلوقتي. ادخل بتيليجرام.');
+    expect(screen.queryByTestId('code-input')).toBeNull();
+    expect(screen.getByTestId('wa-retry')).toBeTruthy();
   } finally {
     jest.useRealTimers();
   }

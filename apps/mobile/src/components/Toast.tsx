@@ -13,14 +13,15 @@ import { radius, spacing, useTheme } from '../theme';
  * above the bottom bar, where the person's thumb and eyes already are, not at the top of the screen. An error stays 6 s,
  * a result 4 s; a tap closes it. Pop-up alerts are kept for "are you sure?" questions only.
  */
-type ToastState = { text: string | null; bad: boolean; n: number };
+type ToastAction = { label: string; onPress: () => void };
+type ToastState = { text: string | null; bad: boolean; n: number; action?: ToastAction };
 export const useToastStore = create<ToastState>(() => ({ text: null, bad: false, n: 0 }));
 
-/** Shows `text` as the toast; `bad` for an error. Callable from anywhere (no hook needed). */
-export function toast(text: string, bad = false): void {
+/** Shows `text` as the toast; `bad` for an error, `action` for one button beside it (Undo). Callable from anywhere. */
+export function toast(text: string, bad = false, action?: ToastAction): void {
   const t = String(text || '').trim();
   if (!t) return;
-  useToastStore.setState((s) => ({ text: t, bad, n: s.n + 1 }));
+  useToastStore.setState((s) => ({ text: t, bad, action, n: s.n + 1 }));
 }
 
 /**
@@ -35,13 +36,13 @@ export function toastError<T extends string | null | undefined>(text: T): T {
 export function ToastHost() {
   const { colors, elev } = useTheme();
   const insets = useSafeAreaInsets();
-  const { text, bad, n } = useToastStore();
+  const { text, bad, n, action } = useToastStore();
   useEffect(() => {
     if (!text) return undefined;
     try { HapticFeedback.trigger('impactLight', { enableVibrateFallback: false }); } catch { /* haptics are optional */ }
-    const id = setTimeout(() => useToastStore.setState({ text: null }), bad ? 6000 : 4000);
+    const id = setTimeout(() => useToastStore.setState({ text: null }), bad || action ? 6000 : 4000);
     return () => clearTimeout(id);
-  }, [text, bad, n]);
+  }, [text, bad, n, action]);
   if (!text) return null;
   return (
     <Animated.View
@@ -53,6 +54,11 @@ export function ToastHost() {
       <Pressable testID="toast" accessibilityRole="alert" accessibilityLabel={text.replace(/\s*✓\s*/g, ' ').trim()} accessibilityLiveRegion="polite" onPress={() => useToastStore.setState({ text: null })} style={styles.press}>
         <Text style={{ color: bad ? colors.onDanger : colors.bg, fontWeight: '600', textAlign: 'center' }}>{text}</Text>
       </Pressable>
+      {action ? (
+        <Pressable testID="toast-action" accessibilityRole="button" onPress={() => { useToastStore.setState({ text: null }); action.onPress(); }} style={styles.press}>
+          <Text style={{ color: bad ? colors.onDanger : colors.bg, fontWeight: '700', textAlign: 'center', textDecorationLine: 'underline' }}>{action.label}</Text>
+        </Pressable>
+      ) : null}
     </Animated.View>
   );
 }

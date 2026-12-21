@@ -14,7 +14,7 @@ import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
 import { isOutdated } from '@wehdathub/shared';
 import type { ApiBroker, AppConfig } from '@wehdathub/shared';
-import { configOptions, meOptions } from './src/queries';
+import { configOptions, meOptions, resetForRole } from './src/queries';
 import { api } from './src/api';
 import { useAuth } from './src/auth';
 import { LockScreen } from './src/components/LockScreen';
@@ -89,7 +89,7 @@ export default function App() {
   useEffect(() => queries.getQueryCache().subscribe((e) => {
     if (e.type !== 'updated' || e.action.type !== 'success' || e.query.queryKey[0] !== 'me') return;
     const fresh = (e.query.state.data as { broker?: ApiBroker } | undefined)?.broker;
-    if (fresh) void useAuth.getState().syncRole(fresh).then((changed) => { if (changed) void queries.invalidateQueries(); });
+    if (fresh) void useAuth.getState().syncRole(fresh).then((changed) => { if (changed) void resetForRole(queries); });
   }), []);
 
   // Something shared in from another app (WhatsApp photos, a voice note, text) opens Add unit with it.

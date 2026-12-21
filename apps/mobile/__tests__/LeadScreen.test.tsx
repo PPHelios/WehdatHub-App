@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking, StyleSheet } from 'react-native';
+import { Alert, AppState, Linking, StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiClientError, ltr } from '@wehdathub/shared';
@@ -7,16 +7,21 @@ import { LeadScreen } from '../src/screens/LeadScreen';
 import { api } from '../src/api';
 import { currentLang, useAuth } from '../src/auth';
 import { t } from '../src/i18n';
+import { sendUnitToClient } from '../src/sendToClient';
+import { ToastHost, useToastStore } from '../src/components/Toast';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadMatches: jest.fn(), addLeadRequest: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn(), assignLead: jest.fn(), team: jest.fn(), postponeLeadFollowUp: jest.fn() } }));
-jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: { ref: 'L-0001' } }), useNavigation: () => ({ goBack: jest.fn() }) }));
+jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadMatches: jest.fn(), addLeadRequest: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn(), assignLead: jest.fn(), team: jest.fn(), postponeLeadFollowUp: jest.fn(), completeLeadFollowUp: jest.fn(), confirmUnitShare: jest.fn(), leadSend: jest.fn(), setLeadMatchStatus: jest.fn(), setLeadRequestAlerts: jest.fn() } }));
+let mockParams: Record<string, unknown> = { ref: 'L-0001' };
+jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: mockParams }), useNavigation: () => ({ goBack: jest.fn() }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const lead = { ref: 'L-0001', name: 'Sara', phones: ['201012345678'], kind: 'buyer', stage: 'new', lostReason: null, source: 'Web', notes: null, nextFollowUpAt: null, followUpKind: null, followUpNote: null, lastContactAt: null, assignee: null, version: 3 };
 
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LeadScreen /></QueryClientProvider>);
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = { ref: 'L-0001' };
+  useToastStore.setState({ text: null, action: undefined });
   m.lead.mockResolvedValue({ lead, timeline: [] });
 });
 
@@ -158,10 +163,84 @@ test.each(['en', 'ar'] as const)('next action opens the dialer in %s', async (la
     m.lead.mockResolvedValue({ lead, timeline: [], nextAction: { code: 'first_contact', action: 'call', title: 'Call', tone: 'warn' } });
     await wrap();
     await fireEvent.press(await screen.findByTestId('lead-next-call'));
-    expect(dial).toHaveBeenCalledWith('tel:201012345678');
+    expect(dial).toHaveBeenCalledWith('tel:+201012345678');
     expect(screen.queryByTestId('fu-picker')).toBeNull();
   } finally {
     dial.mockRestore();
     useAuth.setState({ broker: old });
   }
+});
+
+const unit = { code: 'U-1', title: null, matchStatus: 'new' };
+const twoRequests = (item = unit) => ({ requests: [{ id: 'a', summary: 'First', total: 1, items: [item] }, { id: 'b', summary: 'Second', total: 1, items: [item] }] });
+const openRequests = async () => {
+  await fireEvent.press(await screen.findByTestId('sec-client-requests'));
+  await screen.findByText('First');
+};
+
+test('a past showing is completed as a showing, so an open call stays (5.2)', async () => {
+  m.lead.mockResolvedValue({ lead: { ...lead, nextFollowUpAt: '2099-01-01T10:00:00Z', followUpKind: 'call' }, timeline: [], showingAt: '2026-01-01T10:00:00Z' });
+  m.completeLeadFollowUp.mockResolvedValue({ lead });
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('lead-showing-came'));
+  await waitFor(() => expect(m.completeLeadFollowUp).toHaveBeenCalledWith('L-0001', 3, undefined, true, true));
+});
+
+test.each([['yes', 1, 1], ['no', 0, 0]] as const)('back from WhatsApp, "%s" records %i confirmation (5.3)', async (_answer, button, times) => {
+  m.leadSend.mockResolvedValue({ url: 'https://wa.me/1' });
+  m.confirmUnitShare.mockResolvedValue({ ok: true });
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  const remove = jest.fn();
+  const listen = jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove } as never);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await sendUnitToClient(new QueryClient(), 'L-0001', 'U-1', 'ar');
+  expect(alert).not.toHaveBeenCalled();
+  listen.mock.calls[0][1]('active');
+  alert.mock.calls[0][2]![button].onPress?.();
+  expect(m.confirmUnitShare).toHaveBeenCalledTimes(times);
+  expect(remove).toHaveBeenCalled();
+  open.mockRestore(); listen.mockRestore(); alert.mockRestore();
+});
+
+test('a unit already sent has no "Confirm sent" button (5.3)', async () => {
+  m.leadMatches.mockResolvedValue(twoRequests({ ...unit, matchStatus: 'sent_to_client' }));
+  await wrap();
+  await openRequests();
+  expect(screen.queryByText(/Confirm sent|اتأكدت إنها اتبعتت/)).toBeNull();
+});
+
+test('a won lead arriving for a new request shows the form and when alerts start (5.5)', async () => {
+  mockParams = { ref: 'L-0001', addRequest: true };
+  m.lead.mockResolvedValue({ lead: { ...lead, stage: 'won' }, timeline: [] });
+  m.leadMatches.mockResolvedValue({ requests: [{ id: 'a', summary: 'First', total: 0, items: [] }] });
+  await wrap();
+  expect(await screen.findByText(/Alerts start when the lead is reopened|التنبيهات هتشتغل لما تفتح الليد تاني/)).toBeTruthy();
+  expect(screen.getByLabelText(t(currentLang(), 'requestPlace'))).toBeTruthy();
+  expect(screen.queryByText(/Alerts on|التنبيهات شغالة/)).toBeNull();
+});
+
+test('Undo after Dismiss brings the unit back (5.8)', async () => {
+  m.leadMatches.mockResolvedValue({ requests: [twoRequests().requests[0]] });
+  m.setLeadMatchStatus.mockResolvedValue({});
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LeadScreen /><ToastHost /></QueryClientProvider>);
+  await openRequests();
+  await fireEvent.press(screen.getByText(/^(Dismiss|استبعاد)$/));
+  await fireEvent.press(await screen.findByTestId('toast-action'));
+  await waitFor(() => expect(m.setLeadMatchStatus).toHaveBeenLastCalledWith('L-0001', { code: 'U-1', status: 'new', searchId: 'a' }));
+});
+
+test('a later assignment without a note hides the old handover note (5.9)', async () => {
+  m.lead.mockResolvedValue({ lead, timeline: [{ id: '2', kind: 'assigned', at: '2026-12-02T10:00:00Z', text: null }, { id: '1', kind: 'assigned', at: '2026-12-01T10:00:00Z', text: 'old note' }] });
+  await wrap();
+  await screen.findByTestId('lead-note');
+  expect(screen.queryByTestId('lead-handover-note')).toBeNull();
+});
+
+test('the same unit in two requests spins once (5.10)', async () => {
+  m.leadMatches.mockResolvedValue(twoRequests());
+  m.setLeadMatchStatus.mockReturnValue(new Promise(() => undefined));
+  await wrap();
+  await openRequests();
+  await fireEvent.press(screen.getAllByText(/^(Shortlist|تفضيل)$/)[0]);
+  await waitFor(() => expect(screen.getAllByTestId('button-spinner')).toHaveLength(1));
 });
