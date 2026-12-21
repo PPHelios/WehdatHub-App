@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { AppText as Text } from './AppText';
 import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
 import { COLORS, PALETTE } from '@wehdathub/shared';
@@ -55,7 +56,14 @@ export const BAR_WIDTH = 64;
  *  - bar: for a screen header. A small mark with the name under it, at most BAR_WIDTH wide, so a long centred title never runs into it.
  *  - bilingual: for the splash screen. The mark with the name in English and in Arabic, whatever the app language.
  */
-export function Logo({ size = 1, compact = false, bar = false, bilingual = false, lang: langProp }: { size?: number; compact?: boolean; bar?: boolean; bilingual?: boolean; lang?: Lang }) {
+/**
+ * Opt-in for the first-visit screen only: the full mark is there from the first frame (it matches the launch screen), the
+ * name fades in after it. Every other logo stays static. Reduced motion shows both at once.
+ */
+const MARK_IN = FadeIn.duration(400).reduceMotion(ReduceMotion.System);
+const WORD_IN = FadeIn.duration(400).delay(400).reduceMotion(ReduceMotion.System);
+
+export function Logo({ size = 1, compact = false, bar = false, bilingual = false, animated = false, lang: langProp }: { size?: number; compact?: boolean; bar?: boolean; bilingual?: boolean; animated?: boolean; lang?: Lang }) {
   const lang = langProp ?? currentLang();
   const fontSize = 34 * size;
   if (bar) {
@@ -79,8 +87,17 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
   }
   return (
     <View style={[styles.wrap, compact ? styles.compact : styles.stacked]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
-      <Mark height={72 * size} />
-      <Word lang={lang} fontSize={fontSize} />
+      {animated ? (
+        <>
+          <Animated.View entering={MARK_IN}><Mark height={72 * size} /></Animated.View>
+          <Animated.View entering={WORD_IN}><Word lang={lang} fontSize={fontSize} /></Animated.View>
+        </>
+      ) : (
+        <>
+          <Mark height={72 * size} />
+          <Word lang={lang} fontSize={fontSize} />
+        </>
+      )}
     </View>
   );
 }

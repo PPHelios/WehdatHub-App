@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { startUsage, usage } from './src/usage';
+import { markIntroSeen } from './src/firstVisit';
 import { Alert, AppState, I18nManager, StatusBar, useColorScheme } from 'react-native';
 import { BusyProvider } from './src/busy';
 import { ToastHost, toast } from './src/components/Toast';
@@ -68,6 +69,8 @@ export default function App() {
   const lang = useAuth((s) => s.broker?.lang);
   useEffect(() => {
     if (status === 'signedIn' && lang && syncDirection(lang)) Alert.alert(t(lang, 'restartForLayout'));
+    // A restored or new session means this install has been used: the first-visit choices never show again.
+    if (status === 'signedIn') markIntroSeen();
   }, [status, lang]);
 
   // Lock after 30 seconds in the background.
