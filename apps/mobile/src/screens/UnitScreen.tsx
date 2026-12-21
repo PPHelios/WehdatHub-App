@@ -46,6 +46,59 @@ import { toast } from '../components/Toast';
 
 type FlyerKind = 'dark' | 'light' | 'nobrand';
 
+function ReportUnitCard({ unit }: { unit: ApiUnitDetail }) {
+  const lang = currentLang();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<'price_change' | 'sold' | 'unavailable'>('price_change');
+  const [suggestedPrice, setSuggestedPrice] = useState('');
+  const [currency, setCurrency] = useState('EGP');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  const submit = async () => {
+    if (busy) return;
+    if (kind === 'price_change' && !(Number(suggestedPrice) > 0)) {
+      toast(lang === 'ar' ? 'اكتب السعر الجديد' : 'Enter the new price', true);
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.reportUnit(unit.code, {
+        kind,
+        ...(kind === 'price_change' ? { suggestedPrice: Number(suggestedPrice), suggestedCurrency: currency } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      });
+      setSent(true);
+      setOpen(false);
+      toast(lang === 'ar' ? 'اتبلغت الإدارة للمراجعة' : 'Sent for review');
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (sent) return <Text variant="caption" style={{ textAlign: 'center' }}>{lang === 'ar' ? '⏳ البلاغ قيد المراجعة' : '⏳ Report pending review'}</Text>;
+  if (!open) return <Button testID="report-unit" home variant="secondary" label={lang === 'ar' ? 'بلّغ عن تغيير سعر أو بيع' : 'Report price change / Sold'} onPress={() => setOpen(true)} />;
+  return (
+    <Section title={lang === 'ar' ? 'بلّغ عن تغيير سعر أو بيع' : 'Report price change / Sold'}>
+      <Chips<'price_change' | 'sold' | 'unavailable'> options={[
+        { value: 'price_change', label: lang === 'ar' ? 'السعر اتغير' : 'Price changed' },
+        { value: 'sold', label: lang === 'ar' ? 'اتباعت أو اتأجرت' : 'Sold / Rented' },
+        { value: 'unavailable', label: lang === 'ar' ? 'مش متاحة' : 'Unavailable' },
+      ]} value={kind} onChange={setKind} />
+      {kind === 'price_change' ? <>
+        <Field label={lang === 'ar' ? 'السعر الجديد' : 'New price'} value={suggestedPrice} onChangeText={setSuggestedPrice} keyboardType="numeric" />
+        <Chips value={currency} options={['EGP', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))} onChange={setCurrency} />
+      </> : null}
+      <Field label={lang === 'ar' ? 'ملاحظة (اختياري)' : 'Note (optional)'} value={note} onChangeText={setNote} maxLength={500} />
+      <Button testID="submit-unit-report" label={lang === 'ar' ? 'ابعت للمراجعة' : 'Send for review'} loading={busy} onPress={submit} />
+      <Button variant="quiet" label={t(lang, 'cancel')} disabled={busy} onPress={() => setOpen(false)} />
+    </Section>
+  );
+}
+
 function ColleagueUnitEdit({ unit, edit }: { unit: ApiUnitDetail; edit: NonNullable<ApiUnitDetail['colleagueEdit']> }) {
   const lang = currentLang();
   const qc = useQueryClient();
@@ -400,7 +453,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             {u.canEdit ? <Button testID="edit-unit" home icon="edit" variant="quiet" label={`${t(lang, 'editUnit')}`} onPress={() => nav.navigate('AddUnit', { edit: u.code })} /> : null}
             {u.canEditColleague && u.colleagueEdit ? <ColleagueUnitEdit unit={u} edit={u.colleagueEdit} /> : null}
           </UnitLifecycle>
-        ) : null}
+        ) : (!u.isPrimary ? <ReportUnitCard unit={u} /> : null)}
       </View>
     </ScrollView>
   );

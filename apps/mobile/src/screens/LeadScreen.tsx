@@ -38,6 +38,14 @@ import { useRights } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
+function missingAlertText(missing: string[], lang: 'ar' | 'en') {
+  if (missing.includes('location')) return lang === 'ar' ? '🔕 اختار الكمبوند أو المنطقة الفرعية عشان نفعّل التنبيهات.' : '🔕 Choose a compound or subarea to turn on alerts.';
+  if (missing.includes('budget')) return lang === 'ar' ? '🔕 حدّد أقصى ميزانية عشان نبلغك بالوحدات المناسبة.' : '🔕 Set a maximum budget to get notified of matching units.';
+  if (missing.includes('property_type')) return lang === 'ar' ? '🔕 اختار نوع الوحدة عشان نفعّل التنبيهات.' : '🔕 Pick at least one unit type to turn on alerts.';
+  if (missing.includes('listing_type')) return lang === 'ar' ? '🔕 حدّد بيع أو إيجار عشان نفعّل التنبيهات.' : '🔕 Choose buy or rent to turn on alerts.';
+  return lang === 'ar' ? '🔕 التنبيهات واقفة لحد ما تكمل المطلوب.' : '🔕 Alerts off until required details are set.';
+}
+
 function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead; canWork: boolean; initialAdding?: boolean }) {
   const lang = currentLang();
   const { colors } = useTheme();
@@ -47,31 +55,116 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
   const q = useQuery({ queryKey: key, queryFn: () => api.leadMatches(lead.ref) });
   const [criteria, setCriteria] = useState<LeadRequestCriteria>({});
   const [adding, setAdding] = useState(initialAdding);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const refresh = async () => {
+    await Promise.all([qc.invalidateQueries({ queryKey: ['lead', lead.ref] }), qc.invalidateQueries({ queryKey: ['clientRequests'] })]);
+  };
   const save = useMutation({
     mutationFn: () => api.addLeadRequest(lead.ref, criteria),
     onSuccess: async () => {
       setAdding(false);
       setCriteria({});
-      await Promise.all([qc.invalidateQueries({ queryKey: ['lead', lead.ref] }), qc.invalidateQueries({ queryKey: ['clientRequests'] })]);
+      await refresh();
     },
   });
+  const runAction = async (id: string, fn: () => Promise<unknown>, okMsg?: string) => {
+    if (busyKey) return;
+    setBusyKey(id);
+    try {
+      await fn();
+      if (okMsg) toast(okMsg);
+      await refresh();
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    } finally {
+      setBusyKey(null);
+    }
+  };
 
   return <>
     {q.isPending ? <Loading label={t(lang, 'loading')} /> : null}
     {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} /> : null}
     {q.data?.requests.length === 0 ? <Text style={{ color: colors.muted }}>{t(lang, 'noRequests')}</Text> : null}
-    {q.data?.requests.map((request) => (
-      <View key={request.id} style={styles.box}>
-        <Text weight="bold" style={{ color: colors.text }}>{request.summary}</Text>
-        <Text style={{ color: colors.muted }}>{request.total} · {t(lang, 'matchesN')}</Text>
-        {request.items.map((unit) => <Button key={unit.code} variant="secondary" size="sm"
-          label={unit.title ? `${unit.code} · ${unit.title}` : unit.code} onPress={() => nav.navigate('Unit', { code: unit.code })} />)}
-      </View>
-    ))}
+    {q.data?.requests.map((request) => {
+      const blocked = request.alertsBlocked ?? [];
+      const alertsOn = request.alertsEnabled !== false && blocked.length === 0;
+      const busy = Boolean(busyKey);
+      return (
+        <View key={request.id} style={styles.box}>
+          <Text weight="bold" style={{ color: colors.text }}>{request.summary}</Text>
+          <Text style={{ color: colors.muted }}>{request.total} · {t(lang, 'matchesN')}</Text>
+          <Text style={{ color: alertsOn ? colors.primaryInk : colors.muted, fontSize: 12 }}>
+            {alertsOn
+              ? (lang === 'ar' ? '🔔 التنبيهات شغالة' : '🔔 Alerts on')
+              : blocked.length ? missingAlertText(blocked, lang) : (lang === 'ar' ? '🔕 التنبيهات متوقفة' : '🔕 Alerts paused')}
+          </Text>
+          {canWork ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+              {alertsOn ? (
+                <Button size="sm" variant="secondary" label={lang === 'ar' ? 'وقّف التنبيهات' : 'Pause alerts'}
+                  loading={busyKey === `pause:${request.id}`} disabled={busy}
+                  onPress={() => runAction(`pause:${request.id}`, () => api.setLeadRequestAlerts(lead.ref, request.id, false))} />
+              ) : !blocked.length ? (
+                <Button size="sm" variant="secondary" label={lang === 'ar' ? 'شغّل التنبيهات' : 'Resume alerts'}
+                  loading={busyKey === `resume:${request.id}`} disabled={busy}
+                  onPress={() => runAction(`resume:${request.id}`, () => api.setLeadRequestAlerts(lead.ref, request.id, true))} />
+              ) : null}
+              <Button size="sm" variant="secondary" label={t(lang, 'markFulfilled')}
+                loading={busyKey === `fulfil:${request.id}`} disabled={busy}
+                onPress={() => runAction(`fulfil:${request.id}`, () => api.fulfilLeadRequest(lead.ref, request.id))} />
+            </View>
+          ) : null}
+          {request.items.map((unit) => {
+            const age = unit.isPrimary
+              ? (lang === 'ar' ? 'سعر مطور' : 'Developer catalogue')
+              : unit.updatedDaysAgo === 0
+                ? (lang === 'ar' ? 'اتحدثت النهاردة' : 'Updated today')
+                : unit.updatedDaysAgo != null
+                  ? (lang === 'ar' ? `آخر تحديث من ${unit.updatedDaysAgo} يوم` : `Last updated ${unit.updatedDaysAgo}d ago`)
+                  : '';
+            const meta = [unit.priceDisplay, unit.compound || unit.area, age].filter(Boolean).join(' · ');
+            return (
+              <View key={unit.code} style={{ gap: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
+                <Button variant="secondary" size="sm"
+                  label={unit.title ? `${unit.code} · ${unit.title}` : unit.code} onPress={() => nav.navigate('Unit', { code: unit.code })} />
+                {meta ? <Text style={{ color: colors.muted, fontSize: 12 }}>{meta}</Text> : null}
+                {(unit.pendingReports ?? 0) > 0 ? (
+                  <Text style={{ color: colors.danger, fontSize: 12 }}>{lang === 'ar' ? '⏳ في تحديث قيد المراجعة' : '⏳ Update pending review'}</Text>
+                ) : null}
+                {unit.matchStatus === 'shortlisted' ? (
+                  <Text style={{ color: colors.primaryInk, fontSize: 12 }}>{lang === 'ar' ? 'في المفضلة ✓' : 'Shortlisted ✓'}</Text>
+                ) : unit.matchStatus === 'sent_to_client' ? (
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>{lang === 'ar' ? 'اتبعتت للعميل ✓' : 'Sent to client ✓'}</Text>
+                ) : null}
+                {canWork ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                    <Button size="sm" variant="secondary" label={lang === 'ar' ? 'اتأكدت إنها اتبعتت' : 'Confirm sent'}
+                      loading={busyKey === `sent:${unit.code}`} disabled={busy}
+                      onPress={() => runAction(`sent:${unit.code}`, () => api.confirmUnitShare(lead.ref, unit.code))} />
+                    {unit.matchStatus === 'shortlisted' ? (
+                      <Button size="sm" variant="secondary" label={lang === 'ar' ? 'إزالة من المفضلة' : 'Remove shortlist'}
+                        loading={busyKey === `unshort:${unit.code}`} disabled={busy}
+                        onPress={() => runAction(`unshort:${unit.code}`, () => api.setLeadMatchStatus(lead.ref, { code: unit.code, status: 'new', searchId: request.id }))} />
+                    ) : (
+                      <Button size="sm" variant="secondary" label={lang === 'ar' ? 'تفضيل' : 'Shortlist'}
+                        loading={busyKey === `short:${unit.code}`} disabled={busy}
+                        onPress={() => runAction(`short:${unit.code}`, () => api.setLeadMatchStatus(lead.ref, { code: unit.code, status: 'shortlisted', searchId: request.id }))} />
+                    )}
+                    <Button size="sm" variant="secondary" label={lang === 'ar' ? 'استبعاد' : 'Dismiss'}
+                      loading={busyKey === `dis:${unit.code}`} disabled={busy}
+                      onPress={() => runAction(`dis:${unit.code}`, () => api.setLeadMatchStatus(lead.ref, { code: unit.code, status: 'dismissed', searchId: request.id }))} />
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      );
+    })}
     {canWork && (adding ? <>
       <LeadRequestFields lang={lang} tenant={lead.kind === 'tenant'} value={criteria} onChange={setCriteria} expanded />
       {save.isError ? <Text style={{ color: colors.danger }}>{errorText(save.error, lang)}</Text> : null}
-      <Button label={t(lang, 'save')} loading={save.isPending} disabled={!criteria.place?.trim() && !criteria.type && !criteria.budget?.trim()} onPress={() => save.mutate()} />
+      <Button label={t(lang, 'save')} loading={save.isPending} disabled={!criteria.place?.trim() && !criteria.type && !criteria.types?.length && !criteria.budget?.trim()} onPress={() => save.mutate()} />
       <Button label={t(lang, 'cancel')} variant="secondary" disabled={save.isPending} onPress={() => { setAdding(false); setCriteria({}); save.reset(); }} />
     </> : <Button label={t(lang, 'addRequest')} variant="secondary" onPress={() => setAdding(true)} />)}
   </>;

@@ -147,12 +147,12 @@ export function NewLeadScreen() {
         <PhoneField lang={lang} label={t(lang, 'leadPhone')} value={phone} onChangeText={setPhone} testID="lead-phone" />
         {extraPhones.map((p, i) => <PhoneField lang={lang} key={i} label={`${t(lang, 'leadPhone')} ${i + 2}`} value={p} onChangeText={(value) => setExtraPhones((phones) => phones.map((current, j) => i === j ? value : current))} testID={`lead-phone-${i + 2}`} />)}
         <Chips<ApiLead['kind']> options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k][lang === 'ar' ? 0 : 1] }))} value={kind} onChange={setKind} />
+        {kind === 'buyer' || kind === 'tenant' ? <LeadRequestFields lang={lang} tenant={kind === 'tenant'} expanded value={requestCriteria} onChange={setRequestCriteria} /> : null}
         <Field label={t(lang, 'leadNotes')} value={notes} onChangeText={setNotes} multiline />
         {campaigns.data?.items.length ? <>
           <Text style={{ color: colors.muted }}>{t(lang, 'cp_pick')}</Text>
           <Chips<string> testID="lead-campaign" options={[{ value: '', label: t(lang, 'cp_pickAuto') }, ...campaigns.data.items.map((c) => ({ value: c.id, label: c.name }))]} value={campaignId} onChange={setCampaignId} />
         </> : null}
-        {kind === 'buyer' || kind === 'tenant' ? <LeadRequestFields lang={lang} tenant={kind === 'tenant'} value={requestCriteria} onChange={setRequestCriteria} /> : null}
         {pickAssignee ? <>
           <Text style={{ color: colors.muted }}>{t(lang, 'nl_assignQ')}</Text>
           <Chips<string> testID="lead-assignee" required invalid={Boolean(message) && !assignee} value={assignee}

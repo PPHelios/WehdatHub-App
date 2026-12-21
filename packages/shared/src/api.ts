@@ -69,6 +69,7 @@ export interface ApiUnitDetail extends ApiUnit {
   canEdit?: boolean;
   canEditColleague?: boolean;
   canDelete?: boolean;
+  isPrimary?: boolean;
   priceComparison?: { place: string; perM2: number; median: number; units: number; diffPct: number | null } | null;
   canManagePrivate?: boolean;
   colleagueEdit?: { version: number; description: string | null };
@@ -920,7 +921,7 @@ export interface LeadFiltersOptions {
   creators: { id: string; name: string; role: string }[];
 }
 /** assignTo: the broker id to give the lead to; null leaves it unassigned. Managers only; the server ignores it otherwise. */
-export type LeadRequestCriteria = { place?: string; type?: string; budget?: string; currency?: string };
+export type LeadRequestCriteria = { place?: string; type?: string; types?: string[]; budget?: string; currency?: string };
 export interface NewLead { requestCriteria?: LeadRequestCriteria; phone1: string; phone2?: string; phone3?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null; allowErased?: boolean; /** One of the running campaigns (GET /campaigns/pick); empty = the server picks by platform. */ campaignId?: string }
 /** The fields of the add-unit form use the website form's names (strings, features as an array). */
 /** One entry of the place suggestion list: a compound (or its other name), an area, or a sub-zone. area_id and subzone_id are what a unit stores when it is picked. */
@@ -1420,8 +1421,19 @@ export function createApiClient(opts: ApiClientOptions) {
       request<AssistantEvidencePage>('POST', '/assistant/evidence', { filter, offset }),
     assistantFeedback: (body: AssistantFeedback) => request<void>('POST', '/assistant/feedback', body),
     unitMatchingLeads: (code: string) => request<{ partial: boolean; items: { ref: string; name: string | null; reason?: string }[] }>('GET', `/units/${encodeURIComponent(code)}/matching-leads`),
-    addLeadRequest: (ref: string, requestCriteria: LeadRequestCriteria) => request<{ id: string }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests`, { requestCriteria }),
-    leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; items: { code: string; title: string | null }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
+    addLeadRequest: (ref: string, requestCriteria: LeadRequestCriteria, token?: string) => request<{ id: string; alertsEnabled?: boolean; alertsBlocked?: string[] }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests`, { requestCriteria, ...(token ? { token } : {}) }),
+    previewLeadRequest: (body: { kind: ApiLead['kind']; requestCriteria: LeadRequestCriteria; token?: string }) =>
+      request<{ ok: boolean; empty: boolean; total: number; summary: string; alertsEligible: boolean; alertsBlocked: string[]; usingDefaultFx: string[] }>('POST', '/leads/request-preview', body),
+    leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; alertsEnabled?: boolean; alertsBlocked?: string[]; items: { code: string; title: string | null; priceDisplay?: string | null; compound?: string | null; area?: string | null; updatedAt?: string | null; updatedDaysAgo?: number | null; isPrimary?: boolean; pendingReports?: number; matchStatus?: 'new' | 'alerted' | 'shortlisted' | 'sent_to_client' | 'dismissed' | null }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
+    confirmUnitShare: (ref: string, code: string) => request<{ ok: boolean; refreshedAvailability: boolean }>('POST', `/leads/${encodeURIComponent(ref)}/send/confirm`, { code }),
+    setLeadMatchStatus: (ref: string, body: { code: string; status: 'new' | 'shortlisted' | 'dismissed'; dismissReason?: string; searchId?: string }) =>
+      request<{ ok: boolean; status: string; dismissReason?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/matches/status`, body),
+    setLeadRequestAlerts: (ref: string, requestId: string, enabled: boolean) =>
+      request<{ ok: boolean; alertsEnabled: boolean }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests/${encodeURIComponent(requestId)}/alerts`, { enabled }),
+    fulfilLeadRequest: (ref: string, requestId: string) =>
+      request<{ ok: boolean }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests/${encodeURIComponent(requestId)}/fulfil`, {}),
+    reportUnit: (code: string, body: { kind: 'price_change' | 'sold' | 'unavailable'; suggestedPrice?: number; suggestedCurrency?: string; note?: string }) =>
+      request<{ ok: boolean; grouped: boolean; report: { id: string; kind: string; report_count: number; status: string } }>('POST', `/units/${encodeURIComponent(code)}/report`, body),
     leadCommand: (body: { text: string }) => request<LeadCommandResponse>('POST', '/leads/command', { ...body, ...voice(body.text) }),
     leadUpdate: (ref: string, change: LeadUpdateInput) =>
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, { ...change, ...voice(change.text) }),
