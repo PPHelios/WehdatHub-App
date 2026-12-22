@@ -1,0 +1,229 @@
+appId: com.wehdathub
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "intro-signin"
+    timeout: 60000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-01-intro
+- tapOn:
+    id: "intro-signin"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-02-login-phone
+- tapOn:
+    id: "phone-input"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- inputText: "01000000001"
+- hideKeyboard
+- tapOn:
+    id: "send-code"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- extendedWaitUntil:
+    visible:
+      id: "code-input"
+    timeout: 60000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-03-login-code
+- tapOn:
+    id: "code-input"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- inputText: "123456"
+- hideKeyboard
+- tapOn:
+    id: "verify"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- extendedWaitUntil:
+    visible:
+      id: "welcome"
+    timeout: 60000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-04-welcome
+- tapOn:
+    id: "welcome-skip"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- extendedWaitUntil:
+    visible:
+      id: "tab-bar"
+    timeout: 60000
+    optional: true
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-05-first-tab
+- tapOn:
+    id: "tab-Search"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-06-search
+- tapOn:
+    id: "tab-Leads"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-07-leads
+- tapOn:
+    text: "Sara K."
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-08-lead
+- scroll
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-09-lead-scrolled
+- back
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "tab-Units"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-10-units
+- tapOn:
+    text: "HP101"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-11-unit
+- scroll
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-12-unit-scrolled
+- back
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "tab-Map"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-13-map
+- tapOn:
+    id: "tab-More"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-14-more
+- scroll
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-15-more-scrolled
+- tapOn:
+    id: "tab-add-fab"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-16-add
+- scroll
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: broker-17-add-scrolled
