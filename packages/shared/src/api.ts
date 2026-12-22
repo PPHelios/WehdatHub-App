@@ -120,7 +120,7 @@ export type SearchHomePriorityAction =
   | { kind: 'lead'; ref: string }
   | { kind: 'units_missing_photos' }
   | { kind: 'units_old' };
-/** Known ids: unassigned, waiting-over-1h, uncontacted-old, overdue, intake, approvals, owner-names, commissions, next-viewing, calls, new-leads, leases-soon, tomorrow-viewings, overdue-units, missing-photos, stale-units, stuck-leads. An app must hide ids it does not know. */
+/** The app's own action shape for a Home tile (lead actions, ask the assistant), built from a HomeTile. */
 export interface SearchHomePriority {
   id: string;
   /** It has waited long enough to be urgent. */
@@ -171,9 +171,39 @@ export interface HomeMoneyFigure extends CommissionFigure {
   to: string;
 }
 
-/** One row of "What needs attention", in the server's order; it opens a leads tab or queue, or the calendar's home queue. */
-export interface HomeAttentionItem { key: string; label: string; count: number; list?: { tab?: string; queue?: string }; calendar?: 'today' | 'overdue'; icon?: string; /** A team item (brokers, not leads): opens the team page. */ team?: boolean; /** How long the longest one has waited; aged = long enough to be urgent. */ oldestAt?: string; aged?: boolean }
-export interface HomeAttention { scope: HomeScope; scopeName: string; scopes: HomeScope[]; items: HomeAttentionItem[] }
+/** The Home's scope and the scopes this person may switch between (the default first). */
+export interface HomeAttention { scope: HomeScope; scopeName: string; scopes: HomeScope[] }
+
+/** Where a Home tile opens, before the app adds the scope (mine / team). */
+export interface HomeTileOpen {
+  leads?: { tab?: string; queue?: string };
+  calendar?: 'today' | 'overdue';
+  screen?: 'sources' | 'team' | 'access-requests' | 'owners' | 'commissions';
+  anchor?: string;
+  leases?: Record<'expired' | 'soon' | 'unassigned', Record<string, string | boolean>>;
+}
+/**
+ * One Home tile, in the server's final order (server domain/urgency.js homeTiles): web and app draw the same list.
+ * Known keys: intake, intake_failed, unassigned, claimable, waiting, new_leads, overdue_calls, calls_today, hot, after_viewing,
+ * stuck, no_next_step, overdue_viewings, viewings_today, tomorrow, quiet_brokers, approvals, owner_names, commissions, leases.
+ * An unknown key still draws as a plain tile with its label.
+ */
+export interface HomeTile {
+  key: string;
+  label: string;
+  hint: string;
+  /** null for leases: its three numbers are never added together. */
+  count: number | null;
+  tone: 'urgent' | 'normal';
+  oldestAt?: string;
+  open?: HomeTileOpen;
+  leases?: { expired: number; soon: number; unassigned: number };
+  /** Lead queues for owner, manager and team lead: the count per broker, biggest first. */
+  byBroker?: { id: string; name: string; count: number }[];
+  lead?: SearchHomePriority['lead'];
+  canNudge?: boolean;
+  canAssign?: boolean;
+}
 
 /** The home's live lead card (server services/liveLeads.js): new leads to contact with the time left, or leads waiting for a broker. */
 export interface LiveLeadItem {
@@ -215,7 +245,7 @@ export interface SearchHomeData {
   nextViewing?: TodayTask | null;
   waitingOver1h?: number;
   missingPhotos?: number;
-  intake?: { disconnected: number; failed: number; channels?: { id: string; name: string; reason: string }[] };
+  intake?: { disconnected: number; failed: number; channels?: { id: string; name: string; reason: string }[]; failedChannels?: { id: string; name: string; count: number }[] };
   approvals?: { access: number; names: number } | null;
   commissions?: { overdue: number; registrations: number } | null;
   leasesSoon?: number;
@@ -228,12 +258,12 @@ export interface SearchHomeData {
   coldCallCampaigns?: TodayData["coldCallCampaigns"];
   coldOutputs?: HomeColdOutputs | null;
   newLeadsSeries?: { today: LeadSeriesBucket; week: LeadSeriesBucket; month: LeadSeriesBucket } | null;
-  /** Owner/manager: the agency items. Brokers get the one list here. */
-  priorities?: SearchHomePriority[];
-  /** Owner/manager: the viewer's own items (overdue, calls, next viewing, new leads); zero-count items are left out. */
-  mine?: SearchHomePriority[];
-  /** How many items need a decision (high and medium), for the greeting. */
-  summary?: { decisions: number };
+  /** What needs attention, urgent first; null when it could not load (then `failed` names "tiles"). */
+  tiles?: { urgent: HomeTile[]; rest: HomeTile[] } | null;
+  /** Sections that could not load; empty when all is well. A failed section is an error on screen, never "all clear". */
+  failed?: string[];
+  /** Team and Company: the viewer's own showing within the next hour. */
+  reminder?: { ref: string; name: string | null; at: string } | null;
 }
 export interface ColdCallCallbackTask {
   id: string;
@@ -266,7 +296,8 @@ export interface ColdCallResults extends ColdCallFigures {
 }
 export interface ColdCallRunCompare { days: number; runs: { id: string; campaign_name: string; started_at: string; closed_at: string | null; eligible: number | null; attempted: number; reached: number; reachRate: number | null; coverage: number | null; newLeads: number; ownersAdded: number; unitsCreated: number }[] }
 export interface ColdCallOutcomeRows { kind: ColdCallOutcomeKind; rows: { id: string; occurred_at: string; row_id: string; row_num: number; name: string | null; phone_e164: string | null; status: ColdCallStatus; logged_by: string | null; assignee_name: string | null }[]; callers: { name: string; count: number }[]; total?: number; more?: boolean }
-export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; coldCallDue?: ColdCallDue | null; coldCallCampaigns?: ColdCallCampaignCard[] | null; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
+/** `failed`: sections that could not load (server Today.SECTIONS order); empty when all is well. */
+export interface TodayData { failed?: string[]; counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; coldCallDue?: ColdCallDue | null; coldCallCampaigns?: ColdCallCampaignCard[] | null; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
 export interface LeadFollowUpChange { at: string; kind: 'call' | 'viewing'; unitCode?: string }
 export interface LeadChange { stage?: LeadStage; note?: string; lostReason?: string; contacted?: boolean; followUp?: LeadFollowUpChange }
 /** `/leads/command`: what the server read in the words. Nothing is saved by it. */
@@ -312,10 +343,12 @@ export interface ApiLead {
 export interface LeadsPage { items: ApiLead[]; more: boolean; total: number; offset: number; limit: number }
 export interface LeadEvent { id: string; kind: string; at: string; by: string | null; text: string | null; stage: string | null; explanation?: string | null }
 export interface TeamRules { rules: { enabled: boolean; wait_minutes: number; start: number; end: number; days: number[]; max_jumps: number }; roundRobin: boolean; order: string[]; brokers: { id: string; name: string; role: string; away: boolean; open: number }[] }
-export interface FormerMember { id: string; name: string; role: string; deactivatedAt: string | null }
+/** canManage: this viewer may restore or delete them (only the owner acts on managers). numberMoved: their number now belongs to someone else. */
+export interface FormerMember { id: string; name: string; role: string; deactivatedAt: string | null; canManage?: boolean; numberMoved?: boolean }
 /** What a portal enquiry message (Bayut, Dubizzle, Nawy) states. */
 export interface PortalEnquiryRead { portal: string; name: string | null; link: string; listingNo: string | null }
-export interface TeamMember { id: string; name: string; role: string; teamLeadId?: string | null; avatarUrl?: string | null; me: boolean; away: boolean; open: number; overdue: number; soon: number }
+/** canManage: this viewer may change, suspend or relink them (only the owner acts on managers and the owner). */
+export interface TeamMember { id: string; name: string; role: string; teamLeadId?: string | null; avatarUrl?: string | null; me: boolean; away: boolean; open: number; overdue: number; soon: number; canManage?: boolean }
 /** One matching offer of a project (Ask): a unit type with its numbers. */
 export interface AskOffer { type?: string | null; area: number | null; floor: string | number | null; bedrooms?: number | null; price: number | null; down: number | null; monthly: number | null; years?: number | null; discount_pct?: number | null }
 /**
@@ -1133,6 +1166,14 @@ export interface AdSettings {
 export type AdFieldWarnings = Record<string, AdWarning[]>;
 
 /** A failed call: `status` is the HTTP status (0 when the phone could not reach the server), `code` the API's error code. */
+/** One side of a merge preview (server services/leadMerge.js previewFields). */
+export interface LeadMergeSide {
+  ref: string; version: number; name: string | null; stage: LeadStage;
+  assignedBrokerId: string | null; assignedBrokerName: string | null;
+  followUpOpen: boolean; followUpKind: 'call' | 'viewing' | null; followUpNote: string | null; nextFollowUpAt: string | null; phones: string[];
+}
+export interface LeadMergePreview { keep: LeadMergeSide; drop: LeadMergeSide; conflicts: ('stage' | 'assignee' | 'follow_up' | 'phones_overflow')[]; warnings: string[] }
+
 export class ApiClientError extends Error {
   status: number;
   code: string;
@@ -1459,7 +1500,11 @@ export function createApiClient(opts: ApiClientOptions) {
     leadFollowUp: (ref: string, version: number, at: string, kind: 'call' | 'viewing', note?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up`, { version, at, kind, note }),
     leadDraft: (ref: string, lang: 'ar' | 'en') => request<{ text: string; wa: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/draft`, { lang }),
     leadSend: (ref: string, code: string, lang: 'ar' | 'en') => request<{ url: string }>('POST', `/leads/${encodeURIComponent(ref)}/send`, { code, lang, confirm: true }),
-    leadMerge: (ref: string, other: string, confirm: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/merge`, { other, confirm }),
+    /** What a merge would keep and where the two records disagree; nothing changes. */
+    leadMergePreview: (ref: string, other: string) => request<LeadMergePreview>('GET', `/leads/${encodeURIComponent(ref)}/merge/preview`, undefined, { other }),
+    /** With the previewed versions; where both have a broker or an open follow-up, the manager's choice of which stays. */
+    leadMerge: (ref: string, other: string, confirm: string, choices: { keepVersion?: number; dropVersion?: number; assigneeChoice?: 'keep' | 'drop'; followUpChoice?: 'keep' | 'drop' } = {}) =>
+      request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/merge`, { other, confirm, ...choices }),
     leadErase: (ref: string, confirm: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/erase`, { confirm }),
     leadNote: (ref: string, version: number, text: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/note`, { version, text }),
     /** Reads a pasted/shared message and/or a voice note into the add-unit fields. Nothing is saved. */
@@ -1519,13 +1564,15 @@ export function createApiClient(opts: ApiClientOptions) {
     saveTeamRules: (b: { enabled: boolean; wait_minutes: string; start: string; end: string; days: number[]; max_jumps: number }) => request<{ rules: TeamRules['rules'] }>('POST', '/team/rules', b),
     saveTeamRouting: (b: { roundRobin: boolean; order: string[] }) => request<{ roundRobin: boolean; order: string[] }>('POST', '/team/routing', b),
     setTeamAway: (id: string, until: string | null) => request<{ id: string; awayUntil: string | null }>('POST', `/team/${encodeURIComponent(id)}/away`, { until }),
-    invite: (b: { name: string; phone: string; role: string; lang?: 'ar' | 'en' }) => request<{ ok: true; created: boolean; url: string | null }>('POST', '/team/invite', b),
+    /** samePerson: the answer to a 409 former_member (the number belonged to a suspended member, named in the error). */
+    invite: (b: { name: string; phone: string; role: string; lang?: 'ar' | 'en'; samePerson?: boolean }) => request<{ ok: true; created: boolean; url: string | null }>('POST', '/team/invite', b),
     changeRole: (id: string, role: string) => request<{ ok: true }>('POST', `/team/${id}/role`, { role }),
     /** A manager makes a broker a team lead (on) or takes it back (off: their team is cleared). */
     teamRole: (id: string, on: boolean) => request<{ ok: true; from: string; to: string }>('POST', `/team/${id}/team-role`, { on }),
     /** A manager puts a broker under a team lead, or out of any team (null). */
     setTeam: (id: string, teamLeadId: string | null) => request<{ ok: true }>('POST', `/team/${id}/team`, { teamLeadId }),
-    deactivate: (id: string) => request<{ ok: true }>('POST', `/team/${id}/deactivate`, {}),
+    /** released: the open leads that now wait for someone to take them. */
+    deactivate: (id: string) => request<{ ok: true; released?: number }>('POST', `/team/${id}/deactivate`, {}),
     formerTeam: () => request<{ items: FormerMember[] }>('GET', '/team/former'),
     /** A new one-time Telegram start link for a member who has not linked yet. */
     teamLink: (id: string) => request<{ ok: true; url: string }>('POST', `/team/${id}/link`, {}),

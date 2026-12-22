@@ -346,23 +346,11 @@ test('clear chat resets the composer and removes local recent searches', async (
   expect(AsyncStorage.removeItem).toHaveBeenCalledWith('wehdathub.recentSearches:search-test');
 });
 
-test('priorities use the Today endpoint when the brief route is unavailable', async () => {
-  jest.mocked(api.searchHome).mockRejectedValueOnce(new ApiClientError(404, 'not_found'));
-  jest.mocked(api.today).mockResolvedValueOnce({
-    counts: { followUpsToday: 3, viewings: 1, newLeads: 0 },
-    tasks: [{ kind: 'late', ref: 'L-1', name: null, at: null, unitCode: null, phone: null, matches: null }],
-    moreTasks: 0,
-  });
-  const result = await wrap();
-  await screen.findByTestId('home-late');
-  expect(screen.queryByTestId('home-retry')).toBeNull();
-  await result.unmount();
-});
-
 test('Search home shows each shared priority once and keeps its actions and other tasks', async () => {
   const ops = { unassigned: 2, uncontactedOld: 1, overdue: 3, team: true };
   const viewing = { kind: 'viewing', ref: 'L-1', name: 'Fixture viewing', at: '2026-11-23T16:00:00Z', unitCode: 'HP-1', phone: '201000000000', matches: null } as const;
-  jest.mocked(api.searchHome).mockResolvedValueOnce({ hour: 9, ops, calls: 1, nextViewing: viewing });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({ hour: 9, ops, calls: 1, nextViewing: viewing, failed: [],
+    tiles: { urgent: [{ key: 'overdue_calls', label: 'Overdue calls', hint: '', count: 3, tone: 'urgent', open: { leads: { tab: 'overdue_calls' } } }], rest: [] } });
   jest.mocked(api.today).mockResolvedValueOnce({
     counts: { followUpsToday: 2, viewings: 1, newLeads: 0 },
     tasks: [viewing, { kind: 'call', ref: 'L-2', name: 'Fixture call', at: null, unitCode: null, phone: null, matches: null }],
@@ -370,7 +358,7 @@ test('Search home shows each shared priority once and keeps its actions and othe
     moreTasks: 0,
   });
   await wrap();
-  await screen.findByTestId('home-late');
+  await screen.findByTestId('home-metric-overdue_calls');
   // The next showing lives in the appointments list only, with its call button.
   expect(screen.queryByTestId('home-viewing')).toBeNull();
   expect(await screen.findAllByText(/Fixture viewing/)).toHaveLength(1);
@@ -451,26 +439,27 @@ test('Search home shows the original Today tasks automatically and keeps its com
   expect(screen.getByTestId('search-input')).toBeTruthy();
 });
 
-test('owner Search home renders server priorities in order, deduplicates Today cards, and routes each tap', async () => {
+test('owner Search home draws the server tiles, deduplicates Today cards, and routes each tap', async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'owner-1', role: 'owner', name: 'Tarek', lang: 'en' } });
+  const tile = (key: string, label: string, count: number | null, open: object, extra: object = {}) => ({ key, label, hint: '', count, tone: 'urgent' as const, open, ...extra });
   jest.mocked(api.searchHome).mockResolvedValueOnce({
-    hour: 10,
-    waitingOver1h: 3,
-    missingPhotos: 2,
-    intake: { disconnected: 1, failed: 2 },
+    hour: 10, scope: 'agency', failed: [],
+    intake: { disconnected: 1, failed: 0, channels: [{ id: 'c1', name: 'FB Page', reason: 'token_invalid' }] },
     approvals: { access: 1, names: 2 },
     commissions: { overdue: 1, registrations: 0 },
-    leasesSoon: 2,
-    priorities: [
-      { id: 'waiting-over-1h', urgency: 'high', count: 3, action: { kind: 'queue', queue: 'waiting-over-1h' }, extra: { over24h: 1 } },
-      { id: 'intake', urgency: 'high', count: 3, action: { kind: 'screen', screen: 'Sources' }, extra: { disconnected: 1, failed: 2 } },
-      { id: 'approvals', urgency: 'medium', count: 1, action: { kind: 'screen', screen: 'Requests' } },
-      { id: 'owner-names', urgency: 'medium', count: 2, action: { kind: 'screen', screen: 'Owners' } },
-      { id: 'commissions', urgency: 'medium', count: 1, action: { kind: 'screen', screen: 'Commissions' }, extra: { overdue: 1, registrations: 0 } },
-      { id: 'leases-soon', urgency: 'low', count: 2, action: { kind: 'screen', screen: 'Leases' } },
-      { id: 'missing-photos', urgency: 'low', count: 2, action: { kind: 'units_missing_photos' } },
-    ],
+    tiles: {
+      urgent: [
+        tile('intake', 'Lead source issues', 1, { screen: 'sources' }),
+        tile('waiting', 'First contact overdue', 3, { leads: { queue: 'waiting-over-1h' } }, { hint: 'Assigned leads added over an hour ago with no contact logged' }),
+        tile('approvals', 'Owner details requests', 1, { screen: 'access-requests' }),
+        tile('owner_names', 'Owner name changes', 2, { screen: 'owners' }),
+      ],
+      rest: [
+        { ...tile('commissions', 'Commissions', 1, { screen: 'commissions' }), tone: 'normal' as const },
+        { key: 'leases', label: 'Leases', hint: '', count: null, tone: 'normal' as const, leases: { expired: 0, soon: 2, unassigned: 0 } },
+      ],
+    },
   });
   jest.mocked(api.today).mockResolvedValueOnce({
     counts: { followUpsToday: 0, viewings: 0, newLeads: 0 },
@@ -482,16 +471,15 @@ test('owner Search home renders server priorities in order, deduplicates Today c
   try {
     const result = await wrap();
     await screen.findByTestId('home-metric-waiting');
-    expect(screen.queryByText(/1 over 24 hours/)).toBeNull();
+    expect(screen.queryByText(/no contact logged/)).toBeNull();
     await fireEvent.press(screen.getByTestId('home-metric-waiting-hint'));
-    expect(await screen.findByText(/1 over 24 hours/)).toBeTruthy();
+    expect(await screen.findByText(/no contact logged/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-sheet-close'));
     expect(screen.getByTestId('home-intake')).toBeTruthy();
     expect(screen.getByTestId('home-approvals')).toBeTruthy();
     expect(screen.getByTestId('home-owner-names')).toBeTruthy();
-    expect(screen.getByTestId('home-commissions')).toBeTruthy();
+    expect(screen.getByTestId('home-metric-commissions')).toBeTruthy();
     expect(screen.getByTestId('home-leases')).toBeTruthy();
-    expect(screen.getByTestId('home-missing-photos')).toBeTruthy();
     // Overlapping Today cards/leases are deduplicated below.
     expect(screen.queryByTestId('today-leases')).toBeNull();
     expect(screen.queryByTestId('today-card-info')).toBeNull();
@@ -500,43 +488,15 @@ test('owner Search home renders server priorities in order, deduplicates Today c
     expect(screen.queryByTestId('today-card-commissions')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('home-intake'));
+    expect(await screen.findByText('FB Page')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalledWith('Sources');
     await fireEvent.press(await screen.findByText('Contact support'));
     expect(mockNavigate).toHaveBeenCalledWith('SettingsHub', { initialTab: 'support' });
     // Requests are answered in their Home sheets (homeSections), not on another screen.
     expect(screen.getByTestId('home-approvals-menu')).toBeTruthy();
     expect(screen.getByTestId('home-owner-names-menu')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('home-missing-photos'));
-    expect(mockNavigate).toHaveBeenCalledWith('UnitsList', { missingPhotos: true });
-
-    await fireEvent.press(screen.getByTestId('home-commissions'));
-    await waitFor(() => expect(api.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'Developer commissions due' })));
-    await result.unmount();
-  } finally {
-    useAuth.setState({ broker: previous });
-  }
-});
-
-test('Search home hides unknown priority ids and lets a nav priority ask the chat', async () => {
-  const previous = useAuth.getState().broker;
-  useAuth.setState({ broker: { id: 'owner-2', role: 'owner', name: 'Tarek', lang: 'en' } });
-  jest.mocked(api.searchHome).mockResolvedValueOnce({
-    hour: 10,
-    summary: { decisions: 2 },
-    priorities: [
-      { id: 'brand-new-thing', urgency: 'high', count: 9, action: { kind: 'units_old' } },
-      { id: 'stale-units', urgency: 'low', count: 4, why: '4 unit(s) not updated in over 30 days', action: { kind: 'units_old' } },
-      { id: 'overdue', urgency: 'high', count: 2, why: '2 follow-up(s) past due', action: { kind: 'leads_tab', tab: 'overdue' } },
-    ],
-  });
-  try {
-    const result = await wrap();
-    await screen.findByTestId('home-late');
-    expect(screen.queryByText(/brand-new-thing/)).toBeNull();
-    expect(screen.getByTestId('home-decisions')).toHaveTextContent('1 urgent category');
-    expect(screen.queryByText(/not updated in over 30 days/)).toBeNull();
-    await fireEvent.press(screen.getByTestId('home-stale-units-hint'));
-    expect(await screen.findByText('4 unit(s) not updated in over 30 days')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('home-metric-commissions'));
+    expect(mockNavigate).toHaveBeenCalledWith('Commissions', { kind: 'developers', overdue: true });
     await result.unmount();
   } finally {
     useAuth.setState({ broker: previous });
@@ -546,11 +506,11 @@ test('Search home hides unknown priority ids and lets a nav priority ask the cha
 test('Search home all-clear shows a next best action for the role', async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'brk-clear', role: 'broker', name: 'Mona', lang: 'en' } });
-  jest.mocked(api.searchHome).mockResolvedValueOnce({ hour: 10, priorities: [], summary: { decisions: 0 } });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({ hour: 10, tiles: { urgent: [], rest: [] }, failed: [] });
   try {
     const result = await wrap();
     await screen.findByTestId('home-all-clear');
-    expect(screen.getByText('All clear today')).toBeTruthy();
+    expect(screen.getByText('Nothing urgent. You are on top of it.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-next-step'));
     expect(mockNavigate).toHaveBeenCalledWith('UnitsList', {});
     await result.unmount();

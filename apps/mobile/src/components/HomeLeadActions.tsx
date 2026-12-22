@@ -33,7 +33,8 @@ export function HomeLeadActions({ p, lang, stacked = false }: { p: SearchHomePri
   const [nudged, setNudged] = useState(false);
   const [distributed, setDistributed] = useState(false);
   const [assignedTo, setAssignedTo] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // The pressed button spins; the others only wait.
+  const [busy, setBusy] = useState<string | null>(null);
   const running = React.useRef(false);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const lead = p.lead;
@@ -46,10 +47,10 @@ export function HomeLeadActions({ p, lang, stacked = false }: { p: SearchHomePri
 
   // The lead's own work changed: Home and the inbox show it at once.
   const refreshWork = () => { for (const key of ['today', 'inbox']) queries.invalidateQueries({ queryKey: [key] }); };
-  const run = async (job: () => Promise<void>, done: () => void) => {
+  const run = async (key: string, job: () => Promise<void>, done: () => void) => {
     if (busy || running.current) return;
     running.current = true;
-    setBusy(true);
+    setBusy(key);
     try {
       await job();
       done();
@@ -63,7 +64,7 @@ export function HomeLeadActions({ p, lang, stacked = false }: { p: SearchHomePri
         toast(e instanceof ApiClientError && e.status === 409 ? t(lang, 'ac_conflict') : errorText(e, lang), true);
       }
     } finally {
-      setBusy(false);
+      setBusy(null);
       running.current = false;
     }
   };
@@ -71,22 +72,22 @@ export function HomeLeadActions({ p, lang, stacked = false }: { p: SearchHomePri
   return (
     <View style={stacked ? styles.column : styles.row}>
       {isUnassigned && p.canAssign && p.count > 1 && !distributed && batch !== undefined ? (
-        <Button home size="sm" testID={`${p.id}-distribute`} disabled={busy} label={t(lang, 'distributeAll')}
-          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, batch ?? 0))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run(async () => { const r = await distributeUnassigned(queries); const said = distributedMessage(r, lang); if (said.failed) toast(said.text, true); else toast(said.text); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
+        <Button home size="sm" testID={`${p.id}-distribute`} disabled={busy !== null} loading={busy === 'distribute'} label={t(lang, 'distributeAll')}
+          onPress={() => setAsk({ title: t(lang, 'distributeAll'), body: t(lang, 'distributeConfirmBody').replace('{n}', String(Math.min(p.count, batch ?? 0))), actions: [{ label: t(lang, 'distributeAll'), variant: 'primary', testID: `${p.id}-distribute-confirm`, onPress: () => { run('distribute', async () => { const r = await distributeUnassigned(queries); const said = distributedMessage(r, lang); if (said.failed) toast(said.text, true); else toast(said.text); }, () => { setDistributed(true); refreshWork(); }); } }] })} />
       ) : null}
       {isUnassigned && p.canAssign && p.count === 1 && rec && !assignedTo ? (
-        <Button home size="sm" testID={`${p.id}-assign`} disabled={busy} label={t(lang, 'll_assignTo').replace('{name}', rec.name)}
-          onPress={() => { run(() => assignLead(queries, lead.ref, rec.id, lead.version), () => { setAssignedTo(rec.name); toast(t(lang, 'll_assignedTo').replace('{name}', rec.name)); refreshWork(); }); }} />
+        <Button home size="sm" testID={`${p.id}-assign`} disabled={busy !== null} loading={busy === 'assign'} label={t(lang, 'll_assignTo').replace('{name}', rec.name)}
+          onPress={() => { run('assign', () => assignLead(queries, lead.ref, rec.id, lead.version), () => { setAssignedTo(rec.name); toast(t(lang, 'll_assignedTo').replace('{name}', rec.name)); refreshWork(); }); }} />
       ) : null}
       {stacked && p.canNudge && lead.assigneeId && !(isOverdue && p.count > 1) ? (
         <Text variant="bodySm" style={{ color: colors.muted }}>{[assignee, lead.ref].filter(Boolean).join(' · ')}</Text>
       ) : null}
       {isOverdue && p.canNudge && p.count > 1 ? (
-        <Button home size="sm" variant="primary" testID={`${p.id}-nudge-all`} disabled={busy || nudged} label={t(lang, nudged ? 'ac_nudged' : 'nudgeAll')}
-          onPress={() => setAsk({ title: t(lang, 'nudgeAll'), body: t(lang, 'nudgeConfirmBody'), actions: [{ label: t(lang, 'nudgeAll'), variant: 'primary', testID: `${p.id}-nudge-all-confirm`, onPress: () => { run(async () => { const r = await nudgeOverdueBrokers(); toast(t(lang, 'nudgedAllSkipped').replace('{n}', String(r.nudged)).replace('{s}', String(r.skipped)) + (r.capped ? ` ${t(lang, 'nudgeCapped')}` : '')); }, () => { setNudged(true); refreshWork(); }); } }] })} />
+        <Button home size="sm" variant="primary" testID={`${p.id}-nudge-all`} disabled={busy !== null || nudged} loading={busy === 'nudge-all'} label={t(lang, nudged ? 'ac_nudged' : 'nudgeAll')}
+          onPress={() => setAsk({ title: t(lang, 'nudgeAll'), body: t(lang, 'nudgeConfirmBody'), actions: [{ label: t(lang, 'nudgeAll'), variant: 'primary', testID: `${p.id}-nudge-all-confirm`, onPress: () => { run('nudge-all', async () => { const r = await nudgeOverdueBrokers(); toast(t(lang, 'nudgedAllSkipped').replace('{n}', String(r.nudged)).replace('{s}', String(r.skipped)) + (r.capped ? ` ${t(lang, 'nudgeCapped')}` : '')); }, () => { setNudged(true); refreshWork(); }); } }] })} />
       ) : p.canNudge && lead.assigneeId ? (
-        <Button home size="sm" variant="primary" testID={`${p.id}-nudge`} disabled={busy || nudged} label={t(lang, nudged ? 'ac_nudged' : 'ac_askUpdate')}
-          onPress={() => { run(() => nudgeLead(lead.ref), () => { setNudged(true); toast(t(lang, 'ac_nudgeSent')); refreshWork(); }); }} />
+        <Button home size="sm" variant="primary" testID={`${p.id}-nudge`} disabled={busy !== null || nudged} loading={busy === 'nudge'} label={t(lang, nudged ? 'ac_nudged' : 'ac_askUpdate')}
+          onPress={() => { run('nudge', () => nudgeLead(lead.ref), () => { setNudged(true); toast(t(lang, 'ac_nudgeSent')); refreshWork(); }); }} />
       ) : null}
       {p.canNudge && lead.assigneeId && reminded ? <Text testID={`${p.id}-auto`} variant="caption" style={{ color: colors.muted }}>{reminded}</Text> : null}
       <ChoiceSheet home ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID={`${p.id}-bulk-confirm`} />

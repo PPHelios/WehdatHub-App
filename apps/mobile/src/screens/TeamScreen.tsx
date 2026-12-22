@@ -104,7 +104,7 @@ export function TeamScreen() {
         {canManage ? <View>{switcher}<View style={styles.toolbar}>{styleSelector}<Button testID="team-policy" size="sm" variant="secondary" label={t(lang, 'teamPolicyTitle')} onPress={() => nav.navigate('TeamPolicy')} /><Button testID="team-add" size="sm" label={t(lang, 'invite')} onPress={() => nav.navigate('Invite')} /></View></View> : null}</View>}
       ListEmptyComponent={<EmptyView title={t(lang, 'teamEmpty')} icon="team" actionLabel={t(lang, canManage ? 'invite' : 'askAssistant')} onAction={() => (canManage ? nav.navigate('Invite') : openAssistant(nav))} />}
       renderItem={({ item }) => (
-        <Pressable testID={`member-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('TeamMember', { id: item.id, name: item.name, role: item.role, me: item.me, teamLeadId: item.teamLeadId ?? null })}
+        <Pressable testID={`member-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('TeamMember', { id: item.id, name: item.name, role: item.role, me: item.me, teamLeadId: item.teamLeadId ?? null, canManage: item.canManage })}
           style={({ pressed }) => [styles.card, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.84 : 1 }]}>
           <View style={styles.identity}>
             <Avatar name={item.name} uri={item.avatarUrl} hidden={hidesAvatar(item.role)} />
@@ -131,14 +131,23 @@ export function TeamScreen() {
 /** What went wrong with reactivating or deleting a member, in words (the shared error text only knows general cases). */
 function memberError(e: unknown, lang: 'ar' | 'en'): string {
   const code = e instanceof ApiClientError ? e.code : '';
-  if (code === 'has_records') return lang === 'ar' ? 'عنده صفقات أو وحدات؛ مينفعش يتمسح، سيبه موقوف.' : "They have deals or listings, so they can't be deleted; leave them deactivated.";
+  if (code === 'has_records') return lang === 'ar' ? 'الحساب ده اتستخدم قبل كده، فمينفعش يتمسح. سيبه موقوف.' : 'This account has been used, so it cannot be deleted. Leave it suspended.';
+  if (code === 'number_moved') return lang === 'ar' ? 'الرقم ده بقى مع حد تاني. ابعت دعوة جديدة.' : 'This number is now used elsewhere. Send a new invite.';
+  if (code === 'owner') return lang === 'ar' ? 'مينفعش توقف حساب المالك.' : "The owner's account can't be suspended.";
   if (code === 'self') return lang === 'ar' ? 'مينفعش توقف نفسك.' : "You can't deactivate yourself.";
-  if (code === 'rank') return lang === 'ar' ? 'المدير والمالك محدش يقدر يعدّل صلاحياتهم غير مدير أو مالك زيهم.' : 'Only an admin or owner can manage an admin or owner.';
+  if (code === 'rank') return lang === 'ar' ? 'المالك بس هو اللي يقدر يتحكم في المديرين، ومحدش يقدر يغيّر حساب المالك.' : "Only the owner can manage managers, and nobody can change the owner's account.";
   if (e instanceof ApiClientError && e.status === 404) return lang === 'ar' ? 'الخدمة دي مش موجودة على السيرفر؛ حدّث السيرفر.' : 'The server does not have this yet; update the server.';
   if (code === 'linked') return lang === 'ar' ? 'تيليجرام بتاعه مربوط بالفعل.' : 'Their Telegram is already linked.';
   if (code === 'no_bot') return lang === 'ar' ? 'بوت تيليجرام لسه مش متظبط. كلّم الدعم.' : "The Telegram bot isn't set up yet. Please contact support.";
   if (code === 'seats') return planT(lang, 'teamSeats');
   return errorText(e, lang);
+}
+
+/** After a suspension: how many open leads now wait for someone to take them. */
+function suspendedText(n: number, lang: 'ar' | 'en'): string {
+  if (lang === 'en') return n ? `Account suspended. ${n} lead${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} someone.` : 'Account suspended.';
+  const leads = n === 1 ? 'ليد واحد محتاج حد يستلمه' : n === 2 ? 'ليدين محتاجين حد يستلمهم' : n <= 10 ? `${n} ليدز محتاجين حد يستلمهم` : `${n} ليد محتاجين حد يستلمهم`;
+  return n ? `الحساب اتوقف. ${leads}.` : 'الحساب اتوقف.';
 }
 
 /** The deactivated members: bring one back, or delete them for good. */
@@ -177,13 +186,14 @@ function FormerList({ header }: { header: React.ReactNode }) {
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{item.name}</Text>
               {item.role ? <Pill tone="primary" label={memberRoleLabel(lang, item.role)} /> : null}
               {item.deactivatedAt ? <Text style={{ color: colors.muted }}>{rowDate(lang, item.deactivatedAt)}</Text> : null}
+              {item.numberMoved ? <Text testID={`number-moved-${item.id}`} variant="bodySm" style={{ color: colors.muted }}>{memberError(new ApiClientError(409, 'number_moved'), lang)}</Text> : null}
             </View>
           </View>
-          <View style={styles.controls}>
-            <Button size="sm" testID={`undo-deactivate-${item.id}`} variant="secondary" label={lang === 'ar' ? 'رجّعه بكل الليدز بتوعه' : 'Undo (with their leads)'} onPress={() => { act(() => api.undoDeactivate(item.id)); }} />
+          {item.canManage === false ? null : <View style={styles.controls}>
+            <Button size="sm" testID={`undo-deactivate-${item.id}`} variant="secondary" label={lang === 'ar' ? 'رجّعه ومعاه الليدز اللي لسه محدش استلمها' : 'Restore with leads nobody has taken'} onPress={() => { act(() => api.undoDeactivate(item.id)); }} />
             <Button size="sm" testID={`reactivate-${item.id}`} variant="secondary" label={lang === 'ar' ? 'رجّعه' : 'Reactivate'} onPress={() => { act(() => api.reactivate(item.id)); }} />
             <Button testID={`delete-${item.id}`} size="sm" variant="danger" label={t(lang, 'tm_delGood')} onPress={() => setAsk({ title: t(lang, 'tm_delAsk'), body: item.name, actions: [{ label: t(lang, 'tm_delGood'), variant: 'danger', onPress: () => { act(() => api.deleteMember(item.id)); } }] })} />
-          </View>
+          </View>}
         </View>
       )}
     />
@@ -294,7 +304,7 @@ export function TeamMemberScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const { id, name, role = '', me = false, teamLeadId = null } = useRoute<RouteProp<RootStackParams, 'TeamMember'>>().params;
+  const { id, name, role = '', me = false, teamLeadId = null, canManage = true } = useRoute<RouteProp<RootStackParams, 'TeamMember'>>().params;
   const rights = useRights();
   const qc = useQueryClient();
   const [ask, setAsk] = React.useState<ChoiceAsk | null>(null);
@@ -338,12 +348,12 @@ export function TeamMemberScreen() {
             </View>
           </View>
           {rights.manager || rights.agencyOwner ? <Button variant="secondary" label={t(lang, 'brokerFinanceSettings')} onPress={() => setFinanceOpen(true)} /> : null}
-          {(rights.manager || rights.agencyOwner) && !me ? (
+          {(rights.manager || rights.agencyOwner) && !me && canManage ? (
             <>
               <MemberRole id={id} role={role} teamLeadId={teamLeadId} run={admin} />
               <Button testID="member-new-link" size="sm" variant="secondary" label={lang === 'ar' ? 'لينك تيليجرام جديد' : 'New Telegram link'} onPress={newLink} />
               {link ? <View style={styles.controls}><Text testID="member-link" selectable style={[{ color: colors.text }, sx.flex1]}>{link}</Text><CopyButton testID="member-link-copy" text={link} kind="invite" /></View> : null}
-              <Button testID="member-deactivate" size="sm" variant="danger" label={ot(lang, 'deactivate')} onPress={() => setAsk({ title: ot(lang, 'deactivateAsk'), actions: [{ label: ot(lang, 'deactivate'), variant: 'danger', onPress: () => { admin(() => api.deactivate(id)).catch(() => {}); } }] })} />
+              <Button testID="member-deactivate" size="sm" variant="danger" label={ot(lang, 'deactivate')} onPress={() => setAsk({ title: ot(lang, 'deactivateAsk'), actions: [{ label: ot(lang, 'deactivate'), variant: 'danger', onPress: () => { admin(async () => { const r = await api.deactivate(id); toast(suspendedText(r.released ?? 0, lang)); }).catch(() => {}); } }] })} />
             </>
           ) : null}
         </View>

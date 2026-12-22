@@ -23,20 +23,22 @@ beforeEach(async () => {
   mockNavigate.mockReset();
 });
 
-test('the unassigned leads a broker can take show as a card that opens the unassigned queue', async () => {
+const tile = (key: string, label: string, count: number, open: object, tone: 'urgent' | 'normal' = 'urgent') => ({ key, label, hint: '', count, tone, open });
+
+test('the unassigned leads a broker can take show as a tile that opens the unassigned queue', async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'broker-shared', role: 'broker', name: 'Omar', lang: 'en' } as ApiBroker });
   jest.mocked(api.searchHome).mockReset().mockResolvedValueOnce({
-    hour: 10,
-    priorities: [{ id: 'shared-unassigned', urgency: 'medium', count: 4, action: { kind: 'queue', queue: 'unassigned' } }],
+    hour: 10, scope: 'me', failed: [],
+    tiles: { urgent: [tile('claimable', 'Unassigned leads you can take', 4, { leads: { queue: 'unassigned' } })], rest: [] },
   });
   try {
     const result = await wrap();
-    await screen.findByTestId('home-shared-unassigned');
+    await screen.findByTestId('home-metric-claimable');
     expect(screen.getByText('Unassigned leads you can take')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('home-shared-unassigned'));
-    expect(await screen.findByTestId('report-inline')).toBeTruthy();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('home-metric-claimable'));
+    // The shared queue is the agency's, so the broker's own scope is not added.
+    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned', label: 'Unassigned leads you can take' });
     await settle();
     await result.unmount();
   } finally {
@@ -44,23 +46,3 @@ test('the unassigned leads a broker can take show as a card that opens the unass
   }
 });
 
-test.each([[4, false], [6, true]])('a manager card with 4 waiting leads: the unassigned tile of %i shows: %s', async (count, tileShown) => {
-  const previous = useAuth.getState().broker;
-  useAuth.setState({ broker: { id: 'boss', role: 'owner', name: 'Boss', lang: 'en' } as ApiBroker });
-  jest.mocked(api.searchHome).mockReset().mockResolvedValue({
-    hour: 10,
-    priorities: [{ id: 'unassigned', urgency: 'high', count, action: { kind: 'queue', queue: 'unassigned' } }],
-    liveLeads: { kind: 'assign', total: 4, more: 3, items: [{ ref: 'L-1', name: 'Mona', phone: null, source: null, want: null, broker: null, since: '2026-12-18T08:00:00Z', waitingMinutes: 5, timer: null }] },
-  });
-  try {
-    const result = await wrap();
-    await screen.findByTestId('live-leads');
-    await settle();
-    expect(Boolean(screen.queryByTestId('home-unassigned'))).toBe(tileShown);
-    if (!tileShown) await fireEvent.press(screen.getByTestId('live-actions-L-1'));
-    expect(Boolean(screen.queryByTestId('live-ask'))).toBe(!tileShown);
-    await result.unmount();
-  } finally {
-    useAuth.setState({ broker: previous });
-  }
-});

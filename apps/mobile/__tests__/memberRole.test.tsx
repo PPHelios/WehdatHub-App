@@ -6,9 +6,10 @@ import { InviteScreen } from '../src/screens/InviteScreen';
 import { api } from '../src/api';
 import { currentLang, useAuth } from '../src/auth';
 import { ot } from '../src/ownerText';
+import { ApiClientError } from '@wehdathub/shared';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { me: jest.fn(), team: jest.fn(), changeRole: jest.fn(), teamRole: jest.fn(), setTeam: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { me: jest.fn(), team: jest.fn(), changeRole: jest.fn(), teamRole: jest.fn(), setTeam: jest.fn(), invite: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }), useRoute: () => ({ params: {} }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
@@ -93,4 +94,16 @@ test('InviteScreen hides roles for solo workspace even when inviteRoles is undef
   expect(screen.queryByText(L('manager'))).toBeNull();
   expect(screen.queryByText(L('teamLead'))).toBeNull();
   expect(screen.queryByText(L('dataEntry'))).toBeNull();
+});
+
+test('a number that belonged to a suspended member asks "same person?" and sends the answer', async () => {
+  m.me.mockResolvedValue({ rights: rights({ manager: true, agencyOwner: true }), inviteRoles: ['broker', 'manager'], testSwitch: null });
+  m.invite.mockRejectedValueOnce(new ApiClientError(409, 'former_member', null, { name: 'Omar' })).mockResolvedValueOnce({ ok: true, created: false, url: null });
+  wrap(<InviteScreen />);
+  await waitFor(() => expect(screen.getByText(L('broker'))).toBeTruthy());
+  fireEvent.press(screen.getByTestId('invite-send'));
+  fireEvent.press(await screen.findByTestId('invite-same-person'));
+  await waitFor(() => expect(m.invite).toHaveBeenCalledTimes(2));
+  expect(m.invite.mock.calls[1][0]).toMatchObject({ samePerson: true });
+  expect(m.invite.mock.calls[0][0]).not.toHaveProperty('samePerson');
 });

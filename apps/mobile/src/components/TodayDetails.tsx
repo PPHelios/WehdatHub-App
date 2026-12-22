@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Linking, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
@@ -62,8 +62,12 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
     queryFn: () => (isAgenda ? api.today({ agenda, scope, offset: 0, limit: PAGE_SIZE }) : api.today()),
   });
   const planState = usePlanState();
+  // One no-answer save per lead at a time; on failure the task stays in the list, so the same row is the retry.
+  const saving = React.useRef(new Set<string>());
 
-  if (part && part !== 'agenda' && (q.isPending || q.isError || !q.data)) return null;
+  // One failure line on Home (the alerts part), never an empty section that reads as "nothing to do".
+  if (part && part !== 'agenda' && q.isPending) return null;
+  if (part === 'rest' && (q.isError || !q.data)) return null;
   if (q.isPending) return suppressLoading ? null : <Loading label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} altLabel={t(lang, 'openUnits')} onAlt={() => stack.navigate('UnitsList')} />;
   const { counts, tasks, moreTasks, coldCallCallbacks, coldCallDue, coldCallCampaigns } = q.data;
@@ -111,13 +115,18 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
   const totals = [calls ? `${t(lang, 'ag_calls')} ${calls.toLocaleString(locale)}` : null, counts.viewings ? `${t(lang, 'ag_viewings')} ${counts.viewings.toLocaleString(locale)}` : null].filter(Boolean).join(' · ');
   /** No answer: logged on the lead, then its follow-up form opens. */
   const noAnswer = async (ref: string) => {
+    if (saving.current.has(ref)) return;
+    saving.current.add(ref);
     try {
       const { lead } = await api.lead(ref);
       await api.leadCalled(ref, lead.version, 'no_answer');
+      AccessibilityInfo.announceForAccessibility?.(t(lang, 'll_noAnswer'));
       for (const key of ['today', 'inbox', 'lead']) queries.invalidateQueries({ queryKey: [key] });
       stack.navigate('Lead', { ref, schedule: 'call' });
     } catch (e) {
       toast(errorText(e, lang), true);
+    } finally {
+      saving.current.delete(ref);
     }
   };
 
