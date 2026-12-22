@@ -26,6 +26,7 @@ beforeEach(() => {
 
 test('a merge with two brokers and two follow-ups asks which stays, then sends both choices with the previewed versions', async () => {
   await wrap();
+  await fireEvent.press(screen.getByTestId('sec-merge'));
   await fireEvent.changeText(screen.getByTestId('merge-other'), 'L-0002');
   await fireEvent.changeText(screen.getByTestId('merge-confirm'), 'L-0002');
   await fireEvent.press(screen.getByTestId('lead-merge'));
@@ -36,6 +37,7 @@ test('a merge with two brokers and two follow-ups asks which stays, then sends b
 
 test('closing the choice cancels the merge', async () => {
   await wrap();
+  await fireEvent.press(screen.getByTestId('sec-merge'));
   await fireEvent.changeText(screen.getByTestId('merge-other'), 'L-0002');
   await fireEvent.changeText(screen.getByTestId('merge-confirm'), 'L-0002');
   await fireEvent.press(screen.getByTestId('lead-merge'));
