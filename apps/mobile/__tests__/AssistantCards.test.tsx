@@ -115,7 +115,7 @@ test('renders Option B stuck_leads with Smart Reassign, Ask for update nudge, 42
 
   // Primary pivot triggers 1-tap callback.
   await fireEvent.press(screen.getByTestId('assistant-pivot-primary'));
-  expect(onPivotPrimary).toHaveBeenCalledWith('apartments in Mivida');
+  expect(onPivotPrimary).toHaveBeenCalledWith('apartments in Mivida', 'primary');
 });
 
 test('renders broker_discipline and text_answer cards cleanly', async () => {
@@ -213,8 +213,8 @@ test('per-lead action lock blocks same-lead double-tap before render, allows con
   expect(screen.queryByTestId('assistant-row-error-L-0041')).toBeNull();
 });
 
-test('renders understood appliedFilters, deliberate view_all_markets action, and distinct clarify state without noResults or Change search', async () => {
-  const onViewAllMarkets = jest.fn();
+test('renders understood appliedFilters, market button, and distinct clarify state without noResults or Change search', async () => {
+  const onPivot = jest.fn();
   const onChangeSearch = jest.fn();
   await render(
     <AssistantCards
@@ -232,7 +232,6 @@ test('renders understood appliedFilters, deliberate view_all_markets action, and
         },
         cards: [],
         actions: [
-          { kind: 'view_all_markets', label: 'View all markets' },
           { kind: 'pivot_mode', mode: 'primary', label: 'Search developer projects' },
         ],
       }}
@@ -242,10 +241,9 @@ test('renders understood appliedFilters, deliberate view_all_markets action, and
       onNudgeLead={noop}
       onOpenLead={jest.fn()}
       onOpenUnit={jest.fn()}
-      onPivotPrimary={jest.fn()}
+      onPivotPrimary={onPivot}
       onNavigateLink={jest.fn()}
       onOpenQueue={jest.fn()}
-      onViewAllMarkets={onViewAllMarkets}
       onChangeSearch={onChangeSearch}
     />,
   );
@@ -254,8 +252,8 @@ test('renders understood appliedFilters, deliberate view_all_markets action, and
   expect(screen.getByText('Area: Zayed · Down payment: 1M')).toBeTruthy();
   expect(screen.queryByText(/No units matched/i)).toBeNull();
 
-  await fireEvent.press(screen.getByTestId('assistant-view-all-markets'));
-  expect(onViewAllMarkets).toHaveBeenCalledWith('apartments in zayed down payment 1m');
+  await fireEvent.press(screen.getByTestId('assistant-pivot-primary'));
+  expect(onPivot).toHaveBeenCalledWith('apartments in zayed down payment 1m', 'primary');
 
   // A clarification has nothing to share or edit: the footer offers no Change search.
   expect(screen.queryByTestId('assistant-change-search')).toBeNull();

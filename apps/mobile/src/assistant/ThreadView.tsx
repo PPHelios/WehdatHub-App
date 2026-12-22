@@ -19,7 +19,7 @@ import type { Turn, TurnSource } from './thread';
 const ASSISTANT_NAV_SCREENS = new Set(['Lead', 'LeadsList', 'Team', 'Dashboard', 'Deals', 'Sources', 'Commissions', 'Requests', 'Owners', 'Leases', 'UnitsList', 'WinLoss', 'Prices', 'Plan', 'Projects', 'Calendar', 'ColdCallSheet', 'CashActivity', 'ColdCallOutputs', 'Unit', 'NewLead']);
 
 /** The conversation: a "New conversation" header, then every turn, newest at the bottom. */
-export function ThreadView({ turns, lang, mode, onSend, onRetry, onSelect, onSearchAnyway, onSeeAll, onNewConversation, onChangeMode, onChangeSearch, onOpenQueue, onRate, onOpenReport, onScroll }: {
+export function ThreadView({ turns, lang, mode, onSend, onRetry, onSelect, onSearchAnyway, onSeeAll, onNewConversation, onPivot, onChangeSearch, onOpenQueue, onRate, onOpenReport, onScroll }: {
   turns: Turn[];
   lang: Lang;
   mode: AssistantMode;
@@ -29,7 +29,8 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSelect, onSea
   onSearchAnyway: (id: string) => void;
   onSeeAll: (turn: Turn, status?: UnitStatus) => void;
   onNewConversation: () => void;
-  onChangeMode: (mode: AssistantMode) => void;
+  /** Runs a question in another mode, as a new conversation. */
+  onPivot: (q: string, mode: AssistantMode) => void;
   onChangeSearch: (q: string) => void;
   onOpenQueue: (queue: LeadQueue) => void;
   onRate: TurnHandlers['onRate'];
@@ -61,18 +62,10 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSelect, onSea
       onNudgeBroker: nudgeBroker,
       onOpenLead: (ref) => nav.navigate('Lead', { ref }),
       onOpenUnit: openUnit,
-      onPivotPrimary: (q) => {
+      onPivotPrimary: (q, target = 'primary') => {
         usage('assistant_action_tapped', true, undefined, { action: 'pivot_primary' });
-        usage('route_override', true, undefined, { action: 'pivot_primary', mode, to_mode: 'primary' });
-        onChangeMode('primary');
-        onSend(q, 'chip', 'primary');
-      },
-      onViewAllMarkets: (q) => {
-        usage('assistant_action_tapped', true, undefined, { action: 'view_all_markets' });
-        usage('route_override', true, undefined, { action: 'view_all_markets', mode, to_mode: 'auto' });
-        const broadened = q.replace(/\b(?:resale|secondary)\b|ريسيل|اعاد[هة]\s*البيع/gi, ' ').replace(/\s+/g, ' ').trim() || q;
-        onChangeMode('auto');
-        onSend(broadened, 'chip', 'auto');
+        usage('route_override', true, undefined, { action: 'pivot_primary', mode, to_mode: target });
+        onPivot(q, target);
       },
       onChangeSearch: (q) => {
         usage('assistant_action_tapped', true, undefined, { action: 'change_search' });

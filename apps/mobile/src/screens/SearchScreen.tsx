@@ -84,8 +84,6 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   };
 
   const [mode, setMode] = useState<AssistantMode>(initialMode ?? 'auto');
-  // A link such as the old Ask screen's opens this tab already in that mode.
-  useEffect(() => { if (initialMode) setMode(initialMode); }, [initialMode, modeStamp]);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const credits = useSearchCredits();
   const [submitted, setSubmitted] = useState('');
@@ -164,6 +162,31 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const wide = useWide();
   const [selectedUnit, setSelectedUnit] = useState<string>();
 
+  /** Another mode starts a new conversation: nothing from the one before is shown or sent. */
+  const startFresh = (next: AssistantMode) => {
+    thread.reset();
+    setReport(null);
+    setAction(undefined);
+    setSubmitted('');
+    setText('');
+    setPopoverOpen(false);
+    setVoiceConfirmOrigin(null);
+    Keyboard.dismiss();
+    hidden.value = false;
+    slide.value = 0;
+    setMode(next);
+  };
+  const changeMode = (next: AssistantMode) => { if (next !== mode) startFresh(next); };
+  // A link such as the old Ask screen's opens this tab already in that mode.
+  const linked = useRef(`${initialMode}:${modeStamp}`);
+  useEffect(() => {
+    const stamp = `${initialMode}:${modeStamp}`;
+    if (linked.current === stamp) return;
+    linked.current = stamp;
+    if (initialMode) startFresh(initialMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new link resets
+  }, [initialMode, modeStamp]);
+
   const submit = (q: string, source: TurnSource = 'text') => {
     const clean = q.trim();
     if (!clean) return;
@@ -208,6 +231,15 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     setSubmitted(q);
     setReport(null);
     thread.send(q, { source, mode: m ?? mode, context });
+  };
+  /** Quick searches and market buttons: a new conversation in the mode they name. */
+  const askFresh = (q: string, next: AssistantMode) => {
+    startFresh(next);
+    sendFrom(q, 'chip', next, null);
+  };
+  const fillFresh = (q: string, next: AssistantMode) => {
+    startFresh(next);
+    setText(q);
   };
   const onVoice = async (file: Parameters<typeof thread.transcribe>[0]) => {
     const heard = await thread.transcribe(file, mode);
@@ -307,7 +339,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   if (practicing) return <SearchPractice onClose={() => { Keyboard.dismiss(); setPracticing(false); }} />;
 
   const home = (
-    <SearchHome scrollRef={homeScrollRef} onScrollY={followScroll} onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => { setText(prompt); sendFrom(prompt, 'chip', 'auto'); }}
+    <SearchHome scrollRef={homeScrollRef} onScrollY={followScroll} onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => askFresh(prompt, 'auto')}
       invitation={showInvitation ? <View style={styles.invitation}>
         <Button label={t(lang, 'tryPractice')} onPress={startPractice} variant="secondary" size="sm" testID="practice-start" />
         <Button label={t(lang, 'skipPractice')} onPress={dismissInvitation} variant="quiet" size="sm" testID="practice-skip" />
@@ -316,7 +348,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
       {/* Shortcuts open in a sheet over Home, so Home keeps its own height and never jumps. */}
       {toolsOpen ? <Sheet visible onClose={() => setToolsOpen(false)} title={t(lang, 'searchShortcuts')} testID="search-tools-sheet">
         <ScrollView style={styles.toolsSheet} keyboardShouldPersistTaps="handled">
-          <SearchShortcuts lang={lang} scope={homeScope} onAsk={(q) => { setToolsOpen(false); sendFrom(q, 'chip', 'auto'); }} onFill={(q) => { setToolsOpen(false); setText(q); }} />
+          <SearchShortcuts lang={lang} scope={homeScope} onAsk={(q, next) => { setToolsOpen(false); askFresh(q, next); }} onFill={(q, next) => { setToolsOpen(false); fillFresh(q, next); }} />
           {!showInvitation ? <HomeRow title={t(lang, 'tryPractice')} onPress={() => { setToolsOpen(false); startPractice(); }} icon="help" testID="practice-replay" /> : null}
         </ScrollView>
       </Sheet> : null}
@@ -326,7 +358,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const voiceErr = thread.voiceError ? <Text testID="voice-error" style={[styles.err, { color: colors.danger }]}>{thread.voiceError}</Text> : null;
   const threadEl = (
     <ThreadView turns={turns} lang={lang} mode={mode} onScroll={onScroll} onSend={sendFrom} onRetry={(id) => { const asked = turns.find((x) => x.id === id)?.question; thread.retry(id).then((ok) => { if (ok && asked) setText((cur) => (cur.trim() === asked ? '' : cur)); }); }} onSelect={thread.select} onSearchAnyway={(id) => thread.retry(id, { drop: true })}
-      onSeeAll={thread.openFull} onNewConversation={resetToHome} onChangeMode={setMode} onOpenQueue={(queue) => openHomeReport('leads', queue)} onRate={thread.rate} onOpenReport={openFullReport}
+      onSeeAll={thread.openFull} onNewConversation={resetToHome} onPivot={askFresh} onOpenQueue={(queue) => openHomeReport('leads', queue)} onRate={thread.rate} onOpenReport={openFullReport}
       onChangeSearch={editSearch} />
   );
   const mainEl = (
@@ -353,11 +385,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
         <ComposerPopover
           visible={popoverOpen}
           mode={mode}
-          onSelectMode={setMode}
-          onRunQuery={(query) => {
-            setText(query);
-            submit(query);
-          }}
+          onSelectMode={changeMode}
+          onRunQuery={(query) => askFresh(query, 'auto')}
           onNavigateSources={() => nav.navigate('Sources', undefined)}
           recent={recent}
           rights={rights}
@@ -391,7 +420,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
               removable
               label={t(lang, mode === 'resale' ? 'sr_resale' : mode === 'primary' ? 'sr_primary' : 'sr_reports')}
               testID="mode-lock-clear"
-              onPress={() => setMode('auto')}
+              onPress={() => changeMode('auto')}
             />
           </View>
         ) : null}

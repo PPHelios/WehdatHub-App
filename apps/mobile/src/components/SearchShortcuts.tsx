@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
-import type { HomeScope, Lang, SearchShortcutGroup } from '@wehdathub/shared';
+import type { AssistantMode, HomeScope, Lang, SearchShortcutGroup } from '@wehdathub/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { t } from '../i18n';
@@ -17,7 +17,7 @@ import { Icon } from './Icon';
 const KEY = 'wehdathub.shortcutUse';
 
 /** Search shortcuts: the server's short questions by group, all closed, what was used last on top, greyed ones at the bottom. */
-export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang: Lang; scope?: HomeScope; onAsk: (q: string) => void; onFill: (q: string) => void; onReady?: () => void }) {
+export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang: Lang; scope?: HomeScope; onAsk: (q: string, mode: AssistantMode) => void; onFill: (q: string, mode: AssistantMode) => void; onReady?: () => void }) {
   const { colors } = useTheme();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const brokerId = useAuth((s) => s.broker?.id);
@@ -48,7 +48,7 @@ export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang:
     if (item.need === 'unit') return nav.navigate('AddUnit');
     remember(group.id, item.id);
     // A command only fills the box: the names in it are examples to check before sending.
-    return group.command ? onFill(item[lang]) : onAsk(item[lang]);
+    return group.command ? onFill(item[lang], 'auto') : onAsk(item[lang], item.mode ?? 'auto');
   };
 
   if (list.isPending) return <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'shortcutsLoading')}</Text>;
@@ -63,7 +63,7 @@ export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang:
       <HomeRow testID="shortcut-group-suggested" title={t(lang, 'shortcutsSuggested')} expanded={open === '__suggested'} onPress={() => setOpen(open === '__suggested' ? undefined : '__suggested')} />
       {open === '__suggested' ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
         {suggested.map((item) => (
-          <HomeRow key={item.id} testID={`shortcut-suggested-${item.id}`} title={item[lang]} icon="send" subtle chevron={false} onPress={() => onAsk(item.query[lang])} />
+          <HomeRow key={item.id} testID={`shortcut-suggested-${item.id}`} title={item[lang]} icon="send" subtle chevron={false} onPress={() => onAsk(item.query[lang], 'auto')} />
         ))}
       </View> : null}
     </View> : null}
@@ -79,7 +79,7 @@ export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang:
       <HomeRow testID="shortcut-group-recent" title={t(lang, 'shortcutsRecent')} expanded={open === '__recent'} onPress={() => setOpen(open === '__recent' ? undefined : '__recent')} />
       {open === '__recent' ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
         {recent.map((q) => (
-          <HomeRow key={q} testID={`shortcut-recent-${q}`} title={q} icon="search" subtle chevron={false} onPress={() => onFill(q)} />
+          <HomeRow key={q} testID={`shortcut-recent-${q}`} title={q} icon="search" subtle chevron={false} onPress={() => onFill(q, list.data?.recentModes?.[q] ?? 'auto')} />
         ))}
       </View> : null}
     </View> : null}
