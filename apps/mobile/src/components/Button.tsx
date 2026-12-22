@@ -49,6 +49,10 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
   // Soft tones, no edge or shadow: green is an ordinary action, amber needs a follow-up, red is late or refuses.
   const soft = variant === 'warn' ? [colors.warnSoft, colors.warnInk] : variant === 'critical' ? [colors.badSoft, colors.badInk] : variant === 'tonal' ? [colors.primarySoft, colors.primaryInk] : null;
   const ink = soft ? soft[1] : wa ? colors.onWhatsapp : filled ? (variant === 'danger' ? colors.onDanger : colors.onPrimary) : variant === 'quiet' ? colors.primaryInk : colors.text;
+  // Keep outlined actions distinct even when the fill matches the surrounding card.
+  const outline = variant === 'tonal' || (home && variant === 'quiet') ? colors.primaryText
+    : soft ? ink : variant === 'secondary' || variant === 'raised' ? colors.muted
+    : variant === 'quiet' ? 'transparent' : wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : fill;
   const handle = async () => {
     if (blocked || busy.current) return;
     busy.current = true;
@@ -76,17 +80,17 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
       style={[
         styles.base,
         (variant === 'primary' || variant === 'raised' || wa) && !down ? elev('sm') : null,
-        { minHeight: buttonHeight[size], backgroundColor: soft ? soft[0] : wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : variant === 'raised' ? colors.card : 'transparent', borderColor: soft ? soft[0] : wa ? colors.whatsapp : variant === 'primary' ? colors.primaryHi : variant === 'danger' ? fill : variant === 'quiet' ? 'transparent' : variant === 'raised' ? colors.card : colors.primaryLine, opacity: blocked ? 0.6 : 1 },
+        { minHeight: Math.max(48, buttonHeight[size]), backgroundColor: soft ? soft[0] : wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : variant === 'raised' ? colors.card : 'transparent', borderColor: outline, opacity: blocked ? 0.6 : 1 },
         variant === 'primary' && !home && fills.action,
         home && styles.home,
-        home && variant === 'secondary' && { backgroundColor: colors.card, borderColor: colors.border },
-        home && variant === 'quiet' && { backgroundColor: colors.primarySoft, borderColor: colors.primaryLine },
+        home && variant === 'secondary' && { backgroundColor: colors.card },
+        home && variant === 'quiet' && { backgroundColor: colors.primarySoft },
       ]}
     >
       {progress !== undefined ? <View testID="button-progress" pointerEvents="none" style={[styles.fill, { width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`, backgroundColor: filled ? ink : colors.primary }]} /> : null}
       {spin && progress === undefined ? <ActivityIndicator testID="button-spinner" color={filled ? ink : colors.spinner} /> : null}
       {icon && !spin ? <Icon name={icon} color={ink} size={size === 'sm' ? 16 : 18} /> : null}
-      <Text style={[styles.label, home && styles.homeLabel, home && !filled && styles.secondaryLabel, { color: ink, fontSize: size === 'sm' ? 14 : 16 }]}>{label}</Text>
+      <Text style={[styles.label, home && !filled && styles.secondaryLabel, { color: ink, fontSize: size === 'sm' ? 14 : 16 }]}>{label}</Text>
     </PressableScale>
   );
 }
@@ -94,8 +98,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
 const styles = StyleSheet.create({
   base: { overflow: 'hidden', borderRadius: buttonRadius, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   home: { borderRadius: radius.md, paddingHorizontal: spacing.sm, gap: spacing.xs },
-  homeLabel: { flexShrink: 1 },
   secondaryLabel: { fontWeight: '400' },
-  label: { fontSize: typeScale.body.fontSize, fontWeight: '700', textAlign: 'center', includeFontPadding: false, paddingHorizontal: 2 },
+  label: { flexShrink: 1, fontSize: typeScale.body.fontSize, fontWeight: '700', textAlign: 'center', includeFontPadding: false, paddingHorizontal: 2 },
   fill: { position: 'absolute', start: 0, top: 0, bottom: 0, opacity: 0.22 },
 });

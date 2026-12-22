@@ -300,7 +300,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       : (lang === 'ar' ? 'نبّه البروكر' : 'Nudge broker');
     return (
       <Pressable testID={`${d.v.testID}-menu`} accessibilityRole="button" accessibilityLabel={`${label} · ${title}`}
-        onPress={() => setTileSheet({ title, hint, d })} style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
+        onPress={() => setTileSheet({ title, hint, d })} style={[styles.tileFooter, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}>
         <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{label}</Text>
         <Icon name="chevron-down" size={16} color={colors.primaryInk} />
       </Pressable>
@@ -341,7 +341,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
         onPress={() => setTileSheet({ title, hint: tile.hint, d, request: kind })}
         footer={<Pressable testID={`${d.v.testID}-menu`} accessibilityRole="button"
           onPress={() => setTileSheet({ title, hint: tile.hint, d, request: kind })}
-          style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
+          style={[styles.tileFooter, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}>
           <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{lang === 'ar' ? 'راجع الطلبات' : 'Review requests'}</Text>
           <Icon name="chevron-down" size={16} color={colors.primaryInk} />
         </Pressable>} />
@@ -395,7 +395,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
           <KpiTile testID={d.v.testID} compact label={d.v.title} value={n(d.p.count)} tone={tile.tone === 'urgent' ? 'critical' : 'neutral'} onPress={sheet}
             footer={<View>
               {d.v.detail ? <Text variant="bodySm" style={{ color: colors.muted }}>{d.v.detail}</Text> : null}
-              <Pressable accessibilityRole="button" onPress={sheet} style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
+              <Pressable accessibilityRole="button" onPress={sheet} style={[styles.tileFooter, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}>
                 <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{tile.key === 'intake_failed' ? (lang === 'ar' ? 'راجع الطلبات' : 'Review submissions') : (lang === 'ar' ? 'راجع الربط' : 'Review connection')}</Text>
                 <Chevron rtl={lang === 'ar'} color={colors.primaryInk} />
               </Pressable>

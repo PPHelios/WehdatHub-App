@@ -54,7 +54,7 @@ function Calendar({ view, onView, chosen, min, max, years, dayId, navId, onPick,
           return (
             <Pressable key={ms} testID={dayId(ms)} accessibilityRole="button" accessibilityLabel={format(lang, ms, { weekday: 'long', day: 'numeric', month: 'long' })}
               accessibilityState={{ selected: ms === chosen, disabled: off }} disabled={off} onPress={() => onPick(ms)}
-              style={[styles.cell, off && styles.past, ms === chosen && { backgroundColor: colors.primarySoft, borderRadius: radius.sm }]}>
+              style={[styles.cell, off && styles.past, ms === chosen && { backgroundColor: colors.primarySoft, borderColor: colors.primaryText, borderWidth: 1, borderRadius: radius.sm }]}>
               <Text style={{ color: off ? colors.muted : colors.text }}>{new Date(ms).getUTCDate()}</Text>
             </Pressable>
           );

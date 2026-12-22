@@ -36,7 +36,7 @@ import { toast } from '../components/Toast';
 import { eventText } from '../leadEvents';
 import type { RootStackParams } from '../navigation';
 import { useRights } from '../rights';
-import { radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
 function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead; canWork: boolean; initialAdding?: boolean }) {
@@ -87,7 +87,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
         <View key={request.id} style={styles.box}>
           <Text weight="bold" style={{ color: colors.text }}>{request.summary}</Text>
           <Text style={{ color: colors.muted }}>{request.total} · {t(lang, 'matchesN')}</Text>
-          <Text style={{ color: alertsOn && !closed ? colors.primaryInk : colors.muted, fontSize: typeScale.caption.fontSize }}>
+          <Text variant="caption" style={{ color: alertsOn && !closed ? colors.primaryInk : colors.muted }}>
             {alertsOn
               ? closed
                 ? (lang === 'ar' ? 'التنبيهات هتشتغل لما تفتح الليد تاني' : 'Alerts start when the lead is reopened')
@@ -123,14 +123,14 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
               <View key={unit.code} style={{ gap: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
                 <Button variant="secondary" size="sm"
                   label={unit.title ? `${unit.code} · ${unit.title}` : unit.code} onPress={() => nav.navigate('Unit', { code: unit.code })} />
-                {meta ? <Text style={{ color: colors.muted, fontSize: typeScale.caption.fontSize }}>{meta}</Text> : null}
+                {meta ? <Text variant="caption" style={{ color: colors.muted }}>{meta}</Text> : null}
                 {(unit.pendingReports ?? 0) > 0 ? (
-                  <Text style={{ color: colors.danger, fontSize: typeScale.caption.fontSize }}>{lang === 'ar' ? '⏳ في تحديث قيد المراجعة' : '⏳ Update pending review'}</Text>
+                  <Text variant="caption" style={{ color: colors.danger }}>{lang === 'ar' ? '⏳ في تحديث قيد المراجعة' : '⏳ Update pending review'}</Text>
                 ) : null}
                 {unit.matchStatus === 'shortlisted' ? (
-                  <Text style={{ color: colors.primaryInk, fontSize: typeScale.caption.fontSize }}>{lang === 'ar' ? 'في المفضلة ✓' : 'Shortlisted ✓'}</Text>
+                  <Text variant="caption" style={{ color: colors.primaryInk }}>{lang === 'ar' ? 'في المفضلة ✓' : 'Shortlisted ✓'}</Text>
                 ) : unit.matchStatus === 'sent_to_client' ? (
-                  <Text style={{ color: colors.muted, fontSize: typeScale.caption.fontSize }}>{lang === 'ar' ? 'اتبعتت للعميل ✓' : 'Sent to client ✓'}</Text>
+                  <Text variant="caption" style={{ color: colors.muted }}>{lang === 'ar' ? 'اتبعتت للعميل ✓' : 'Sent to client ✓'}</Text>
                 ) : null}
                 {canWork ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
@@ -256,7 +256,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   };
   const sendMoved = movedWa ? <Button testID="lead-moved-send" label={lang === 'ar' ? 'ابعت الميعاد الجديد للعميل على واتساب' : 'Send the new time on WhatsApp'} onPress={() => { void Linking.openURL(movedWa); }} /> : null;
   // A lead with a live deal asks before it is marked Lost.
-  const markLost = () => guard(async (yes) => {
+  const markLost = () => guard(ref, t(lang, 'confirmLost'), async (yes) => {
     await act.mutateAsync((l) => api.leadStage(l.ref, l.version, 'lost', lostReason.trim(), ...(yes.confirmLiveDeal ? [yes] : [])));
     setAskLost(false);
     setLostReason('');

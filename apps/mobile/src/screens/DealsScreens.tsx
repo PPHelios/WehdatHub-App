@@ -1,3 +1,4 @@
+import { Screen } from '../components/Screen';
 import { useConfirmWarning } from '../components/useConfirmWarning';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ltr } from '@wehdathub/shared';
@@ -135,7 +136,7 @@ export function DealsScreen() {
   const { guard, sheet: warningSheet } = useConfirmWarning(lang);
   const setDeal = async (ref: string, next: string, version: unknown) => {
     try {
-      await guard(async (yes) => {
+      await guard(dealRef(ref), dealStatusLabel(next, ar), async (yes) => {
       await api.dealStatus(dealRef(ref), next, Number(version), { confirm: true, ...yes });
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['deals'] }),
@@ -170,12 +171,12 @@ export function DealsScreen() {
   const recordedCommission = dealSummary?.commissionBasis === 'broker_share' && dealSummary.brokerShareTotal != null
     ? dealSummary.brokerShareTotal : dealSummary?.commissionTotal;
   return (
-    <>
-    <FlashList
+    <Screen safeBottom>
+      <FlashList
       testID="deals-list"
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.listPad}
-      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
       data={items}
       keyExtractor={(x, i) => str(x.ref ?? i)}
       onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage(); }}
@@ -268,11 +269,11 @@ export function DealsScreen() {
                     <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(value) => setFix({ ...fix, [str(x.ref)]: value })} />
                   ) : null}
                   {x.unit_code ? <Chips options={[
-                    { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, 'dealMarkSold') },
+                    { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, x.deal_type === 'rent' ? 'dealMarkRented' : 'dealMarkSold') },
                   ]} value={draftSold[str(x.ref)] ?? '0'} onChange={(value) => setDraftSold({ ...draftSold, [str(x.ref)]: value })} /> : null}
                   <Button label={t(lang, 'dealConfirmSigned')} onPress={async () => {
                     try {
-                      await guard(async (yes) => {
+                      await guard([dealRef(x.ref), x.unit_code].filter(Boolean).join(' · '), t(lang, 'dealConfirmSigned'), async (yes) => {
                       await api.dealStatus(dealRef(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1', ...yes });
                       await Promise.all([
                         qc.invalidateQueries({ queryKey: ['deals'] }),
@@ -323,8 +324,8 @@ export function DealsScreen() {
       nav.navigate('Commissions', { kind: 'developers' });
     }} /> : null}
     <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="deal-status-sheet" />
-    {warningSheet}
-    </>
+      {warningSheet}
+    </Screen>
   );
 }
 
@@ -334,7 +335,7 @@ function MoneyOverview() {
   const qc = useQueryClient();
   const [own, setOwn] = useState<{ deals: string; commission: string } | null>(null);
   const [defaults, setDefaults] = useState<Record<string, string> | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<'target' | 'defaults' | null>(null);
   const q = useQuery({ queryKey: ['deal-money-summary'], queryFn: () => api.dealMoneySummary() });
   const defaultsQuery = useQuery({ queryKey: ['deal-finance-defaults'], queryFn: () => api.dealFinanceDefaults() });
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
@@ -349,15 +350,15 @@ function MoneyOverview() {
       {own ? <>
         <Field label={t(lang, 'brokerMonthlyDeals')} value={own.deals} onChangeText={(deals) => setOwn({ ...own, deals })} keyboardType="number-pad" />
         <Field label={t(lang, 'brokerMonthlyCredit')} value={own.commission} onChangeText={(commission) => setOwn({ ...own, commission })} keyboardType="number-pad" />
-        <Button label={t(lang, 'saveBrokerTarget')} loading={saving} onPress={async () => {
-          setSaving(true);
+        <Button label={t(lang, 'saveBrokerTarget')} loading={saving === 'target'} disabled={Boolean(saving)} onPress={async () => {
+          setSaving('target');
           try {
             await api.setOwnMoneyTarget(own);
             setOwn(null);
             await Promise.all([q.refetch(), qc.invalidateQueries({ queryKey: ['today'] })]);
-          } catch (error) { toast(errorText(error, lang), true); } finally { setSaving(false); }
+          } catch (error) { toast(errorText(error, lang), true); } finally { setSaving(null); }
         }} />
-        <Button variant="quiet" label={t(lang, 'cancel')} disabled={saving} onPress={() => setOwn(null)} />
+        <Button variant="quiet" label={t(lang, 'cancel')} disabled={Boolean(saving)} onPress={() => setOwn(null)} />
       </> : ownTarget ? <Button variant="secondary" label={t(lang, 'moneyPersonalTarget')} onPress={() => setOwn({
         deals: String(ownTarget.target_deals ?? ''), commission: String(ownTarget.target_commission ?? ''),
       })} /> : null}
@@ -365,15 +366,15 @@ function MoneyOverview() {
         {([['resale', 'dlResale'], ['rental', 'rent'], ['developer', 'dlDeveloper'], ['defaultRate', 'brokerEarningsRate']] as const)
           .map(([field, label]) => <Field key={field} label={t(lang, label)} value={defaults[field] ?? ''}
             onChangeText={(value) => setDefaults({ ...defaults, [field]: value })} />)}
-        <Button label={t(lang, 'save')} loading={saving} onPress={async () => {
-          setSaving(true);
+        <Button label={t(lang, 'save')} loading={saving === 'defaults'} disabled={Boolean(saving)} onPress={async () => {
+          setSaving('defaults');
           try {
             await api.saveDealFinanceDefaults(defaults);
             setDefaults(null);
             await defaultsQuery.refetch();
-          } catch (error) { toast(errorText(error, lang), true); } finally { setSaving(false); }
+          } catch (error) { toast(errorText(error, lang), true); } finally { setSaving(null); }
         }} />
-        <Button variant="quiet" label={t(lang, 'cancel')} disabled={saving} onPress={() => setDefaults(null)} />
+        <Button variant="quiet" label={t(lang, 'cancel')} disabled={Boolean(saving)} onPress={() => setDefaults(null)} />
       </> : ownTarget && defaultsQuery.data ? <Button variant="secondary" label={t(lang, 'moneyCommissionDefaults')}
         onPress={() => setDefaults({ ...defaultsQuery.data.presets, defaultRate: defaultsQuery.data.defaultRate ?? '' })} /> : null}
       {([[received, t(lang, 'moneyAgencyCollections')], [paid, label],
@@ -461,7 +462,7 @@ export function CommissionsScreen() {
   );
   if (kind === 'money') return (
     <>
-      <ScrollView testID="commission-money" style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.listPad, styles.head]} keyboardShouldPersistTaps="handled">
+      <ScrollView testID="commission-money" style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.listPad, styles.head]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
         {kinds}
         <CommissionMoney onOpenDeal={rights.dataEntry ? undefined : setMoneyRef} />
       </ScrollView>
@@ -480,7 +481,7 @@ export function CommissionsScreen() {
       testID="commissions-list"
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.listPad}
-      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
       data={items}
       keyExtractor={(x, i) => str(x.id ?? i)}
       onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage(); }}
@@ -647,7 +648,7 @@ export function PortalScreen() {
   return (
     <Gate q={q}>
       {(d) => (
-        <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
           {d.items.length === 0 ? <Text style={{ color: colors.muted }}>{t(lang, 'dlNoEnquiries')}</Text> : null}
           {d.items.map((x) => (
             <Card variant="elevated" style={styles.cardGap} key={str(x.id)} testID={`enquiry-${str(x.id)}`}>
@@ -749,7 +750,7 @@ export function LinksScreen() {
     <FlashList
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.listPad}
-      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
       data={rows}
       keyExtractor={(x, i) => str(x.token_hash ?? i)}
       renderItem={renderItem}

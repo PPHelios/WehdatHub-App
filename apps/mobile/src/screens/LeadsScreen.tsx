@@ -1,7 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from 'react-native';
-import { AppTextInput as TextInput } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -13,7 +12,7 @@ import { usePlanState } from '../planState';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
-import { Icon } from '../components/Icon';
+import { SearchBar } from '../components/SearchBar';
 import { FilterChip } from '../components/FilterChip';
 import { Tag } from '../components/Tag';
 import { FilterPicker, periodLabel, type PeriodChoice } from '../components/FilterPicker';
@@ -32,7 +31,7 @@ import { LeadScreen } from './LeadScreen';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { SegmentedControl } from '../components/Charts';
 import { LeadsCockpit } from '../components/LeadsCockpit';
-import { radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { sourceName } from '../sourceLabel';
 import { toast } from '../components/Toast';
@@ -202,11 +201,16 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         />
       ) : (
       <>
-      <View style={[styles.search, { borderColor: colors.border, backgroundColor: colors.card }]}>
-        <Icon name="search" size={18} color={colors.primaryInk} />
-        <TextInput testID="leads-search" style={[styles.searchInput, { color: colors.text }]} value={text} onChangeText={setText} placeholder={t(lang, 'searchLeads')} placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="search" />
-        {!list.isPending && (text.trim() !== q || (list.isFetching && !list.isFetchingNextPage && !list.isRefetching)) ? <ActivityIndicator color={colors.primaryInk} /> : null}
-      </View>
+      <SearchBar
+        testID="leads-search"
+        value={text}
+        onChangeText={setText}
+        placeholder={t(lang, 'searchLeads')}
+        autoCorrect={false}
+        returnKeyType="search"
+        loading={!list.isPending && (text.trim() !== q || (list.isFetching && !list.isFetchingNextPage && !list.isRefetching))}
+        containerStyle={styles.search}
+      />
       <View style={styles.chipsBox}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {manager ? (
@@ -302,8 +306,7 @@ const LeadItem = memo(function LeadItemView({ coach, lead, lang, picked, onPress
 const styles = StyleSheet.create({
   viewToggleRow: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
   flex: { flex: 1 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.sm, minHeight: 46, borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md },
-  searchInput: { flex: 1, minHeight: 44, paddingVertical: spacing.xs, fontSize: typeScale.bodySm.fontSize },
+  search: { marginHorizontal: spacing.lg, marginVertical: spacing.md },
   chipsBox: { height: 48 },
   pickersBox: { height: 44, marginTop: spacing.sm, marginBottom: spacing.xs },
   chips: { gap: spacing.xs, paddingHorizontal: spacing.lg },

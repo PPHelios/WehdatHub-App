@@ -48,3 +48,11 @@ test('an empty page with a stale total stops pagination at that offset', async (
   await fireEvent(list(), 'onEndReached');
   expect(m.units.mock.calls.map(([args]) => args.offset)).toEqual([0, 1]);
 });
+
+test('clearing the search restores an empty field and removes the clear action', async () => {
+  await wrap();
+  await fireEvent.changeText(await screen.findByTestId('units-search'), 'MV-1');
+  await fireEvent.press(screen.getByLabelText(/Clear search|امسح البحث/));
+  expect(screen.getByTestId('units-search').props.value).toBe('');
+  expect(screen.queryByLabelText(/Clear search|امسح البحث/)).toBeNull();
+});

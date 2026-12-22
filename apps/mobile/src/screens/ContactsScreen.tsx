@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 import { pickContact } from '../contacts';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
@@ -29,13 +30,16 @@ export function ContactsScreen() {
   if (!failed) return <View style={[styles.center, { backgroundColor: colors.bg }]} />;
   return (
     <View style={[styles.center, { backgroundColor: colors.bg }]}>
-      <Text testID="contacts-error" style={[styles.msg, { color: colors.danger }]}>{t(lang, 'contactsFailed')}</Text>
-      <Button testID="contacts-retry" label={t(lang, 'retry')} onPress={launch} />
+      <Card style={styles.card}>
+        <Text testID="contacts-error" variant="body" accessibilityRole="alert" style={[styles.msg, { color: colors.danger }]}>{t(lang, 'contactsFailed')}</Text>
+        <Button testID="contacts-retry" label={t(lang, 'retry')} onPress={launch} />
+      </Card>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  card: { alignSelf: 'stretch', padding: spacing.lg, gap: spacing.md },
   msg: { textAlign: 'center' },
 });

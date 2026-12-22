@@ -19,7 +19,7 @@ beforeEach(() => {
 test('shows the parsed enquiry and saves it with phone and broker as a lead', async () => {
   m.savePortalEnquiry.mockResolvedValue({ id: 'e1', deduped: false, assigned: true, leadRef: 'L-0007' });
   await wrap(<PortalEnquiryScreen />);
-  expect(screen.getByTestId('pe-listing').props.children.join('')).toContain('503956661');
+  expect(screen.getByTestId('pe-listing').props.children).toContain('503956661');
   await fireEvent.changeText(screen.getByTestId('pe-phone'), '01012345678');
   await waitFor(() => expect(screen.getByText('Sara')).toBeTruthy());
   await fireEvent.press(screen.getByText('Sara'));

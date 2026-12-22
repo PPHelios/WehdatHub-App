@@ -10,7 +10,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useRoute: () => ({ params: { homeQueue: 'overdue' } }) }));
 jest.mock('../src/api', () => ({ api: {
   viewings: jest.fn().mockResolvedValue({ items: [{ leadRef: 'L-7', leadName: 'Mona', startsAt: '2020-01-01T10:00:00Z' }] }),
-  lead: jest.fn(), completeLeadFollowUp: jest.fn().mockResolvedValue({}),
+  lead: jest.fn(), recordViewingOutcome: jest.fn(), completeLeadFollowUp: jest.fn().mockResolvedValue({}),
 } }));
 
 const wrap = async () => {
@@ -48,5 +48,24 @@ test('the late showings list behind "see all" has the same buttons', async () =>
   await screen.findByTestId('showing-came-L-7');
   await tap('showing-noshow-L-7');
   expect(screen.getByTestId('showing-confirm')).toBeTruthy();
+  await result.unmount();
+});
+
+test('only the selected appointment spins when the same lead has two viewings', async () => {
+  const ids = ['00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002'];
+  (api.viewings as jest.Mock).mockResolvedValueOnce({ items: ids.map((id) => ({
+    id, leadRef: 'L-7', leadName: 'Mona', startsAt: '2020-01-01T10:00:00Z',
+  })) });
+  (api.lead as jest.Mock).mockResolvedValue({ lead: { version: 3 } });
+  let finish!: () => void;
+  (api.recordViewingOutcome as jest.Mock).mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
+  const result = await wrap();
+  await tap('home-showings-toggle');
+  await fireEvent.press(screen.getAllByTestId('showing-came-L-7')[1]);
+  await tap('showing-confirm');
+  expect(api.recordViewingOutcome).toHaveBeenCalledWith(ids[1], 'attended', expect.any(String), 3);
+  expect(screen.getAllByTestId('button-spinner')).toHaveLength(1);
+  expect(screen.getAllByTestId('showing-came-L-7')[0].props.accessibilityState).toMatchObject({ busy: false, disabled: true });
+  await act(async () => { finish(); });
   await result.unmount();
 });

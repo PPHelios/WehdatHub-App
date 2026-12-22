@@ -168,7 +168,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
           onPress={() => onOpen?.('SettingsHub')}
           style={({ pressed }) => [
             styles.profile,
-            { backgroundColor: colors.primarySoft, borderColor: colors.primaryLine },
+            { backgroundColor: colors.primarySoft, borderColor: colors.primaryText },
             pressed && styles.pressed,
           ]}
         >

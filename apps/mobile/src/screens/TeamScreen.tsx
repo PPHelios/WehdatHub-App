@@ -265,10 +265,10 @@ function BrokerFinanceSettings({ id, onClose }: { id: string; onClose: () => voi
   const [rate, setRate] = React.useState<string | null>(null);
   const [deals, setDeals] = React.useState<string | null>(null);
   const [commission, setCommission] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
+  const [busy, setBusy] = React.useState<'rate' | 'target' | 'permission' | null>(null);
   const save = async (kind: 'rate' | 'target' | 'permission') => {
     if (!q.data || busy) return;
-    setBusy(true);
+    setBusy(kind);
     try {
       if (kind === 'rate') await api.setBrokerCommissionRate(id, rate ?? q.data.rate ?? '');
       else if (kind === 'target') await api.setBrokerTarget(id, { deals: deals ?? String(q.data.deals ?? ''), commission: commission ?? q.data.commission ?? '' });
@@ -278,7 +278,7 @@ function BrokerFinanceSettings({ id, onClose }: { id: string; onClose: () => voi
     } catch (e) {
       toast(errorText(e, lang), true);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
@@ -288,11 +288,11 @@ function BrokerFinanceSettings({ id, onClose }: { id: string; onClose: () => voi
         {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /> : null}
         {q.data ? <>
           <Field label={t(lang, 'brokerEarningsRate')} value={rate ?? q.data.rate ?? ''} onChangeText={setRate} keyboardType="decimal-pad" />
-          <Button label={t(lang, 'saveBrokerRate')} loading={busy} onPress={() => save('rate')} />
+          <Button label={t(lang, 'saveBrokerRate')} loading={busy === 'rate'} disabled={Boolean(busy)} onPress={() => save('rate')} />
           <Field label={t(lang, 'brokerMonthlyDeals')} value={deals ?? String(q.data.deals ?? '')} onChangeText={setDeals} keyboardType="number-pad" />
           <Field label={t(lang, 'brokerMonthlyCredit')} value={commission ?? q.data.commission ?? ''} onChangeText={setCommission} keyboardType="number-pad" />
-          <Button label={t(lang, 'saveBrokerTarget')} loading={busy} onPress={() => save('target')} />
-          {q.data.canDelegate ? <Button variant="secondary" loading={busy} onPress={() => save('permission')}
+          <Button label={t(lang, 'saveBrokerTarget')} loading={busy === 'target'} disabled={Boolean(busy)} onPress={() => save('target')} />
+          {q.data.canDelegate ? <Button variant="secondary" loading={busy === 'permission'} disabled={Boolean(busy)} onPress={() => save('permission')}
             label={t(lang, q.data.canRecordMoney ? 'disableMoneyPermission' : 'enableMoneyPermission')} /> : null}
         </> : null}
       </View>

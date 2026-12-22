@@ -22,11 +22,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function useShowingResult(lang: Lang, home = false) {
   const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   const queries = useQueryClient();
-  const [busy, setBusy] = useState<{ ref: string; came: boolean } | null>(null);
+  const [busy, setBusy] = useState<{ id: string; came: boolean } | null>(null);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
 
   const record = async (v: ApiViewing, came: boolean) => {
-    setBusy({ ref: v.leadRef, came });
+    setBusy({ id: v.id, came });
     let saved = false;
     try {
       const { lead } = await api.lead(v.leadRef);
@@ -46,20 +46,21 @@ export function useShowingResult(lang: Lang, home = false) {
     if (saved) nav.navigate('Lead', { ref: v.leadRef, schedule: came ? 'call' : 'viewing' });
   };
   // Closing a showing has no undo here, so one tap never does it.
+  const when = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   const confirm = (v: ApiViewing, came: boolean) => setAsk({
     title: t(lang, came ? 'sr_askCame' : 'sr_askNoShow').replace('{name}', v.leadName ?? v.leadRef),
-    body: t(lang, came ? 'sr_bodyCame' : 'sr_bodyNoShow'),
+    body: [v.leadRef, when.format(new Date(v.startsAt)), t(lang, came ? 'sr_bodyCame' : 'sr_bodyNoShow')].join(' · '),
     actions: [{ label: t(lang, came ? 'sr_came' : 'sr_noShow'), variant: 'primary', testID: 'showing-confirm', onPress: () => { void record(v, came); } }],
   });
 
   const buttons = (v: ApiViewing) => (
     <View style={styles.row}>
-      <View style={styles.grow}><Button home={home} testID={`showing-came-${v.leadRef}`} size="sm" label={t(lang, 'sr_came')} disabled={busy !== null} loading={busy?.ref === v.leadRef && busy.came} onPress={() => confirm(v, true)} /></View>
-      <View style={styles.grow}><Button home={home} testID={`showing-noshow-${v.leadRef}`} size="sm" variant={home ? 'secondary' : 'warn'} label={t(lang, 'sr_noShow')} disabled={busy !== null} loading={busy?.ref === v.leadRef && !busy.came} onPress={() => confirm(v, false)} /></View>
+      <View style={styles.grow}><Button home={home} testID={`showing-came-${v.leadRef}`} size="sm" label={t(lang, 'sr_came')} disabled={busy !== null} loading={busy !== null && busy.id === v.id && busy.came} onPress={() => confirm(v, true)} /></View>
+      <View style={styles.grow}><Button home={home} testID={`showing-noshow-${v.leadRef}`} size="sm" variant={home ? 'secondary' : 'warn'} label={t(lang, 'sr_noShow')} disabled={busy !== null} loading={busy !== null && busy.id === v.id && !busy.came} onPress={() => confirm(v, false)} /></View>
     </View>
   );
   const sheet = <ChoiceSheet home={home} ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="showing-sheet" />;
-  return { buttons, sheet };
+  return { buttons, sheet, when };
 }
 
 /** Home's late showings card: the total in the header, the first one until opened, the whole list behind "see all". */
@@ -67,11 +68,10 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
   const { colors } = useTheme();
   const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   const [open, setOpen] = useState(false);
-  const { buttons, sheet } = useShowingResult(lang, true);
+  const { buttons, sheet, when } = useShowingResult(lang, true);
   // Under 'today' so pull-to-refresh reloads it; the total in the key reloads it when Home's count moves.
   const list = useQuery({ queryKey: ['today', 'showings', scope, total], queryFn: () => api.viewings({ homeQueue: 'overdue', scope, limit: SHOWN }), placeholderData: keepPreviousData });
   const items = list.data?.items ?? [];
-  const when = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
 
   return (
     <Card testID="home-showings" style={styles.list}>
@@ -82,7 +82,7 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
       {list.isPending ? <ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /> : null}
       {list.isError && !list.data ? <Button home label={t(lang, 'sh_retry')} variant="secondary" size="sm" onPress={() => { void list.refetch(); }} /> : null}
       {items.slice(0, open ? SHOWN : 1).map((v) => (
-        <View key={v.leadRef} testID={`home-showing-${v.leadRef}`} style={[styles.item, { borderColor: colors.border }]}>
+        <View key={v.id || v.leadRef} testID={`home-showing-${v.leadRef}`} style={[styles.item, { borderColor: colors.border }]}>
           <Pressable accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: v.leadRef })}>
             <Text weight="bold" style={{ color: colors.text }}>{v.leadName ?? v.leadRef}</Text>
             <Text variant="bodySm" style={{ color: colors.muted }}>{[when.format(new Date(v.startsAt)), v.brokerName].filter(Boolean).join(' · ')}</Text>
@@ -98,7 +98,7 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
-  head: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  head: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: { flexShrink: 1 },
   item: { gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

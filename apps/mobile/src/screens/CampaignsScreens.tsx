@@ -24,7 +24,7 @@ import { errorText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { sourceLabel } from '../sourceLabel';
-import { spacing, typeScale, useTheme } from '../theme';
+import { spacing, useTheme } from '../theme';
 
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('en-US'));
 const money = (v: number | null | undefined, lang: Lang) => (v === null || v === undefined ? '—' : `${num(v)} ${lang === 'ar' ? 'ج.م' : 'EGP'}`);
@@ -182,7 +182,7 @@ export function CampaignsScreen() {
           </Card>
         </Pressable>
       ))}
-      <Text style={{ color: colors.muted, fontSize: typeScale.caption.fontSize }}>{t(lang, 'cp_note1')}</Text>
+      <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cp_note1')}</Text>
     </ScrollView>
   );
 }

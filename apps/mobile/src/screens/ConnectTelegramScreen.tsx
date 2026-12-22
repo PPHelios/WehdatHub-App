@@ -5,6 +5,7 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 import { toast } from '../components/Toast';
 import { t } from '../i18n';
 import { meOptions } from '../queries';
@@ -34,14 +35,19 @@ export function ConnectTelegramScreen() {
     }
   };
   return (
-    <View style={styles.wrap}>
-      <Text variant="heading" style={{ color: colors.text }}>{t(lang, 'connectTgTitle')}</Text>
-      <Text style={{ color: colors.muted }}>{t(lang, 'connectTgBody')}</Text>
-      {connected
-        ? <Text testID="tg-connected" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'connectTgDone')}</Text>
-        : <Button testID="tg-open" label={t(lang, 'connectTgOpen')} onPress={open} loading={busy} disabled={busy} />}
+    <View style={[styles.wrap, { backgroundColor: colors.bg }]}>
+      <Card style={styles.card}>
+        <Text variant="heading" style={{ color: colors.text }}>{t(lang, 'connectTgTitle')}</Text>
+        <Text variant="body" style={{ color: colors.muted }}>{t(lang, 'connectTgBody')}</Text>
+        {connected
+          ? <Text testID="tg-connected" variant="body" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'connectTgDone')}</Text>
+          : <Button testID="tg-open" label={t(lang, 'connectTgOpen')} onPress={open} loading={busy} disabled={busy} />}
+      </Card>
     </View>
   );
 }
 
-const styles = StyleSheet.create({ wrap: { flex: 1, padding: spacing.lg, gap: spacing.md, justifyContent: 'center' } });
+const styles = StyleSheet.create({
+  wrap: { flex: 1, padding: spacing.lg, justifyContent: 'center' },
+  card: { padding: spacing.lg, gap: spacing.md },
+});

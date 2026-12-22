@@ -537,7 +537,7 @@ export function ColdCallSheetScreen() {
                   accessibilityRole="button"
                   disabled={statusMut.isPending}
                   onPress={() => openCallback(item)}
-                  style={[styles.outcomeBtn, styles.outcomeInner, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}
+                  style={[styles.outcomeBtn, styles.outcomeInner, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}
                 >
                   <Icon name="calendar" color={colors.primaryInk} size={14} />
                   <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'cc_call_back')}</Text>
@@ -860,30 +860,44 @@ export function ColdCallSheetScreen() {
 
       <Sheet visible={Boolean(assignTarget)} onClose={() => setAssignTarget(null)} title={t(lang, 'assignTo')} testID="cc-assign-modal">
         <ScrollView style={styles.pickerScroll} contentContainerStyle={styles.modalBody}>
-          <Button
-            variant="secondary"
-            label={t(lang, 'unassigned')}
-            loading={assignRowMut.isPending || assignSheetMut.isPending}
-            onPress={() => {
-              if (!assignTarget) return;
-              if (assignTarget.kind === 'sheet') assignSheetMut.mutate({ assigneeId: null });
-              else assignRowMut.mutate({ row: assignTarget.row, assigneeId: null });
-            }}
-          />
-          {brokers.map((b) => (
-            <Button
-              key={b.id}
-              testID={`cc-pick-broker-${b.id}`}
-              variant="secondary"
-              label={b.name}
-              loading={assignRowMut.isPending || assignSheetMut.isPending}
-              onPress={() => {
-                if (!assignTarget) return;
-                if (assignTarget.kind === 'sheet') assignSheetMut.mutate({ assigneeId: b.id });
-                else assignRowMut.mutate({ row: assignTarget.row, assigneeId: b.id });
-              }}
-            />
-          ))}
+          {(() => {
+            const assignPending = assignRowMut.isPending || assignSheetMut.isPending;
+            const activeAssignee = assignSheetMut.isPending
+              ? (assignSheetMut.variables?.assigneeId ?? '__none__')
+              : assignRowMut.isPending
+                ? (assignRowMut.variables?.assigneeId ?? '__none__')
+                : null;
+            return (
+              <>
+                <Button
+                  variant="secondary"
+                  label={t(lang, 'unassigned')}
+                  loading={activeAssignee === '__none__'}
+                  disabled={assignPending}
+                  onPress={() => {
+                    if (!assignTarget) return;
+                    if (assignTarget.kind === 'sheet') assignSheetMut.mutate({ assigneeId: null });
+                    else assignRowMut.mutate({ row: assignTarget.row, assigneeId: null });
+                  }}
+                />
+                {brokers.map((b) => (
+                  <Button
+                    key={b.id}
+                    testID={`cc-pick-broker-${b.id}`}
+                    variant="secondary"
+                    label={b.name}
+                    loading={activeAssignee === b.id}
+                    disabled={assignPending}
+                    onPress={() => {
+                      if (!assignTarget) return;
+                      if (assignTarget.kind === 'sheet') assignSheetMut.mutate({ assigneeId: b.id });
+                      else assignRowMut.mutate({ row: assignTarget.row, assigneeId: b.id });
+                    }}
+                  />
+                ))}
+              </>
+            );
+          })()}
         </ScrollView>
       </Sheet>
 
@@ -905,7 +919,7 @@ export function ColdCallSheetScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: convRoute === 'self' }}
                 onPress={() => setConvRoute('self')}
-                style={[styles.routeBtn, { borderColor: convRoute === 'self' ? colors.primary : colors.border, backgroundColor: convRoute === 'self' ? colors.primarySoft : colors.card }]}
+                style={[styles.routeBtn, { borderColor: convRoute === 'self' ? colors.primaryText : colors.muted, backgroundColor: convRoute === 'self' ? colors.primarySoft : colors.card }]}
               >
                 <Text variant="caption" weight="bold" style={{ color: convRoute === 'self' ? colors.primaryInk : colors.text }}>{t(lang, 'cc_keepForMe')}</Text>
               </Pressable>
@@ -915,7 +929,7 @@ export function ColdCallSheetScreen() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: convRoute === 'round_robin' }}
                   onPress={() => setConvRoute('round_robin')}
-                  style={[styles.routeBtn, { borderColor: convRoute === 'round_robin' ? colors.primary : colors.border, backgroundColor: convRoute === 'round_robin' ? colors.primarySoft : colors.card }]}
+                  style={[styles.routeBtn, { borderColor: convRoute === 'round_robin' ? colors.primaryText : colors.muted, backgroundColor: convRoute === 'round_robin' ? colors.primarySoft : colors.card }]}
                 >
                   <Text variant="caption" weight="bold" style={{ color: convRoute === 'round_robin' ? colors.primaryInk : colors.text }}>{t(lang, 'cc_roundRobin')}</Text>
                 </Pressable>

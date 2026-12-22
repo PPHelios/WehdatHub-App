@@ -23,7 +23,7 @@ export function Chip({ label, selected, softSelection, appearance = 'choice', hi
     : unselected ? { backgroundColor: colors.cardSubtle }
     : selected ? { backgroundColor: colors.primarySoft }
     : fills.soft;
-  const borderColor = strong || filter && selected ? colors.primary : unselected ? colors.border : colors.primaryLine;
+  const borderColor = strong ? colors.primary : selected ? colors.primaryText : colors.muted;
   const ink = strong ? colors.onPrimary : unselected ? colors.muted : colors.primaryInk;
   const surface = [styles.chip, filter && styles.filter, !onPress && styles.badge, { borderColor }, !highlightBehind && fill, disabled && styles.disabled, style];
   const text = <AppText style={[styles.label, { color: ink }, textStyle]}>{label}</AppText>;

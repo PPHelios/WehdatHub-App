@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
+import { Screen } from '../components/Screen';
+import { InfoRow } from '../components/InfoRow';
+import { ScrollView, StyleSheet } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -10,15 +12,17 @@ import type { PortalEnquiryRead } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { PhoneField } from '../components/PhoneField';
+import { Loading } from '../components/StateViews';
+import { StatusBanner } from '../components/StatusBanner';
 import { toast } from '../components/Toast';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { teamOptions } from '../queries';
 import type { RootStackParams } from '../navigation';
 import { spacing, useTheme } from '../theme';
-import { sx } from '../sharedStyles';
 
 /**
  * A portal enquiry (Bayut, Dubizzle, Nawy) pasted or shared in, for managers and the owner: shows what the message states,
@@ -69,24 +73,31 @@ export function PortalEnquiryScreen() {
 
   const brokers = (team.data?.items ?? []).filter((m) => !m.away);
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {!enquiry && !error ? <><ActivityIndicator color={colors.spinner} /><Text style={{ color: colors.muted }}>{t(lang, 'peReading')}</Text></> : null}
-      {enquiry ? (
-        <>
-          <Text testID="pe-portal" variant="heading" style={{ color: colors.text }}>{t(lang, 'pePortal')}: {enquiry.portal}</Text>
-          <Text testID="pe-name" style={{ color: colors.text }}>{t(lang, 'peName')}: {enquiry.name || '—'}</Text>
-          <Text testID="pe-link" style={{ color: colors.muted }} numberOfLines={2}>{t(lang, 'peLink')}: {enquiry.link}</Text>
-          <Text testID="pe-listing" style={{ color: colors.muted }}>{t(lang, 'peListing')}: {enquiry.listingNo || '—'}</Text>
-          <PhoneField lang={lang} label={t(lang, 'pePhone')} value={phone} onChangeText={setPhone} testID="pe-phone" required />
-          <Text style={[{ color: colors.text }, sx.fontWeight600]}>{t(lang, 'peBroker')}</Text>
-          {team.isPending ? <ActivityIndicator color={colors.spinner} /> : null}
-          <Chips<string> testID="pe-broker" options={[{ value: 'round_robin', label: t(lang, 'peRoundRobin') }, ...brokers.map((m) => ({ value: m.id, label: m.me ? `${m.name} (${t(lang, 'me')})` : m.name }))]} value={brokerId} onChange={(v) => setBrokerId(v === brokerId ? '' : v)} />
-        </>
-      ) : null}
-      {error ? <Text testID="pe-error" style={{ color: colors.danger }}>{error}</Text> : null}
-      <Button testID="pe-save" label={t(lang, 'peSave')} onPress={save} disabled={saving || !enquiry} />
-    </ScrollView>
+    <Screen safeBottom>
+      <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {!enquiry && !error ? <Loading label={t(lang, 'peReading')} /> : null}
+        {enquiry ? (
+          <>
+            <Card style={styles.card}>
+              <Text testID="pe-portal" variant="heading" style={{ color: colors.text }}>{t(lang, 'pePortal')}: {enquiry.portal}</Text>
+              <InfoRow testID="pe-name" label={t(lang, 'peName')} value={enquiry.name} />
+              <InfoRow testID="pe-listing" label={t(lang, 'peListing')} value={enquiry.listingNo} />
+              <Text testID="pe-link" variant="caption" style={{ color: colors.muted }} numberOfLines={2}>{t(lang, 'peLink')}: {enquiry.link}</Text>
+            </Card>
+            <PhoneField lang={lang} label={t(lang, 'pePhone')} value={phone} onChangeText={setPhone} testID="pe-phone" required />
+            <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'peBroker')}</Text>
+            {team.isPending ? <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'loading')}</Text> : null}
+            <Chips<string> testID="pe-broker" options={[{ value: 'round_robin', label: t(lang, 'peRoundRobin') }, ...brokers.map((m) => ({ value: m.id, label: m.me ? `${m.name} (${t(lang, 'me')})` : m.name }))]} value={brokerId} onChange={(v) => setBrokerId(v === brokerId ? '' : v)} />
+          </>
+        ) : null}
+        {error ? <StatusBanner testID="pe-error" tone="danger" message={error} /> : null}
+        <Button testID="pe-save" label={t(lang, 'peSave')} onPress={save} loading={saving} disabled={saving || !enquiry} />
+      </ScrollView>
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({ content: { padding: spacing.lg, gap: spacing.md } });
+const styles = StyleSheet.create({
+  content: { flexGrow: 1, padding: spacing.lg, gap: spacing.md },
+  card: { padding: spacing.md, gap: spacing.sm },
+});

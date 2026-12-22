@@ -41,6 +41,11 @@ const TEXT_ON_FILLS: [keyof ReturnType<typeof themeFor>['colors'], keyof ReturnT
 
 // Icons and state colours that must stand out from their surface (3:1).
 const NON_TEXT: [keyof ReturnType<typeof themeFor>['colors'], keyof ReturnType<typeof themeFor>['colors']][] = [
+  // Action outlines must be visible on the page, on cards and against their own fill.
+  ['primaryText', 'bg'], ['primaryText', 'card'], ['primaryText', 'primarySoft'],
+  ['muted', 'bg'], ['muted', 'card'], ['muted', 'cardSubtle'],
+  ['warnInk', 'bg'], ['warnInk', 'card'], ['warnInk', 'warnSoft'],
+  ['badInk', 'bg'], ['badInk', 'card'], ['badInk', 'badSoft'],
   ['creditOk', 'card'],
   ['chartBar', 'card'],
   ['spinner', 'card'],

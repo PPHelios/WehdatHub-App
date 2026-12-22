@@ -27,7 +27,7 @@ export function ContactRow({ phone, lang, kind, index = 0 }: { phone: string; la
     <View style={[styles.row, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
       <PhoneText testID={phoneID} copyable value={display} style={[styles.phone, { color: colors.text, textAlign: lang === 'ar' ? 'right' : 'left' }]} />
       <Pressable testID={callID} accessibilityRole="button" accessibilityLabel={`${callLabel} ${display}`}
-        style={[styles.action, { backgroundColor: colors.primarySoft }]}
+        style={[styles.action, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]}
         onPress={() => {
           usage('call_tap', true, undefined, { kind });
           Linking.openURL(`tel:+${waNumber(phone)}`).catch(() => undefined);

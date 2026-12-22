@@ -6,6 +6,7 @@ type Part = { d: string } | { c: [number, number, number] } | { r: [number, numb
 
 /** The app's line icons: 24 by 24, drawn with a 2px round stroke so they take any colour. */
 const ICONS = {
+  megaphone: [{ d: 'M3 9h5l12-5v16L8 15H3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1ZM8 9v6M4 15l2 6h3l-2-6M22 10v4' }],
   today: [{ r: [3, 4, 18, 18, 2] }, { d: 'M16 2v4M8 2v4M3 10h18' }, { d: 'M9 16l2 2 4-4' }],
   search: [{ c: [11, 11, 7] }, { d: 'M21 21l-4.3-4.3' }],
   leads: [{ c: [12, 8, 4] }, { d: 'M4 21a8 8 0 0 1 16 0' }],

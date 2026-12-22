@@ -1,6 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen, act } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { usePrefs } from '../src/prefs';
+import { themeFor } from '../src/theme';
 import { Button } from '../src/components/Button';
 
 test('a held primary button loses its shadow and gets it back on release', async () => {
@@ -30,17 +32,34 @@ test('shows a spinner while loading and ignores taps', async () => {
 });
 
 test('a second tap while the action runs is ignored', async () => {
-  let release!: () => void;
-  const onPress = jest.fn().mockImplementationOnce(() => new Promise<void>((r) => { release = r; }));
+  const onPress = jest.fn().mockImplementationOnce(async () => {
+    // Nest the second tap inside the first action so both events settle in order.
+    await fireEvent.press(screen.getByRole('button'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('button-spinner')).toBeTruthy();
+  });
   await render(<Button label="Go" onPress={onPress} />);
   const button = screen.getByRole('button');
-  const first = fireEvent.press(button); // settles when the action ends
-  await fireEvent.press(button); // ignored
-  expect(onPress).toHaveBeenCalledTimes(1);
-  expect(screen.getByTestId('button-spinner')).toBeTruthy(); // the spinner shows by itself while the action runs
-  await act(async () => release());
-  await first;
+  await fireEvent.press(button);
   expect(screen.queryByTestId('button-spinner')).toBeNull();
   await fireEvent.press(button);
   expect(onPress).toHaveBeenCalledTimes(2);
+});
+
+test.each(['light', 'dark'] as const)('outlined actions stay distinct from their fill and page in %s mode', async (appearance) => {
+  const original = usePrefs.getState().appearance;
+  usePrefs.setState({ appearance });
+  const { colors } = themeFor(appearance);
+  try {
+    for (const variant of ['tonal', 'quiet', 'secondary', 'raised', 'warn', 'critical'] as const) {
+      const view = await render(<Button testID="outline" home variant={variant} label="Action" onPress={jest.fn()} />);
+      const style = StyleSheet.flatten(view.getByTestId('outline').props.style);
+      expect(style.borderWidth).toBeGreaterThan(0);
+      expect([style.backgroundColor, colors.bg, colors.card, 'transparent']).not.toContain(style.borderColor);
+      if (variant === 'tonal') expect(style.borderColor).toBe(colors.primaryText);
+      await view.unmount();
+    }
+  } finally {
+    usePrefs.setState({ appearance: original });
+  }
 });

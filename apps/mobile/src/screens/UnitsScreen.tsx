@@ -16,6 +16,7 @@ import { Button } from '../components/Button';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { Chips } from '../components/Chips';
 import { FilterChip } from '../components/FilterChip';
+import { SearchBar } from '../components/SearchBar';
 import { SegmentedControl } from '../components/Charts';
 import { MapScreen } from './MapScreen';
 import { FINISHING, FURNISHING, PROPERTY_TYPES, options } from '../unitOptions';
@@ -125,8 +126,17 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       {viewToggle}
-      <TextInput testID="units-search" style={[styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]} value={text} onChangeText={setText} placeholder={t(lang, 'search')} placeholderTextColor={colors.muted} autoCapitalize="characters" autoCorrect={false} returnKeyType="search" />
-      {!list.isPending && (text.trim() !== q || (list.isFetching && !list.isFetchingNextPage && !list.isRefetching)) ? <ActivityIndicator style={styles.searching} color={colors.primaryInk} /> : null}
+      <SearchBar
+        testID="units-search"
+        value={text}
+        onChangeText={setText}
+        placeholder={t(lang, 'search')}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        returnKeyType="search"
+        loading={!list.isPending && (text.trim() !== q || (list.isFetching && !list.isFetchingNextPage && !list.isRefetching))}
+        containerStyle={styles.search}
+      />
       <View style={styles.chips}>
         <FilterChip testID="units-filters" icon="funnel" label={t(lang, 'filters')} selected={filtered} onPress={() => setShowFilters((v) => !v)} />
         {statusSelection.highlight}
@@ -246,7 +256,7 @@ const styles = StyleSheet.create({
   oldStrip: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   flex: { flex: 1 },
   searching: { position: 'absolute', top: spacing.lg + 14, end: spacing.lg + 14 },
-  search: { margin: spacing.lg, minHeight: 48, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, fontSize: typeScale.body.fontSize },
+  search: { marginHorizontal: spacing.lg, marginVertical: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   panelBox: { maxHeight: 420, flexGrow: 0 },
   panel: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.md },

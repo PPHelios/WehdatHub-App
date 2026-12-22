@@ -63,7 +63,7 @@ export const adCompoundFieldName = (k: keyof AdCompoundTexts, lang: Lang) => pic
 
 const S = {
   ar: {
-    prepare: '📣 جهّز إعلان', title: (code: string) => `إعلان ${code}`, where: 'هتنشر فين؟', lang: 'اللغة', price: 'السعر', contact: 'التواصل',
+    prepare: 'جهّز إعلان', title: (code: string) => `إعلان ${code}`, where: 'هتنشر فين؟', lang: 'اللغة', price: 'السعر', contact: 'التواصل',
     logo: 'لوجو الشركة على الصور', hooks: 'جملة جذب (من بيانات الوحدة)', noLogo: 'لسه مفيش لوجو للشركة: الصور هتطلع من غيره. صاحب الشركة يقدر يضيفه من الإعدادات.',
     adText: 'نص الإعلان (عدّل براحتك)', adTextShort: 'نص الإعلان', adTitle: 'العنوان', adDescription: 'الوصف (عدّل براحتك)', descShort: 'الوصف',
     copyTitle: '📋 انسخ العنوان', copyDescription: '📋 انسخ الوصف', copyText: '📋 انسخ النص',
@@ -88,7 +88,7 @@ const S = {
     noLogoTitle: 'لسه مفيش لوجو للشركة', noLogoHint: 'ضيف لوجو الشركة من الإعدادات وبعدها اختار مكانه هنا.', settings: 'الإعدادات',
   },
   en: {
-    prepare: '📣 Prepare ad', title: (code: string) => `Ad for ${code}`, where: 'Where will you post?', lang: 'Language', price: 'Price', contact: 'Contact',
+    prepare: 'Prepare ad', title: (code: string) => `Ad for ${code}`, where: 'Where will you post?', lang: 'Language', price: 'Price', contact: 'Contact',
     logo: 'Agency logo on photos', hooks: "Hook (from the unit's data)", noLogo: 'No agency logo yet: photos go without it. The agency owner can add it in Settings.',
     adText: 'Ad text (edit freely)', adTextShort: 'Ad text', adTitle: 'Title', adDescription: 'Description (edit freely)', descShort: 'Description',
     copyTitle: '📋 Copy title', copyDescription: '📋 Copy description', copyText: '📋 Copy text',

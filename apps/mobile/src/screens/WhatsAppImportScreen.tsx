@@ -49,6 +49,7 @@ import { applyMemory, diffDecisions, forgetAll, load as loadMemory, record as re
 import type { Memory, Outcome } from '../whatsappImportMemory';
 import { ZipImportError, cancelUnpack, cleanUp, openChat, readChat } from '../zipImport';
 import { toast } from '../components/Toast';
+import { StatusBanner } from '../components/StatusBanner';
 
 /** Photos drawn per card before the "+N" chip (the rest load when it is tapped). */
 const THUMB_CAP = 4;
@@ -292,13 +293,13 @@ export function WhatsAppImportScreen() {
   // post is checked again by the server's review, so what it still misses is shown on its card and it is added only when complete.
   const [ownerAll, setOwnerAll] = useState('');
   const [ownerBad, setOwnerBad] = useState(false);
-  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState<'rent' | 'sale' | 'owner' | null>(null);
   const [bulkNote, setBulkNote] = useState<string | null>(null);
   const bulkCount = { deal: list.filter(lacksDealType).length, owner: list.filter(lacksOwnerPhone).length };
-  const applyBulk = async (change: (f: UnitFields) => UnitFields, which: (p: ImportPost) => boolean) => {
+  const applyBulk = async (action: 'rent' | 'sale' | 'owner', change: (f: UnitFields) => UnitFields, which: (p: ImportPost) => boolean) => {
     const targets = list.filter(which);
     if (!targets.length) return;
-    setBulkBusy(true);
+    setBulkBusy(action);
     try {
       for (const p of targets) {
         const fields = change(p.fields ?? {});
@@ -314,7 +315,7 @@ export function WhatsAppImportScreen() {
       setBulkNote(fill(W.bulkDone, { n: targets.length }));
       usage('wa_import_bulk', true, undefined, { posts: targets.length });
     } finally {
-      setBulkBusy(false);
+      setBulkBusy(null);
     }
   };
 
@@ -672,7 +673,7 @@ export function WhatsAppImportScreen() {
 
   if (phase === 'pick') {
     return (
-      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.content, { paddingBottom: spacing.lg + insets.bottom }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
         {[W.step1, W.step2, W.step3].map((s, n) => (
           <View key={s} testID={`wa-step-${n + 1}`} accessible accessibilityLabel={`${n + 1}. ${s}`} style={styles.row}>
             <View style={[styles.stepNum, { backgroundColor: colors.primary }]}><Text weight="bold" style={{ color: colors.onPrimary }}>{n + 1}</Text></View>
@@ -696,7 +697,7 @@ export function WhatsAppImportScreen() {
     ];
     const err = rangeError === 'since' ? W.errSince : rangeError === 'until' ? W.errUntil : rangeError === 'order' ? W.errOrder : null;
     return (
-      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.content, { paddingBottom: spacing.lg + insets.bottom }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
         <Text variant="heading" style={{ color: colors.text }}>{W.rangeTitle}</Text>
         {zipName ? <Text style={{ color: colors.muted }} numberOfLines={1}>{zipName}</Text> : null}
         {error ? <Text accessibilityRole="alert" testID="wa-error" style={{ color: colors.danger }}>{error}</Text> : null}
@@ -730,7 +731,7 @@ export function WhatsAppImportScreen() {
         data={rows}
         keyExtractor={(r) => r.p.id}
         contentContainerStyle={[styles.content, { paddingBottom: barH + spacing.md }]}
-        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         ItemSeparatorComponent={Gap}
         extraData={listExtra}
         ListHeaderComponent={(
@@ -757,31 +758,31 @@ export function WhatsAppImportScreen() {
         <View testID="wa-tools" style={styles.gap}>
         {bulkCount.deal + bulkCount.owner > 0 ? (
           <Card testID="wa-bulk" style={styles.card}>
-            <View style={styles.iconRow}><Icon name="tools" size={16} color={colors.text} /><Text weight="bold" style={{ color: colors.text }}>{W.bulkTitle}</Text></View>
+            <View style={styles.iconRow}><Icon name="tools" size={16} color={colors.text} /><Text variant="body" weight="bold" style={{ color: colors.text }}>{W.bulkTitle}</Text></View>
             {bulkCount.deal > 0 ? (
               <View style={styles.gap}>
-                <Text style={{ color: colors.text }}>{fill(W.bulkDeal, { n: bulkCount.deal })}</Text>
+                <Text variant="bodySm" style={{ color: colors.text }}>{fill(W.bulkDeal, { n: bulkCount.deal })}</Text>
                 <View style={styles.row}>
-                  <View style={styles.flex}><Button testID="wa-all-rent" label={W.allRent} variant="secondary" loading={bulkBusy} disabled={adding} onPress={() => applyBulk((f) => withDealType(f, 'rent'), lacksDealType)} /></View>
-                  <View style={styles.flex}><Button testID="wa-all-sale" label={W.allSale} variant="secondary" loading={bulkBusy} disabled={adding} onPress={() => applyBulk((f) => withDealType(f, 'sale'), lacksDealType)} /></View>
+                  <View style={styles.flex}><Button testID="wa-all-rent" label={W.allRent} variant="secondary" loading={bulkBusy === 'rent'} disabled={adding || Boolean(bulkBusy)} onPress={() => applyBulk('rent', (f) => withDealType(f, 'rent'), lacksDealType)} /></View>
+                  <View style={styles.flex}><Button testID="wa-all-sale" label={W.allSale} variant="secondary" loading={bulkBusy === 'sale'} disabled={adding || Boolean(bulkBusy)} onPress={() => applyBulk('sale', (f) => withDealType(f, 'sale'), lacksDealType)} /></View>
                 </View>
               </View>
             ) : null}
             {bulkCount.owner > 0 ? (
               <View style={styles.gap}>
-                <Text style={{ color: colors.text }}>{fill(W.bulkOwner, { n: bulkCount.owner })}</Text>
+                <Text variant="bodySm" style={{ color: colors.text }}>{fill(W.bulkOwner, { n: bulkCount.owner })}</Text>
                 <PhoneField lang={lang} testID="wa-owner-all" label="" value={ownerAll} onChangeText={(v: string) => { setOwnerAll(v); setOwnerBad(false); }} placeholder={W.bulkOwnerPlaceholder} />
-                {ownerBad ? <Text accessibilityRole="alert" testID="wa-owner-bad" style={{ color: colors.danger }}>{W.bulkBadPhone}</Text> : null}
-                <Button testID="wa-owner-apply" label={W.bulkOwnerApply} variant="secondary" loading={bulkBusy} disabled={adding} onPress={() => {
+                {ownerBad ? <StatusBanner tone="danger" testID="wa-owner-bad" message={W.bulkBadPhone} /> : null}
+                <Button testID="wa-owner-apply" label={W.bulkOwnerApply} variant="secondary" loading={bulkBusy === 'owner'} disabled={adding || Boolean(bulkBusy)} onPress={() => {
                   const ok = contactPhoneSchema.safeParse(ownerAll.trim());
                   if (!ok.success) { setOwnerBad(true); return undefined; }
-                  return applyBulk((f) => withOwnerPhone(f, ownerAll.trim()), lacksOwnerPhone);
+                  return applyBulk('owner', (f) => withOwnerPhone(f, ownerAll.trim()), lacksOwnerPhone);
                 }} />
               </View>
             ) : null}
-            {bulkNote ? <Text testID="wa-bulk-done" style={{ color: colors.muted }}>{bulkNote}</Text> : null}
+            {bulkNote ? <StatusBanner tone="success" testID="wa-bulk-done" message={bulkNote} /> : null}
           </Card>
-        ) : bulkNote ? <Text testID="wa-bulk-done" style={{ color: colors.muted }}>{bulkNote}</Text> : null}
+        ) : bulkNote ? <StatusBanner tone="success" testID="wa-bulk-done" message={bulkNote} /> : null}
         {counts.errors + counts.unchanged > 0 ? <Button testID="wa-discard-errors" label={fill(W.discardErrors, { x: counts.errors, y: counts.unchanged })} variant="secondary" size="sm" disabled={adding} onPress={discardErrors} /> : null}
         {counts.remaining > 0 ? <Button testID="wa-select-valid" label={W.selectValid} variant="secondary" size="sm" disabled={adding} onPress={selectValid} /> : null}
         {viewCounts.unchanged > 0 ? (
@@ -793,8 +794,8 @@ export function WhatsAppImportScreen() {
           </Pressable>
         ) : null}
         {memCount > 0 ? <Pressable testID="wa-forget" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={confirmForget}><Text style={[styles.underline, { color: colors.muted }]}>{W.forget}</Text></Pressable> : null}
-        {forgotNote === 'ok' ? <Text testID="wa-forgot-note" style={{ color: colors.muted }}>{W.forgotten}</Text> : null}
-        {forgotNote === 'fail' ? <Text testID="wa-forgot-failed" style={{ color: colors.danger }}>{W.forgetFailed}</Text> : null}
+        {forgotNote === 'ok' ? <StatusBanner tone="success" testID="wa-forgot-note" message={W.forgotten} /> : null}
+        {forgotNote === 'fail' ? <StatusBanner tone="danger" testID="wa-forgot-failed" message={W.forgetFailed} /> : null}
         </View>
         ) : null}
         {readFailed ? (
@@ -1045,7 +1046,7 @@ function Marked({ icon, color, iconID, children }: { icon: IconName; color: stri
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center', padding: spacing.lg, gap: spacing.md },
-  content: { padding: spacing.md, gap: spacing.md },
+  content: { padding: spacing.lg, gap: spacing.md },
   stepNum: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   toolsHead: { minHeight: 44 },
   selfCenter: { alignSelf: 'center' },

@@ -41,7 +41,7 @@ import { featureChip } from '../featureLabels';
 import { ALL_TYPES, FINISHING, FURNISHING, labelOf } from '../unitOptions';
 import type { RootStackParams } from '../navigation';
 import { wantsRtl } from '../direction';
-import { radius, spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme, withAlpha } from '../theme';
 import { clientLang } from '../prefs';
 import { toast } from '../components/Toast';
 import { sendUnitToClient } from '../sendToClient';
@@ -265,7 +265,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   };
 
   const back = !code ? (
-    <Pressable testID="unit-back" accessibilityRole="button" accessibilityLabel={t(lang, 'awayBack')} style={[styles.circle, styles.heroButton]} onPress={() => nav.goBack()}>
+    <Pressable testID="unit-back" accessibilityRole="button" accessibilityLabel={t(lang, 'awayBack')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => nav.goBack()}>
       <Chevron color={colors.onPrimary} rtl={!wantsRtl(lang)} />
     </Pressable>
   ) : null;
@@ -333,7 +333,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         )}
         <View pointerEvents="box-none" style={styles.heroActions}>
           {back ?? <View />}
-          <Pressable testID="share-unit" accessibilityRole="button" accessibilityLabel={t(lang, 'shareUnit')} style={[styles.circle, styles.heroButton]} onPress={() => setMsgOpen(true)}>
+          <Pressable testID="share-unit" accessibilityRole="button" accessibilityLabel={t(lang, 'shareUnit')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => setMsgOpen(true)}>
             <Icon name="share" color={colors.onPrimary} size={21} />
           </Pressable>
         </View>
@@ -342,7 +342,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         {ownerNumber || ownerName ? (
           <View testID="unit-owner" style={[styles.owner, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
             {phone ? (
-              <Pressable testID="whatsapp-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'whatsappOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft }]} onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'owner' }); Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined); }}>
+              <Pressable testID="whatsapp-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'whatsappOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'owner' }); Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined); }}>
                 <Icon name="chat" color={colors.primaryInk} size={20} />
               </Pressable>
             ) : null}
@@ -351,7 +351,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
               {ownerNumber ? <PhoneText testID="owner-phone" copyable value={ownerNumber} style={[styles.caption, ownerTextDirection, phone && styles.centered, { color: colors.muted }]} /> : null}
             </View>
             {phone ? (
-              <Pressable testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => undefined); }}>
+              <Pressable testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => undefined); }}>
                 <Icon name="phone" color={colors.primaryInk} size={20} />
               </Pressable>
             ) : null}
@@ -415,10 +415,10 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         ) : null}
         {u.status === 'active' ? <Button testID="share-link" home icon="link" variant="primary" label={t(lang, 'shareLink')} onPress={openClientLink} /> : null}
         {rights.leads && u.status === 'active' ? <Button testID="unit-send-to-lead" home icon="send" variant="secondary" label={lang === 'ar' ? 'ابعت الوحدة لليد' : 'Send unit to a lead'} onPress={() => { setRecipient(null); setPickLead(true); }} /> : null}
-        {!rights.dataEntry && u.status === 'active' ? <Button testID="unit-prepare-ad" home variant="tonal" label={adt(lang).prepare} onPress={() => nav.navigate('PrepareAd', { code: u.code })} /> : null}
+        {!rights.dataEntry && u.status === 'active' ? <Button testID="unit-prepare-ad" home variant="tonal" icon="megaphone" label={adt(lang).prepare} onPress={() => nav.navigate('PrepareAd', { code: u.code })} /> : null}
         {flyer ? (
           <Modal visible transparent animationType="fade" onRequestClose={() => setFlyer(null)}>
-            <View style={styles.flyerBack}>
+            <View style={[styles.flyerBack, { backgroundColor: withAlpha(colors.mediaBlack, 0.85) }]}>
               <Image testID="flyer-image" source={{ uri: flyer }} style={styles.flyerImg} resizeMode="contain" />
               {/* The buttons sit on a solid card so they read on any theme and clear the system navigation bar. */}
               <View style={[styles.flyerButtons, { backgroundColor: colors.bg }]}>
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 },
   // paddingBottom clears the system navigation bar.
-  flyerBack: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: 64, gap: spacing.sm },
+  flyerBack: { flex: 1, justifyContent: 'center', padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: 64, gap: spacing.sm },
   leadModal: { padding: spacing.xl, gap: spacing.md, flexGrow: 1 },
   centered: { textAlign: 'center' },
   flyerImg: { flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center' },
@@ -484,8 +484,7 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, alignItems: 'center' },
   hero: { width: '100%', maxWidth: MAX_WIDTH },
   heroActions: { position: 'absolute', top: spacing.md, start: spacing.md, end: spacing.md, flexDirection: 'row', justifyContent: 'space-between' },
-  heroButton: { backgroundColor: 'rgba(15,29,40,0.78)' },
-  circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   loadingBack: { padding: spacing.md, alignItems: 'flex-start' },
   noPhotos: { height: 132, alignItems: 'center', justifyContent: 'center' },
   info: { flexGrow: 1, width: '100%', maxWidth: MAX_WIDTH, marginTop: -20, borderTopWidth: StyleSheet.hairlineWidth, borderTopStartRadius: 24, borderTopEndRadius: 24, padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },

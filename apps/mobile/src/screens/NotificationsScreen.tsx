@@ -160,7 +160,7 @@ export function NotificationsScreen() {
           const on = draft.reminderMinutes.includes(m);
           return (
             <Pressable key={m} testID={`reminder-${m}`} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: busy }} onPress={() => toggleReminder(m)} style={[styles.chip, { borderColor: on ? colors.primary : colors.border }, on && { backgroundColor: colors.primary }]}>
-              <Text style={{ color: on ? colors.onPrimary : colors.text, fontWeight: '600' }}>{t(lang, m === 30 ? 'min30' : m === 60 ? 'min60' : 'min120')}</Text>
+              <Text variant="bodySm" weight={on ? 'bold' : 'regular'} style={{ color: on ? colors.onPrimary : colors.text }}>{t(lang, m === 30 ? 'min30' : m === 60 ? 'min60' : 'min120')}</Text>
             </Pressable>
           );
         })}

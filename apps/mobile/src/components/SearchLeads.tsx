@@ -146,7 +146,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
       {counts.isError ? <ErrorView message={errorText(counts.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => counts.refetch()} /> : null}
       {stages && !queryText && !initialTab ? <Card style={styles.card}>
         {selection.highlight}
-        {LEAD_STAGES.map((item) => <Pressable key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
+        {LEAD_STAGES.map((item) => <Pressable key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, { borderColor: item === stage ? colors.primaryText : colors.muted }, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
           <StatRow label={t(lang, `st_${item}`)} value={number.format(stages[item] ?? 0)} pct={(stages[item] ?? 0) / max * 100} />
         </Pressable>)}
       </Card> : null}
@@ -217,5 +217,5 @@ const styles = StyleSheet.create({
   detailsActions: { flexDirection: 'row', flexWrap: 'wrap', padding: spacing.sm, gap: spacing.sm },
   content: { padding: spacing.lg, paddingBottom: 90, gap: spacing.md },
   card: { padding: spacing.sm },
-  stage: { minHeight: 44, paddingHorizontal: spacing.sm, borderRadius: radius.sm, justifyContent: 'center' },
+  stage: { borderWidth: 1, minHeight: 44, paddingHorizontal: spacing.sm, borderRadius: radius.sm, justifyContent: 'center' },
 });

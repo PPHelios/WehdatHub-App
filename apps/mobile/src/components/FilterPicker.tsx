@@ -62,7 +62,7 @@ export function FilterPicker<T extends string>({
           elev('sm'),
           {
             backgroundColor: colors.card,
-            borderColor: value !== options[0]?.value ? colors.primaryLine : colors.border,
+            borderColor: value !== options[0]?.value ? colors.primaryText : colors.muted,
             opacity: pressed ? 0.8 : 1,
           },
         ]}
@@ -98,7 +98,7 @@ export function FilterPicker<T extends string>({
                     style={({ pressed }) => [
                       styles.option,
                       {
-                        borderColor: colors.border,
+                        borderColor: active ? colors.primaryText : colors.muted,
                         backgroundColor: active ? colors.primarySoft : pressed ? colors.cardSubtle : 'transparent',
                       },
                     ]}
@@ -207,7 +207,7 @@ export function PeriodPicker({
         style={({ pressed }) => [
           styles.pill,
           elev('sm'),
-          { backgroundColor: colors.card, borderColor: colors.primaryLine, opacity: pressed ? 0.8 : 1 },
+          { backgroundColor: colors.card, borderColor: colors.primaryText, opacity: pressed ? 0.8 : 1 },
         ]}
       >
         <Icon name="calendar" size={14} color={colors.primaryInk} />
@@ -228,7 +228,7 @@ export function PeriodPicker({
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     onPress={() => { onChange({ days: d }); setOpen(false); }}
-                    style={[styles.option, { borderColor: colors.border }, active ? { backgroundColor: colors.primarySoft } : null]}
+                    style={[styles.option, { borderColor: active ? colors.primaryText : colors.muted }, active ? { backgroundColor: colors.primarySoft } : null]}
                   >
                     <Text variant="bodySm" weight="bold" style={{ color: active ? colors.primaryInk : colors.text }}>{label}</Text>
                     {active ? <Icon name="check" size={16} color={colors.primaryInk} /> : null}
@@ -238,7 +238,7 @@ export function PeriodPicker({
             </View>
             {([0, 1] as const).map((back) => (
               <Pressable key={back} testID={testID ? `${testID}-${back ? 'last-month' : 'month'}` : undefined} accessibilityRole="button"
-                onPress={() => { onChange(monthPeriod(back)); setOpen(false); }} style={[styles.option, { borderColor: colors.border }]}>
+                onPress={() => { onChange(monthPeriod(back)); setOpen(false); }} style={[styles.option, { borderColor: colors.muted }]}>
                 <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, back ? 'pdLastMonth' : 'pdThisMonth')}</Text>
               </Pressable>
             ))}
@@ -246,7 +246,7 @@ export function PeriodPicker({
               testID={testID ? `${testID}-year` : undefined}
               accessibilityRole="button"
               onPress={() => { onChange(thisYear()); setOpen(false); }}
-              style={[styles.option, { borderColor: colors.border }]}
+              style={[styles.option, { borderColor: colors.muted }]}
             >
               <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'pdThisYear')}</Text>
             </Pressable>

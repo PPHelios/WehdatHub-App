@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { Chips } from '../components/Chips';
 import { FilterChip } from '../components/FilterChip';
 import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
+import { SearchBar } from '../components/SearchBar';
 import { Pill } from '../components/Pill';
 import { SmartImage } from '../components/SmartImage';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
@@ -145,15 +146,26 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
       <View style={[styles.frame, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
         <WebView<unknown> ref={web} testID="map-web" style={[styles.flex, { backgroundColor: colors.cardSubtle }]} originWhitelist={['*']} source={{ html, baseUrl: API_BASE_URL }} javaScriptEnabled onMessage={onMessage} onLoadStart={() => setReady(false)} />
         <View pointerEvents="box-none" style={styles.search}>
-          <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }, elev('md')]}>
-            <Icon name="pin" color={colors.primaryInk} size={18} />
-            <TextInput testID="map-search" style={[styles.searchInput, { color: colors.text }]} value={query} onChangeText={(v) => { setQuery(v); setSearching(true); }} onFocus={() => setSearching(true)} onBlur={() => setSearching(false)} onSubmitEditing={submitPlace} placeholder={t(lang, 'mapSearchPh')} placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="go" />
-            {map.isFetching && !(expanded && units.isPending) ? <ActivityIndicator color={colors.primaryInk} /> : null}
-            <Pressable testID="map-go" accessibilityRole="button" accessibilityLabel={t(lang, 'mapGoToPlace')} disabled={!suggestions.length} onPress={submitPlace}
-              style={[styles.go, { backgroundColor: colors.cardSubtle, borderColor: colors.border, opacity: suggestions.length ? 1 : 0.6 }]}>
-              <Text variant="caption" style={{ color: colors.primaryInk }}>{t(lang, 'mapGo')}</Text>
-            </Pressable>
-          </View>
+          <SearchBar
+            icon="pin"
+            elevated
+            testID="map-search"
+            value={query}
+            onChangeText={(v) => { setQuery(v); setSearching(true); }}
+            onFocus={() => setSearching(true)}
+            onBlur={() => setSearching(false)}
+            onSubmitEditing={submitPlace}
+            placeholder={t(lang, 'mapSearchPh')}
+            autoCorrect={false}
+            returnKeyType="go"
+            loading={map.isFetching && !(expanded && units.isPending)}
+            right={(
+              <Pressable testID="map-go" accessibilityRole="button" accessibilityLabel={t(lang, 'mapGoToPlace')} disabled={!suggestions.length} onPress={submitPlace}
+                style={[styles.go, { backgroundColor: colors.cardSubtle, borderColor: colors.primaryText, opacity: suggestions.length ? 1 : 0.6 }]}>
+                <Text variant="caption" style={{ color: colors.primaryInk }}>{t(lang, 'mapGo')}</Text>
+              </Pressable>
+            )}
+          />
           {!panel && suggestions.length ? (
             <ScrollView testID="map-suggestions" style={[styles.list, { borderColor: colors.border, backgroundColor: colors.card }]} keyboardShouldPersistTaps="handled">
               {suggestions.map((p) => (
@@ -206,7 +218,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
               <Pressable testID="map-preview-close" accessibilityRole="button" accessibilityLabel={t(lang, 'closePanel')} onPress={closePreview} style={[styles.close, styles.previewClose]}><Icon name="cross" color={colors.muted} size={16} /></Pressable>
             </View>
             {expanded ? units.isPending ? (
-              <ActivityIndicator color={colors.primaryInk} />
+              <Loading kind="rows" label={t(lang, 'loading')} />
             ) : units.isError ? (
               <ErrorView message={errorText(units.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await units.refetch(); }} />
             ) : (
@@ -257,9 +269,7 @@ const styles = StyleSheet.create({
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
   frame: { flex: 1, borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   search: { position: 'absolute', top: MAP_INSET, start: MAP_INSET, end: MAP_INSET, gap: spacing.xs, zIndex: 2 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radius.md, borderWidth: 1 },
-  searchInput: { flex: 1, minHeight: 46, paddingVertical: spacing.xs, fontSize: typeScale.bodySm.fontSize },
-  go: { minHeight: 36, minWidth: 42, justifyContent: 'center', alignItems: 'center', borderRadius: radius.sm, borderWidth: 1 },
+  go: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center', borderRadius: radius.sm, borderWidth: 1 },
   input: { minHeight: 44, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: typeScale.bodySm.fontSize },
   list: { borderWidth: 1, borderRadius: radius.md, maxHeight: 200 },
   item: { minHeight: 46, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.xs },

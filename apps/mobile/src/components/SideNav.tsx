@@ -35,7 +35,7 @@ export function SideNav({ state, descriptors, navigation }: BottomTabBarProps) {
           };
           return (
             <Pressable key={route.key} testID={`side-${route.name}`} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} onPress={press}
-              style={({ pressed }) => [styles.item, focused && { backgroundColor: colors.primarySoft }, { opacity: pressed ? 0.6 : 1 }]}>
+              style={({ pressed }) => [styles.item, { borderColor: focused ? colors.primaryText : 'transparent' }, focused && { backgroundColor: colors.primarySoft }, { opacity: pressed ? 0.6 : 1 }]}>
               {options.tabBarIcon?.({ focused, color, size: 22 })}
               <Text numberOfLines={1} style={[focused ? styles.labelOn : styles.labelOff, { color }]}>{label}</Text>
             </Pressable>
@@ -61,6 +61,6 @@ const styles = StyleSheet.create({
   labelOn: { fontFamily: FONT_BOLD, fontWeight: '800', flex: 1 },
   labelOff: { fontFamily: FONT_BOLD, fontWeight: '600', flex: 1 },
   items: { gap: spacing.xs },
-  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radius.md },
+  item: { borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radius.md },
   profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
 });
