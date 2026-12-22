@@ -62,6 +62,8 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
     queryFn: () => (isAgenda ? api.today({ agenda, scope, offset: 0, limit: PAGE_SIZE }) : api.today()),
   });
   const planState = usePlanState();
+  // One no-answer save per lead at a time; on failure the task stays in the list, so the same row is the retry.
+  const saving = React.useRef(new Set<string>());
 
   // One failure line on Home (the alerts part), never an empty section that reads as "nothing to do".
   if (part && part !== 'agenda' && q.isPending) return null;
@@ -112,8 +114,6 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
   const scopeNav = scope === 'team' ? { team: 'members' } : scope === 'agency' || !me ? {} : { broker: me };
   const totals = [calls ? `${t(lang, 'ag_calls')} ${calls.toLocaleString(locale)}` : null, counts.viewings ? `${t(lang, 'ag_viewings')} ${counts.viewings.toLocaleString(locale)}` : null].filter(Boolean).join(' · ');
   /** No answer: logged on the lead, then its follow-up form opens. */
-  // One save per lead at a time; on failure the task stays in the list, so the same row is the retry.
-  const saving = React.useRef(new Set<string>());
   const noAnswer = async (ref: string) => {
     if (saving.current.has(ref)) return;
     saving.current.add(ref);

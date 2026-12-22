@@ -47,7 +47,7 @@ export function LeadActions({ lead }: { lead: ApiLead }) {
   });
   const ar = lang === 'ar';
   const followUpLabel = (side: LeadMergeSide) => {
-    const kind = side.followUpKind === 'viewing' ? (ar ? 'معاينة' : 'Showing') : (ar ? 'مكالمة' : 'Call');
+    const kind = t(lang, side.followUpKind === 'viewing' ? 'mergeShowing' : 'mergeCall');
     const when = side.nextFollowUpAt ? new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(side.nextFollowUpAt)) : '';
     return `${kind}${when ? ` · ${when}` : ''} (${side.ref})`;
   };
@@ -79,13 +79,13 @@ export function LeadActions({ lead }: { lead: ApiLead }) {
     let assigneeChoice: 'keep' | 'drop' | undefined;
     let followUpChoice: 'keep' | 'drop' | undefined;
     if (preview.conflicts.includes('assignee')) {
-      const pick = await choose(ar ? 'مين يمسك الليد بعد الدمج؟' : 'Who holds the lead after the merge?',
+      const pick = await choose(t(lang, 'mergeWhoHolds'),
         preview.keep.assignedBrokerName || preview.keep.ref, preview.drop.assignedBrokerName || preview.drop.ref, 'assignee');
       if (!pick) return;
       assigneeChoice = pick;
     }
     if (preview.conflicts.includes('follow_up')) {
-      const pick = await choose(ar ? 'أنهي متابعة تفضل؟' : 'Which follow-up stays?', followUpLabel(preview.keep), followUpLabel(preview.drop), 'follow-up');
+      const pick = await choose(t(lang, 'mergeWhichFollowUp'), followUpLabel(preview.keep), followUpLabel(preview.drop), 'follow-up');
       if (!pick) return;
       followUpChoice = pick;
     }
