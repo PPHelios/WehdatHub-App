@@ -65,7 +65,7 @@ jobs:
         if: always()
         run: |
           [ -d apps/mobile/e2e/screens/out ] || exit 0
-          git checkout -q -- apps/mobile
+          git checkout -q -- apps/mobile/src/config.ts apps/mobile/android   # only the files this job edits, not the new pictures
           git add -f apps/mobile/e2e/screens/out
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "UI screenshots from run ${{ github.run_id }}" || exit 0
           git pull -q --rebase origin "${{ github.ref_name }}" && git push -q origin "HEAD:${{ github.ref_name }}"
