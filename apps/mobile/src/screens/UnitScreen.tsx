@@ -351,7 +351,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
               {ownerNumber ? <PhoneText testID="owner-phone" copyable value={ownerNumber} style={[styles.caption, ownerTextDirection, phone && styles.centered, { color: colors.muted }]} /> : null}
             </View>
             {phone ? (
-              <Pressable testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => undefined); }}>
+              <Pressable testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true)); }}>
                 <Icon name="phone" color={colors.primaryInk} size={20} />
               </Pressable>
             ) : null}
