@@ -41,6 +41,6 @@ test('closing the choice cancels the merge', async () => {
   fireEvent.press(screen.getByTestId('lead-merge'));
   await screen.findByTestId('merge-assignee-keep');
   fireEvent.press(screen.getByTestId('lead-erase-sheet-cancel'));
-  await new Promise((r) => setTimeout(r, 20));
+  await new Promise<void>((r) => { setTimeout(() => r(), 20); });
   expect(m.leadMerge).not.toHaveBeenCalled();
 });
