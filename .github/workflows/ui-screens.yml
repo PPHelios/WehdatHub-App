@@ -29,7 +29,10 @@ jobs:
           sed -i 's#<application$#<application android:usesCleartextTraffic="true"#' apps/mobile/android/app/src/main/AndroidManifest.xml
       - name: Build APK
         working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --quiet
+        run: |
+          ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --quiet > /tmp/gradle.log 2>&1 || {
+            # errors only, as annotations
+            grep -E -A6 "What went wrong|^error|^e:|Error:" /tmp/gradle.log | head -9 | while read -r l; do echo "::error::$l"; done; exit 1; }
       - uses: actions/checkout@v4
         with: { repository: PPHelios/WehdatHub-Server, ref: main, path: .server }
       - uses: actions/setup-node@v4
