@@ -25,22 +25,22 @@ beforeEach(() => {
 });
 
 test('a merge with two brokers and two follow-ups asks which stays, then sends both choices with the previewed versions', async () => {
-  wrap();
-  fireEvent.changeText(screen.getByTestId('merge-other'), 'L-0002');
-  fireEvent.changeText(screen.getByTestId('merge-confirm'), 'L-0002');
-  fireEvent.press(screen.getByTestId('lead-merge'));
-  fireEvent.press(await screen.findByTestId('merge-assignee-drop'));
-  fireEvent.press(await screen.findByTestId('merge-follow-up-keep'));
+  await wrap();
+  await fireEvent.changeText(screen.getByTestId('merge-other'), 'L-0002');
+  await fireEvent.changeText(screen.getByTestId('merge-confirm'), 'L-0002');
+  await fireEvent.press(screen.getByTestId('lead-merge'));
+  await fireEvent.press(await screen.findByTestId('merge-assignee-drop'));
+  await fireEvent.press(await screen.findByTestId('merge-follow-up-keep'));
   await waitFor(() => expect(m.leadMerge).toHaveBeenCalledWith('L-0001', 'L-0002', 'L-0002', { keepVersion: 3, dropVersion: 5, assigneeChoice: 'drop', followUpChoice: 'keep' }));
 });
 
 test('closing the choice cancels the merge', async () => {
-  wrap();
-  fireEvent.changeText(screen.getByTestId('merge-other'), 'L-0002');
-  fireEvent.changeText(screen.getByTestId('merge-confirm'), 'L-0002');
-  fireEvent.press(screen.getByTestId('lead-merge'));
+  await wrap();
+  await fireEvent.changeText(screen.getByTestId('merge-other'), 'L-0002');
+  await fireEvent.changeText(screen.getByTestId('merge-confirm'), 'L-0002');
+  await fireEvent.press(screen.getByTestId('lead-merge'));
   await screen.findByTestId('merge-assignee-keep');
-  fireEvent.press(screen.getByTestId('lead-erase-sheet-cancel'));
+  await fireEvent.press(screen.getByTestId('lead-erase-sheet-cancel'));
   await new Promise<void>((r) => { setTimeout(() => r(), 20); });
   expect(m.leadMerge).not.toHaveBeenCalled();
 });
