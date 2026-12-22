@@ -1,3 +1,4 @@
+/* eslint-env node, jest */
 // CI only: runs the real server on sample data (fake Telegram/WhatsApp/AI/storage, in-memory DB) for the screenshot job.
 // Copied into the server checkout as tests/screens/serve.test.js. Nothing here touches the live system.
 "use strict";
