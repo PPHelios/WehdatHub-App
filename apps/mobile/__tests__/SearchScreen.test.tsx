@@ -442,7 +442,7 @@ test('Search home shows the original Today tasks automatically and keeps its com
 test('owner Search home draws the server tiles, deduplicates Today cards, and routes each tap', async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'owner-1', role: 'owner', name: 'Tarek', lang: 'en' } });
-  const tile = (key: string, label: string, count: number | null, open: object, extra: object = {}) => ({ key, label, hint: '', count, tone: 'urgent', open, ...extra });
+  const tile = (key: string, label: string, count: number | null, open: object, extra: object = {}) => ({ key, label, hint: '', count, tone: 'urgent' as const, open, ...extra });
   jest.mocked(api.searchHome).mockResolvedValueOnce({
     hour: 10, scope: 'agency', failed: [],
     intake: { disconnected: 1, failed: 0, channels: [{ id: 'c1', name: 'FB Page', reason: 'token_invalid' }] },
@@ -456,8 +456,8 @@ test('owner Search home draws the server tiles, deduplicates Today cards, and ro
         tile('owner_names', 'Owner name changes', 2, { screen: 'owners' }),
       ],
       rest: [
-        { ...tile('commissions', 'Commissions', 1, { screen: 'commissions' }), tone: 'normal' },
-        { key: 'leases', label: 'Leases', hint: '', count: null, tone: 'normal', leases: { expired: 0, soon: 2, unassigned: 0 } },
+        { ...tile('commissions', 'Commissions', 1, { screen: 'commissions' }), tone: 'normal' as const },
+        { key: 'leases', label: 'Leases', hint: '', count: null, tone: 'normal' as const, leases: { expired: 0, soon: 2, unassigned: 0 } },
       ],
     },
   });

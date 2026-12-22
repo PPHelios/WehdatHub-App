@@ -212,7 +212,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const decisionOf = (tile: HomeTile): Decision | undefined => {
     const id = LEGACY_ID[tile.key] ?? tile.key;
     const o = tile.open?.leads;
-    const intake = tile.key === 'intake' ? { channels: JSON.stringify(data?.intake?.channels ?? []) }
+    const intake: Record<string, string> | undefined = tile.key === 'intake' ? { channels: JSON.stringify(data?.intake?.channels ?? []) }
       : tile.key === 'intake_failed' ? { failedChannels: JSON.stringify(data?.intake?.failedChannels ?? []) } : undefined;
     const p: SearchHomePriority = {
       id, count: tile.count ?? 0, urgency: tile.tone === 'urgent' ? 'high' : 'medium', why: tile.hint, oldestAt: tile.oldestAt,
