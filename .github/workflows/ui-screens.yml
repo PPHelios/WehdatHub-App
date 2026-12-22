@@ -26,7 +26,7 @@ jobs:
         run: |
           sed -i "s#API_BASE_URL = '[^']*'#API_BASE_URL = 'http://10.0.2.2:3999'#" apps/mobile/src/config.ts
           sed -i 's#^react {#react {\n    debuggableVariants = []#' apps/mobile/android/app/build.gradle
-          sed -i 's#<application$#<application android:usesCleartextTraffic="true"#' apps/mobile/android/app/src/main/AndroidManifest.xml
+          sed -i 's#\${usesCleartextTraffic}#true#' apps/mobile/android/app/src/main/AndroidManifest.xml
       - name: Build APK
         working-directory: apps/mobile/android
         run: |
