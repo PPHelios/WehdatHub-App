@@ -40,56 +40,24 @@ test('data entry with no units to update sees no zero unit tile and no all-clear
   }
 });
 
-test('owner home on Me shows own items, and zero counts are hidden', async () => {
+type Extra = Record<string, unknown>;
+const T = (key: string, label: string, count: number, open: object, extra: Extra = {}) => ({ key, label, hint: '', count, tone: 'urgent' as const, open, ...extra });
+const N = (key: string, label: string, count: number, open: object, extra: Extra = {}) => ({ ...T(key, label, count, open, extra), tone: 'normal' as const });
+
+test('owner home on Me draws the server tiles; the oldest wait shows on the tile', async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'owner-sec', role: 'owner', name: 'Tarek', lang: 'en' } as ApiBroker });
   jest.mocked(api.searchHome).mockResolvedValueOnce({
-    hour: 10,
-    scope: 'me',
-    priorities: [
-      { id: 'overdue', urgency: 'high', count: 2, action: { kind: 'leads_tab', tab: 'overdue' }, lead: { ref: 'L-1', dueAt: '2026-11-28T10:00:00Z' } },
-      { id: 'waiting-over-1h', urgency: 'high', count: 0, action: { kind: 'queue', queue: 'waiting-over-1h' } },
-    ],
-    mine: [{ id: 'overdue', urgency: 'high', count: 2, action: { kind: 'leads_tab', tab: 'overdue_calls', mine: true }, lead: { ref: 'L-1', dueAt: '2026-11-28T10:00:00Z' } }, { id: 'calls', urgency: 'medium', count: 1, action: { kind: 'leads_tab', tab: 'due_today' } }],
+    hour: 10, scope: 'me', failed: [], attention: { scope: 'me', scopeName: 'Me', scopes: ['agency', 'me'] },
+    tiles: { urgent: [T('overdue_calls', 'Overdue calls', 2, { leads: { tab: 'overdue_calls' } }, { oldestAt: new Date(Date.now() - 2 * 3600_000).toISOString(), lead: { ref: 'L-1', dueAt: '2026-11-28T10:00:00Z' } })], rest: [] },
   });
   try {
     const result = await wrap();
     await screen.findByTestId('home-urgent');
-    expect(screen.getByTestId('home-late')).toBeTruthy();
-    // The appointments list covers today's calls in "Me", as for a broker.
-    expect(screen.queryByTestId('home-calls')).toBeNull();
-    expect(screen.queryByTestId('home-waiting-1h')).toBeNull();
-    expect(screen.getAllByText('Follow-up past due').length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Due:/)).toBeNull();
-    await fireEvent.press(screen.getByTestId('home-late-hint'));
-    expect(await screen.findByText(/Due:/)).toBeTruthy();
-    await settle();
-    await result.unmount();
-  } finally {
-    useAuth.setState({ broker: previous });
-  }
-});
-test('a lead queue card with a per-broker count opens a breakdown, and a broker opens only their leads', async () => {
-  const previous = useAuth.getState().broker;
-  useAuth.setState({ broker: { id: 'owner-breakdown', role: 'owner', name: 'Tarek', lang: 'en' } as ApiBroker });
-  jest.mocked(api.searchHome).mockResolvedValueOnce({
-    hour: 10,
-    priorities: [{
-      id: 'unassigned', urgency: 'high', count: 3, action: { kind: 'queue', queue: 'unassigned' },
-      byBroker: [{ id: 'b1', name: 'Ali', count: 2 }, { id: 'b2', name: 'Sara', count: 1 }],
-    }],
-  });
-  try {
-    const result = await wrap();
-    await fireEvent.press(await screen.findByTestId('home-unassigned'));
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(await screen.findByTestId('breakdown-b1')).toBeTruthy();
-    // Name and count are separate texts, so the count stays on one side for Arabic and English names.
-    expect(screen.getByText('\u200EAli')).toBeTruthy();
-    expect(screen.getByText('\u200ESara')).toBeTruthy();
-    expect(screen.getByTestId('breakdown-b1').props.accessibilityLabel).toBe('Ali · 2');
-    await fireEvent.press(screen.getByTestId('breakdown-b1'));
-    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'unassigned', broker: 'b1', label: 'Unassigned leads · Ali' });
+    expect(screen.getByTestId('home-metric-overdue_calls')).toBeTruthy();
+    expect(screen.getByText(/2 hours/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('home-metric-overdue_calls'));
+    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { tab: 'overdue_calls', broker: 'owner-sec', label: 'Overdue calls' });
     await settle();
     await result.unmount();
   } finally {
@@ -97,31 +65,43 @@ test('a lead queue card with a per-broker count opens a breakdown, and a broker 
   }
 });
 
-test('Home shows every item with no follow-up tile and syncs solo owner scope to server data.scope', async () => {
+test('a lead queue tile with a per-broker count opens a breakdown, and a broker opens only their leads', async () => {
   const previous = useAuth.getState().broker;
-  useAuth.setState({ broker: { id: 'owner-top3', role: 'owner', name: 'Yasser', lang: 'en' } as ApiBroker });
-  jest.mocked(api.searchHome).mockResolvedValue({
-    hour: 10,
-    scope: 'me',
-    expiredLeases: 2,
-    leasesSoon: 1,
-    nearestLeaseDays: 4,
-    priorities: [
-      { id: 'overdue', urgency: 'high', count: 2, action: { kind: 'leads_tab', tab: 'overdue_calls', mine: true } },
-      { id: 'waiting-over-1h', urgency: 'high', count: 1, action: { kind: 'queue', queue: 'waiting-over-1h', mine: true } },
-      { id: 'calls', urgency: 'medium', count: 3, action: { kind: 'leads_tab', tab: 'calls_today', mine: true } },
-      { id: 'new-leads', urgency: 'medium', count: 4, action: { kind: 'queue', queue: 'new-under-1h', mine: true } },
-      { id: 'leases-soon', urgency: 'low', count: 1, action: { kind: 'screen', screen: 'Leases', soon: true } },
-    ],
+  useAuth.setState({ broker: { id: 'owner-breakdown', role: 'owner', name: 'Tarek', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({
+    hour: 10, scope: 'agency', failed: [],
+    tiles: { urgent: [T('waiting', 'First contact overdue', 3, { leads: { queue: 'waiting-over-1h' } }, { byBroker: [{ id: 'b1', name: 'Ali', count: 2 }, { id: 'b2', name: 'Sara', count: 1 }] })], rest: [] },
   });
   try {
     const result = await wrap();
-    expect(await screen.findByTestId('home-late')).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId('home-metric-waiting'));
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('breakdown-b1')).toBeTruthy();
+    // Name and count are separate texts, so the count stays on one side for Arabic and English names.
+    expect(screen.getByText('\u200EAli')).toBeTruthy();
+    expect(screen.getByText('\u200ESara')).toBeTruthy();
+    expect(screen.getByTestId('breakdown-b1').props.accessibilityLabel).toBe('Ali · 2');
+    await fireEvent.press(screen.getByTestId('breakdown-b1'));
+    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { queue: 'waiting-over-1h', broker: 'b1', label: 'First contact overdue · Ali' });
+    await settle();
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
+test('the leases tile keeps its three numbers apart and opens each list in scope', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'owner-top3', role: 'owner', name: 'Yasser', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValue({
+    hour: 10, scope: 'me', failed: [], attention: { scope: 'me', scopeName: 'Me', scopes: ['me'] },
+    tiles: { urgent: [{ key: 'leases', label: 'Leases', hint: '', count: null, tone: 'urgent', leases: { expired: 2, soon: 1, unassigned: 0 } }], rest: [] },
+  });
+  try {
+    const result = await wrap();
+    expect(await screen.findByTestId('home-leases')).toBeTruthy();
     expect(screen.queryByTestId('home-scope')).toBeNull();
-    expect(screen.getByTestId('home-waiting-1h')).toBeTruthy();
-    expect(screen.queryByTestId('home-calls')).toBeNull();
-    expect(screen.queryByTestId('home-new-leads')).toBeNull();
-    expect(screen.getByTestId('home-leases')).toBeTruthy();
+    expect(screen.queryByTestId('home-leases-unassigned')).toBeNull();
     await fireEvent.press(screen.getByTestId('home-leases-expired'));
     expect(mockNavigate).toHaveBeenCalledWith('Leases', { expired: true, scope: 'me' });
     await fireEvent.press(screen.getByTestId('home-leases-soon'));
@@ -133,44 +113,56 @@ test('Home shows every item with no follow-up tile and syncs solo owner scope to
   }
 });
 
-test("What needs attention follows the server's list in its order, hides zeros and opens each row's list", async () => {
+test("Home draws the server's tiles in its order, urgent first, and an unknown key as a plain tile", async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'broker-att', role: 'broker', name: 'Mona', lang: 'en' } as ApiBroker });
   jest.mocked(api.searchHome).mockResolvedValueOnce({
-    hour: 10, scope: 'me',
-    attention: { scope: 'me', scopeName: 'Me', scopes: ['me'], items: [
-      { key: 'overdue_calls', label: 'Overdue calls', count: 2, list: { tab: 'overdue_calls' } },
-      { key: 'overdue_viewings', label: 'Overdue showings', count: 0, calendar: 'overdue' },
-      { key: 'viewings_today', label: 'Showings left today', count: 1, calendar: 'today' },
-      { key: 'hot', label: 'Very interested', count: 1, list: { tab: 'hot' }, aged: true, oldestAt: '2026-12-01T10:00:00Z' },
-      { key: 'uncontacted', label: 'Awaiting first contact', count: 4, list: { queue: 'uncontacted' } },
-      { key: 'no_next_step', label: 'No next step', count: 3, list: { tab: 'no_next_step' } },
-    ] },
+    hour: 10, scope: 'me', failed: [], attention: { scope: 'me', scopeName: 'Me', scopes: ['me'] },
+    tiles: {
+      urgent: [T('overdue_calls', 'Overdue calls', 2, { leads: { tab: 'overdue_calls' } }), T('hot', 'Repeat offer views', 1, { leads: { tab: 'hot' } })],
+      rest: [N('no_next_step', 'Leads without follow-up', 3, { leads: { tab: 'no_next_step' } }), N('brand_new', 'Something new', 5, {})],
+    },
   });
   try {
     const result = await wrap();
     await screen.findByTestId('home-attention-title');
     expect(screen.getByText('What needs attention · Me')).toBeTruthy();
-    expect(screen.queryByTestId('home-metric-overdue_viewings')).toBeNull();
+    const urgent = within(screen.getByTestId('home-urgent'));
+    expect(urgent.getByTestId('home-metric-overdue_calls')).toBeTruthy();
+    expect(urgent.getByTestId('home-metric-hot')).toBeTruthy();
+    const rest = within(screen.getByTestId('home-metrics'));
+    expect(rest.getByText('Something new')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-metric-no_next_step'));
     expect(mockNavigate).toHaveBeenCalledWith('LeadsList', expect.objectContaining({ tab: 'no_next_step', broker: 'broker-att' }));
-    // A broker's day is in the appointments list; fresh leads are on the live card.
-    expect(screen.queryByTestId('home-metric-viewings_today')).toBeNull();
-    expect(screen.queryByTestId('home-metric-uncontacted')).toBeNull();
-    // Waited too long: the tile moved up to Urgent.
-    expect(within(screen.getByTestId('home-urgent')).getByTestId('home-metric-hot')).toBeTruthy();
     await result.unmount();
   } finally {
     useAuth.setState({ broker: previous });
   }
 });
 
-test('home keeps its fixed order: live lead card, agenda, What needs attention, then performance', async () => {
+test('tiles that could not load say so with a retry, never all clear', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'broker-fail', role: 'broker', name: 'Mona', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValueOnce({ hour: 10, scope: 'me', tiles: null, failed: ['tiles'], attention: { scope: 'me', scopeName: 'Me', scopes: ['me'] } });
+  try {
+    const result = await wrap();
+    expect(await screen.findByTestId('home-tiles-failed')).toBeTruthy();
+    expect(screen.queryByTestId('home-all-clear')).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-tiles-retry'));
+    await settle();
+    expect(api.searchHome).toHaveBeenCalledTimes(2);
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
+test('home keeps its fixed order: live lead card, agenda, What needs attention', async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'order-broker', role: 'broker', name: 'Mona', lang: 'en' } as ApiBroker });
   jest.mocked(api.searchHome).mockResolvedValueOnce({
-    hour: 10,
-    attention: { scope: 'me', scopeName: 'Me', scopes: ['me'], items: [{ key: 'overdue_calls', label: 'Overdue calls', count: 2, list: { tab: 'overdue_calls' } }] },
+    hour: 10, scope: 'me', failed: [], attention: { scope: 'me', scopeName: 'Me', scopes: ['me'] },
+    tiles: { urgent: [T('overdue_calls', 'Overdue calls', 2, { leads: { tab: 'overdue_calls' } })], rest: [] },
     liveLeads: { kind: 'countdown', total: 1, more: 0, items: [{ ref: 'L-9', name: 'Hany', phone: null, source: null, want: null, broker: null, since: '2026-12-18T08:00:00Z', waitingMinutes: 3, timer: null }] },
     targetProgress: { scope: 'personal', from: '2026-12-01', to: '2026-12-31', target: 5, deals: 1, commission: null, daysLeft: 13 },
   } as never);
@@ -196,16 +188,15 @@ test('home keeps its fixed order: live lead card, agenda, What needs attention, 
   }
 });
 
-test('a follow-up tile takes over its card: split by broker, the whole list and an actions menu; the rest sits above', async () => {
+test('a follow-up tile: split by broker, the whole list and an actions menu; requests are answered under their tile', async () => {
   const previous = useAuth.getState().broker;
   useAuth.setState({ broker: { id: 'owner-tiles', role: 'owner', name: 'Tarek', lang: 'en' } as ApiBroker });
   jest.mocked(api.searchHome).mockResolvedValue({
-    hour: 10, scope: 'agency',
-    attention: { scope: 'agency', scopeName: 'Agency', scopes: ['agency', 'me'], items: [{ key: 'waiting', label: 'Waiting', count: 3, list: { queue: 'waiting-over-1h' } }] },
-    priorities: [
-      { id: 'waiting-over-1h', urgency: 'high', count: 3, action: { kind: 'queue', queue: 'waiting-over-1h' }, byBroker: [{ id: 'b1', name: 'Ali', count: 3 }] },
-      { id: 'approvals', urgency: 'medium', count: 1, action: { kind: 'screen', screen: 'Requests' } },
-    ],
+    hour: 10, scope: 'agency', failed: [], attention: { scope: 'agency', scopeName: 'Agency', scopes: ['agency', 'me'] },
+    tiles: { urgent: [
+      T('waiting', 'First contact overdue', 3, { leads: { queue: 'waiting-over-1h' } }, { byBroker: [{ id: 'b1', name: 'Ali', count: 3 }] }),
+      T('approvals', 'Owner details requests', 1, { screen: 'access-requests' }),
+    ], rest: [] },
   });
   try {
     const result = await wrap();
@@ -221,7 +212,6 @@ test('a follow-up tile takes over its card: split by broker, the whole list and 
     expect(api.answerAccess).toHaveBeenCalledWith(7, true);
     await fireEvent.press(screen.getByTestId('home-requests-all-approvals'));
     expect(mockNavigate).toHaveBeenCalledWith('Requests');
-    expect(screen.queryByTestId('home-waiting-1h')).toBeNull();
     expect(screen.queryByTestId('home-waiting-1h-ask')).toBeNull();
     await fireEvent.press(screen.getByTestId('home-waiting-1h-menu'));
     expect(screen.getByTestId('home-waiting-1h-ask')).toBeTruthy();

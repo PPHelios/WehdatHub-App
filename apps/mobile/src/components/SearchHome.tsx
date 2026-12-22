@@ -3,11 +3,10 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { DURATION } from '../motion';
 import { failedIntakeChannels, intakeChannels, intakeReason, intakeTitle } from '../assistant/intakeCopy';
-import { homeTileCopy } from '../assistant/homeCopy';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AR_LOCALE, ApiClientError, type Lang, type LeadQueue, type LeadTab, type HomeAssistantContext, type HomeScope, type HomeWindow, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
+import { AR_LOCALE, type Lang, type LeadQueue, type LeadTab, type HomeAssistantContext, type HomeScope, type HomeTile, type HomeWindow, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
 import { api } from '../api';
 import { usageOptions } from '../queries';
 import { isEmptyDraft, loadDraft } from '../draft';
@@ -17,7 +16,6 @@ import { toast } from './Toast';
 import { usage } from '../usage';
 import type { RootStackParams } from '../navigation';
 import { useRightsState } from '../rights';
-import { useWide } from '../layout';
 import { radius, spacing, useTheme } from '../theme';
 import { HeaderWash, HomeHeaderWash, WashBlob, WashFade } from './HeaderWash';
 import { AppText as Text } from './AppText';
@@ -32,7 +30,7 @@ import { ShowingResultsPanel } from './ShowingResultsPanel';
 import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
 import { LiveLeadsCard } from './LiveLeadsCard';
-import { KpiTile, UrgencyBadge } from './SectionCard';
+import { KpiTile } from './SectionCard';
 import { ChoiceSheet, Sheet, type ChoiceAsk } from './Sheet';
 import { ChoiceButton } from './AssistantCards';
 import { OldUnitActions } from './TodayCards';
@@ -41,17 +39,18 @@ import { HomeLeadActions, hasLeadActions } from './HomeLeadActions';
 import { allClearLine, formatPriority, nextStepForRole, type PriorityView } from '../assistant/priorityCopy';
 import { TodayDetails } from './TodayDetails';
 import { RequestsPanel, ageLabel, type RequestKind } from './RequestsPanel';
-import { arrange, hiddenSlot, slotOf, type HomeColumn } from '../homeOrder';
 
 type SectionId = 'today' | 'urgent' | 'rest' | 'perf';
 const BAR_HEIGHT = 56;
 // The bar takes a section's name only once that section's own title is under it, so the name never shows twice.
 const TITLE_HEIGHT = 32;
 type Decision = { p: SearchHomePriority; v: PriorityView };
-type HomeTile = {
-  slot: string; aged?: boolean; urgent?: boolean; dayLate?: boolean; d?: Decision;
-  m?: { key: string; label: string; hint?: string; value: number; open?: () => void; oldestAt?: string };
+/** The ids the app's lead actions, assistant prompts and intake sheet know a tile by (assistant/priorityCopy.ts). */
+const LEGACY_ID: Record<string, string> = {
+  waiting: 'waiting-over-1h', overdue_calls: 'overdue', new_leads: 'new-leads', claimable: 'shared-unassigned', owner_names: 'owner-names',
+  intake_failed: 'intake-failed', stuck: 'stuck-leads', tomorrow: 'tomorrow-viewings', calls_today: 'calls',
 };
+const arMinutes = (m: number) => (m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : m >= 3 && m <= 10 ? `${m} دقايق` : `${m} دقيقة`);
 
 /** Whose numbers Home starts with: owner/manager Agency, team lead Team, broker Me (the server clamps to what the role may see). */
 export const defaultHomeScope = (role?: string): HomeScope => (role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(role ?? '') ? 'agency' : 'me');
@@ -98,7 +97,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   };
   const mark = (id: SectionId) => (e: LayoutChangeEvent) => { sectionY.current[id] = e.nativeEvent.layout.y; };
   const queries = useQueryClient();
-  const wide = useWide();
 
   // How far the page starts below the window top: where the header's circle continues.
   const pageRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -115,25 +113,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   // One window for the three tiles and the chart: a tap on a tile opens the list with this same window.
   const home = useQuery({
     queryKey: ['today', 'home', broker?.id, lang, leadWindow, scope],
-    queryFn: async (): Promise<Partial<SearchHomeData> & { legacy?: true }> => {
-      try {
-        return await api.searchHome(leadWindow, scope);
-      } catch (error) {
-        if (!(error instanceof ApiClientError) || error.status !== 404) throw error;
-        // Older servers expose the scoped Today data without the dedicated brief.
-        const today = await queries.fetchQuery({ queryKey: ['today'], queryFn: () => api.today(), staleTime: 30_000 });
-        const now = Date.now();
-        return {
-          legacy: true,
-          units: today.cards?.oldUnits,
-          ops: today.cards?.ops,
-          overdue: today.moreTasks === 0 ? today.tasks.filter((task) => task.kind === 'late').length : undefined,
-          calls: today.counts.followUpsToday - today.counts.viewings,
-          newLeads: today.counts.newLeads,
-          nextViewing: today.tasks.find((task) => task.kind === 'viewing' && task.at && Date.parse(task.at) >= now),
-        };
-      }
-    },
+    queryFn: (): Promise<Partial<SearchHomeData>> => api.searchHome(leadWindow, scope),
     // Avoid background reordering while reading lower sections or using an action sheet.
     enabled: focused && Boolean(broker?.id), refetchInterval: (stuck && passed && passed !== 'today') || tileSheet || breakdown ? false : 60_000, staleTime: 15_000,
   });
@@ -174,45 +154,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     <HomeRow key={key} testID={key} title={title} onPress={onPress} />
   );
 
-  /** Lead-queue cards with a per-broker count open the breakdown; the broker's list then shows only their leads. */
-  const openPriorityAction = (p: SearchHomePriority, v: PriorityView) => {
-    const title = homeTileCopy(p.id, lang).title ?? v.title;
-    usage('home_priority_tapped', true, undefined, { screen: p.id });
-    if (p.byBroker?.length && !isSolo) {
-      setBreakdown({ p, v });
-      return;
-    }
-    // The viewer's own item: its list shows only their leads.
-    if ((p.action.kind === 'queue' || p.action.kind === 'leads_tab') && p.action.mine && broker?.id) {
-      openBrokerLeads(p, broker.id, title);
-      return;
-    }
-    const a = p.action;
-    if (p.id === 'intake' || p.id === 'intake-failed') {
-      setTileSheet({ title: intakeTitle(lang, p.id === 'intake-failed'), d: { p, v } });
-      return;
-    }
-    // A team card counts the members' leads: open that list, not the assistant (which counts the whole agency).
-    if ((a.kind === 'queue' || a.kind === 'leads_tab') && a.team) {
-      nav.navigate('LeadsList', a.kind === 'queue' ? { queue: a.queue, team: a.team, label: title } : { tab: a.tab, team: a.team, label: title });
-      return;
-    }
-    if (onTryPrompt && v.chatFirst && v.prompt) {
-      onTryPrompt(v.prompt);
-      return;
-    }
-    if (a.kind === 'queue') openQueue(a.queue);
-    else if (a.kind === 'leads_tab') nav.navigate('LeadsList', { tab: a.tab, label: title });
-    else if (a.kind === 'screen') {
-      if (a.screen === 'Commissions') nav.navigate('Commissions', { kind: 'developers', overdue: Number(p.extra?.overdue || 0) > 0 });
-      else if (a.screen === 'Leases') nav.navigate('Leases', { soon: a.soon });
-      else nav.navigate(a.screen);
-    }
-    else if (a.kind === 'lead') nav.navigate('Lead', { ref: a.ref });
-    else if (a.kind === 'units_missing_photos') nav.navigate('UnitsList', { missingPhotos: true });
-    else if (a.kind === 'units_old') nav.navigate('UnitsList', { old: true });
-  };
-
   const openBrokerLeads = (p: SearchHomePriority, brokerId: string, label?: string) => {
     const a = p.action;
     if (a.kind === 'queue') nav.navigate('LeadsList', { queue: a.queue, broker: brokerId, label });
@@ -225,36 +166,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   };
 
   const rows: React.ReactNode[] = [];
-  const next = data?.nextViewing;
-  const serverPriorities = !entry && Array.isArray(data?.priorities) ? data.priorities : null;
-  // Older servers send no priorities: build the same items from the raw counts.
-  const legacyPriorities = (): SearchHomePriority[] => {
-    if (!data || entry || serverPriorities) return [];
-    const ops = data.ops;
-    const late = ops?.overdue ?? data.overdue;
-    const item = (id: string, urgency: SearchHomePriority['urgency'], count: number | undefined, action: SearchHomePriority['action'], extra?: SearchHomePriority['extra']): SearchHomePriority[] =>
-      count ? [{ id, urgency, count, action, extra }] : [];
-    return [
-      ...item('unassigned', 'high', ops?.unassigned, { kind: 'queue', queue: 'unassigned' }),
-      ...item('uncontacted-old', 'high', ops?.uncontactedOld, { kind: 'queue', queue: 'delayed-first-contact' }),
-      ...item('overdue', 'high', late, { kind: 'leads_tab', tab: 'overdue' }),
-      ...(next?.at ? item('next-viewing', 'medium', 1, { kind: 'lead', ref: next.ref }, { ref: next.ref, name: next.name ?? null, unitCode: next.unitCode ?? null, phone: next.phone ?? null, at: next.at }) : []),
-      ...item('tomorrow-viewings', 'low', data.tomorrowViewings, { kind: 'queue', queue: 'viewings-tomorrow' }),
-      ...item('calls', 'medium', data.calls, { kind: 'leads_tab', tab: 'due_today' }),
-      ...(ops?.uncontactedOld ? [] : item('new-leads', 'medium', data.newLeads, { kind: 'queue', queue: 'uncontacted' })),
-    ];
-  };
-  // Known ids only (never shown raw), and a zero count has nothing to act on.
-  const viewsOf = (list: SearchHomePriority[]) => list
-    .filter((p) => p.count > 0)
-    .map((p) => ({ p, v: formatPriority(p, lang) }))
-    .filter((x): x is { p: SearchHomePriority; v: PriorityView } => x.v !== null);
-  const mappedDecisions = viewsOf(serverPriorities ?? legacyPriorities());
-  // Owner/manager/team lead: the viewer's own items, shown when the scope is Me. Solo has one list (its `mine` is empty).
-  const mine = (manager || teamLead) && !isSolo ? data?.mine : undefined;
-  const personalDecisions = Array.isArray(mine) ? viewsOf(mine) : null;
-  const decisions = data?.scope === 'me' && personalDecisions ? personalDecisions : mappedDecisions;
-
   if (entry) {
     const units = all ? overdue.data?.pages.flatMap((page) => page.items) ?? [] : data?.units?.items ?? [];
     for (const unit of units) {
@@ -263,15 +174,8 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         <OldUnitActions code={unit.code} />
       </HomeRow>);
     }
-    if (!all && data?.missingPhotos) {
-      rows.push(<HomeRow key="home-missing-photos" testID="home-missing-photos" title={t(lang, 'pc_photos')} value={n(data.missingPhotos)} icon="units"
-        onPress={() => nav.navigate('UnitsList', { missingPhotos: true })} />);
-    }
   }
-  // Each tile is the list count behind its tap, with the same scope and window. The four never overlap.
   const effectiveScope = data?.scope ?? scope;
-  const urgentCount = decisions.filter(({ p }) => p.urgency === 'high').length;
-  const hasPriority = (id: string) => decisions.some(({ p }) => p.id === id);
   const selectedSeries = data?.newLeadsSeries?.[leadWindow];
   const from = selectedSeries?.from;
   const to = selectedSeries?.to;
@@ -281,37 +185,10 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const scopeNav = !broker?.id ? {} : effectiveScope === 'me' ? { broker: broker.id } : effectiveScope === 'team' ? { team: "members" } : {};
   // Deals to show: new leads is one tile beside them. None: new leads is the one chart, no tile.
   const hasFinancials = Boolean(data?.closings);
-  // "What needs attention": the server's one ordered list (the website's Today shows the same), zeros hidden.
   const attention = !entry && data?.attention ? data.attention : null;
-  // Owners of a team office look at the team: team numbers, no personal agenda (Solo owners and "Me" keep the agenda).
-  const ownerView = broker?.role === 'owner' && !isSolo && effectiveScope !== 'me';
-  const hintOf: Record<string, string> = {
-    hot: t(lang, 'kpiHotHint'), after_viewing: t(lang, 'kpiAfterViewingHint'), quiet_brokers: t(lang, 'kpiQuietHint'), no_next_step: t(lang, 'kpiNoStepHint'),
-    overdue_calls: t(lang, 'kpiLateHint'), waiting: t(lang, 'kpiWaitingHint'), unassigned: t(lang, 'kpiUnassignedHint'),
-    calls_today: t(lang, 'kpiFollowUpsHint'), viewings_today: t(lang, 'kpiFollowUpsHint'), overdue_viewings: t(lang, 'shShowingOverdueHint'), uncontacted: t(lang, 'kpiUncontactedHint'),
-  };
-  const metrics = attention && data ? [
-    ...attention.items.filter((a) => a.count > 0).map((a) => {
-      const label = homeTileCopy(a.key, lang).title ?? a.label;
-      return {
-        key: a.key, label, hint: hintOf[a.key] ?? '', value: a.count, oldestAt: a.oldestAt, aged: a.aged,
-        list: a.list?.tab ? `tab:${a.list.tab}` : a.list?.queue ? `queue:${a.list.queue}` : undefined,
-        open: () => a.team ? nav.navigate('Team')
-          : a.calendar
-          ? nav.navigate('Calendar', { homeQueue: a.calendar, scope: effectiveScope, label })
-          : nav.navigate('LeadsList', { ...(a.list?.tab ? { tab: a.list.tab as LeadTab } : {}), ...(a.list?.queue ? { queue: a.list.queue as LeadQueue } : {}), ...(a.list?.queue === 'unassigned' ? {} : scopeNav), label }),
-      };
-    }),
-    ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
-  ].filter((m) => m.value > 0) : entry || !data ? [] : [
-    ...(effectiveScope === 'agency' ? [{ key: 'unassigned', list: 'queue:unassigned', label: t(lang, 'kpiUnassigned'), hint: t(lang, 'kpiUnassignedHint'), value: data.unassigned ?? 0, open: () => nav.navigate('LeadsList', { queue: 'unassigned' }) }] : []),
-    { key: 'waiting', list: 'queue:waiting-over-1h', label: t(lang, 'kpiWaiting'), hint: t(lang, 'kpiWaitingHint'), value: data.waitingOver1h ?? 0, open: () => nav.navigate('LeadsList', { queue: 'waiting-over-1h', ...scopeNav }) },
-    ...(data.viewingsToday ? [{ key: 'viewings', label: lang === 'ar' ? 'معاينات النهارده' : 'Today’s showings', hint: lang === 'ar' ? 'مجدولة لباقي اليوم' : 'Still ahead today', value: data.viewingsToday, open: () => nav.navigate('Calendar', { homeQueue: 'today', scope: effectiveScope, label: lang === 'ar' ? 'معاينات النهارده' : 'Today’s showings' }) }] : []),
-    ...(data.overdueViewings ? [{ key: 'overdueViewings', label: t(lang, 'sr_title'), hint: t(lang, 'shShowingOverdueHint'), value: data.overdueViewings, open: () => nav.navigate('Calendar', { homeQueue: 'overdue', scope: effectiveScope, label: t(lang, 'sr_title') }) }] : []),
-    { key: 'calls', list: 'tab:calls_today', label: t(lang, 'kpiFollowUps'), hint: t(lang, 'kpiFollowUpsHint'), value: data.calls ?? 0, open: () => nav.navigate('LeadsList', { tab: 'calls_today', ...scopeNav }) },
-    { key: 'late', list: 'tab:overdue_calls', label: t(lang, 'kpiLate'), hint: t(lang, 'kpiLateHint'), value: data.overdue ?? 0, open: () => nav.navigate('LeadsList', { tab: 'overdue_calls', ...scopeNav }) },
-    ...(wide ? [{ key: 'urgent', label: t(lang, 'urgentTile'), hint: undefined, value: urgentCount, open: undefined }] : []),
-  ].filter((m) => m.value > 0);
+  // Team and Company have no agenda: the viewer's own showing within the hour shows instead (the server's reminder).
+  const ownerView = !entry && !isSolo && effectiveScope !== 'me';
+  const company = ownerView && effectiveScope === 'agency';
   const nextStep = nextStepForRole(broker?.role, lang);
   const runNextStep = () => {
     if (nextStep.action === 'add-unit') nav.navigate('AddUnit');
@@ -326,39 +203,56 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   const refresh = all ? overdue : home;
   const loading = all ? overdue.isPending : home.isPending && Boolean(broker?.id);
   const failed = refresh.isError && !refresh.data;
-  const listOf = (a: SearchHomePriority['action']) => a.kind === 'queue' ? `queue:${a.queue}` : a.kind === 'leads_tab' ? `tab:${a.tab}` : undefined;
-  const priorityOf = (list?: string) => list ? decisions.find(({ p }) => listOf(p.action) === list) : undefined;
-  const column: HomeColumn = entry ? 'entry' : isSolo ? 'solo' : effectiveScope === 'me' ? 'broker' : effectiveScope === 'team' ? 'team' : 'company';
-  const shown = (id: string) => !hiddenSlot(column, slotOf(id));
+  // A refresh failed with numbers already on screen: they stay, with when they were read and a retry.
+  const staleSince = refresh.isError && refresh.data ? refresh.dataUpdatedAt : 0;
+
+  // What needs attention: the server's tiles, in its order (server domain/urgency.js homeTiles). Web shows the same list.
+  const serverTiles = data?.tiles ?? null;
+  const tilesFailed = Boolean(data && (serverTiles === null || serverTiles === undefined || data.failed?.includes('tiles')));
+  const decisionOf = (tile: HomeTile): Decision | undefined => {
+    const id = LEGACY_ID[tile.key] ?? tile.key;
+    const o = tile.open?.leads;
+    const intake = tile.key === 'intake' ? { channels: JSON.stringify(data?.intake?.channels ?? []) }
+      : tile.key === 'intake_failed' ? { failedChannels: JSON.stringify(data?.intake?.failedChannels ?? []) } : undefined;
+    const p: SearchHomePriority = {
+      id, count: tile.count ?? 0, urgency: tile.tone === 'urgent' ? 'high' : 'medium', why: tile.hint, oldestAt: tile.oldestAt,
+      action: o?.queue ? { kind: 'queue', queue: o.queue as LeadQueue } : o?.tab ? { kind: 'leads_tab', tab: o.tab as LeadTab } : { kind: 'intake' },
+      ...(tile.byBroker && !isSolo ? { byBroker: tile.byBroker } : {}), ...(tile.lead ? { lead: tile.lead } : {}),
+      canNudge: tile.canNudge, canAssign: tile.canAssign, ...(intake ? { extra: intake } : {}),
+    };
+    const v = formatPriority(p, lang);
+    return v ? { p, v } : undefined;
+  };
+  // Data entry has its own leases button and units list; its one tile (owner names) shows above the units.
+  const itemsOf = (list?: HomeTile[]) => (entry ? [] : list ?? []).map((tile) => ({ tile, d: decisionOf(tile) }));
+  const sections = { urgent: itemsOf(serverTiles?.urgent), rest: itemsOf(serverTiles?.rest) };
+  const tiles = [...sections.urgent, ...sections.rest];
+  const tileOf = (key: string) => tiles.find((x) => x.tile.key === key);
   const expiredLeases = data?.expiredLeases ?? 0;
-  const soonLeases = data?.leasesSoon ?? decisions.find(({ p }) => p.id === 'leases-soon')?.p.count ?? 0;
-  const unassignedLeases = data?.unassignedLeases ?? 0;
-  const hasLeases = !entry && (expiredLeases > 0 || soonLeases > 0 || unassignedLeases > 0);
-  const leaseUrgent = expiredLeases > 0 || (soonLeases > 0 && data?.nearestLeaseDays != null && data.nearestLeaseDays <= 7);
-  const tileMetrics = metrics.filter((m) => shown(m.key) && (!hasLeases || slotOf(m.key) !== 'leases'));
-  // A priority with the same list as a number tile is that tile; any other gets a tile of its own.
-  const unmatched = decisions.filter((d) => shown(d.p.id) && (!hasLeases || slotOf(d.p.id) !== 'leases') && !tileMetrics.some((m) => 'list' in m && priorityOf(m.list) === d));
-  // The live card already is the unassigned tile when it counts the same leads; a different number keeps the tile.
+  const soonLeases = data?.leasesSoon ?? 0;
   const live = data?.liveLeads;
-  const allTiles: HomeTile[] = entry ? [] : [
-    ...tileMetrics.map((m) => {
-      const d = 'list' in m ? priorityOf(m.list) : undefined;
-      return { slot: slotOf(m.key), aged: 'aged' in m ? m.aged : undefined, urgent: d?.p.urgency === 'high', dayLate: m.key === 'waiting' && Number(data?.waitingOver24h ?? d?.p.extra?.over24h) > 0, m, d };
-    }),
-    ...unmatched.map((d) => ({ slot: slotOf(d.p.id), aged: d.p.aged, urgent: d.p.urgency === 'high', dayLate: d.p.id === 'uncontacted-old' || Number(d.p.extra?.over24h) > 0, d })),
-  ];
-  const liveTile = allTiles.find((x) => live?.kind === 'assign' && x.slot === 'unassigned' && (x.m ? x.m.value : x.d?.p.count) === live.total);
-  const tiles: HomeTile[] = [
-    ...allTiles.filter((x) => x !== liveTile),
-    ...(hasLeases ? [{ slot: 'leases', urgent: leaseUrgent }] : []),
-  ];
-  // The hidden tile's "ask the assistant" moves to the card.
-  const liveAsk = liveTile?.d?.v.prompt && onTryPrompt ? liveTile.d : undefined;
-  const sections = arrange(column, tiles);
-  const priorityCount = new Set(sections.urgent.map(({ slot }) => slot)).size;
-  const priorityLabel = lang === 'ar'
-    ? `حاجات عاجلة · ${n(priorityCount)}`
-    : `${n(priorityCount)} urgent ${priorityCount === 1 ? 'category' : 'categories'}`;
+  // The live card lists the leads waiting for a broker: its "ask the assistant" is the unassigned tile's.
+  const unassignedTile = tileOf('unassigned')?.d;
+  const liveAsk = live?.kind === 'assign' && unassignedTile?.v.prompt && onTryPrompt ? unassignedTile : undefined;
+  const openTile = (tile: HomeTile, label: string) => {
+    usage('home_priority_tapped', true, undefined, { screen: tile.key });
+    const o = tile.open;
+    if (o?.leads) {
+      const list = { ...(o.leads.tab ? { tab: o.leads.tab as LeadTab } : {}), ...(o.leads.queue ? { queue: o.leads.queue as LeadQueue } : {}) };
+      nav.navigate('LeadsList', { ...list, ...(o.leads.queue === 'unassigned' ? {} : scopeNav), label });
+    } else if (o?.calendar) nav.navigate('Calendar', { homeQueue: o.calendar, scope: effectiveScope, label });
+    else if (o?.screen === 'team') nav.navigate('Team');
+    else if (o?.screen === 'commissions') nav.navigate('Commissions', { kind: 'developers', overdue: true });
+    else if (o?.screen === 'access-requests') nav.navigate('Requests');
+    else if (o?.screen === 'owners') nav.navigate('Owners');
+    else if (o?.screen === 'sources') nav.navigate('Sources');
+  };
+  const pressTile = (tile: HomeTile, d: Decision | undefined) => {
+    const open = () => openTile(tile, tile.label);
+    if (d?.p.byBroker?.length) setBreakdown({ p: d.p, v: { ...d.v, title: tile.label }, all: open });
+    else open();
+  };
+  const priorityCount = sections.urgent.length;
   // Pull to refresh: local state so the spinner shows at once, and the active Today queries (home included) reload.
   const pullRefresh = async () => {
     setPulling(true);
@@ -429,37 +323,37 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
   } : null;
 
   const todayBrief = failed ? undefined : {
-      ops: Boolean(data?.ops) || hasPriority('waiting-over-1h') || hasPriority('overdue'),
+      ops: Boolean(data?.ops) || Boolean(tileOf('waiting')) || Boolean(tileOf('overdue_calls')),
       units: entry && Boolean(data?.units),
       viewing: null,
-      approvalsAccess: hasPriority('approvals'),
-      approvalsNames: hasPriority('owner-names'),
-      commissions: hasPriority('commissions'),
-      leases: hasLeases || data?.nearestLeaseDays !== undefined,
+      approvalsAccess: Boolean(tileOf('approvals')),
+      approvalsNames: Boolean(tileOf('owner_names')),
+      commissions: Boolean(tileOf('commissions')),
+      leases: Boolean(tileOf('leases')) || data?.nearestLeaseDays !== undefined,
   };
   const requestsOf = (id: string): RequestKind | null => (id === 'approvals' || id === 'owner-names' ? id : null);
-  const requestTile = (d: Decision) => {
+  const requestTile = (tile: HomeTile, d: Decision) => {
     const kind = requestsOf(d.p.id);
     if (!kind) return null;
-    const copy = homeTileCopy(d.p.id, lang);
-    const title = copy.title ?? d.v.title;
+    const title = tile.label;
     return (
       <>
-      <KpiTile testID={d.v.testID} compact label={title} value={n(d.p.count)} tone="warn"
-        onPress={() => setTileSheet({ title, hint: copy.hint, d, request: kind })}
+      <KpiTile testID={d.v.testID} compact label={title} value={n(d.p.count)} tone="warn" note={ageNote(d.p)}
+        onPress={() => setTileSheet({ title, hint: tile.hint, d, request: kind })}
         footer={<Pressable testID={`${d.v.testID}-menu`} accessibilityRole="button"
-          onPress={() => setTileSheet({ title, hint: copy.hint, d, request: kind })}
+          onPress={() => setTileSheet({ title, hint: tile.hint, d, request: kind })}
           style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
           <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{lang === 'ar' ? 'راجع الطلبات' : 'Review requests'}</Text>
           <Icon name="chevron-down" size={16} color={colors.primaryInk} />
         </Pressable>} />
-      {tileHint(d.v.testID, title, [copy.hint ?? d.p.why, ageNote(d.p)])}
+      {tileHint(d.v.testID, title, [tile.hint])}
       </>
     );
   };
-  const tileCell = ({ m, d, slot }: HomeTile) => {
-    if (slot === 'leases' && hasLeases) {
-      const title = lang === 'ar' ? 'عقود الإيجار' : 'Leases';
+  const tileCell = ({ tile, d }: { tile: HomeTile; d?: Decision }) => {
+    const title = tile.label;
+    if (tile.key === 'leases') {
+      const counts = tile.leases ?? { expired: 0, soon: 0, unassigned: 0 };
       const hint = lang === 'ar'
         ? 'العقود اللي لسه محتاجة متابعة. «انتهت» يعني تاريخ الانتهاء فات، و«قربت تنتهي» من النهارده لحد ٩٠ يوم. العقد بيظهر في العاجل لو انتهى أو فاضل عليه أسبوع أو أقل.'
         : 'Unresolved leases only. Expired means before today. Ending soon covers today through the next 90 days. Expired leases and those due within a week are urgent.';
@@ -467,86 +361,72 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         <View key="leases" style={[styles.metricCell, styles.wideCell]}>
           <Card testID="home-leases" style={styles.sheetContent}>
             <Text accessibilityRole="header" variant="body" weight="bold" style={{ color: colors.text }}>{title}</Text>
-            <Pressable testID="home-leases-hint" accessibilityRole="button" accessibilityLabel={lang === 'ar' ? 'شرح عقود الإيجار' : 'About leases'}
-              onPress={() => setTileSheet({ title, hint, leaseReport: Boolean(soonLeases && onTryPrompt && (effectiveScope === 'agency' || (effectiveScope === 'me' && (isSolo || !manager && !teamLead)))) })}
+            <Pressable testID="home-leases-hint" accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + title}
+              onPress={() => setTileSheet({ title, hint, leaseReport: Boolean(counts.soon && onTryPrompt && (effectiveScope === 'agency' || (effectiveScope === 'me' && (isSolo || !manager && !teamLead)))) })}
               style={styles.info}>
               <Icon name="help" size={18} color={colors.primaryInk} />
             </Pressable>
             <View style={styles.metrics}>
-              {expiredLeases > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="critical" testID="home-leases-expired"
-                label={`${lang === 'ar' ? 'عقود انتهت' : 'Expired'} (${n(expiredLeases)})`}
+              {counts.expired > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="critical" testID="home-leases-expired"
+                label={`${lang === 'ar' ? 'انتهت' : 'Expired'} (${n(counts.expired)})`}
                 onPress={() => nav.navigate('Leases', { expired: true, scope: effectiveScope })} /></View> : null}
-              {soonLeases > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="quiet" testID="home-leases-soon"
-                label={`${lang === 'ar' ? 'عقود قربت تنتهي' : 'Ending soon'} (${n(soonLeases)})`}
+              {counts.soon > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="quiet" testID="home-leases-soon"
+                label={`${lang === 'ar' ? 'قربت تنتهي' : 'Ending soon'} (${n(counts.soon)})`}
                 onPress={() => nav.navigate('Leases', { soon: true, scope: effectiveScope })} /></View> : null}
-              {unassignedLeases > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="warn" testID="home-leases-unassigned"
-                label={`${t(lang, 'leaseUnassigned')} (${n(unassignedLeases)})`}
+              {counts.unassigned > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="warn" testID="home-leases-unassigned"
+                label={`${t(lang, 'leaseUnassigned')} (${n(counts.unassigned)})`}
                 onPress={() => nav.navigate('Leases', { unassigned: true })} /></View> : null}
             </View>
           </Card>
         </View>
       );
     }
-    if (m) {
-      const open = d?.p.byBroker?.length && !isSolo && m.open
-        ? () => { usage('home_priority_tapped', true, undefined, { screen: d.p.id }); setBreakdown({ p: d.p, v: { ...d.v, title: m.label }, all: m.open }); }
-        : m.open;
-      // Past showings with no result are a card of their own, answered in place.
-      if (m.key === 'overdue_viewings' && m.open) return (
-        <View key={m.key} style={[styles.metricCell, styles.wideCell]}>
-          <ShowingResultsPanel scope={effectiveScope} lang={lang} total={m.value} onSeeAll={m.open} />
-          {actionFooter(d, t(lang, 'sr_title'), m.hint, true)}
-        </View>
-      );
-      const oldest = 'oldestAt' in m ? ageLabel(m.oldestAt, lang) : undefined;
-      const copy = homeTileCopy(m.key, lang);
-      const title = copy.title ?? m.label;
-      const hint = copy.hint ?? m.hint;
+    // Past showings with no result are a card of their own, answered in place.
+    if (tile.key === 'overdue_viewings') return (
+      <View key={tile.key} style={[styles.metricCell, styles.wideCell]}>
+        <ShowingResultsPanel scope={effectiveScope} lang={lang} total={tile.count ?? 0} onSeeAll={() => openTile(tile, title)} />
+        {actionFooter(d, title, tile.hint, true)}
+      </View>
+    );
+    if (d && requestsOf(d.p.id)) return <View key={tile.key} style={styles.metricCell}>{requestTile(tile, d)}</View>;
+    if (d && (tile.key === 'intake' || tile.key === 'intake_failed')) {
+      const sheet = () => setTileSheet({ title: intakeTitle(lang, tile.key === 'intake_failed'), d });
       return (
-        <View key={m.key} style={styles.metricCell}>
-          <KpiTile testID={`home-metric-${m.key}`} compact label={title} value={n(m.value)} onPress={open}
-            tone={['late', 'waiting', 'overdue_calls', 'overdue_viewings'].includes(m.key) ? 'critical' : m.key === 'unassigned' ? 'warn' : 'neutral'}
-            footer={actionFooter(d, title, hint, true)} />
-          {tileHint(`home-metric-${m.key}`, title, [
-            hint, d?.p.id === 'overdue' ? null : d?.v.detail,
-            d ? ageNote(d.p) : oldest ? `${t(lang, 'pc_oldest')} ${oldest}` : undefined,
-            t(lang, 'hxLiveCount').replace(/^\. /, ''),
-          ])}
+        <View key={tile.key} style={styles.metricCell}>
+          <KpiTile testID={d.v.testID} compact label={d.v.title} value={n(d.p.count)} tone={tile.tone === 'urgent' ? 'critical' : 'neutral'} onPress={sheet}
+            footer={<View>
+              {d.v.detail ? <Text variant="bodySm" style={{ color: colors.muted }}>{d.v.detail}</Text> : null}
+              <Pressable accessibilityRole="button" onPress={sheet} style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
+                <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{tile.key === 'intake_failed' ? (lang === 'ar' ? 'راجع الطلبات' : 'Review submissions') : (lang === 'ar' ? 'راجع الربط' : 'Review connection')}</Text>
+                <Chevron rtl={lang === 'ar'} color={colors.primaryInk} />
+              </Pressable>
+            </View>} />
+          {tileHint(d.v.testID, d.v.title, [tile.hint])}
         </View>
       );
     }
-    if (!d) return null;
-    const { p, v } = d;
-    const copy = homeTileCopy(p.id, lang);
-    const title = p.id === 'intake' || p.id === 'intake-failed' ? v.title : copy.title ?? v.title;
+    const age = ageLabel(tile.oldestAt ?? tile.lead?.dueAt, lang);
+    const testID = `home-metric-${tile.key}`;
     return (
-      <View key={v.testID} style={styles.metricCell}>
-        {requestsOf(p.id) ? requestTile(d) : (
-          <>
-            <KpiTile testID={v.testID} compact label={title} value={n(p.count)} icon={copy.hint || p.why || v.detail || ageNote(p) ? undefined : v.icon}
-              tone={p.urgency === 'high' ? 'critical' : p.urgency === 'medium' ? 'warn' : 'neutral'}
-              onPress={() => openPriorityAction(p, v)} footer={p.id === 'intake' || p.id === 'intake-failed' ? (
-                <View>
-                  {v.detail ? <Text variant="bodySm" style={{ color: colors.muted }}>{v.detail}</Text> : null}
-                <Pressable accessibilityRole="button" onPress={() => openPriorityAction(p, v)} style={[styles.tileFooter, { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
-                  <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{p.id === 'intake-failed' ? (lang === 'ar' ? 'راجع الطلبات' : 'Review submissions') : (lang === 'ar' ? 'راجع الربط' : 'Review connection')}</Text>
-                  <Chevron rtl={lang === 'ar'} color={colors.primaryInk} />
-                </Pressable>
-                </View>
-              ) : actionFooter(d, title, copy.hint)} />
-            {tileHint(v.testID, title, [copy.hint || p.why, v.detail, ageNote(p)])}
-          </>
-        )}
+      <View key={tile.key} style={styles.metricCell}>
+        <KpiTile testID={testID} compact label={title} value={n(tile.count ?? 0)} note={age ? `${t(lang, 'pc_oldest')} ${age}` : undefined}
+          tone={tile.tone === 'urgent' ? (tile.key === 'unassigned' || tile.key === 'claimable' ? 'warn' : 'critical') : 'neutral'}
+          onPress={() => pressTile(tile, d)} footer={actionFooter(d, title, tile.hint, true)} />
+        {tileHint(testID, title, [tile.hint, t(lang, 'hxLiveCount').replace(/^\. /, '')])}
       </View>
     );
   };
-  // Data entry has no number tiles, only the name changes they may decide.
-  const entryNames = entry ? viewsOf((data?.priorities ?? []).filter((p) => p.id === 'owner-names'))[0] : undefined;
-  // Re-evaluate on Home refresh, keeping positions steady during local interactions.
-  const untilViewing = next?.at ? Date.parse(next.at) - home.dataUpdatedAt : Infinity;
-  const imminent = untilViewing >= 0 && untilViewing <= 60 * 60_000;
-  const agendaLater = (column === 'company' || column === 'team') && !imminent;
-  const agenda = !all && (!ownerView || imminent) ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null;
+  // Data entry: the owner-name changes they may decide, above their units.
+  const entryNamesTile = entry ? serverTiles?.urgent.find((tile) => tile.key === 'owner_names') : undefined;
+  const entryNames = entryNamesTile ? { tile: entryNamesTile, d: decisionOf(entryNamesTile) } : undefined;
+  // Team and Company: no agenda, only the viewer's own showing within the hour, labelled Me.
+  const reminder = ownerView && !all ? data?.reminder : null;
+  const reminderMinutes = reminder ? Math.max(0, Math.round((Date.parse(reminder.at) - home.dataUpdatedAt) / 60_000)) : 0;
+  const reminderRow = reminder ? <HomeRow testID="home-reminder" icon="calendar"
+    title={`${t(lang, 'scopeMe')} · ${lang === 'ar' ? 'معاينة مع' : 'Showing with'} ${reminder.name || reminder.ref}`}
+    value={reminderMinutes === 0 ? (lang === 'ar' ? 'دلوقتي' : 'now') : lang === 'ar' ? `بعد ${arMinutes(reminderMinutes)}` : `in ${reminderMinutes} min`}
+    onPress={() => nav.navigate('Lead', { ref: reminder.ref })} /> : null;
+  const agenda = !all && !ownerView ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null;
   // Team numbers: the window switch sits with the figures it changes. Commission and finance live on Dashboard (Dec 18).
   const performance = !entry ? <>
       {data?.newLeadsSeries ? (
@@ -593,11 +473,11 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         onPress={() => { const series = data.newLeadsSeries?.[leadWindow]; if (series) nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', from: series.from, to: series.to } }); }}
       /> : null}
     </> : null;
-  const scopeSwitch = !all && ((broker?.role === 'owner' && !isSolo && !(scope === 'agency' && data?.scope === 'me')) || broker?.role === 'team_lead') ? (
+  // The scopes come from the server (attention.scopes): owners and managers get Company and Me, team leads Team and Me.
+  const scopes = attention?.scopes ?? [];
+  const scopeSwitch = !all && scopes.length > 1 ? (
     <SegmentedControl testID="home-scope" value={effectiveScope} onChange={setScope}
-      options={broker?.role === 'owner'
-        ? [{ value: 'agency', label: t(lang, 'scopeAgency') }, { value: 'me', label: t(lang, 'scopeMe') }]
-        : [{ value: 'team', label: t(lang, 'scopeTeam') }, { value: 'me', label: t(lang, 'scopeMe') }]} />
+      options={scopes.map((s) => ({ value: s, label: t(lang, s === 'agency' ? 'scopeAgency' : s === 'team' ? 'scopeTeam' : 'scopeMe') }))} />
   ) : null;
   const ready = !all && !loading && !failed;
   const restTitle = attention ? `${t(lang, 'hxAttention')} · ${attention.scopeName}` : t(lang, 'sh_rightNow');
@@ -649,10 +529,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
           onDismiss={dismissStarter}
         />
       ) : null}
-      {!entry && !all && !loading && !failed && data ? (
-        <Text testID="home-decisions" variant="body" style={{ color: colors.muted }}>{priorityCount ? priorityLabel : tiles.length || live?.total
-          ? (lang === 'ar' ? 'مفيش حاجة عاجلة دلوقتي' : 'No urgent categories right now') : t(lang, 'pc_sumClear')}</Text>
-      ) : null}
       {!all && entry && data ? <Button home variant={expiredLeases > 0 ? 'critical' : 'secondary'} icon="key" testID="home-entry-leases"
         label={expiredLeases + soonLeases > 0 ? `${lang === 'ar' ? 'عقود محتاجة متابعة' : 'Leases to follow up'} (${n(expiredLeases + soonLeases)})` : t(lang, 'leasesTitle')} onPress={() => nav.navigate('Leases')} /> : null}
       {!all && entry && data?.unitsAdded ? <HeroMetricCard
@@ -682,23 +558,36 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
       </View>
       <View style={styles.section} onLayout={(e) => { mark('today')(e); setTodayShown(e.nativeEvent.layout.height > 0); }}>
         {!all ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="alerts" /> : null}
-        {!all && !entry && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} mineId={manager && effectiveScope === 'me' ? broker?.id : undefined}
+        {reminderRow}
+        {!all && !entry && !company && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang} mineId={manager && effectiveScope === 'me' ? broker?.id : undefined}
           onAsk={liveAsk ? () => askAbout(liveAsk.p, liveAsk.v) : undefined} /> : null}
-        {agendaLater ? null : agenda}
+        {agenda}
       </View>
-      {!all && entryNames ? <View style={styles.section}>{requestTile(entryNames)}</View> : null}
+      {!all && entryNames?.d ? <View style={styles.section}>{requestTile(entryNames.tile, entryNames.d)}</View> : null}
+      {!all && staleSince ? (
+        <View testID="home-stale" style={styles.sectionHead}>
+          <Text variant="bodySm" style={{ color: colors.muted }}>{`${lang === 'ar' ? 'آخر تحديث' : 'Last updated'} ${new Intl.DateTimeFormat(locale, { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }).format(new Date(staleSince))}`}</Text>
+          <Button home size="sm" variant="quiet" testID="home-stale-retry" label={lang === 'ar' ? 'جرّب تاني' : 'Try again'} onPress={() => { refresh.refetch(); }} />
+        </View>
+      ) : null}
+      {!all && !entry && !loading && !failed && tilesFailed ? (
+        <Card testID="home-tiles-failed" style={styles.clear}>
+          <Text accessibilityRole="alert" variant="body" style={{ color: colors.text }}>{lang === 'ar' ? 'مش قادرين نعرض المتابعات دلوقتي.' : "We can't show follow-ups right now."}</Text>
+          <Button home size="sm" variant="quiet" testID="home-tiles-retry" label={lang === 'ar' ? 'جرّب تاني' : 'Try again'} onPress={() => { refresh.refetch(); }} />
+        </Card>
+      ) : null}
       {!all && !loading && !failed && sections.urgent.length ? (
         <View testID="home-urgent" style={styles.section} onLayout={mark('urgent')}>
           {first !== 'urgent' || entry ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{t(lang, 'pc_urgent')}</Text> : null}
           <View style={styles.metrics}>{sections.urgent.map(tileCell)}</View>
         </View>
       ) : null}
-      {agendaLater ? agenda : null}
+      {!all && !entry && company && data?.liveLeads ? <LiveLeadsCard live={data.liveLeads} lang={lang}
+        onAsk={liveAsk ? () => askAbout(liveAsk.p, liveAsk.v) : undefined} /> : null}
       {!all && !loading && !failed && sections.rest.length ? (
         <View testID="home-metrics-wrap" style={styles.section} onLayout={mark('rest')}>
           {first !== 'rest' ? <View style={styles.sectionHead}>
-            {attention ? <Text testID="home-attention-title" accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{restTitle}</Text>
-              : <UrgencyBadge testID="metrics-right-now" tone="neutral" label={restTitle} />}
+            <Text testID="home-attention-title" accessibilityRole="header" variant="body" weight="bold" style={[styles.sectionTitle, { color: colors.text }]}>{restTitle}</Text>
           </View> : null}
           <View testID="home-metrics" style={styles.metrics}>{sections.rest.map(tileCell)}</View>
         </View>
@@ -719,7 +608,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
         {loading ? <Card style={styles.loading}><ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /></Card> :
           failed ? row('home-retry', t(lang, 'sh_retry'), () => { refresh.refetch(); }) :
           entry ? <>{rows}</> :
-          tiles.length || live?.total ? null :
+          tiles.length || live?.total || tilesFailed ? null :
             <Card testID="home-all-clear" style={styles.clear}>
               <Icon name="check" size={20} color={colors.primaryInk} />
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{allClearLine(lang)}</Text>
@@ -728,8 +617,7 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
               </PressableScale>
             </Card>}
         {entry && !all && total > 0 ? row('home-all-units',
-          t(lang, data?.legacy ? 'openUnits' : 'sh_viewAllOverdue'),
-          () => { if (data?.legacy) nav.navigate('UnitsList', { old: true }); else setAll(true); }) : null}
+          t(lang, 'sh_viewAllOverdue'), () => setAll(true)) : null}
         {all && overdue.hasNextPage ? row('home-more-units', overdue.isFetchingNextPage ? t(lang, 'loading') : t(lang, 'sh_moreUnits'),
           () => { if (!overdue.isFetchingNextPage) overdue.fetchNextPage(); }) : null}
         {all ? row('home-back', t(lang, 'sh_back'), () => setAll(false)) : null}

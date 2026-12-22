@@ -29,21 +29,48 @@ test('solo home: one list with no section titles, and no assign or breakdown', a
   useAuth.setState({ status: 'signedIn', broker: { id: 'solo-owner', role: 'owner', name: 'Yasser', lang: 'en' } as ApiBroker });
   jest.mocked(api.me).mockResolvedValue({ rights: { addUnits: true, editUnits: true, leads: true, search: true, team: false, owners: false, manager: true, agencyOwner: true, dataEntry: false, teamLead: false }, workspace: { solo: true } } as never);
   jest.mocked(api.searchHome).mockReset().mockResolvedValueOnce({
-    hour: 10,
-    priorities: [{ id: 'overdue', urgency: 'high', count: 2, action: { kind: 'leads_tab', tab: 'overdue' }, canAssign: true,
-      lead: { ref: 'L-9', version: 1, assigneeId: 'x', recommendedBroker: { id: 'b9', name: 'Sara' } } }],
-    mine: [],
+    hour: 10, scope: 'me', attention: { scope: 'me', scopeName: 'Me', scopes: ['me'] }, failed: [],
+    tiles: { urgent: [{ key: 'overdue_calls', label: 'Overdue calls', hint: 'Still need follow-up', count: 2, tone: 'urgent', open: { leads: { tab: 'overdue_calls' } }, canAssign: true,
+      lead: { ref: 'L-9', version: 1, assigneeId: 'x', recommendedBroker: { id: 'b9', name: 'Sara' } } }], rest: [] },
   });
   try {
     const result = await wrap();
-    await screen.findByTestId('home-late');
+    await screen.findByTestId('home-metric-overdue_calls');
+    expect(screen.queryByTestId('home-scope')).toBeNull();
     expect(screen.queryByTestId('home-section-agency')).toBeNull();
     expect(screen.queryByTestId('home-section-mine')).toBeNull();
     expect(screen.queryByText('Agency')).toBeNull();
     expect(screen.queryByText('Mine')).toBeNull();
     expect(screen.queryByTestId('overdue-assign')).toBeNull();
-    fireEvent.press(screen.getByTestId('home-late'));
+    fireEvent.press(screen.getByTestId('home-metric-overdue_calls'));
     expect(screen.queryByTestId('home-breakdown')).toBeNull();
+    expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { tab: 'overdue_calls', broker: 'solo-owner', label: 'Overdue calls' });
+    await settle();
+    await result.unmount();
+  } finally {
+    jest.mocked(api.me).mockReset();
+    useAuth.setState({ broker: previous, status: previousStatus });
+  }
+});
+
+test('a manager switches between Company and Me from the scopes the server sends', async () => {
+  const previous = useAuth.getState().broker;
+  const previousStatus = useAuth.getState().status;
+  useAuth.setState({ status: 'signedIn', broker: { id: 'mgr', role: 'manager', name: 'Mona', lang: 'en' } as ApiBroker });
+  jest.mocked(api.me).mockResolvedValue({ rights: { manager: true } } as never);
+  jest.mocked(api.searchHome).mockReset().mockResolvedValue({
+    hour: 10, scope: 'agency', attention: { scope: 'agency', scopeName: 'Agency', scopes: ['agency', 'me'] }, failed: [],
+    tiles: { urgent: [], rest: [] }, reminder: { ref: 'L-4', name: 'Hala', at: new Date(Date.now() + 20 * 60_000).toISOString() },
+  });
+  try {
+    const result = await wrap();
+    await screen.findByTestId('home-scope');
+    expect(screen.getByText('Agency')).toBeTruthy();
+    expect(screen.getByText('Me')).toBeTruthy();
+    // Company has no agenda: the manager's own showing within the hour, labelled Me.
+    expect(screen.getByTestId('home-reminder')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('home-reminder'));
+    expect(mockNavigate).toHaveBeenCalledWith('Lead', { ref: 'L-4' });
     await settle();
     await result.unmount();
   } finally {

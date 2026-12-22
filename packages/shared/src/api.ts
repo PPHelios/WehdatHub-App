@@ -120,7 +120,7 @@ export type SearchHomePriorityAction =
   | { kind: 'lead'; ref: string }
   | { kind: 'units_missing_photos' }
   | { kind: 'units_old' };
-/** Known ids: unassigned, waiting-over-1h, uncontacted-old, overdue, intake, approvals, owner-names, commissions, next-viewing, calls, new-leads, leases-soon, tomorrow-viewings, overdue-units, missing-photos, stale-units, stuck-leads. An app must hide ids it does not know. */
+/** The app's own action shape for a Home tile (lead actions, ask the assistant), built from a HomeTile. */
 export interface SearchHomePriority {
   id: string;
   /** It has waited long enough to be urgent. */
@@ -171,9 +171,39 @@ export interface HomeMoneyFigure extends CommissionFigure {
   to: string;
 }
 
-/** One row of "What needs attention", in the server's order; it opens a leads tab or queue, or the calendar's home queue. */
-export interface HomeAttentionItem { key: string; label: string; count: number; list?: { tab?: string; queue?: string }; calendar?: 'today' | 'overdue'; icon?: string; /** A team item (brokers, not leads): opens the team page. */ team?: boolean; /** How long the longest one has waited; aged = long enough to be urgent. */ oldestAt?: string; aged?: boolean }
-export interface HomeAttention { scope: HomeScope; scopeName: string; scopes: HomeScope[]; items: HomeAttentionItem[] }
+/** The Home's scope and the scopes this person may switch between (the default first). */
+export interface HomeAttention { scope: HomeScope; scopeName: string; scopes: HomeScope[] }
+
+/** Where a Home tile opens, before the app adds the scope (mine / team). */
+export interface HomeTileOpen {
+  leads?: { tab?: string; queue?: string };
+  calendar?: 'today' | 'overdue';
+  screen?: 'sources' | 'team' | 'access-requests' | 'owners' | 'commissions';
+  anchor?: string;
+  leases?: Record<'expired' | 'soon' | 'unassigned', Record<string, string | boolean>>;
+}
+/**
+ * One Home tile, in the server's final order (server domain/urgency.js homeTiles): web and app draw the same list.
+ * Known keys: intake, intake_failed, unassigned, claimable, waiting, new_leads, overdue_calls, calls_today, hot, after_viewing,
+ * stuck, no_next_step, overdue_viewings, viewings_today, tomorrow, quiet_brokers, approvals, owner_names, commissions, leases.
+ * An unknown key still draws as a plain tile with its label.
+ */
+export interface HomeTile {
+  key: string;
+  label: string;
+  hint: string;
+  /** null for leases: its three numbers are never added together. */
+  count: number | null;
+  tone: 'urgent' | 'normal';
+  oldestAt?: string;
+  open?: HomeTileOpen;
+  leases?: { expired: number; soon: number; unassigned: number };
+  /** Lead queues for owner, manager and team lead: the count per broker, biggest first. */
+  byBroker?: { id: string; name: string; count: number }[];
+  lead?: SearchHomePriority['lead'];
+  canNudge?: boolean;
+  canAssign?: boolean;
+}
 
 /** The home's live lead card (server services/liveLeads.js): new leads to contact with the time left, or leads waiting for a broker. */
 export interface LiveLeadItem {
@@ -215,7 +245,7 @@ export interface SearchHomeData {
   nextViewing?: TodayTask | null;
   waitingOver1h?: number;
   missingPhotos?: number;
-  intake?: { disconnected: number; failed: number; channels?: { id: string; name: string; reason: string }[] };
+  intake?: { disconnected: number; failed: number; channels?: { id: string; name: string; reason: string }[]; failedChannels?: { id: string; name: string; count: number }[] };
   approvals?: { access: number; names: number } | null;
   commissions?: { overdue: number; registrations: number } | null;
   leasesSoon?: number;
@@ -228,12 +258,12 @@ export interface SearchHomeData {
   coldCallCampaigns?: TodayData["coldCallCampaigns"];
   coldOutputs?: HomeColdOutputs | null;
   newLeadsSeries?: { today: LeadSeriesBucket; week: LeadSeriesBucket; month: LeadSeriesBucket } | null;
-  /** Owner/manager: the agency items. Brokers get the one list here. */
-  priorities?: SearchHomePriority[];
-  /** Owner/manager: the viewer's own items (overdue, calls, next viewing, new leads); zero-count items are left out. */
-  mine?: SearchHomePriority[];
-  /** How many items need a decision (high and medium), for the greeting. */
-  summary?: { decisions: number };
+  /** What needs attention, urgent first; null when it could not load (then `failed` names "tiles"). */
+  tiles?: { urgent: HomeTile[]; rest: HomeTile[] } | null;
+  /** Sections that could not load; empty when all is well. A failed section is an error on screen, never "all clear". */
+  failed?: string[];
+  /** Team and Company: the viewer's own showing within the next hour. */
+  reminder?: { ref: string; name: string | null; at: string } | null;
 }
 export interface ColdCallCallbackTask {
   id: string;
@@ -266,7 +296,8 @@ export interface ColdCallResults extends ColdCallFigures {
 }
 export interface ColdCallRunCompare { days: number; runs: { id: string; campaign_name: string; started_at: string; closed_at: string | null; eligible: number | null; attempted: number; reached: number; reachRate: number | null; coverage: number | null; newLeads: number; ownersAdded: number; unitsCreated: number }[] }
 export interface ColdCallOutcomeRows { kind: ColdCallOutcomeKind; rows: { id: string; occurred_at: string; row_id: string; row_num: number; name: string | null; phone_e164: string | null; status: ColdCallStatus; logged_by: string | null; assignee_name: string | null }[]; callers: { name: string; count: number }[]; total?: number; more?: boolean }
-export interface TodayData { counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; coldCallDue?: ColdCallDue | null; coldCallCampaigns?: ColdCallCampaignCard[] | null; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
+/** `failed`: sections that could not load (server Today.SECTIONS order); empty when all is well. */
+export interface TodayData { failed?: string[]; counts: { followUpsToday: number; viewings: number; newLeads: number; coldCallCallbacks?: number }; tasks: TodayTask[]; coldCallCallbacks?: ColdCallCallbackTask[]; coldCallDue?: ColdCallDue | null; coldCallCampaigns?: ColdCallCampaignCard[] | null; moreTasks: number; leases?: { code: string; tenant: string | null; end: string; daysLeft: number }[]; cards?: TodayCards }
 export interface LeadFollowUpChange { at: string; kind: 'call' | 'viewing'; unitCode?: string }
 export interface LeadChange { stage?: LeadStage; note?: string; lostReason?: string; contacted?: boolean; followUp?: LeadFollowUpChange }
 /** `/leads/command`: what the server read in the words. Nothing is saved by it. */
