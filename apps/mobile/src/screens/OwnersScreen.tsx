@@ -256,6 +256,9 @@ export function OwnerScreen() {
             <Text style={{ color: colors.primaryInk }}>{ot(lang, 'alsoLead')} · L-{String(lead.ref).padStart(4, '0')}</Text>
           </Pressable>
         ) : null}
+        {!lead && rights.leads && !rights.dataEntry && !owner.phones_masked && owner.phones[0] ? (
+          <Button testID="owner-create-lead" variant="secondary" label={ot(lang, 'createLead')} onPress={() => nav.navigate('NewLead', { name: owner.name ?? undefined, phone: `+${owner.phones[0]}` })} />
+        ) : null}
       </View>
       {msg ? <Text testID="owner-msg" style={{ color: colors.muted }}>{msg}</Text> : null}
       <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>

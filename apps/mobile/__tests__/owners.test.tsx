@@ -133,3 +133,8 @@ test('the agency owner can leave a unit out of VIP', async () => {
   await fireEvent.press(screen.getByTestId('owner-vip-confirm'));
   await waitFor(() => expect(m.ownerPrivate).toHaveBeenCalledWith('o1', true, []));
 });
+
+test('an owner with no lead can be turned into one', async () => {
+  wrap(<OwnerScreen />);
+  await waitFor(() => expect(screen.getByTestId('owner-create-lead')).toBeTruthy());
+});
