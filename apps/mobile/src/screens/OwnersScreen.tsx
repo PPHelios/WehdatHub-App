@@ -10,6 +10,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { Button } from '../components/Button';
+import { Chip } from '../components/Chip';
 import { ContactRow } from '../components/ContactRow';
 import { Chevron, Icon } from '../components/Icon';
 import { PhoneText } from '../components/PhoneText';
@@ -175,6 +176,8 @@ const OWNER_EVENT_TITLES: Record<string, [string, string]> = {
   edited: ['اتعدلت بيانات المالك', 'Edited owner details'],
   rename_requested: ['اتطلب تغيير الاسم', 'Requested a name change'],
   rename_rejected: ['اترفض تغيير الاسم', 'Declined a name change'],
+  phone_requested: ['اتطلب تغيير الموبايل', 'Requested a phone change'],
+  phone_rejected: ['اترفض تغيير الموبايل', 'Declined a phone change'],
   note: ['اتعدلت الملاحظات', 'Updated notes'],
   flag: ['اتعدل التنبيه', 'Updated the alert'],
   unit_linked: ['اتربطت وحدة بالمالك', 'Linked a unit'],
@@ -184,6 +187,14 @@ const OWNER_EVENT_TITLES: Record<string, [string, string]> = {
 
 function ownerEventTitle(kind: string, lang: Lang) {
   return OWNER_EVENT_TITLES[kind]?.[lang === 'ar' ? 0 : 1] ?? kind.replace(/_/g, ' ');
+}
+
+function ownerEventDetail(data: Record<string, unknown> | null | undefined): string | undefined {
+  const s = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+  const to = s(data?.phone_to);
+  if (to) return ltr(`${s(data?.phone_from) ? `+${s(data?.phone_from)} → ` : ''}+${to}`);
+  // In order: the unit code, the new name, the note, the alert.
+  return s(data?.code) ?? s(data?.name) ?? s(data?.text) ?? s(data?.to);
 }
 
 /** One owner: details, units, history; edit (when allowed), VIP (agency owner), delete (manager). */
@@ -199,6 +210,7 @@ export function OwnerScreen() {
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const [form, setForm] = useState({ name: '', phone: '', flag: '', notes: '' });
   const [msg, setMsg] = useState<string | null>(null);
+  const [vipUnits, setVipUnits] = useState<string[] | null>(null);
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const { owner, events, lead } = q.data;
@@ -269,12 +281,28 @@ export function OwnerScreen() {
       <Section testID="owner-history" title={ot(lang, 'history')}>
         {events.length ? events.map((event, index) => (
           <TimelineEntry key={index} at={event.created_at} actor={event.broker_name} title={ownerEventTitle(event.kind, lang)}
-            detail={typeof event.data?.code === 'string' ? event.data.code : undefined}
+            detail={ownerEventDetail(event.data)}
             lang={lang} first={index === 0} last={index === events.length - 1} />
         )) : <Text style={[styles.caption, { color: colors.muted }]}>{lang === 'ar' ? 'مفيش نشاط لسه.' : 'No activity yet.'}</Text>}
       </Section>
-      {rights.agencyOwner ? (
-        <Button testID="owner-vip" variant="secondary" label={owner.is_private ? ot(lang, 'vipOff') : ot(lang, 'vipOn')} onPress={() => setAsk({ title: t(lang, owner.is_private ? 'ownerVipOffAsk' : 'ownerVipAsk'), actions: [{ label: owner.is_private ? ot(lang, 'vipOff') : ot(lang, 'vipOn'), testID: 'owner-vip-confirm', onPress: () => { run(() => api.ownerPrivate(id, !owner.is_private, owner.units.map((u) => u.code))).catch(() => {}); } }] })} />
+      {rights.agencyOwner && vipUnits === null ? (
+        <Button testID="owner-vip" variant="secondary" label={owner.is_private ? ot(lang, 'vipOff') : ot(lang, 'vipOn')}
+          onPress={() => owner.is_private
+            ? setAsk({ title: t(lang, 'ownerVipOffAsk'), actions: [{ label: ot(lang, 'vipOff'), testID: 'owner-vip-confirm', onPress: () => { run(() => api.ownerPrivate(id, false, [])).catch(() => {}); } }] })
+            : setVipUnits(owner.units.map((u) => u.code))} />
+      ) : null}
+      {rights.agencyOwner && vipUnits !== null ? (
+        <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={{ color: colors.text }}>{t(lang, 'ownerVipAsk')}</Text>
+          <View style={styles.chips}>
+            {owner.units.map((u) => (
+              <Chip key={u.code} testID={`vip-unit-${u.code}`} label={u.code} selected={vipUnits.includes(u.code)}
+                onPress={() => setVipUnits(vipUnits.includes(u.code) ? vipUnits.filter((c) => c !== u.code) : [...vipUnits, u.code])} />
+            ))}
+          </View>
+          <Button testID="owner-vip-confirm" label={ot(lang, 'vipOn')} onPress={() => { const codes = vipUnits; setVipUnits(null); run(() => api.ownerPrivate(id, true, codes)).catch(() => {}); }} />
+          <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setVipUnits(null)} />
+        </View>
       ) : null}
       {owner.canEdit && !editing ? <Button testID="owner-edit" variant="secondary" label={ot(lang, 'edit')} onPress={startEdit} /> : null}
       {editing ? (

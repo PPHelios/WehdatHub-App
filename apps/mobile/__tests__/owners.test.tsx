@@ -102,7 +102,7 @@ test('the agency owner can turn VIP on', async () => {
   await waitFor(() => expect(screen.getByTestId('owner-vip')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('owner-vip'));
   expect(m.ownerPrivate).not.toHaveBeenCalled(); // one tap only asks
-  await waitFor(() => expect(screen.getByText('الوحدات كلها هتتخفي عن باقي الفريق. تكمّل؟')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText('الـ VIP بيخفي المالك وبياناته عن الفريق. اختار الوحدات اللي تتخفي كمان.')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('owner-vip-confirm'));
   await waitFor(() => expect(m.ownerPrivate).toHaveBeenCalledWith('o1', true, ['A-1']));
 });
@@ -121,4 +121,15 @@ test('a plain broker sees no requests or activity buttons', async () => {
   await waitFor(() => expect(screen.getByTestId('open-owners')).toBeTruthy());
   expect(screen.queryByTestId('open-requests')).toBeNull();
   expect(screen.queryByTestId('open-activity')).toBeNull();
+});
+
+test('the agency owner can leave a unit out of VIP', async () => {
+  m.me.mockResolvedValue({ rights: rights({ agencyOwner: true }), testSwitch: null });
+  m.ownerPrivate.mockResolvedValue({ ok: true });
+  wrap(<OwnerScreen />);
+  await waitFor(() => expect(screen.getByTestId('owner-vip')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('owner-vip'));
+  await fireEvent.press(screen.getByTestId('vip-unit-A-1'));
+  await fireEvent.press(screen.getByTestId('owner-vip-confirm'));
+  await waitFor(() => expect(m.ownerPrivate).toHaveBeenCalledWith('o1', true, []));
 });
