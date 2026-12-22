@@ -51,6 +51,10 @@ export function LeadActions({ lead }: { lead: ApiLead }) {
     return `${kind}${when ? ` · ${when}` : ''} (${side.ref})`;
   };
 
+  const mergeError = (e: unknown) => {
+    const code = e instanceof ApiClientError ? e.code : undefined;
+    return code === 'confirm' ? t(lang, 'mergeConfirm') : code === 'same' ? t(lang, 'mergeSame') : code === 'not_found' ? t(lang, 'leadNotFound') : errorText(e, lang);
+  };
   // The refused-by-the-rules codes get this screen's own sentence; anything else (offline, busy, server) says what really happened.
   const guard = async (fn: () => Promise<void>, action: 'merge' | 'erase') => {
     if (running.current) return;
@@ -72,24 +76,37 @@ export function LeadActions({ lead }: { lead: ApiLead }) {
       running.current = false;
     }
   };
-  const merge = () => guard(async () => {
-    // Where both records have a broker or an open follow-up, the manager picks which stays (server services/leadMerge.js).
-    const preview = await api.leadMergePreview(lead.ref, other.trim());
-    let assigneeChoice: 'keep' | 'drop' | undefined;
-    let followUpChoice: 'keep' | 'drop' | undefined;
-    if (preview.conflicts.includes('assignee')) {
-      const pick = await choose(t(lang, 'mergeWhoHolds'),
-        preview.keep.assignedBrokerName || preview.keep.ref, preview.drop.assignedBrokerName || preview.drop.ref, 'assignee');
-      if (!pick) return;
-      assigneeChoice = pick;
+  // The preview and the choices come first, outside the saving state, so the choice sheet stays usable.
+  const choosing = React.useRef(false);
+  const merge = async () => {
+    if (choosing.current || running.current) return;
+    choosing.current = true;
+    let choices: { keepVersion: number; dropVersion: number; assigneeChoice?: 'keep' | 'drop'; followUpChoice?: 'keep' | 'drop' } | null = null;
+    try {
+      // Where both records have a broker or an open follow-up, the manager picks which stays (server services/leadMerge.js).
+      const preview = await api.leadMergePreview(lead.ref, other.trim());
+      choices = { keepVersion: preview.keep.version, dropVersion: preview.drop.version };
+      if (preview.conflicts.includes('assignee')) {
+        const pick = await choose(t(lang, 'mergeWhoHolds'), preview.keep.assignedBrokerName || preview.keep.ref, preview.drop.assignedBrokerName || preview.drop.ref, 'assignee');
+        choices = pick ? { ...choices, assigneeChoice: pick } : null;
+      }
+      if (choices && preview.conflicts.includes('follow_up')) {
+        const pick = await choose(t(lang, 'mergeWhichFollowUp'), followUpLabel(preview.keep), followUpLabel(preview.drop), 'follow-up');
+        choices = pick ? { ...choices, followUpChoice: pick } : null;
+      }
+    } catch (e) {
+      setMsg(toastError(mergeError(e)));
+    } finally {
+      choosing.current = false;
     }
-    if (preview.conflicts.includes('follow_up')) {
-      const pick = await choose(t(lang, 'mergeWhichFollowUp'), followUpLabel(preview.keep), followUpLabel(preview.drop), 'follow-up');
-      if (!pick) return;
-      followUpChoice = pick;
-    }
-    await api.leadMerge(lead.ref, other.trim(), mergeConfirm.trim(), { keepVersion: preview.keep.version, dropVersion: preview.drop.version, assigneeChoice, followUpChoice });
-    setOther(''); setMergeConfirm(''); toast(t(lang, 'merged')); await qc.invalidateQueries({ queryKey: ['lead', lead.ref] }); await qc.invalidateQueries({ queryKey: ['leads'] }); }, 'merge');
+    const picked = choices;
+    if (!picked) return;
+    await guard(async () => {
+      await api.leadMerge(lead.ref, other.trim(), mergeConfirm.trim(), picked);
+      setOther(''); setMergeConfirm(''); toast(t(lang, 'merged'));
+      await qc.invalidateQueries({ queryKey: ['lead', lead.ref] }); await qc.invalidateQueries({ queryKey: ['leads'] });
+    }, 'merge');
+  };
   const erase = () =>
     setAsk({
       title: t(lang, 'eraseLead'),
@@ -105,7 +122,7 @@ export function LeadActions({ lead }: { lead: ApiLead }) {
       <Section testID="sec-merge" title={t(lang, 'mergeLead')}>
         <Field testID="merge-other" label={t(lang, 'mergeOther')} value={other} onChangeText={setOther} autoCapitalize="characters" />
         <Field testID="merge-confirm" label={t(lang, 'mergeConfirm')} value={mergeConfirm} onChangeText={setMergeConfirm} autoCapitalize="characters" />
-        <Button testID="lead-merge" label={t(lang, 'mergeLead')} variant="secondary" loading={busy} disabled={!other.trim() || !mergeConfirm.trim()} onPress={merge} />
+        <Button testID="lead-merge" label={t(lang, 'mergeLead')} variant="secondary" loading={busy} disabled={!other.trim() || !mergeConfirm.trim()} onPress={() => { merge(); }} />
       </Section>
       <Section testID="sec-erase" title={t(lang, 'eraseLead')}>
         <Field label={t(lang, 'eraseConfirm')} value={digits} onChangeText={setDigits} keyboardType="number-pad" />
