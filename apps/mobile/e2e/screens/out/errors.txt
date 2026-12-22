@@ -1,0 +1,25 @@
+== broker skipped steps
+Assert that (Optional) id: tab-bar is visible... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+== owner skipped steps
+Assert that (Optional) id: tab-bar is visible... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+Run flow when id: tab-Owners is visible... SKIPPED
+Run flow when id: tab-Plan is visible... SKIPPED
+  Tap on (Optional) id: coach-got-it... WARNED
