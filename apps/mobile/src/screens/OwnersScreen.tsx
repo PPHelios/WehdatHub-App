@@ -180,6 +180,7 @@ const OWNER_EVENT_TITLES: Record<string, [string, string]> = {
   phone_rejected: ['اترفض تغيير الموبايل', 'Declined a phone change'],
   note: ['اتعدلت الملاحظات', 'Updated notes'],
   flag: ['اتعدل التنبيه', 'Updated the alert'],
+  contact: ['تواصل مع المالك', 'Contacted the owner'],
   unit_linked: ['اتربطت وحدة بالمالك', 'Linked a unit'],
   unit_moved_in: ['اتنقلت وحدة للمالك', 'Moved a unit to this owner'],
   unit_moved_out: ['اتنقلت وحدة من المالك', 'Moved a unit away'],
@@ -188,6 +189,9 @@ const OWNER_EVENT_TITLES: Record<string, [string, string]> = {
 function ownerEventTitle(kind: string, lang: Lang) {
   return OWNER_EVENT_TITLES[kind]?.[lang === 'ar' ? 0 : 1] ?? kind.replace(/_/g, ' ');
 }
+
+const CONTACT_TYPES = ['answered', 'no_answer', 'whatsapp', 'meeting', 'follow_up'] as const;
+const contactLabel = (type: string, lang: Lang) => ot(lang, `contact_${type}` as Parameters<typeof ot>[1]);
 
 function ownerEventDetail(data: Record<string, unknown> | null | undefined): string | undefined {
   const s = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
@@ -210,6 +214,7 @@ export function OwnerScreen() {
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const [form, setForm] = useState({ name: '', phone: '', flag: '', notes: '' });
   const [msg, setMsg] = useState<string | null>(null);
+  const [contact, setContact] = useState<{ type: string; note: string } | null>(null);
   const [vipUnits, setVipUnits] = useState<string[] | null>(null);
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
@@ -261,8 +266,24 @@ export function OwnerScreen() {
         ) : null}
       </View>
       {msg ? <Text testID="owner-msg" style={{ color: colors.muted }}>{msg}</Text> : null}
+      {owner.last_contacted_at ? <Text testID="owner-last-contact" style={{ color: colors.muted }}>{ot(lang, 'lastContact')}: {new Date(owner.last_contacted_at).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}</Text> : null}
+      {owner.canEdit && !contact ? <Button testID="owner-contact" variant="secondary" label={ot(lang, 'logContact')} onPress={() => setContact({ type: 'answered', note: '' })} /> : null}
+      {contact ? (
+        <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.chips}>
+            {CONTACT_TYPES.map((type) => <Chip key={type} testID={`contact-${type}`} label={contactLabel(type, lang)} selected={contact.type === type} onPress={() => setContact({ ...contact, type })} />)}
+          </View>
+          <Field label={ot(lang, 'contactNote')} value={contact.note} onChangeText={(note) => setContact({ ...contact, note })} />
+          <Button testID="owner-contact-save" label={ot(lang, 'save')} onPress={() => run(async () => { await api.logOwnerContact(id, contact); setContact(null); }, ot(lang, 'saved'))} />
+          <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setContact(null)} />
+        </View>
+      ) : null}
       <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text accessibilityRole="header" variant="body" weight="bold" style={{ color: colors.text }}>{ot(lang, 'units')}</Text>
+        <Text testID="owner-summary" style={{ color: colors.muted }}>{['active', 'sold', 'rented'].map((s) => `${labelOf(UNIT_STATUS, s, lang)}: ${owner.units.filter((u) => u.status === s).length}`).join(' · ')}</Text>
+        {rights.addUnits && (!owner.is_private || rights.agencyOwner) && !owner.phones_masked && owner.phones[0] ? (
+          <Button testID="owner-add-unit" variant="secondary" label={ot(lang, 'addUnit')} onPress={() => nav.navigate('AddUnit', { fresh: true, fields: { owner_name: owner.name ?? '', owner_phone: `+${owner.phones[0]}` } })} />
+        ) : null}
         {owner.units.map((u) => {
           const status = labelOf(UNIT_STATUS, u.status, lang);
           return (
@@ -284,7 +305,7 @@ export function OwnerScreen() {
       <Section testID="owner-history" title={ot(lang, 'history')}>
         {events.length ? events.map((event, index) => (
           <TimelineEntry key={index} at={event.created_at} actor={event.broker_name} title={ownerEventTitle(event.kind, lang)}
-            detail={ownerEventDetail(event.data)}
+            detail={event.kind === 'contact' ? [contactLabel(String(event.data?.type), lang), event.data?.note].filter(Boolean).join(': ') : ownerEventDetail(event.data)}
             lang={lang} first={index === 0} last={index === events.length - 1} />
         )) : <Text style={[styles.caption, { color: colors.muted }]}>{lang === 'ar' ? 'مفيش نشاط لسه.' : 'No activity yet.'}</Text>}
       </Section>
