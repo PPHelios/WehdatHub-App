@@ -10,7 +10,7 @@ import { useAuth } from '../src/auth';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 const mockNavigate = jest.fn();
-jest.mock('../src/api', () => ({ api: { me: jest.fn(), owners: jest.fn(), coldCallUnitPrefill: jest.fn(), ownerRenames: jest.fn(), owner: jest.fn(), ownerPrivate: jest.fn(), accessRequests: jest.fn(), activityLog: jest.fn(), answerAccess: jest.fn(), testRole: jest.fn(), logout: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { me: jest.fn(), owners: jest.fn(), coldCallUnitPrefill: jest.fn(), ownerRenames: jest.fn(), owner: jest.fn(), ownerPrivate: jest.fn(), logOwnerContact: jest.fn(), accessRequests: jest.fn(), activityLog: jest.fn(), answerAccess: jest.fn(), testRole: jest.fn(), logout: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: (...args: unknown[]) => mockNavigate(...args), goBack: jest.fn() }), useRoute: () => ({ params: { id: 'o1', name: 'Hassan' } }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
@@ -102,7 +102,7 @@ test('the agency owner can turn VIP on', async () => {
   await waitFor(() => expect(screen.getByTestId('owner-vip')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('owner-vip'));
   expect(m.ownerPrivate).not.toHaveBeenCalled(); // one tap only asks
-  await waitFor(() => expect(screen.getByText('الوحدات كلها هتتخفي عن باقي الفريق. تكمّل؟')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText('الـ VIP بيخفي المالك وبياناته عن الفريق. اختار الوحدات اللي تتخفي كمان.')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('owner-vip-confirm'));
   await waitFor(() => expect(m.ownerPrivate).toHaveBeenCalledWith('o1', true, ['A-1']));
 });
@@ -121,4 +121,31 @@ test('a plain broker sees no requests or activity buttons', async () => {
   await waitFor(() => expect(screen.getByTestId('open-owners')).toBeTruthy());
   expect(screen.queryByTestId('open-requests')).toBeNull();
   expect(screen.queryByTestId('open-activity')).toBeNull();
+});
+
+test('the agency owner can leave a unit out of VIP', async () => {
+  m.me.mockResolvedValue({ rights: rights({ agencyOwner: true }), testSwitch: null });
+  m.ownerPrivate.mockResolvedValue({ ok: true });
+  wrap(<OwnerScreen />);
+  await waitFor(() => expect(screen.getByTestId('owner-vip')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('owner-vip'));
+  await fireEvent.press(screen.getByTestId('vip-unit-A-1'));
+  await fireEvent.press(screen.getByTestId('owner-vip-confirm'));
+  await waitFor(() => expect(m.ownerPrivate).toHaveBeenCalledWith('o1', true, []));
+});
+
+test('an owner with no lead can be turned into one', async () => {
+  wrap(<OwnerScreen />);
+  await waitFor(() => expect(screen.getByTestId('owner-create-lead')).toBeTruthy());
+});
+
+test('an editor can log a conversation with the owner', async () => {
+  m.owner.mockResolvedValue({ owner: { ...owner, canEdit: true }, events: [], lead: null });
+  m.logOwnerContact.mockResolvedValue({ ok: true });
+  wrap(<OwnerScreen />);
+  await waitFor(() => expect(screen.getByTestId('owner-contact')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('owner-contact'));
+  await fireEvent.press(screen.getByTestId('contact-meeting'));
+  await fireEvent.press(screen.getByTestId('owner-contact-save'));
+  await waitFor(() => expect(m.logOwnerContact).toHaveBeenCalledWith('o1', { type: 'meeting', note: '' }));
 });

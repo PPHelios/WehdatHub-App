@@ -477,7 +477,7 @@ export interface InboxPage { items: InboxItem[]; page: number; more: boolean; un
 export interface OwnerRow { id: string; name: string | null; code: string | null; phones: string[]; /** The list carries only the last four digits ("••••1234"); the full number is on the owner page. */ phones_masked?: boolean; unit_count: number; flag: string | null; is_private: boolean; /** With the cold-call filter: each call row still waiting for its unit (one Create unit per row). */ pending_rows?: ColdCallPendingRow[] | null }
 export interface ColdCallPendingRow { rowId: string; sheetId: string; sheetTitle: string; compound: string | null; unitFields: ColdCallUnitFields | null }
 export interface OwnerUnit { code: string; compound: string | null; status: string; is_private: boolean }
-export interface OwnerProfile extends OwnerRow { notes: string | null; canEdit: boolean; units: OwnerUnit[] }
+export interface OwnerProfile extends OwnerRow { notes: string | null; canEdit: boolean; units: OwnerUnit[]; last_contacted_at?: string | null }
 export interface OwnerEvent { kind: string; data: Record<string, unknown> | null; created_at: string; broker_name: string | null }
 export interface OwnerRename { id: number; code: string; old_value: string | null; new_value: string; requested_by_name: string | null; created_at: string }
 export interface AccessRequest { id: number; status: 'pending' | 'approved' | 'declined'; created_at: string; code: string; broker_name: string; decided_by_name: string | null }
@@ -1585,6 +1585,7 @@ export function createApiClient(opts: ApiClientOptions) {
     owner: (id: string) => request<{ owner: OwnerProfile; events: OwnerEvent[]; lead: { ref: number } | null }>('GET', `/owners/${id}`),
     editOwner: (id: string, b: { name?: string; phone?: string; notes?: string; flag?: string }) => request<{ ok: true; nameRequested: boolean }>('POST', `/owners/${id}`, b),
     deleteOwner: (id: string) => request<{ ok: true }>('POST', `/owners/${id}/delete`, {}),
+    logOwnerContact: (id: string, b: { type: string; note?: string }) => request<{ ok: true }>('POST', `/owners/${id}/contact`, b),
     ownerPrivate: (id: string, value: boolean, units: string[] = []) => request<{ ok: true }>('POST', `/owners/${id}/portfolio`, { value, units }),
     ownerRenames: () => request<{ items: OwnerRename[] }>('GET', '/owners/requests'),
     decideRename: (id: number, approve: boolean) => request<{ ok: true }>('POST', `/owners/requests/${id}`, { decision: approve ? 'approve' : 'reject' }),
