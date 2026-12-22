@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Linking, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
@@ -112,14 +112,21 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
   const scopeNav = scope === 'team' ? { team: 'members' } : scope === 'agency' || !me ? {} : { broker: me };
   const totals = [calls ? `${t(lang, 'ag_calls')} ${calls.toLocaleString(locale)}` : null, counts.viewings ? `${t(lang, 'ag_viewings')} ${counts.viewings.toLocaleString(locale)}` : null].filter(Boolean).join(' · ');
   /** No answer: logged on the lead, then its follow-up form opens. */
+  // One save per lead at a time; on failure the task stays in the list, so the same row is the retry.
+  const saving = React.useRef(new Set<string>());
   const noAnswer = async (ref: string) => {
+    if (saving.current.has(ref)) return;
+    saving.current.add(ref);
     try {
       const { lead } = await api.lead(ref);
       await api.leadCalled(ref, lead.version, 'no_answer');
+      AccessibilityInfo.announceForAccessibility?.(t(lang, 'll_noAnswer'));
       for (const key of ['today', 'inbox', 'lead']) queries.invalidateQueries({ queryKey: [key] });
       stack.navigate('Lead', { ref, schedule: 'call' });
     } catch (e) {
       toast(errorText(e, lang), true);
+    } finally {
+      saving.current.delete(ref);
     }
   };
 

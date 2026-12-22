@@ -343,10 +343,12 @@ export interface ApiLead {
 export interface LeadsPage { items: ApiLead[]; more: boolean; total: number; offset: number; limit: number }
 export interface LeadEvent { id: string; kind: string; at: string; by: string | null; text: string | null; stage: string | null; explanation?: string | null }
 export interface TeamRules { rules: { enabled: boolean; wait_minutes: number; start: number; end: number; days: number[]; max_jumps: number }; roundRobin: boolean; order: string[]; brokers: { id: string; name: string; role: string; away: boolean; open: number }[] }
-export interface FormerMember { id: string; name: string; role: string; deactivatedAt: string | null }
+/** canManage: this viewer may restore or delete them (only the owner acts on managers). numberMoved: their number now belongs to someone else. */
+export interface FormerMember { id: string; name: string; role: string; deactivatedAt: string | null; canManage?: boolean; numberMoved?: boolean }
 /** What a portal enquiry message (Bayut, Dubizzle, Nawy) states. */
 export interface PortalEnquiryRead { portal: string; name: string | null; link: string; listingNo: string | null }
-export interface TeamMember { id: string; name: string; role: string; teamLeadId?: string | null; avatarUrl?: string | null; me: boolean; away: boolean; open: number; overdue: number; soon: number }
+/** canManage: this viewer may change, suspend or relink them (only the owner acts on managers and the owner). */
+export interface TeamMember { id: string; name: string; role: string; teamLeadId?: string | null; avatarUrl?: string | null; me: boolean; away: boolean; open: number; overdue: number; soon: number; canManage?: boolean }
 /** One matching offer of a project (Ask): a unit type with its numbers. */
 export interface AskOffer { type?: string | null; area: number | null; floor: string | number | null; bedrooms?: number | null; price: number | null; down: number | null; monthly: number | null; years?: number | null; discount_pct?: number | null }
 /**
@@ -1550,13 +1552,15 @@ export function createApiClient(opts: ApiClientOptions) {
     saveTeamRules: (b: { enabled: boolean; wait_minutes: string; start: string; end: string; days: number[]; max_jumps: number }) => request<{ rules: TeamRules['rules'] }>('POST', '/team/rules', b),
     saveTeamRouting: (b: { roundRobin: boolean; order: string[] }) => request<{ roundRobin: boolean; order: string[] }>('POST', '/team/routing', b),
     setTeamAway: (id: string, until: string | null) => request<{ id: string; awayUntil: string | null }>('POST', `/team/${encodeURIComponent(id)}/away`, { until }),
-    invite: (b: { name: string; phone: string; role: string; lang?: 'ar' | 'en' }) => request<{ ok: true; created: boolean; url: string | null }>('POST', '/team/invite', b),
+    /** samePerson: the answer to a 409 former_member (the number belonged to a suspended member, named in the error). */
+    invite: (b: { name: string; phone: string; role: string; lang?: 'ar' | 'en'; samePerson?: boolean }) => request<{ ok: true; created: boolean; url: string | null }>('POST', '/team/invite', b),
     changeRole: (id: string, role: string) => request<{ ok: true }>('POST', `/team/${id}/role`, { role }),
     /** A manager makes a broker a team lead (on) or takes it back (off: their team is cleared). */
     teamRole: (id: string, on: boolean) => request<{ ok: true; from: string; to: string }>('POST', `/team/${id}/team-role`, { on }),
     /** A manager puts a broker under a team lead, or out of any team (null). */
     setTeam: (id: string, teamLeadId: string | null) => request<{ ok: true }>('POST', `/team/${id}/team`, { teamLeadId }),
-    deactivate: (id: string) => request<{ ok: true }>('POST', `/team/${id}/deactivate`, {}),
+    /** released: the open leads that now wait for someone to take them. */
+    deactivate: (id: string) => request<{ ok: true; released?: number }>('POST', `/team/${id}/deactivate`, {}),
     formerTeam: () => request<{ items: FormerMember[] }>('GET', '/team/former'),
     /** A new one-time Telegram start link for a member who has not linked yet. */
     teamLink: (id: string) => request<{ ok: true; url: string }>('POST', `/team/${id}/link`, {}),
