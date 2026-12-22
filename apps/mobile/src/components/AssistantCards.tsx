@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { AR_LOCALE, ApiClientError, ltr, type Lang, type AssistantCard, type AssistantQueryResponse, type BrokerDiscipline, type LeadQueue } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError, ltr, type Lang, type AssistantCard, type AssistantMode, type AssistantQueryResponse, type BrokerDiscipline, type LeadQueue } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { looksLikePhone } from './PhoneText';
