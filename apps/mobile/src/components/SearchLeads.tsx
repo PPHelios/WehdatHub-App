@@ -16,7 +16,7 @@ import { currentLang } from '../auth';
 import { sendUnitToClient } from '../sendToClient';
 import { ToastHost } from './Toast';
 import { errorText } from '../errors';
-import { t } from '../i18n';
+import { stageLabel, t } from '../i18n';
 import { teamOptions } from '../queries';
 import { useRights } from '../rights';
 import { LeadScreen } from '../screens/LeadScreen';
@@ -147,10 +147,10 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
       {stages && !queryText && !initialTab ? <Card style={styles.card}>
         {selection.highlight}
         {LEAD_STAGES.map((item) => <Pressable key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, { borderColor: item === stage ? colors.primaryText : 'transparent' }, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
-          <StatRow label={t(lang, `st_${item}`)} value={number.format(stages[item] ?? 0)} pct={(stages[item] ?? 0) / max * 100} />
+          <StatRow label={stageLabel(lang, item)} value={number.format(stages[item] ?? 0)} pct={(stages[item] ?? 0) / max * 100} />
         </Pressable>)}
       </Card> : null}
-      <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{stage ? t(lang, `st_${stage}`) : initialTab === 'due_today' ? t(lang, 'tabDue') : initialTab === 'no_next_step' ? t(lang, 'tabNoStep') : t(lang, 'leadsTab')}{list.data ? ' · ' + number.format(list.data.pages[0].total) : ''}</Text>
+      <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{stage ? stageLabel(lang, stage) : initialTab === 'due_today' ? t(lang, 'tabDue') : initialTab === 'no_next_step' ? t(lang, 'tabNoStep') : t(lang, 'leadsTab')}{list.data ? ' · ' + number.format(list.data.pages[0].total) : ''}</Text>
       {list.isPending && !resolvePending ? <Loading label={t(lang, 'loading')} /> : null}
       {list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => list.refetch()} /> : null}
       {list.isSuccess && !rows.length ? <Text style={{ color: colors.muted }}>{t(lang, 'noLeads')}</Text> : null}
