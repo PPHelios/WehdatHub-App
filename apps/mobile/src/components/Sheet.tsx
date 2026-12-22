@@ -73,7 +73,7 @@ export function Sheet({ visible, onClose, title, children, testID }: { visible: 
 }
 
 /** What a ChoiceSheet shows: a title, an optional line, and the buttons (a cancel button is added). */
-export type ChoiceAsk = { title: string; body?: string; actions: { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; render?: (press: () => void) => React.ReactNode }[] };
+export type ChoiceAsk = { title: string; body?: string; actions: { label: string; onPress: () => void | Promise<unknown>; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; render?: (press: () => void | Promise<unknown>) => React.ReactNode }[] };
 
 /** Confirm sheet that replaces Alert.alert: each action closes the sheet, then runs. */
 export function ChoiceSheet({ ask, onClose, cancelLabel, testID = 'choice-sheet', home }: { home?: boolean; ask: ChoiceAsk | null; onClose: () => void; cancelLabel: string; testID?: string }) {
@@ -86,7 +86,12 @@ export function ChoiceSheet({ ask, onClose, cancelLabel, testID = 'choice-sheet'
       {/* Scrolls when the list is longer than the panel (a big team). */}
       <ScrollView style={styles.actions} contentContainerStyle={styles.actionList}>
         {shown?.actions.map((a, i) => {
-          const press = () => { onClose(); a.onPress(); };
+          const press = () => {
+            const out = a.onPress();
+            if (out && typeof (out as Promise<unknown>).then === 'function') return out;
+            onClose();
+            return undefined;
+          };
           return a.render
             ? <React.Fragment key={a.testID ?? i}>{a.render(press)}</React.Fragment>
             : <Button home={home} key={a.testID ?? i} testID={a.testID ?? `${testID}-action-${i}`} variant={a.variant ?? 'secondary'} label={a.label} onPress={press} />;

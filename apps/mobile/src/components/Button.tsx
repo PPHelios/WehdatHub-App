@@ -80,7 +80,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
       style={[
         styles.base,
         (variant === 'primary' || variant === 'raised' || wa) && !down ? elev('sm') : null,
-        { minHeight: Math.max(48, buttonHeight[size]), backgroundColor: soft ? soft[0] : wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : variant === 'raised' ? colors.card : 'transparent', borderColor: outline, opacity: blocked ? 0.6 : 1 },
+        { minHeight: buttonHeight[size], backgroundColor: soft ? soft[0] : wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : variant === 'raised' ? colors.card : 'transparent', borderColor: outline, opacity: blocked ? 0.6 : 1 },
         variant === 'primary' && !home && fills.action,
         home && styles.home,
         home && variant === 'secondary' && { backgroundColor: colors.card },

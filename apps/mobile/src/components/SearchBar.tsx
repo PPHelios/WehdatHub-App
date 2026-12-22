@@ -20,7 +20,7 @@ export function SearchBar({ icon = 'search', loading, right, elevated, container
   const [focused, setFocused] = React.useState(false);
   const { colors, elev } = useTheme();
   return (
-    <View style={[styles.wrap, { borderColor: focused ? colors.primaryInk : colors.border, backgroundColor: colors.card }, elevated ? elev('md') : undefined, containerStyle]}>
+    <View style={[styles.wrap, { borderColor: focused ? colors.primaryInk : colors.fieldBorder, backgroundColor: colors.card }, elevated ? elev('md') : undefined, containerStyle]}>
       <Icon name={icon} size={18} color={colors.primaryInk} />
       <AppTextInput
         accessibilityLabel={inputProps.placeholder}

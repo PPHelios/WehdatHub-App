@@ -146,6 +146,7 @@ export function DealsScreen() {
         qc.invalidateQueries({ queryKey: ['units'] }),
         qc.invalidateQueries({ queryKey: ['unit'] }),
         qc.invalidateQueries({ queryKey: ['deal-money'] }),
+        qc.invalidateQueries({ queryKey: ['deal-money-summary'] }),
         qc.invalidateQueries({ queryKey: ['commissions'] }),
         qc.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
@@ -171,7 +172,7 @@ export function DealsScreen() {
   const recordedCommission = dealSummary?.commissionBasis === 'broker_share' && dealSummary.brokerShareTotal != null
     ? dealSummary.brokerShareTotal : dealSummary?.commissionTotal;
   return (
-    <Screen safeBottom>
+    <Screen>
       <FlashList
       testID="deals-list"
       style={{ backgroundColor: colors.bg }}
@@ -283,6 +284,7 @@ export function DealsScreen() {
                         qc.invalidateQueries({ queryKey: ['units'] }),
                         qc.invalidateQueries({ queryKey: ['unit'] }),
                         qc.invalidateQueries({ queryKey: ['deal-money'] }),
+                        qc.invalidateQueries({ queryKey: ['deal-money-summary'] }),
                         qc.invalidateQueries({ queryKey: ['commissions'] }),
                         qc.invalidateQueries({ queryKey: ['dashboard'] }),
                       ]);
@@ -304,7 +306,7 @@ export function DealsScreen() {
                       await api.correctDeal(dealRef(x.ref), buyer || seller
                         ? { buyer_commission: buyer, seller_commission: seller, version: Number(x.version) }
                         : { commission: fix[str(x.ref)], version: Number(x.version) });
-                      await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['deal-money'] })]);
+                      await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['deal-money'] }), qc.invalidateQueries({ queryKey: ['deal-money-summary'] })]);
                     } catch (e) { toast(errorText(e, lang), true); }
                   }} />
                 </Section>

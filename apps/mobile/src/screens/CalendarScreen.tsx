@@ -82,14 +82,14 @@ export function CalendarScreen() {
       keyExtractor={(v) => v.id}
       refreshing={q.isRefetching && !q.isFetchingNextPage}
       onRefresh={() => { q.refetch(); }}
-      onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) void q.fetchNextPage(); }}
+      onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage && !q.isFetchNextPageError) void q.fetchNextPage(); }}
       onEndReachedThreshold={0.5}
       stickySectionHeadersEnabled={false}
       ListHeaderComponent={heading ? <View>
-        <Text testID="calendar-heading" style={[styles.day, { color: colors.text }]}>{heading} · {items.length}</Text>
+        <Text testID="calendar-heading" style={[styles.day, { color: colors.text }]}>{heading} · {items.length}{q.hasNextPage ? '+' : ''}</Text>
         {homeQueue === 'overdue' ? <Text variant="bodySm" style={[styles.hint, { color: colors.muted }]}>{t(lang, 'shShowingOverdueHint')}</Text> : null}
       </View> : undefined}
-      ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : undefined}
+      ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : q.isFetchNextPageError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.fetchNextPage(); }} /> : undefined}
       ListEmptyComponent={<EmptyView title={t(lang, 'noViewings')} icon="calendar" actionLabel={t(lang, rights.leads ? 'leadsTab' : 'askAssistant')} onAction={() => (rights.leads ? nav.navigate('LeadsList') : openAssistant(nav))} />}
       renderSectionHeader={({ section }) => <Text style={[styles.day, { color: colors.muted }]}>{section.title}</Text>}
       renderItem={({ item }) => (

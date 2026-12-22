@@ -17,16 +17,23 @@ export function useConfirmWarning(lang: Lang) {
       if (!(e instanceof ApiClientError)) throw e;
       const flag = YES[String(e.extra.warning)];
       if (!flag || yes[flag]) throw e;
-      setAsk({
+      const nextAsk: ChoiceAsk = {
         title: String(e.extra.message || e.message),
         body: reference,
         actions: [{
           testID: 'confirm-warning', label, variant: 'primary',
-          onPress: () => {
-            void guard(reference, label, run, { ...yes, [flag]: '1' }).catch((err) => toast(errorText(err, lang), true));
+          onPress: async () => {
+            try {
+              await guard(reference, label, run, { ...yes, [flag]: '1' });
+            } catch (err) {
+              toast(errorText(err, lang), true);
+            } finally {
+              setAsk((cur) => (cur === nextAsk ? null : cur));
+            }
           },
         }],
-      });
+      };
+      setAsk(nextAsk);
     }
   };
   const sheet = <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="warning-sheet" />;

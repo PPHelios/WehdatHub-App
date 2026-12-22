@@ -26,7 +26,7 @@ export function StatusBanner({ message, tone = 'info', testID, style }: Props) {
         : { bg: colors.primarySoft, ink: colors.primaryInk };
   return (
     <View style={[styles.banner, { backgroundColor: palette.bg }, style]}>
-      <Icon name={tone === 'success' ? 'check' : tone === 'info' ? 'bell' : tone === 'danger' ? 'cross' : 'alert'} size={18} color={palette.ink} />
+      <Icon name={tone === 'success' ? 'check' : tone === 'info' ? 'bell' : 'alert'} size={18} color={palette.ink} />
       <Text
         accessibilityLiveRegion="polite"
         testID={testID}

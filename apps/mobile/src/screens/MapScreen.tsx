@@ -151,7 +151,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
             elevated
             testID="map-search"
             value={query}
-            onChangeText={(v) => { setQuery(v); setSearching(true); }}
+            onChangeText={(v) => { setQuery(v); setSearching(Boolean(v)); }}
             onFocus={() => setSearching(true)}
             onBlur={() => setSearching(false)}
             onSubmitEditing={submitPlace}

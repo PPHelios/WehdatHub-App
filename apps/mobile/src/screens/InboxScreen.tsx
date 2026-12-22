@@ -34,7 +34,7 @@ const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete, onOpe
       <Text style={{ color: colors.muted, fontVariant: ['tabular-nums'] }}>{rowDate(lang, n.created_at)}</Text>
       {isViewing ? (
         <View style={styles.row}>
-          {n.phone ? <View style={styles.flex}><Button testID={`inbox-call-${n.id}`} label={lang === 'ar' ? 'اتصل بالعميل' : 'Call client'} onPress={() => { void Linking.openURL(`tel:+${n.phone}`); }} /></View> : null}
+          {n.phone ? <View style={styles.flex}><Button testID={`inbox-call-${n.id}`} label={lang === 'ar' ? 'اتصل بالعميل' : 'Call client'} onPress={() => { Linking.openURL(`tel:+${n.phone}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true)); }} /></View> : null}
           <View style={styles.flex}><Button testID={`inbox-reschedule-${n.id}`} variant="secondary" label={lang === 'ar' ? 'غيّر الميعاد' : 'Reschedule'} onPress={async () => onReschedule(n)} /></View>
         </View>
       ) : isCall ? (

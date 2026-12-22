@@ -73,7 +73,7 @@ export function PortalEnquiryScreen() {
 
   const brokers = (team.data?.items ?? []).filter((m) => !m.away);
   return (
-    <Screen safeBottom>
+    <Screen>
       <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {!enquiry && !error ? <Loading label={t(lang, 'peReading')} /> : null}
         {enquiry ? (

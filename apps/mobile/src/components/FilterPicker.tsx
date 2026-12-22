@@ -62,7 +62,7 @@ export function FilterPicker<T extends string>({
           elev('sm'),
           {
             backgroundColor: colors.card,
-            borderColor: value !== options[0]?.value ? colors.primaryText : colors.muted,
+            borderColor: value !== options[0]?.value ? colors.primaryText : colors.lineStrong,
             opacity: pressed ? 0.8 : 1,
           },
         ]}

@@ -257,10 +257,18 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const sendMoved = movedWa ? <Button testID="lead-moved-send" label={lang === 'ar' ? 'ابعت الميعاد الجديد للعميل على واتساب' : 'Send the new time on WhatsApp'} onPress={() => { void Linking.openURL(movedWa); }} /> : null;
   // A lead with a live deal asks before it is marked Lost.
   const markLost = () => guard(ref, t(lang, 'confirmLost'), async (yes) => {
-    await act.mutateAsync((l) => api.leadStage(l.ref, l.version, 'lost', lostReason.trim(), ...(yes.confirmLiveDeal ? [yes] : [])));
+    const cur = (qc.getQueryData(['lead', ref]) as LeadDetail | undefined)?.lead;
+    if (!cur) throw new Error('no lead');
+    await api.leadStage(cur.ref, cur.version, 'lost', lostReason.trim(), ...(yes.confirmLiveDeal ? [yes] : []));
+    tick();
+    setMessage(null);
     setAskLost(false);
     setLostReason('');
-  }).catch(() => undefined);
+    await Promise.all([qc.invalidateQueries({ queryKey: ['lead', ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['inbox'] }), qc.invalidateQueries({ queryKey: ['viewings'] })]);
+  }).catch(async (e) => {
+    setMessage(e instanceof ApiClientError && e.status === 409 && !e.extra.warning ? t(lang, 'leadChanged') : errorText(e, lang));
+    await qc.invalidateQueries({ queryKey: ['lead', ref] });
+  });
   const openSchedule = (kind: 'call' | 'viewing') => {
     setScheduleKind(kind);
     setScheduling(true);

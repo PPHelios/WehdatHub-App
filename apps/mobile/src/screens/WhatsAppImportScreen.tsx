@@ -673,7 +673,7 @@ export function WhatsAppImportScreen() {
 
   if (phase === 'pick') {
     return (
-      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.content, { paddingBottom: spacing.lg + insets.bottom }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
         {[W.step1, W.step2, W.step3].map((s, n) => (
           <View key={s} testID={`wa-step-${n + 1}`} accessible accessibilityLabel={`${n + 1}. ${s}`} style={styles.row}>
             <View style={[styles.stepNum, { backgroundColor: colors.primary }]}><Text weight="bold" style={{ color: colors.onPrimary }}>{n + 1}</Text></View>
@@ -697,7 +697,7 @@ export function WhatsAppImportScreen() {
     ];
     const err = rangeError === 'since' ? W.errSince : rangeError === 'until' ? W.errUntil : rangeError === 'order' ? W.errOrder : null;
     return (
-      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.content, { paddingBottom: spacing.lg + insets.bottom }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
         <Text variant="heading" style={{ color: colors.text }}>{W.rangeTitle}</Text>
         {zipName ? <Text style={{ color: colors.muted }} numberOfLines={1}>{zipName}</Text> : null}
         {error ? <Text accessibilityRole="alert" testID="wa-error" style={{ color: colors.danger }}>{error}</Text> : null}
