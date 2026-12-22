@@ -55,7 +55,7 @@ const arMinutes = (m: number) => (m === 1 ? 'دقيقة' : m === 2 ? 'دقيقت
 /** Whose numbers Home starts with: owner/manager Agency, team lead Team, broker Me (the server clamps to what the role may see). */
 export const defaultHomeScope = (role?: string): HomeScope => (role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(role ?? '') ? 'agency' : 'me');
 
-export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope, scrollRef, onViewportHeight, onScrollY }: {
+export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope, scrollRef, onViewportHeight, onScrollY }: {
   // Held by the parent: Home is unmounted while a chat shows and must come back with the same window and scope.
   leadWindow: HomeWindow; setLeadWindow: (value: HomeWindow) => void;
   scope: HomeScope; setScope: (value: HomeScope) => void;
@@ -252,7 +252,6 @@ export function SearchHome({ openQueue, onTryPrompt, invitation, children, onHom
     if (d?.p.byBroker?.length) setBreakdown({ p: d.p, v: { ...d.v, title: tile.label }, all: open });
     else open();
   };
-  const priorityCount = sections.urgent.length;
   // Pull to refresh: local state so the spinner shows at once, and the active Today queries (home included) reload.
   const pullRefresh = async () => {
     setPulling(true);
