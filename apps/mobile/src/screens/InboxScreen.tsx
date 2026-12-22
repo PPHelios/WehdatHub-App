@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,21 +23,28 @@ type FollowUpAct = 'done' | 'postpone';
 const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete, onOpen, onFollowUp }: { n: InboxItem; lang: Lang; onRead: (id: string) => void; onDelete: (id: string) => void; onOpen: (n: InboxItem) => void; onFollowUp: (n: InboxItem, act: FollowUpAct) => Promise<void> }) {
   const { colors } = useTheme();
   const opens = Boolean(screenFor(n.url));
-  // An open follow-up reminder: Done and Postpone a day right here, as on the website.
+  // Only bound reminders expose quick actions: viewing gets Call/Reschedule, call gets Done/Postpone.
   const fu = n.followUpRef ?? null;
+  const isViewing = Boolean(fu && n.targetKind === 'viewing' && n.targetAt);
+  const isCall = Boolean(fu && n.targetKind === 'call' && n.targetAt && n.targetEventId);
   return (
     <View testID={`inbox-${n.id}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, !n.read && { borderStartWidth: 4, borderStartColor: colors.warnInk }]}>
       <Text style={{ color: colors.text, fontWeight: n.read ? '400' : '800' }}>{n.title}</Text>
       {n.body ? <Text style={{ color: colors.text }}>{n.body}</Text> : null}
       <Text style={{ color: colors.muted, fontVariant: ['tabular-nums'] }}>{rowDate(lang, n.created_at)}</Text>
-      {fu ? (
+      {isViewing ? (
+        <View style={styles.row}>
+          {n.phone ? <View style={styles.flex}><Button testID={`inbox-call-${n.id}`} label={lang === 'ar' ? 'اتصل بالعميل' : 'Call client'} onPress={() => { void Linking.openURL(`tel:+${n.phone}`); }} /></View> : null}
+          <View style={styles.flex}><Button testID={`inbox-reschedule-${n.id}`} variant="secondary" label={lang === 'ar' ? 'غيّر الميعاد' : 'Reschedule'} onPress={async () => onOpen(n)} /></View>
+        </View>
+      ) : isCall ? (
         <View style={styles.row}>
           <View style={styles.flex}><Button testID={`inbox-fu-done-${n.id}`} label={t(lang, 'fuDoneShort')} onPress={() => onFollowUp(n, 'done')} /></View>
           <View style={styles.flex}><Button testID={`inbox-fu-postpone-${n.id}`} variant="secondary" label={t(lang, 'fuPostpone')} onPress={() => onFollowUp(n, 'postpone')} /></View>
         </View>
       ) : null}
       <View style={styles.row}>
-        {opens ? <View style={styles.flex}><Button testID={`inbox-open-${n.id}`} variant={fu ? 'secondary' : 'primary'} label={t(lang, 'pc_open')} onPress={async () => onOpen(n)} /></View> : null}
+        {opens ? <View style={styles.flex}><Button testID={`inbox-open-${n.id}`} variant={isViewing || isCall ? 'secondary' : 'primary'} label={t(lang, 'pc_open')} onPress={async () => onOpen(n)} /></View> : null}
         {n.read ? null : <View style={styles.flex}><Button testID={`inbox-read-${n.id}`} variant="secondary" label={t(lang, 'markRead')} onPress={async () => onRead(n.id)} /></View>}
         <View style={styles.flex}><Button testID={`inbox-delete-${n.id}`} variant="secondary" label={t(lang, 'delete')} onPress={async () => onDelete(n.id)} /></View>
       </View>
@@ -91,14 +98,23 @@ export function InboxScreen() {
   }, [nav, read]);
   const followUp = useCallback(async (n: InboxItem, act: FollowUpAct) => {
     const ref = n.followUpRef;
-    if (!ref) return;
+    if (!ref || !n.targetAt || !n.targetKind) return;
+    const expected = { at: n.targetAt, kind: n.targetKind, ...(n.targetEventId ? { eventId: n.targetEventId } : {}) };
     try {
-      if (act === 'postpone') await api.postponeLeadFollowUp(ref);
-      else await api.completeLeadFollowUp(ref, (await api.lead(ref)).lead.version);
+      if (act === 'postpone') await api.postponeLeadFollowUp(ref, undefined, expected);
+      else await api.completeLeadFollowUp(ref, (await api.lead(ref)).lead.version, undefined, undefined, undefined, expected);
       if (!n.read) await api.notificationRead(n.id).catch(() => undefined);
       toast(t(lang, act === 'postpone' ? 'fuPostponed' : 'notifSaved'));
       await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['lead', ref] })]);
-    } catch (e) { fail(e); }
+    } catch (e) {
+      const code = (e as { code?: string; error?: string } | null)?.code ?? (e as { error?: string } | null)?.error;
+      if (code === 'stale_occurrence') {
+        toast(lang === 'ar' ? 'الميعاد اتغيّر أو اتقفل — حدّثنا القائمة.' : 'This appointment changed — list refreshed.', true);
+        await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['lead', ref] })]);
+        return;
+      }
+      fail(e);
+    }
   }, [lang, refresh, fail, qc]);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const askDeleteAll = () =>

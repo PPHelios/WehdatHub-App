@@ -1,7 +1,7 @@
-import React from 'react';
-import { Pressable, SectionList, StyleSheet, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { ActivityIndicator, Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AR_LOCALE } from '@wehdathub/shared';
@@ -21,7 +21,8 @@ import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
 /** The same status tones as the web calendar (routes/leads.js statusTone). */
-const SHOWING_TONE: Record<string, 'warn' | 'ok' | 'bad'> = { proposed: 'warn', confirmed: 'ok', reschedule: 'bad' };
+const SHOWING_TONE: Record<string, 'neutral' | 'warn' | 'ok' | 'bad'> = { proposed: 'neutral', confirmed: 'ok', reschedule: 'warn', attended: 'ok', no_show: 'bad', cancelled: 'neutral' };
+const PAGE_SIZE = 200;
 
 /** Viewings grouped by day, soonest first. */
 export function groupByDay(items: ApiViewing[], lang: 'ar' | 'en'): { title: string; data: ApiViewing[] }[] {
@@ -42,14 +43,36 @@ export function CalendarScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const rights = useRights();
   const { tomorrow, from, to, broker, label, homeQueue, scope } = useRoute<RouteProp<RootStackParams, 'Calendar'>>().params ?? {};
-  // From an answer (from/to): the very rows it counted. Otherwise the caller's own calendar.
-  const q = useQuery({ queryKey: ['viewings', Boolean(tomorrow), from, to, broker, homeQueue, scope],
-    queryFn: () => homeQueue ? api.viewings({ homeQueue, scope, broker }) : from ? api.viewings({ all: true, from, to, broker }) : tomorrow ? api.viewings({ tomorrow: true }) : api.viewings() });
+  // From an answer (from/to): the very rows it counted. Otherwise the caller's own paginated calendar.
+  const q = useInfiniteQuery({
+    queryKey: ['viewings', Boolean(tomorrow), from, to, broker, homeQueue, scope],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => (
+      homeQueue ? api.viewings({ homeQueue, scope, broker })
+        : from ? api.viewings({ all: true, from, to, broker })
+          : tomorrow ? api.viewings({ tomorrow: true, limit: PAGE_SIZE, offset: pageParam })
+            : api.viewings({ limit: PAGE_SIZE, offset: pageParam })
+    ),
+    getNextPageParam: (last, pages) => (last.hasMore ? pages.reduce((n, p) => n + p.items.length, 0) : undefined),
+  });
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    const out: ApiViewing[] = [];
+    for (const p of q.data?.pages ?? []) {
+      for (const v of p.items) {
+        if (!seen.has(v.id)) {
+          seen.add(v.id);
+          out.push(v);
+        }
+      }
+    }
+    return out;
+  }, [q.data]);
   const showing = useShowingResult(lang);
   const heading = label ?? (tomorrow ? (lang === 'ar' ? 'معاينات بكرة' : 'Tomorrow’s showings') : undefined);
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
-  const sections = groupByDay(q.data.items, lang);
+  const sections = groupByDay(items, lang);
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? AR_LOCALE : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   return (
     <>
@@ -57,13 +80,16 @@ export function CalendarScreen() {
       style={{ backgroundColor: colors.bg }}
       sections={sections}
       keyExtractor={(v) => v.id}
-      refreshing={q.isRefetching}
+      refreshing={q.isRefetching && !q.isFetchingNextPage}
       onRefresh={() => { q.refetch(); }}
+      onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) void q.fetchNextPage(); }}
+      onEndReachedThreshold={0.5}
       stickySectionHeadersEnabled={false}
       ListHeaderComponent={heading ? <View>
-        <Text testID="calendar-heading" style={[styles.day, { color: colors.text }]}>{heading} · {q.data.items.length}</Text>
+        <Text testID="calendar-heading" style={[styles.day, { color: colors.text }]}>{heading} · {items.length}</Text>
         {homeQueue === 'overdue' ? <Text variant="bodySm" style={[styles.hint, { color: colors.muted }]}>{t(lang, 'shShowingOverdueHint')}</Text> : null}
       </View> : undefined}
+      ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : undefined}
       ListEmptyComponent={<EmptyView title={t(lang, 'noViewings')} icon="calendar" actionLabel={t(lang, rights.leads ? 'leadsTab' : 'askAssistant')} onAction={() => (rights.leads ? nav.navigate('LeadsList') : openAssistant(nav))} />}
       renderSectionHeader={({ section }) => <Text style={[styles.day, { color: colors.muted }]}>{section.title}</Text>}
       renderItem={({ item }) => (
@@ -89,6 +115,7 @@ export function CalendarScreen() {
 const styles = StyleSheet.create({
   day: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm, fontWeight: '700' },
   hint: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  footer: { padding: spacing.lg },
   card: { marginHorizontal: spacing.lg, marginBottom: spacing.sm, borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.xs },
   details: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

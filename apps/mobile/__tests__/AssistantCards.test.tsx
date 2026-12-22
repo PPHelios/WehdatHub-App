@@ -328,7 +328,7 @@ test('a booked showing row shows its time, place and state, without repeating th
   );
   expect(screen.getByText('4:00 pm')).toBeTruthy();
   expect(screen.getByText('Palm Hills')).toBeTruthy();
-  expect(screen.getByText('Waiting for the client')).toBeTruthy();
+  expect(screen.getByText('Scheduled')).toBeTruthy();
   expect(screen.queryByTestId('viewings-split')).toBeNull();
   expect(screen.queryByText('Showings')).toBeNull();
 });

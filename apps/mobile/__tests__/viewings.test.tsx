@@ -62,7 +62,7 @@ test('the calendar groups viewings by day', async () => {
   expect(screen.getByText('Omar')).toBeTruthy();
   // The status is a toned tag, as on the web calendar: waiting = warn, confirmed = ok.
   const tone = (id: string) => StyleSheet.flatten(screen.getByTestId(`viewing-status-${id}`).props.style).backgroundColor;
-  expect(tone('a')).toBe(themeFor('light').colors.warnSoft);
+  expect(tone('a')).toBe(themeFor('light').colors.bg);
   expect(tone('b')).toBe(themeFor('light').colors.okSoft);
 });
 

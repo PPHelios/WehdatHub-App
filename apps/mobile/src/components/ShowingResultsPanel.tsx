@@ -16,25 +16,32 @@ import { toast } from './Toast';
 
 const SHOWN = 3;
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** "Came / didn't come" on a past showing: one confirm, then straight to the next step. Render `sheet` once. */
 export function useShowingResult(lang: Lang, home = false) {
   const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   const queries = useQueryClient();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ ref: string; came: boolean } | null>(null);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
 
   const record = async (v: ApiViewing, came: boolean) => {
-    setBusy(v.leadRef);
+    setBusy({ ref: v.leadRef, came });
     let saved = false;
     try {
       const { lead } = await api.lead(v.leadRef);
-      // The server closes only a showing that is already past, so one moved since the list loaded is refused.
-      await api.completeLeadFollowUp(v.leadRef, lead.version, t(lang, came ? 'sr_noteCame' : 'sr_noteNoShow'), true, came);
+      const note = t(lang, came ? 'sr_noteCame' : 'sr_noteNoShow');
+      if (UUID_RE.test(v.id)) {
+        await api.recordViewingOutcome(v.id, came ? 'attended' : 'no_show', note, lead.version);
+      } else {
+        // Fallback when the row comes from a viewing follow-up without a booking UUID.
+        await api.completeLeadFollowUp(v.leadRef, lead.version, note, true, came);
+      }
       saved = true;
     } catch (e) {
       toast(errorText(e, lang), true);
     }
-    for (const key of ['viewings', 'today', 'leads', 'lead']) queries.invalidateQueries({ queryKey: [key] });
+    for (const key of ['viewings', 'today', 'leads', 'lead', 'inbox']) queries.invalidateQueries({ queryKey: [key] });
     setBusy(null);
     if (saved) nav.navigate('Lead', { ref: v.leadRef, schedule: came ? 'call' : 'viewing' });
   };
@@ -47,8 +54,8 @@ export function useShowingResult(lang: Lang, home = false) {
 
   const buttons = (v: ApiViewing) => (
     <View style={styles.row}>
-      <View style={styles.grow}><Button home={home} testID={`showing-came-${v.leadRef}`} size="sm" label={t(lang, 'sr_came')} disabled={busy !== null} loading={busy === v.leadRef} onPress={() => confirm(v, true)} /></View>
-      <View style={styles.grow}><Button home={home} testID={`showing-noshow-${v.leadRef}`} size="sm" variant={home ? 'secondary' : 'warn'} label={t(lang, 'sr_noShow')} disabled={busy !== null} onPress={() => confirm(v, false)} /></View>
+      <View style={styles.grow}><Button home={home} testID={`showing-came-${v.leadRef}`} size="sm" label={t(lang, 'sr_came')} disabled={busy !== null} loading={busy?.ref === v.leadRef && busy.came} onPress={() => confirm(v, true)} /></View>
+      <View style={styles.grow}><Button home={home} testID={`showing-noshow-${v.leadRef}`} size="sm" variant={home ? 'secondary' : 'warn'} label={t(lang, 'sr_noShow')} disabled={busy !== null} loading={busy?.ref === v.leadRef && !busy.came} onPress={() => confirm(v, false)} /></View>
     </View>
   );
   const sheet = <ChoiceSheet home={home} ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="showing-sheet" />;

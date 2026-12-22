@@ -60,16 +60,17 @@ test('an alert with a lead link can be opened from its card', async () => {
 });
 
 test('a follow-up alert has Done and Postpone buttons that act on the lead', async () => {
-  m.notificationsInbox.mockResolvedValue({ items: [{ ...item, followUpRef: 'L-0001' }], page: 1, more: false, unread: 1 });
+  const targetAt = '2026-11-15T10:00:00.000Z';
+  m.notificationsInbox.mockResolvedValue({ items: [{ ...item, followUpRef: 'L-0001', targetKind: 'call', targetAt, targetEventId: '42' }], page: 1, more: false, unread: 1 });
   m.notificationRead.mockResolvedValue({ ok: true });
   m.postponeLeadFollowUp.mockResolvedValue({ lead: {} });
   m.lead.mockResolvedValue({ lead: { version: 7 }, timeline: [] });
   m.completeLeadFollowUp.mockResolvedValue({ lead: {} });
   await wrap();
   await fireEvent.press(await screen.findByTestId('inbox-fu-postpone-n1'));
-  await waitFor(() => expect(m.postponeLeadFollowUp).toHaveBeenCalledWith('L-0001'));
+  await waitFor(() => expect(m.postponeLeadFollowUp).toHaveBeenCalledWith('L-0001', undefined, { at: targetAt, kind: 'call', eventId: '42' }));
   await fireEvent.press(screen.getByTestId('inbox-fu-done-n1'));
-  await waitFor(() => expect(m.completeLeadFollowUp).toHaveBeenCalledWith('L-0001', 7));
+  await waitFor(() => expect(m.completeLeadFollowUp).toHaveBeenCalledWith('L-0001', 7, undefined, undefined, undefined, { at: targetAt, kind: 'call', eventId: '42' }));
 });
 
 test('the inbox links to alert settings', async () => {

@@ -9,19 +9,24 @@ import { applyReadSync } from './tray';
 import { leadAlertOf, showLeadAlert } from './leadAlert';
 
 export type Screen =
-  | { name: 'Lead'; params: { ref: string } }
+  | { name: 'Lead'; params: { ref: string; schedule?: 'viewing' | 'call' } }
   | { name: 'Unit'; params: { code: string } }
   | { name: 'LeadsList'; params: { tab?: LeadTab } }
+  | { name: 'Calendar'; params: { tomorrow?: boolean } }
   | { name: 'ColdCallSheet'; params: { id: string } }
   | { name: 'Deals'; params: Record<string, never> };
 
 /** The screen an alert opens, from the address the server puts in it (a lead ref or a unit code). */
 export function screenFor(url: unknown): Screen | null {
   const s = typeof url === 'string' ? url : '';
-  const lead = /\/leads?\/(L-\d{3,})/i.exec(s);
-  if (lead) return { name: 'Lead', params: { ref: lead[1].toUpperCase() } };
+  const lead = /\/leads?\/(L-\d{3,})(#viewing)?/i.exec(s);
+  if (lead) return { name: 'Lead', params: { ref: lead[1].toUpperCase(), ...(lead[2] ? { schedule: 'viewing' as const } : {}) } };
   const unit = /\/units?\/([A-Za-z0-9][A-Za-z0-9-]{0,39})(?:[/?#]|$)/.exec(s);
   if (unit) return { name: 'Unit', params: { code: unit[1] } };
+  if (/\/calendar(?:\?tomorrow=(1))?(?:[&#]|$)/.test(s)) {
+    return { name: 'Calendar', params: /\?tomorrow=1(?:[&#]|$)/.test(s) ? { tomorrow: true } : {} };
+  }
+  if (/\/leads\?overdue=1(?:[&#]|$)/.test(s)) return { name: 'LeadsList', params: { tab: 'overdue' as LeadTab } };
   // Grouped reminders (a lead list), cold call callbacks and deal alerts.
   const list = /\/leads(?:\?tab=([a-z_]{1,30}))?(?:[&#]|$)/.exec(s);
   if (list) return { name: 'LeadsList', params: list[1] ? { tab: list[1] as LeadTab } : {} };
