@@ -19,7 +19,7 @@ jest.mock('@react-navigation/native', () => ({
 
 const mocked = api as unknown as { assistantQuery: jest.Mock };
 const bucket = { from: '2026-12-01', to: '2026-12-07', total: 3, values: [1, 1, 1] };
-const homeData = (scope: string) => ({ hour: 9, scope, newLeadsSeries: { today: bucket, week: bucket, month: bucket }, leadStages: { from: '2026-12-01', to: '2026-12-07', cohort: [] } }) as unknown as SearchHomeData;
+const homeData = (scope: string) => ({ hour: 9, scope, failed: [], tiles: { urgent: [], rest: [] }, attention: { scope, scopeName: scope === 'me' ? 'Me' : 'Agency', scopes: ['agency', 'me'] }, newLeadsSeries: { today: bucket, week: bucket, month: bucket }, leadStages: { from: '2026-12-01', to: '2026-12-07', cohort: [] } }) as unknown as SearchHomeData;
 const answerNone = { intent: 'unit_search', headline: '', aiUsed: false, cards: [], units: { status: 'none', source: 'parser', total: 0, items: [] } };
 
 beforeEach(async () => {

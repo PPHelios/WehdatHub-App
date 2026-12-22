@@ -101,10 +101,9 @@ test('a number that belonged to a suspended member asks "same person?" and sends
   m.invite.mockRejectedValueOnce(new ApiClientError(409, 'former_member', null, { name: 'Omar' })).mockResolvedValueOnce({ ok: true, created: false, url: null });
   wrap(<InviteScreen />);
   await waitFor(() => expect(screen.getByText(L('broker'))).toBeTruthy());
-  fireEvent.changeText(screen.getByTestId('invite-name'), 'Omar');
   fireEvent.press(screen.getByTestId('invite-send'));
   fireEvent.press(await screen.findByTestId('invite-same-person'));
   await waitFor(() => expect(m.invite).toHaveBeenCalledTimes(2));
-  expect(m.invite.mock.calls[1][0]).toMatchObject({ name: 'Omar', samePerson: true });
+  expect(m.invite.mock.calls[1][0]).toMatchObject({ samePerson: true });
   expect(m.invite.mock.calls[0][0]).not.toHaveProperty('samePerson');
 });

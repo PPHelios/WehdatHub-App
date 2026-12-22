@@ -55,7 +55,7 @@ test('owner home on Me draws the server tiles; the oldest wait shows on the tile
     const result = await wrap();
     await screen.findByTestId('home-urgent');
     expect(screen.getByTestId('home-metric-overdue_calls')).toBeTruthy();
-    expect(screen.getByText(/2 hours/)).toBeTruthy();
+    expect(screen.getByText(/Oldest 2h ago/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-metric-overdue_calls'));
     expect(mockNavigate).toHaveBeenCalledWith('LeadsList', { tab: 'overdue_calls', broker: 'owner-sec', label: 'Overdue calls' });
     await settle();
@@ -222,6 +222,41 @@ test('a follow-up tile: split by broker, the whole list and an actions menu; req
     await fireEvent.press(screen.getByTestId('breakdown-all'));
     expect(mockNavigate).toHaveBeenCalledWith('LeadsList', expect.objectContaining({ queue: 'waiting-over-1h', label: 'First contact overdue' }));
     await settle();
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
+test('a manager switches between Company and Me; Company shows their own showing within the hour, and the live card under the urgent tiles', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'mgr', role: 'manager', name: 'Mona', lang: 'en' } as ApiBroker });
+  jest.mocked(api.searchHome).mockResolvedValue({
+    hour: 10, scope: 'agency', failed: [], attention: { scope: 'agency', scopeName: 'Agency', scopes: ['agency', 'me'] },
+    tiles: { urgent: [T('unassigned', 'Leads to assign', 4, { leads: { queue: 'unassigned' } })], rest: [] },
+    reminder: { ref: 'L-4', name: 'Hala', at: new Date(Date.now() + 20 * 60_000).toISOString() },
+    liveLeads: { kind: 'assign', total: 4, more: 3, items: [{ ref: 'L-1', name: 'Mona', phone: null, source: null, want: null, broker: null, since: '2026-12-18T08:00:00Z', waitingMinutes: 5, timer: null }] },
+  });
+  try {
+    const result = await wrap();
+    await screen.findByTestId('home-urgent');
+    await settle();
+    const scopes = within(screen.getByTestId('home-scope'));
+    expect(scopes.getByText('Agency')).toBeTruthy();
+    expect(scopes.getByText('Me')).toBeTruthy();
+    expect(screen.queryByTestId('today-details')).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-reminder'));
+    expect(mockNavigate).toHaveBeenCalledWith('Lead', { ref: 'L-4' });
+    const ids: string[] = [];
+    const walk = (node: unknown) => {
+      const n = node as { props?: { testID?: string }; children?: unknown[] } | string | null;
+      if (!n || typeof n === 'string') return;
+      if (n.props?.testID && !ids.includes(n.props.testID)) ids.push(n.props.testID);
+      (n.children ?? []).forEach(walk);
+    };
+    walk(screen.toJSON());
+    expect(ids.indexOf('home-urgent')).toBeGreaterThan(-1);
+    expect(ids.indexOf('home-urgent')).toBeLessThan(ids.indexOf('live-leads'));
     await result.unmount();
   } finally {
     useAuth.setState({ broker: previous });

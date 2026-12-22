@@ -53,28 +53,3 @@ test('solo home: one list with no section titles, and no assign or breakdown', a
   }
 });
 
-test('a manager switches between Company and Me from the scopes the server sends', async () => {
-  const previous = useAuth.getState().broker;
-  const previousStatus = useAuth.getState().status;
-  useAuth.setState({ status: 'signedIn', broker: { id: 'mgr', role: 'manager', name: 'Mona', lang: 'en' } as ApiBroker });
-  jest.mocked(api.me).mockResolvedValue({ rights: { manager: true } } as never);
-  jest.mocked(api.searchHome).mockReset().mockResolvedValue({
-    hour: 10, scope: 'agency', attention: { scope: 'agency', scopeName: 'Agency', scopes: ['agency', 'me'] }, failed: [],
-    tiles: { urgent: [], rest: [] }, reminder: { ref: 'L-4', name: 'Hala', at: new Date(Date.now() + 20 * 60_000).toISOString() },
-  });
-  try {
-    const result = await wrap();
-    await screen.findByTestId('home-scope');
-    expect(screen.getByText('Agency')).toBeTruthy();
-    expect(screen.getByText('Me')).toBeTruthy();
-    // Company has no agenda: the manager's own showing within the hour, labelled Me.
-    expect(screen.getByTestId('home-reminder')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('home-reminder'));
-    expect(mockNavigate).toHaveBeenCalledWith('Lead', { ref: 'L-4' });
-    await settle();
-    await result.unmount();
-  } finally {
-    jest.mocked(api.me).mockReset();
-    useAuth.setState({ broker: previous, status: previousStatus });
-  }
-});
