@@ -36,7 +36,7 @@ jobs:
         with: { node-version: 24 }
       - name: Start the server on sample data
         run: |
-          mkdir -p .server/tests/screens && cp apps/mobile/e2e/screens/serve.test.js .server/tests/screens/
+          mkdir -p .server/tests/screens && cp apps/mobile/e2e/screens/sample-server.js .server/tests/screens/serve.test.js
           cd .server && npm ci --silent --no-audit --no-fund
           nohup node --experimental-vm-modules node_modules/jest/bin/jest.js tests/screens > /tmp/serve.log 2>&1 &
           for i in $(seq 90); do [ -f /tmp/serve.ready ] && exit 0; sleep 2; done
