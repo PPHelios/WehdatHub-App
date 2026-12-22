@@ -1,4 +1,4 @@
-import { AR_LOCALE } from '@wehdathub/shared';
+import { AR_LOCALE, arCount } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 
 const formats: Partial<Record<Lang, Intl.DateTimeFormat>> = {};
@@ -17,8 +17,8 @@ export function waitDuration(minutes: number, lang: Lang): string {
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor(minutes / 60) % 24;
   const num = (durationNumbers[lang] ??= new Intl.NumberFormat(lang === 'ar' ? AR_LOCALE : 'en-GB'));
-  // Egyptian counting: 1 يوم, 2 يومين, 3-10 أيام, 11+ يوم.
-  const ar = (n: number, one: string, two: string, few: string) => (n === 1 ? one : n === 2 ? two : `${num.format(n)} ${n <= 10 ? few : one}`);
+  // Egyptian counting (one shared rule): 1 يوم, 2 يومين, 3-10 أيام, 11+ يوم.
+  const ar = (n: number, one: string, two: string, few: string) => arCount(n, one, two, few, one, (x) => num.format(x));
   const en = (n: number, word: string) => `${num.format(n)} ${word}${n === 1 ? '' : 's'}`;
   const day = lang === 'ar' ? ar(days, 'يوم', 'يومين', 'أيام') : en(days, 'day');
   const hour = lang === 'ar' ? ar(hours, 'ساعة', 'ساعتين', 'ساعات') : en(hours, 'hour');

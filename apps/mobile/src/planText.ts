@@ -1,4 +1,4 @@
-import type { Lang } from '@wehdathub/shared';
+import { arCount, type Lang } from '@wehdathub/shared';
 
 /** Plan and expiry ladder words. Egyptian Arabic first. `{n}` is replaced by planFmt. The store apps show no prices, payment or renew buttons: paying is on the website only. */
 const P = {
@@ -61,10 +61,7 @@ export type PlanTextKey = keyof (typeof P)['ar'];
 /** Formats days remaining according to Arabic plural rules and English rules. */
 export function formatDaysArabic(n: number): string {
   if (n <= 0) return 'النهارده آخر يوم';
-  if (n === 1) return 'فاضل يوم';
-  if (n === 2) return 'فاضل يومين';
-  if (n >= 3 && n <= 10) return `فاضل ${n} أيام`;
-  return `فاضل ${n.toLocaleString('en-US')} يوم`;
+  return `فاضل ${arCount(n, 'يوم', 'يومين', 'أيام', 'يوم', (x) => x.toLocaleString('en-US'))}`;
 }
 
 export function formatDaysLeft(lang: Lang, n: number): string {

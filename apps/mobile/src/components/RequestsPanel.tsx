@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Lang } from '@wehdathub/shared';
+import { arCount, type Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -19,11 +19,11 @@ export function ageLabel(iso: string | null | undefined, lang: Lang): string | u
   const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
   if (!Number.isFinite(mins)) return undefined;
   if (mins < 1) return lang === 'ar' ? 'حالًا' : 'Just now';
-  if (mins < 60) return lang === 'ar' ? (mins === 1 ? 'من دقيقة' : mins === 2 ? 'من دقيقتين' : `من ${mins} ${mins <= 10 ? 'دقايق' : 'دقيقة'}`) : `${mins}m ago`;
+  if (mins < 60) return lang === 'ar' ? `من ${arCount(mins, 'دقيقة', 'دقيقتين', 'دقايق')}` : `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return lang === 'ar' ? (hrs === 1 ? 'من ساعة' : hrs === 2 ? 'من ساعتين' : `من ${hrs} ${hrs <= 10 ? 'ساعات' : 'ساعة'}`) : `${hrs}h ago`;
+  if (hrs < 24) return lang === 'ar' ? `من ${arCount(hrs, 'ساعة', 'ساعتين', 'ساعات')}` : `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
-  return lang === 'ar' ? (days === 1 ? 'من يوم' : days === 2 ? 'من يومين' : `من ${days} ${days <= 10 ? 'أيام' : 'يوم'}`) : `${days}d ago`;
+  return lang === 'ar' ? `من ${arCount(days, 'يوم', 'يومين', 'أيام')}` : `${days}d ago`;
 }
 
 interface Item { id: number; title: string; detail: string }
