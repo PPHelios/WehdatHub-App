@@ -405,31 +405,21 @@ const nothingToShare = (r: AssistantQueryResponse) => Boolean(
   r.preview || ('awaitingSelection' in r && r.awaitingSelection) || r.clarifyKind || r.route === 'clarify' || r.intent === 'clarify' || r.intent === 'open_form' || r.units?.status === 'ask',
 );
 
-/** The server's next-step buttons: search every market, pivot to Primary. Outline buttons, one per line. */
-export function AssistantActions({ response, query, ar, onViewAllMarkets, onPivotPrimary }: {
+/** The server's next-step buttons: each one runs the market or mode it names. Outline buttons, one per line. */
+export function AssistantActions({ response, query, ar, onPivotPrimary }: {
   response: AssistantQueryResponse;
   query: string;
   ar: boolean;
-  onViewAllMarkets?: (q: string) => void;
-  onPivotPrimary: (q: string) => void;
+  onPivotPrimary: (q: string, mode?: AssistantMode) => void;
 }) {
   const lang = langOf(ar);
-  const pivotAction = response.actions?.find((a) => a.kind === 'pivot_mode');
-  const viewAllMarketsAction = response.actions?.find((a): a is Extract<typeof a, { kind: 'view_all_markets' }> => a.kind === 'view_all_markets');
-  const showPivot = Boolean(response.suggestPrimary || pivotAction);
+  const pivots = (response.actions ?? []).filter((a): a is Extract<typeof a, { kind: 'pivot_mode' }> => a.kind === 'pivot_mode');
+  const buttons = pivots.length || !response.suggestPrimary ? pivots : [{ mode: 'primary' as const, label: t(lang, 'ac_pivotPrimary') }];
   return (
     <>
-      {viewAllMarketsAction && onViewAllMarkets ? (
-        <Button testID="assistant-view-all-markets" variant="secondary" label={viewAllMarketsAction.label} onPress={() => onViewAllMarkets(query)} />
-      ) : null}
-      {showPivot ? (
-        <Button
-          testID="assistant-pivot-primary"
-          variant="secondary"
-          label={pivotAction?.label || t(lang, 'ac_pivotPrimary')}
-          onPress={() => onPivotPrimary(query)}
-        />
-      ) : null}
+      {buttons.map((a) => (
+        <Button key={a.mode} testID={`assistant-pivot-${a.mode}`} variant="secondary" label={a.label} onPress={() => onPivotPrimary(query, a.mode)} />
+      ))}
     </>
   );
 }
@@ -492,7 +482,6 @@ export function AssistantCards({
   onNavigateLink,
   onOpenQueue,
   onShareSummary,
-  onViewAllMarkets,
   onChangeSearch,
   onSelectOption,
   extraFooter,
@@ -508,11 +497,10 @@ export function AssistantCards({
   onNudgeBroker?: (id: string) => Promise<void>;
   onOpenLead: (ref: string) => void;
   onOpenUnit: (code: string) => void;
-  onPivotPrimary: (q: string) => void;
+  onPivotPrimary: (q: string, mode?: AssistantMode) => void;
   onNavigateLink: (screen: string, params?: Record<string, unknown>) => void;
   onOpenQueue: (queue: LeadQueue) => void;
   onShareSummary?: () => void;
-  onViewAllMarkets?: (q: string) => void;
   onChangeSearch?: (q: string) => void;
   onSelectOption?: (query: string) => void;
   /** Rendered inside the answer card, after the actions (choices, follow-ups, confirm). */
@@ -556,7 +544,6 @@ export function AssistantCards({
       if (refreshOrder.current === order) setQueueRefresh((previous) => previous?.source === initialResponse ? { ...previous, status: 'error' } : previous);
     }
   };
-  const viewAllMarketsAction = response.actions?.find((a) => a.kind === 'view_all_markets');
   const pivotAction = response.actions?.find((a) => a.kind === 'pivot_mode');
   const showPivot = Boolean(response.suggestPrimary || pivotAction);
   const cardQueues = new Set((response.cards ?? []).flatMap((c) => (c.kind === 'stuck_leads' && c.queue ? [c.queue] : [])));
@@ -748,7 +735,7 @@ export function AssistantCards({
           );
         })}
 
-        <AssistantActions response={response} query={query} ar={ar} onViewAllMarkets={onViewAllMarkets} onPivotPrimary={onPivotPrimary} />
+        <AssistantActions response={response} query={query} ar={ar} onPivotPrimary={onPivotPrimary} />
 
         {(bottomActions.length || bottomLinks.length) ? (
           <View style={styles.actions}>
@@ -762,7 +749,7 @@ export function AssistantCards({
         ) : null}
 
         {extraFooter}
-        {response.intent === 'unit_search' && !response.cards.length && !response.units?.items?.length && !extraFooter && !viewAllMarketsAction && !showPivot ? (
+        {response.intent === 'unit_search' && !response.cards.length && !response.units?.items?.length && !extraFooter && !showPivot ? (
           <Text style={{ color: colors.muted }}>{t(lang, 'noResults')}</Text>
         ) : null}
 

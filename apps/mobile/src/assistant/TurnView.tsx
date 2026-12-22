@@ -120,7 +120,7 @@ function UnitResults({ turn, lang, h }: { turn: Turn; lang: Lang; h: TurnHandler
           {NARROWING.map((k) => <ChoiceRow key={k} label={t(lang, k)} icon="send" chevron={false} onPress={() => h.onSend(`${turn.question} ${t(lang, k)}`, 'chip')} />)}
         </View>
       ) : null}
-      <AssistantActions response={r} query={turn.question} ar={lang === 'ar'} onViewAllMarkets={h.cards.onViewAllMarkets} onPivotPrimary={h.cards.onPivotPrimary} />
+      <AssistantActions response={r} query={turn.question} ar={lang === 'ar'} onPivotPrimary={h.cards.onPivotPrimary} />
     </View>
   );
 }

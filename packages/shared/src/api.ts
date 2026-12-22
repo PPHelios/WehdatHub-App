@@ -587,7 +587,6 @@ export interface AssistantLink { label: string; screen: string; params?: Record<
 export type AssistantAction =
   | { kind: 'open_queue'; label: string; queue: string }
   | { kind: 'pivot_mode'; mode: AssistantMode; label: string }
-  | { kind: 'view_all_markets'; label: string }
   | { kind: 'change_search'; label: string; query?: string };
 export type AssistantFeedbackReason = 'wrong' | 'not_asked' | 'other';
 /** One group of Search shortcuts; `need` greys a question until the person has a client or a unit. */
@@ -596,11 +595,13 @@ export interface SearchShortcutGroup {
   title: { ar: string; en: string };
   command: boolean;
   helpUrl: string;
-  items: { id: string; ar: string; en: string; need: 'client' | 'unit' | null }[];
+  items: { id: string; ar: string; en: string; need: 'client' | 'unit' | null; mode?: AssistantMode }[];
 }
 export interface SearchShortcutFavorite { id: string; name: string; alerts: boolean }
 export interface SearchShortcutSuggestion { id: string; count: number; ar: string; en: string; query: { ar: string; en: string } }
 export interface SearchShortcutsResponse {
+  /** The mode each recent search ran in. */
+  recentModes?: Record<string, AssistantMode>;
   groups: SearchShortcutGroup[];
   favorites?: SearchShortcutFavorite[];
   recent?: string[];

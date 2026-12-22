@@ -1,12 +1,12 @@
 # Search capability matrix
 
-The floating composer sends typed text and voice transcripts to the same local parser. The parser adds no model call. Inventory and Ask keep their own parsers and existing AI behavior. Unified Search uses Ask only when the request explicitly includes Primary (برايمري or أولي in Arabic), or the user selects Primary or Both. A Primary keyword applies to that request only. The examples below belong with `apps/mobile/src/searchCapabilities.ts` and its regression suite. Update all three when a capability or alias changes.
+The floating composer sends typed text and voice transcripts to the same local parser. The parser adds no model call. Inventory and Ask keep their own parsers and existing AI behavior. Resale and Primary are separate: with no market named, a search is Resale. Primary (برايمري) goes to developer projects. Words both markets share (installments, delivery) ask which market. Changing mode or using a quick search starts a new conversation. The examples below belong with `apps/mobile/src/searchCapabilities.ts` and its regression suite. Update all three when a capability or alias changes.
 
 | Capability | English example | Egyptian Arabic example | Result and scope |
 |---|---|---|---|
 | Inventory | Villa in Rehab | فيلا في الرحاب | Existing inventory search |
 | Primary and Ask | Primary apartments in New Cairo | برايمري شقق في التجمع | Existing project answers and results |
-| Both | Resale and primary apartments | شقق ريسيل وبرايمري | Inventory and Primary results, independently |
+| Both named | Resale and primary apartments | شقق ريسيل وبرايمري | Asks which market |
 | Lead lookup | Open lead Sara Hassan | افتح العميل ٠١٠١٢٣٤٥٦٧٨ | Permission-scoped list by name, phone, or code. Pick a record before acting |
 | Lead-to-property | Find options for L-0042 | إيه اللي يناسب العميل ده | Saved requirements and matching inventory. Choose the lead by name, phone, or code. Adjust budget, area and bedroom minimum for the current search. The saved request is preserved |
 | Property-to-lead | Who might want MIR46? | مين يناسبه MIR46؟ | Visible open leads and matched requirements. Scans up to 50 recent alert-enabled requests and labels partial results |

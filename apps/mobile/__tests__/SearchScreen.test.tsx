@@ -850,7 +850,7 @@ test('Solo owner ComposerPopover and SearchHome keep personal shortcuts/My stats
   }
 });
 
-test('assistant Change search restores original query for editing and View all markets deliberately broadens resale search', async () => {
+test('assistant Change search restores original query for editing and the market button starts a new Primary conversation', async () => {
   mocked.assistantQuery.mockResolvedValue({
     intent: 'unit_search',
     headline: '0 Resale units matched',
@@ -864,7 +864,6 @@ test('assistant Change search restores original query for editing and View all m
     },
     cards: [],
     actions: [
-      { kind: 'view_all_markets', label: 'View all markets' },
       { kind: 'pivot_mode', mode: 'primary', label: 'Search Primary projects' },
     ],
     units: { status: 'none', source: 'parser', total: 0, counts: { active: 0, sold: 0, archived: 0 }, marketLock: 'resale', items: [] },
@@ -883,9 +882,10 @@ test('assistant Change search restores original query for editing and View all m
 
   await fireEvent.press(screen.getByTestId('search-go'));
   // The first answer stays in the thread; act on the newest one.
-  await waitFor(() => expect(screen.getAllByTestId('assistant-view-all-markets')).toHaveLength(2));
-  await fireEvent.press(screen.getAllByTestId('assistant-view-all-markets')[1]);
-  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'apartments in zayed', mode: 'auto' })));
+  await waitFor(() => expect(screen.getAllByTestId('assistant-pivot-primary')).toHaveLength(2));
+  await fireEvent.press(screen.getAllByTestId('assistant-pivot-primary')[1]);
+  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'apartments in zayed', mode: 'primary' })));
+  expect(mocked.assistantQuery.mock.calls[mocked.assistantQuery.mock.calls.length - 1][0]).not.toHaveProperty('previousContext');
 });
 
 test('assistant project results seed AskResults without duplicate page-1 askResults fetch and search refreshes credits', async () => {
@@ -1060,7 +1060,7 @@ test('auto mode routes contextual follow-ups and Wave 2/3 queries to assistant, 
       headline: '0 Resale units',
       aiUsed: false,
       cards: [],
-      actions: [{ kind: 'view_all_markets', label: 'View all markets' }],
+      actions: [],
       units: { status: 'none', source: 'parser', total: 0, counts: { active: 0, sold: 0, archived: 0 }, marketLock: 'resale', items: [] },
     });
   mocked.nudgeLead.mockRejectedValueOnce(new Error('Nudge failed'));
@@ -1088,15 +1088,11 @@ test('auto mode routes contextual follow-ups and Wave 2/3 queries to assistant, 
   // The first answer stays in the thread with its own error; the new answer starts clean.
   expect(screen.getAllByTestId('assistant-row-error-L-0042')).toHaveLength(1);
 
-  // View all markets resets mode to auto and strips explicit resale keyword
-  await fireEvent.press(screen.getByTestId('search-clear-chat'));
+  // Changing mode starts a new conversation
   await fireEvent.press(screen.getByTestId('search-mode-trigger'));
   await fireEvent.press(await screen.findByTestId('popover-mode-resale'));
-  await fireEvent.changeText(screen.getByTestId('search-input'), 'resale villa in zayed');
-  await fireEvent.press(screen.getByTestId('search-go'));
-  await fireEvent.press(await screen.findByTestId('assistant-view-all-markets'));
-  await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'villa in zayed' })));
-  expect(screen.queryByTestId('mode-lock-chip')).toBeNull();
+  expect(screen.queryByTestId('assistant-row-error-L-0042')).toBeNull();
+  expect(screen.getByTestId('mode-lock-chip')).toBeTruthy();
 });
 
 test('searching unassigned leads in Arabic or English routes to assistantQuery instead of SearchLeads', async () => {
