@@ -156,7 +156,7 @@ appId: com.wehdathub
     timeout: 8000
 - takeScreenshot: broker-10-units
 - tapOn:
-    text: "HP101"
+    text: "HP104"
     optional: true
 - waitForAnimationToEnd:
     timeout: 8000
@@ -211,7 +211,7 @@ appId: com.wehdathub
     timeout: 8000
 - takeScreenshot: broker-15-more-scrolled
 - tapOn:
-    id: "tab-add-fab"
+    id: "tab-Units"
     optional: true
 - waitForAnimationToEnd:
     timeout: 8000
@@ -220,6 +220,11 @@ appId: com.wehdathub
     optional: true
 - waitForAnimationToEnd:
     timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    text: "إضافة وحدة"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: broker-16-add
