@@ -1166,6 +1166,14 @@ export interface AdSettings {
 export type AdFieldWarnings = Record<string, AdWarning[]>;
 
 /** A failed call: `status` is the HTTP status (0 when the phone could not reach the server), `code` the API's error code. */
+/** One side of a merge preview (server services/leadMerge.js previewFields). */
+export interface LeadMergeSide {
+  ref: string; version: number; name: string | null; stage: LeadStage;
+  assignedBrokerId: string | null; assignedBrokerName: string | null;
+  followUpOpen: boolean; followUpKind: 'call' | 'viewing' | null; followUpNote: string | null; nextFollowUpAt: string | null; phones: string[];
+}
+export interface LeadMergePreview { keep: LeadMergeSide; drop: LeadMergeSide; conflicts: ('stage' | 'assignee' | 'follow_up' | 'phones_overflow')[]; warnings: string[] }
+
 export class ApiClientError extends Error {
   status: number;
   code: string;
@@ -1492,7 +1500,11 @@ export function createApiClient(opts: ApiClientOptions) {
     leadFollowUp: (ref: string, version: number, at: string, kind: 'call' | 'viewing', note?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up`, { version, at, kind, note }),
     leadDraft: (ref: string, lang: 'ar' | 'en') => request<{ text: string; wa: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/draft`, { lang }),
     leadSend: (ref: string, code: string, lang: 'ar' | 'en') => request<{ url: string }>('POST', `/leads/${encodeURIComponent(ref)}/send`, { code, lang, confirm: true }),
-    leadMerge: (ref: string, other: string, confirm: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/merge`, { other, confirm }),
+    /** What a merge would keep and where the two records disagree; nothing changes. */
+    leadMergePreview: (ref: string, other: string) => request<LeadMergePreview>('GET', `/leads/${encodeURIComponent(ref)}/merge/preview`, undefined, { other }),
+    /** With the previewed versions; where both have a broker or an open follow-up, the manager's choice of which stays. */
+    leadMerge: (ref: string, other: string, confirm: string, choices: { keepVersion?: number; dropVersion?: number; assigneeChoice?: 'keep' | 'drop'; followUpChoice?: 'keep' | 'drop' } = {}) =>
+      request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/merge`, { other, confirm, ...choices }),
     leadErase: (ref: string, confirm: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/erase`, { confirm }),
     leadNote: (ref: string, version: number, text: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/note`, { version, text }),
     /** Reads a pasted/shared message and/or a voice note into the add-unit fields. Nothing is saved. */
