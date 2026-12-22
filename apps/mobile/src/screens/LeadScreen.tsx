@@ -1,3 +1,4 @@
+import { useConfirmWarning } from '../components/useConfirmWarning';
 import React, { useRef, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { AppText as Text } from '../components/AppText';
@@ -199,6 +200,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const [message, setMessage] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [movedWa, setMovedWa] = useState<string | null>(null);
+  const { guard, sheet: warningSheet } = useConfirmWarning(lang);
   const rights = useRights();
   const meId = useAuth((s) => s.broker?.id);
   /** Asks the server for a file (client data zip, calendar entry) and opens the phone's share sheet with it. */
@@ -224,7 +226,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       await Promise.all([qc.invalidateQueries({ queryKey: ['lead', ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['inbox'] }), qc.invalidateQueries({ queryKey: ['viewings'] })]);
     },
     onError: async (e) => {
-      setMessage(e instanceof ApiClientError && e.status === 409 ? t(lang, 'leadChanged') : e instanceof ApiClientError && e.code === 'past' ? t(lang, 'pastTime') : e instanceof ApiClientError && e.code === 'note_empty' ? t(lang, 'noteEmpty') : errorText(e, lang));
+      setMessage(e instanceof ApiClientError && e.status === 409 && !e.extra.warning ? t(lang, 'leadChanged') : e instanceof ApiClientError && e.code === 'past' ? t(lang, 'pastTime') : e instanceof ApiClientError && e.code === 'note_empty' ? t(lang, 'noteEmpty') : errorText(e, lang));
       await qc.invalidateQueries({ queryKey: ['lead', ref] });
     },
     onSettled: () => setBusyAction(null),
@@ -253,6 +255,12 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     }, 'fuPostpone');
   };
   const sendMoved = movedWa ? <Button testID="lead-moved-send" label={lang === 'ar' ? 'ابعت الميعاد الجديد للعميل على واتساب' : 'Send the new time on WhatsApp'} onPress={() => { void Linking.openURL(movedWa); }} /> : null;
+  // A lead with a live deal asks before it is marked Lost.
+  const markLost = () => guard(async (yes) => {
+    await act.mutateAsync((l) => api.leadStage(l.ref, l.version, 'lost', lostReason.trim(), ...(yes.confirmLiveDeal ? [yes] : [])));
+    setAskLost(false);
+    setLostReason('');
+  }).catch(() => undefined);
   const openSchedule = (kind: 'call' | 'viewing') => {
     setScheduleKind(kind);
     setScheduling(true);
@@ -309,7 +317,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               </View>
               <Text variant="caption" style={{ color: colors.muted }}>{lang === 'ar' ? 'لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».' : "If they're just postponing, use 'Future opportunity' instead of 'Lost'."}</Text>
               <Field label={t(lang, 'lostReason')} value={lostReason} onChangeText={setLostReason} />
-              <Button label={t(lang, 'confirmLost')} onPress={async () => { if (await run((l) => api.leadStage(l.ref, l.version, 'lost', lostReason.trim()))) { setAskLost(false); setLostReason(''); } }} />
+              <Button label={t(lang, 'confirmLost')} onPress={markLost} />
             </View>
           ) : null}
         </View>
@@ -485,6 +493,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             lang={lang} first={index === 0} last={index === timeline.length - 1} />
         )) : <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'مفيش نشاط لسه.' : 'No activity yet.'}</Text>}
       </Section>
+      {warningSheet}
     </ScrollView>
   );
 }

@@ -1,3 +1,4 @@
+import { useConfirmWarning } from '../components/useConfirmWarning';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ltr } from '@wehdathub/shared';
 import type { DealsFilterOpts, Lang } from '@wehdathub/shared';
@@ -131,9 +132,11 @@ export function DealsScreen() {
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   // The server reads D-0001, not the bare number the list carries.
   const dealRef = (r: unknown) => (str(r).startsWith('D-') ? str(r) : `D-${str(r).padStart(4, '0')}`);
+  const { guard, sheet: warningSheet } = useConfirmWarning(lang);
   const setDeal = async (ref: string, next: string, version: unknown) => {
     try {
-      await api.dealStatus(dealRef(ref), next, Number(version), { confirm: true });
+      await guard(async (yes) => {
+      await api.dealStatus(dealRef(ref), next, Number(version), { confirm: true, ...yes });
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['deals'] }),
         qc.invalidateQueries({ queryKey: ['today'] }),
@@ -145,6 +148,7 @@ export function DealsScreen() {
         qc.invalidateQueries({ queryKey: ['commissions'] }),
         qc.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
+      });
     } catch (e) { toast(errorText(e, lang), true); }
   };
   // Cancelling and moving back are never one tap: the server also wants an explicit yes for a move back.
@@ -268,7 +272,8 @@ export function DealsScreen() {
                   ]} value={draftSold[str(x.ref)] ?? '0'} onChange={(value) => setDraftSold({ ...draftSold, [str(x.ref)]: value })} /> : null}
                   <Button label={t(lang, 'dealConfirmSigned')} onPress={async () => {
                     try {
-                      await api.dealStatus(dealRef(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1' });
+                      await guard(async (yes) => {
+                      await api.dealStatus(dealRef(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1', ...yes });
                       await Promise.all([
                         qc.invalidateQueries({ queryKey: ['deals'] }),
                         qc.invalidateQueries({ queryKey: ['today'] }),
@@ -280,6 +285,7 @@ export function DealsScreen() {
                         qc.invalidateQueries({ queryKey: ['commissions'] }),
                         qc.invalidateQueries({ queryKey: ['dashboard'] }),
                       ]);
+                      });
                     } catch (e) { toast(errorText(e, lang), true); }
                   }} />
                   <Button variant="quiet" label={t(lang, 'dealCancelBtn')} onPress={() => askMove(x, 'cancelled')} />
@@ -317,6 +323,7 @@ export function DealsScreen() {
       nav.navigate('Commissions', { kind: 'developers' });
     }} /> : null}
     <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="deal-status-sheet" />
+    {warningSheet}
     </>
   );
 }

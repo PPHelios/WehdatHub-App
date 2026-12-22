@@ -1494,7 +1494,7 @@ export function createApiClient(opts: ApiClientOptions) {
     leadCommand: (body: { text: string }) => request<LeadCommandResponse>('POST', '/leads/command', { ...body, ...voice(body.text) }),
     leadUpdate: (ref: string, change: LeadUpdateInput) =>
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, { ...change, ...voice(change.text) }),
-    leadStage: (ref: string, version: number, stage: LeadStage, lostReason?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/stage`, { version, stage, lostReason }),
+    leadStage: (ref: string, version: number, stage: LeadStage, lostReason?: string, yes?: Record<string, string>) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/stage`, { version, stage, lostReason, ...yes }),
     completeLeadFollowUp: (ref: string, version: number, note?: string, showing?: boolean, came?: boolean, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version, ...(note ? { note } : {}), ...(showing ? { showing } : {}), ...(came === false ? { came } : {}), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
     /** Moves the open follow-up one Cairo day on (the website's Postpone a day). */
     postponeLeadFollowUp: (ref: string, version?: number, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead; moved?: { text: string; wa: string | null } }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/postpone`, { ...(version === undefined ? {} : { version }), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
@@ -1627,7 +1627,7 @@ export function createApiClient(opts: ApiClientOptions) {
       }),
     dealReport: (report: 'recent' | 'last', week?: number, page = 0) => request<DealsData>('GET', '/deals', undefined, { report, week, page }),
     dealDetail: (ref: string) => request<{ deal: Row }>('GET', `/deals/${encodeURIComponent(ref)}`),
-    dealStatus: (ref: string, status: string, version?: number, signing?: { commission?: string; markSold?: boolean; confirm?: boolean }) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version, ...signing }),
+    dealStatus: (ref: string, status: string, version?: number, signing?: { commission?: string; markSold?: boolean; confirm?: boolean; confirm_duplicate?: string; confirm_lead_second_unit?: string }) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version, ...signing }),
     commissions: (kind: 'resale' | 'developers', status?: string, page = 0, o: { developer?: string; overdue?: boolean; period?: 'month' | 'week' | 'all'; from?: string; to?: string; tracked?: boolean } = {}) =>
       request<CommissionsData>('GET', '/commissions', undefined, { kind, status, page, developer: o.developer, overdue: o.overdue ? '1' : undefined, period: o.period, from: o.from, to: o.to, tracked: o.tracked ? "1" : undefined }),
     commissionMoney: (period: 'month' | 'week' | 'all' = 'month', at?: string) => request<CommissionMoneyData>('GET', '/commissions/money', undefined, { period, at }),

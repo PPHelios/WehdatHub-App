@@ -1,3 +1,4 @@
+import { useConfirmWarning } from './useConfirmWarning';
 import React, { useRef, useState } from 'react';
 import { AppText as Text } from './AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +29,7 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const { guard, sheet } = useConfirmWarning(lang);
   const save = async (draft: boolean) => {
     if (saving.current) return;
     saving.current = true;
@@ -35,21 +37,23 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
     setMsg(null);
     setFailed(false);
     try {
-      const r = await api.createDeal({ ...f, status: draft ? 'pending' : 'signed', finance_draft: draft ? '1' : '0', idem: idem.current });
-      idem.current = hex();
-      setF(empty);
-      setMsg(`${t(lang, 'dealSaved')} ${r.ref}`);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['deals'] }),
-        qc.invalidateQueries({ queryKey: ['commissions'] }),
-        qc.invalidateQueries({ queryKey: ['deal-money'] }),
-        qc.invalidateQueries({ queryKey: ['leads'] }),
-        qc.invalidateQueries({ queryKey: ['lead'] }),
-        qc.invalidateQueries({ queryKey: ['units'] }),
-        qc.invalidateQueries({ queryKey: ['unit'] }),
-        qc.invalidateQueries({ queryKey: ['today'] }),
-        qc.invalidateQueries({ queryKey: ['dashboard'] }),
-      ]);
+      await guard(async (yes) => {
+        const r = await api.createDeal({ ...f, ...yes, status: draft ? 'pending' : 'signed', finance_draft: draft ? '1' : '0', idem: idem.current });
+        idem.current = hex();
+        setF(empty);
+        setMsg(`${t(lang, 'dealSaved')} ${r.ref}`);
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ['deals'] }),
+          qc.invalidateQueries({ queryKey: ['commissions'] }),
+          qc.invalidateQueries({ queryKey: ['deal-money'] }),
+          qc.invalidateQueries({ queryKey: ['leads'] }),
+          qc.invalidateQueries({ queryKey: ['lead'] }),
+          qc.invalidateQueries({ queryKey: ['units'] }),
+          qc.invalidateQueries({ queryKey: ['unit'] }),
+          qc.invalidateQueries({ queryKey: ['today'] }),
+          qc.invalidateQueries({ queryKey: ['dashboard'] }),
+        ]);
+      });
     } catch (e) {
       setMsg(toastError(errorText(e, lang)));
       setFailed(true);
@@ -80,6 +84,7 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
       ]} value={f.mark_sold} onChange={(v) => setF({ ...f, mark_sold: v })} /> : null}
       <Button testID="deal-save" label={t(lang, 'dealConfirmSigned')} onPress={() => save(false)} loading={busy} disabled={!(f.commission.trim() || f.buyer_commission.trim() || f.seller_commission.trim()) || !f.lead.trim()} />
       <Button testID="deal-save-draft" variant="secondary" label={t(lang, 'dealSaveDraft')} onPress={() => save(true)} loading={busy} disabled={!f.lead.trim()} />
+      {sheet}
       {msg ? <Text testID="deal-msg" accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
     </>
   );

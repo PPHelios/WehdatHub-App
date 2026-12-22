@@ -237,3 +237,15 @@ test('the reports hub shows the Campaigns tab before Sources', async () => {
   expect(screen.getByTestId('hub-tab-sources')).toBeTruthy();
   expect(await screen.findByTestId('campaigns-screen')).toBeTruthy();
 });
+
+test('a duplicate-unit warning asks, then sends the yes', async () => {
+  const { ApiClientError } = require('@wehdathub/shared');
+  m.deals.mockResolvedValue({ items: [{ ref: 7, status: 'signed', client_name: 'Omar', unit_code: 'A-1', price: 5000000, version: 3, allowed: ['pending', 'signed', 'paid', 'cancelled'] }], more: false, totals: [], statuses: ['pending', 'signed', 'paid', 'cancelled'] });
+  m.dealStatus.mockReset();
+  m.dealStatus.mockRejectedValueOnce(new ApiClientError(409, 'error', null, { warning: 'duplicate_live_unit', message: 'Unit already has a deal' })).mockResolvedValue({ ok: true });
+  await wrap(<DealsScreen />);
+  await waitFor(() => expect(screen.getByTestId('deal-7')).toBeTruthy());
+  await fireEvent.press(screen.getAllByText('اتحصّلت').at(-1)!);
+  await fireEvent.press(await screen.findByTestId('confirm-warning'));
+  await waitFor(() => expect(m.dealStatus).toHaveBeenLastCalledWith('D-0007', 'paid', 3, { confirm: true, confirm_duplicate: '1' }));
+});
