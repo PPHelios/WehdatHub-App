@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AppText as Text } from './AppText';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiClientError } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError } from '@wehdathub/shared';
 import type { ApiLead, LeadMergeSide } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -45,10 +45,9 @@ export function LeadActions({ lead }: { lead: ApiLead }) {
       { label: dropLabel, testID: `merge-${key}-drop`, onPress: () => resolve('drop') },
     ] });
   });
-  const ar = lang === 'ar';
   const followUpLabel = (side: LeadMergeSide) => {
     const kind = t(lang, side.followUpKind === 'viewing' ? 'mergeShowing' : 'mergeCall');
-    const when = side.nextFollowUpAt ? new Intl.DateTimeFormat(ar ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(side.nextFollowUpAt)) : '';
+    const when = side.nextFollowUpAt ? new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(side.nextFollowUpAt)) : '';
     return `${kind}${when ? ` · ${when}` : ''} (${side.ref})`;
   };
 
