@@ -20,7 +20,7 @@ import { screenFor } from '../push';
 import { useNavigation } from '@react-navigation/native';
 
 type FollowUpAct = 'done' | 'postpone';
-const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete, onOpen, onFollowUp }: { n: InboxItem; lang: Lang; onRead: (id: string) => void; onDelete: (id: string) => void; onOpen: (n: InboxItem) => void; onFollowUp: (n: InboxItem, act: FollowUpAct) => Promise<void> }) {
+const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete, onOpen, onReschedule, onFollowUp }: { n: InboxItem; lang: Lang; onRead: (id: string) => void; onDelete: (id: string) => void; onOpen: (n: InboxItem) => void; onReschedule: (n: InboxItem) => void; onFollowUp: (n: InboxItem, act: FollowUpAct) => Promise<void> }) {
   const { colors } = useTheme();
   const opens = Boolean(screenFor(n.url));
   // Only bound reminders expose quick actions: viewing gets Call/Reschedule, call gets Done/Postpone.
@@ -35,7 +35,7 @@ const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete, onOpe
       {isViewing ? (
         <View style={styles.row}>
           {n.phone ? <View style={styles.flex}><Button testID={`inbox-call-${n.id}`} label={lang === 'ar' ? 'اتصل بالعميل' : 'Call client'} onPress={() => { void Linking.openURL(`tel:+${n.phone}`); }} /></View> : null}
-          <View style={styles.flex}><Button testID={`inbox-reschedule-${n.id}`} variant="secondary" label={lang === 'ar' ? 'غيّر الميعاد' : 'Reschedule'} onPress={async () => onOpen(n)} /></View>
+          <View style={styles.flex}><Button testID={`inbox-reschedule-${n.id}`} variant="secondary" label={lang === 'ar' ? 'غيّر الميعاد' : 'Reschedule'} onPress={async () => onReschedule(n)} /></View>
         </View>
       ) : isCall ? (
         <View style={styles.row}>
@@ -96,6 +96,11 @@ export function InboxScreen() {
     if (!n.read) void read(n.id);
     (nav as unknown as { navigate: (name: string, params?: unknown) => void }).navigate(s.name, s.params);
   }, [nav, read]);
+  // Reschedule goes to the lead with the booking form open; a plain tap on the alert only opens the lead.
+  const reschedule = useCallback((n: InboxItem) => {
+    if (!n.read) void read(n.id);
+    (nav as unknown as { navigate: (name: string, params?: unknown) => void }).navigate('Lead', { ref: n.followUpRef, schedule: 'viewing' });
+  }, [nav, read]);
   const followUp = useCallback(async (n: InboxItem, act: FollowUpAct) => {
     const ref = n.followUpRef;
     if (!ref || !n.targetAt || !n.targetKind) return;
@@ -124,7 +129,7 @@ export function InboxScreen() {
     });
   const renderItem = useCallback(({ item: r }: { item: Row }) => (r.kind === 'head'
     ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.head, { color: colors.text }]}>{r.title}</Text>
-    : <InboxCard n={r.item} lang={lang} onRead={read} onDelete={remove} onOpen={open} onFollowUp={followUp} />), [colors.text, lang, read, remove, open, followUp]);
+    : <InboxCard n={r.item} lang={lang} onRead={read} onDelete={remove} onOpen={open} onReschedule={reschedule} onFollowUp={followUp} />), [colors.text, lang, read, remove, open, reschedule, followUp]);
   if (list.isPending) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><Loading label={t(lang, 'loading')} /></View>;
   if (list.isError && !list.data) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /></View>;
   return (

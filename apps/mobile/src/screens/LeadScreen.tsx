@@ -198,6 +198,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const [askLost, setAskLost] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [movedWa, setMovedWa] = useState<string | null>(null);
   const rights = useRights();
   const meId = useAuth((s) => s.broker?.id);
   /** Asks the server for a file (client data zip, calendar entry) and opens the phone's share sheet with it. */
@@ -242,6 +243,16 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const canWork = q.data.canWork ?? true;
   const canCollaborate = canWork || q.data.canCollaborate;
   const followUp = (at: Date) => act.mutateAsync((l) => api.leadFollowUp(l.ref, l.version, at.toISOString(), 'call')).then(() => true, () => false);
+  // A moved showing: the client still has the old time, so offer the message with the new one.
+  const postpone = () => {
+    setMovedWa(null);
+    void run(async (l) => {
+      const r = await api.postponeLeadFollowUp(l.ref, l.version);
+      setMovedWa(r.moved?.wa ?? null);
+      return r;
+    }, 'fuPostpone');
+  };
+  const sendMoved = movedWa ? <Button testID="lead-moved-send" label={lang === 'ar' ? 'ابعت الميعاد الجديد للعميل على واتساب' : 'Send the new time on WhatsApp'} onPress={() => { void Linking.openURL(movedWa); }} /> : null;
   const openSchedule = (kind: 'call' | 'viewing') => {
     setScheduleKind(kind);
     setScheduling(true);
@@ -420,9 +431,10 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             {lead.followUpKind ? (
               <View style={styles.pair}>
                 <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'خلّصت المتابعة' : 'Complete follow-up'} loading={busyAction === 'fuDone'} disabled={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version), 'fuDone')} /></View>
-                <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={() => run((l) => api.postponeLeadFollowUp(l.ref, l.version), 'fuPostpone')} /></View>
+                <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={postpone} /></View>
               </View>
             ) : null}
+            {sendMoved}
             <ViewingForm key={scheduleKind} lead={lead} initialAt={viewingAt} initialKind={scheduleKind} canShow={canWork} onCall={followUp} onClose={() => setScheduling(false)} />
           </View>
         ) : hasOpenFollowUp ? (
@@ -430,8 +442,9 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt!).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
             <View style={styles.pair}>
               <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'خلّصت المتابعة' : 'Complete follow-up'} loading={busyAction === 'fuDone'} disabled={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version), 'fuDone')} /></View>
-              <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={() => run((l) => api.postponeLeadFollowUp(l.ref, l.version), 'fuPostpone')} /></View>
+              <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={postpone} /></View>
             </View>
+            {sendMoved}
             <Button testID="fu-pick" variant="secondary" label={lang === 'ar' ? 'إدارة المتابعة' : 'Manage follow-up'} disabled={act.isPending} onPress={() => openSchedule('call')} />
           </View>
         ) : <Button testID="fu-pick" variant="secondary" label={t(lang, 'addFollowUp')} disabled={act.isPending} onPress={() => openSchedule('call')} />}

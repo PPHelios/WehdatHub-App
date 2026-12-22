@@ -9,7 +9,7 @@ import { applyReadSync } from './tray';
 import { leadAlertOf, showLeadAlert } from './leadAlert';
 
 export type Screen =
-  | { name: 'Lead'; params: { ref: string; schedule?: 'viewing' | 'call' } }
+  | { name: 'Lead'; params: { ref: string } }
   | { name: 'Unit'; params: { code: string } }
   | { name: 'LeadsList'; params: { tab?: LeadTab } }
   | { name: 'Calendar'; params: { tomorrow?: boolean } }
@@ -19,8 +19,8 @@ export type Screen =
 /** The screen an alert opens, from the address the server puts in it (a lead ref or a unit code). */
 export function screenFor(url: unknown): Screen | null {
   const s = typeof url === 'string' ? url : '';
-  const lead = /\/leads?\/(L-\d{3,})(#viewing)?/i.exec(s);
-  if (lead) return { name: 'Lead', params: { ref: lead[1].toUpperCase(), ...(lead[2] ? { schedule: 'viewing' as const } : {}) } };
+  const lead = /\/leads?\/(L-\d{3,})/i.exec(s);
+  if (lead) return { name: 'Lead', params: { ref: lead[1].toUpperCase() } };
   const unit = /\/units?\/([A-Za-z0-9][A-Za-z0-9-]{0,39})(?:[/?#]|$)/.exec(s);
   if (unit) return { name: 'Unit', params: { code: unit[1] } };
   if (/\/calendar(?:\?tomorrow=(1))?(?:[&#]|$)/.test(s)) {

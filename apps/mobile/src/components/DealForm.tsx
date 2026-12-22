@@ -42,6 +42,11 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['deals'] }),
         qc.invalidateQueries({ queryKey: ['commissions'] }),
+        qc.invalidateQueries({ queryKey: ['deal-money'] }),
+        qc.invalidateQueries({ queryKey: ['leads'] }),
+        qc.invalidateQueries({ queryKey: ['lead'] }),
+        qc.invalidateQueries({ queryKey: ['units'] }),
+        qc.invalidateQueries({ queryKey: ['unit'] }),
         qc.invalidateQueries({ queryKey: ['today'] }),
         qc.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
@@ -70,7 +75,7 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
         <Field testID="deal-seller-commission" label={t(lang, 'dealSeller')} value={f.seller_commission} onChangeText={(v) => setF({ ...f, seller_commission: v })} />
       </Section>
       <Chips options={[{ value: '', label: t(lang, 'dealTypeAuto') }, { value: 'sale', label: t(lang, 'sale') }, { value: 'rent', label: t(lang, 'rent') }]} value={f.deal_type} onChange={(v) => setF({ ...f, deal_type: v })} />
-      {f.unit.trim() && f.deal_type !== 'rent' ? <Chips options={[
+      {f.unit.trim() ? <Chips options={[
         { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, 'dealMarkSold') },
       ]} value={f.mark_sold} onChange={(v) => setF({ ...f, mark_sold: v })} /> : null}
       <Button testID="deal-save" label={t(lang, 'dealConfirmSigned')} onPress={() => save(false)} loading={busy} disabled={!(f.commission.trim() || f.buyer_commission.trim() || f.seller_commission.trim()) || !f.lead.trim()} />

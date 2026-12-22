@@ -134,7 +134,17 @@ export function DealsScreen() {
   const setDeal = async (ref: string, next: string, version: unknown) => {
     try {
       await api.dealStatus(dealRef(ref), next, Number(version), { confirm: true });
-      await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['deals'] }),
+        qc.invalidateQueries({ queryKey: ['today'] }),
+        qc.invalidateQueries({ queryKey: ['leads'] }),
+        qc.invalidateQueries({ queryKey: ['lead'] }),
+        qc.invalidateQueries({ queryKey: ['units'] }),
+        qc.invalidateQueries({ queryKey: ['unit'] }),
+        qc.invalidateQueries({ queryKey: ['deal-money'] }),
+        qc.invalidateQueries({ queryKey: ['commissions'] }),
+        qc.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
     } catch (e) { toast(errorText(e, lang), true); }
   };
   // Cancelling and moving back are never one tap: the server also wants an explicit yes for a move back.
@@ -253,13 +263,23 @@ export function DealsScreen() {
                   {x.commission_pending ? (
                     <Field label={t(lang, 'dealCommission')} value={fix[str(x.ref)] ?? ''} onChangeText={(value) => setFix({ ...fix, [str(x.ref)]: value })} />
                   ) : null}
-                  {x.unit_code && str(x.deal_type) === 'sale' ? <Chips options={[
+                  {x.unit_code ? <Chips options={[
                     { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, 'dealMarkSold') },
                   ]} value={draftSold[str(x.ref)] ?? '0'} onChange={(value) => setDraftSold({ ...draftSold, [str(x.ref)]: value })} /> : null}
                   <Button label={t(lang, 'dealConfirmSigned')} onPress={async () => {
                     try {
                       await api.dealStatus(dealRef(x.ref), 'signed', Number(x.version), { commission: fix[str(x.ref)], markSold: draftSold[str(x.ref)] === '1' });
-                      await Promise.all([qc.invalidateQueries({ queryKey: ['deals'] }), qc.invalidateQueries({ queryKey: ['today'] })]);
+                      await Promise.all([
+                        qc.invalidateQueries({ queryKey: ['deals'] }),
+                        qc.invalidateQueries({ queryKey: ['today'] }),
+                        qc.invalidateQueries({ queryKey: ['leads'] }),
+                        qc.invalidateQueries({ queryKey: ['lead'] }),
+                        qc.invalidateQueries({ queryKey: ['units'] }),
+                        qc.invalidateQueries({ queryKey: ['unit'] }),
+                        qc.invalidateQueries({ queryKey: ['deal-money'] }),
+                        qc.invalidateQueries({ queryKey: ['commissions'] }),
+                        qc.invalidateQueries({ queryKey: ['dashboard'] }),
+                      ]);
                     } catch (e) { toast(errorText(e, lang), true); }
                   }} />
                   <Button variant="quiet" label={t(lang, 'dealCancelBtn')} onPress={() => askMove(x, 'cancelled')} />
