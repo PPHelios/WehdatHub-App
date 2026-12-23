@@ -13,14 +13,17 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate:
 jest.mock('../src/api', () => ({ api: { leadContacted: jest.fn().mockResolvedValue({ undoEventId: '9' }), completeLeadFollowUp: jest.fn().mockResolvedValue({ undoEventId: '8' }), undoLeadAction: jest.fn().mockResolvedValue({}) } }));
 
 const row = (n: number, over: Partial<StartItem> = {}): StartItem => ({ id: `new:L-${n}`, kind: 'new', ref: `L-${n}`, version: 3, name: `Lead ${n}`, phone: '201012345678', reason: 'New lead', tone: 'warn', action: 'call', actionLabel: 'Call', done: 'contacted', ...over });
-const show = (items: StartItem[], kind: 'people' | 'brokers' = 'people') => render(<QueryClientProvider client={new QueryClient()}><StartHere start={{ kind, items, more: 0 }} lang="en" /></QueryClientProvider>);
+const show = (items: StartItem[], kind: 'people' | 'brokers' = 'people') => render(<QueryClientProvider client={new QueryClient()}><StartHere start={{ kind, summary: '2 new', items, more: 0 }} lang="en" /></QueryClientProvider>);
 beforeEach(() => jest.clearAllMocks());
 
-test('five rows first, the rest one tap away', async () => {
-  const r = await show([1, 2, 3, 4, 5, 6, 7].map((n) => row(n)));
-  expect(r.queryByText('Lead 6')).toBeNull();
-  await act(async () => { fireEvent.press(r.getByTestId('start-toggle')); });
-  expect(r.getByText('Lead 7')).toBeTruthy();
+test('numbered rows with a summary; a row opens for what else is due and the other steps', async () => {
+  const r = await show([row(1, { details: ['Not contacted yet'] }), row(2)]);
+  expect(r.getByText('2 new')).toBeTruthy();
+  expect(r.queryByText('Not contacted yet')).toBeNull();
+  await act(async () => { fireEvent.press(r.getByTestId('start-new:L-1')); });
+  expect(r.getByText('Not contacted yet')).toBeTruthy();
+  await act(async () => { fireEvent.press(r.getByTestId('start-open')); });
+  expect(mockNavigate).toHaveBeenCalledWith('Lead', { ref: 'L-1' });
   await r.unmount();
 });
 

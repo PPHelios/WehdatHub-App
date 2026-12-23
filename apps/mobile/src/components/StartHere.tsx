@@ -11,16 +11,12 @@ import { usage } from '../usage';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
 import { HomeRow } from './HomeRow';
-import type { IconName } from './Icon';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { toast } from './Toast';
 
-const FIRST = 5;
-const ICON: Record<string, IconName> = { late_call: 'bell', late_showing: 'calendar', new: 'leads', hot: 'pulse', showing: 'calendar', call: 'phone', matches: 'units', broker: 'team', review: 'check', unit: 'units' };
-
 /**
  * "Start here" on Home: who needs this person now, in the server's order (services/dailyList.js; the website draws the same
- * rows), each with its reason and one button. A finished row leaves the list and the toast offers Undo.
+ * rows): a summary line and up to five numbered rows, each with its reason and one button; a row opens for the rest. A finished row leaves the list and the toast offers Undo.
  */
 export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
   const { colors } = useTheme();
@@ -28,7 +24,7 @@ export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
   const queries = useQueryClient();
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   // After Call, the question waits until the person is back in the app, not over the dialer.
   const called = useRef<StartItem | null>(null);
   const askRef = useRef<(it: StartItem) => void>(() => undefined);
@@ -81,13 +77,6 @@ export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
     usage('whatsapp_tap', true, undefined, { kind: 'lead' });
     return Linking.openURL(`https://wa.me/${it.phone}`).catch(() => undefined);
   };
-  const more = (it: StartItem) => setAsk({
-    title: it.name, body: it.reason,
-    actions: [
-      ...(it.done ? outcomes(it) : []),
-      ...(it.phone ? [{ label: t(lang, 'ag_whatsapp'), testID: 'start-whatsapp', onPress: () => whatsapp(it) }] : []),
-    ],
-  });
   const openRow = (it: StartItem) => {
     if (it.kind === 'broker') nav.navigate('LeadsList', { tab: 'overdue_calls', broker: it.broker, label: it.name });
     else if (it.kind === 'review') nav.navigate('ReviewList');
@@ -95,24 +84,29 @@ export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
     else openLead(it);
   };
 
+  const act = (it: StartItem) => (it.action === 'call' ? call(it) : openRow(it));
   if (!start.items.length) return null;
-  const shown = open ? start.items : start.items.slice(0, FIRST);
   return (
     <View testID="start-here" style={styles.list}>
       <Text accessibilityRole="header" variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, start.kind === 'brokers' ? 'start_brokers' : 'start_title')}</Text>
-      {shown.map((it) => (
-        <HomeRow key={it.id} testID={`start-${it.id}`} icon={ICON[it.kind] ?? 'leads'} urgent={it.tone === 'bad'} title={it.name} detail={it.reason} onPress={() => openRow(it)}>
-          <View style={styles.actions}>
-            <View style={styles.grow}>
-              <Button home testID={`start-go-${it.id}`} size="sm" icon={it.action === 'call' ? 'phone' : undefined} label={it.actionLabel}
-                loading={busy === it.id} onPress={() => (it.action === 'call' ? call(it) : openRow(it))} />
+      {start.summary ? <Text testID="start-summary" variant="bodySm" style={{ color: colors.muted }}>{start.summary}</Text> : null}
+      {start.items.map((it, i) => {
+        const opened = open === it.id;
+        return (
+          <HomeRow key={it.id} testID={`start-${it.id}`} number={i + 1} urgent={it.tone === 'bad'} title={it.name} detail={it.reason}
+            expanded={it.ref ? opened : undefined} onPress={() => (it.ref ? setOpen(opened ? null : it.id) : openRow(it))}>
+            <View style={styles.list}>
+              {opened ? it.details?.map((line) => <Text key={line} variant="bodySm" style={{ color: colors.muted }}>{line}</Text>) : null}
+              <Button home testID={`start-go-${it.id}`} size="sm" icon={it.action === 'call' ? 'phone' : undefined} label={it.actionLabel} loading={busy === it.id} onPress={() => act(it)} />
+              {opened ? <View style={styles.actions}>
+                {it.done ? outcomes(it).map((o) => <Button key={o.testID} home testID={o.testID} size="sm" variant="secondary" label={o.label} disabled={busy !== null} onPress={o.onPress} />) : null}
+                {it.phone ? <Button home testID="start-whatsapp" size="sm" variant="secondary" icon="chat" label={t(lang, 'ag_whatsapp')} onPress={() => whatsapp(it)} /> : null}
+                <Button home testID="start-open" size="sm" variant="quiet" label={t(lang, 'start_open')} onPress={() => openRow(it)} />
+              </View> : null}
             </View>
-            {it.done || it.phone ? <Button home testID={`start-more-${it.id}`} size="sm" variant="quiet" label={t(lang, 'start_more')} onPress={() => more(it)} /> : null}
-          </View>
-        </HomeRow>
-      ))}
-      {start.items.length > FIRST ? <Button home testID="start-toggle" size="sm" variant="quiet" expanded={open}
-        label={open ? t(lang, 'sh_showLess') : t(lang, 'll_more').replace('{n}', String(start.items.length - FIRST))} onPress={() => setOpen((v) => !v)} /> : null}
+          </HomeRow>
+        );
+      })}
       <ChoiceSheet home ask={ask} onClose={() => setAsk((cur) => (cur === ask ? null : cur))} cancelLabel={t(lang, 'cancel')} testID="start-sheet" />
     </View>
   );
@@ -121,5 +115,4 @@ export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  grow: { flexGrow: 1, flexBasis: 0, minWidth: 96 },
 });

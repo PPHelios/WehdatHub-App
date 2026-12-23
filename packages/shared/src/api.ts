@@ -237,9 +237,11 @@ export interface StartItem {
   action: 'call' | 'result' | 'matches' | 'open' | 'reassign' | 'review' | 'confirm';
   /** What finishing the row records; null when it leaves the list by itself. */
   done: 'contacted' | 'follow_up' | null;
+  /** What else is due for this client and the last contact, shown when the row opens. */
+  details?: string[];
   ref?: string; version?: number; phone?: string | null; code?: string | null; at?: string | null; broker?: string; count?: number;
 }
-export interface StartList { kind: 'people' | 'brokers' | 'entry'; items: StartItem[]; more: number }
+export interface StartList { kind: 'people' | 'brokers' | 'entry'; /** "2 late · 1 new" */ summary?: string | null; items: StartItem[]; more: number }
 
 export interface SearchHomeData {
   hour: number;
