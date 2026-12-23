@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { PressableScale } from './PressableScale';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -52,18 +53,17 @@ export function FilterPicker<T extends string>({
 
   return (
     <>
-      <Pressable
+      <PressableScale soft
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${selected?.label ?? ''}`}
         onPress={() => { setQuery(''); setOpen(true); }}
-        style={({ pressed }) => [
+        style={[
           styles.pill,
           elev('sm'),
           {
             backgroundColor: colors.card,
             borderColor: value !== options[0]?.value ? colors.primaryText : colors.lineStrong,
-            opacity: pressed ? 0.8 : 1,
           },
         ]}
       >
@@ -72,7 +72,7 @@ export function FilterPicker<T extends string>({
           {selected?.label ?? '—'}
         </Text>
         <Chevron color={colors.muted} rtl={false} expanded />
-      </Pressable>
+      </PressableScale>
 
       <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
             {searchable && options.length > 5 ? (
@@ -199,21 +199,21 @@ export function PeriodPicker({
 
   return (
     <>
-      <Pressable
+      <PressableScale soft
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={`${t(lang, 'pdPeriod')}: ${labelFor(value)}`}
         onPress={() => { setErr(null); setOpen(true); }}
-        style={({ pressed }) => [
+        style={[
           styles.pill,
           elev('sm'),
-          { backgroundColor: colors.card, borderColor: colors.primaryText, opacity: pressed ? 0.8 : 1 },
+          { backgroundColor: colors.card, borderColor: colors.primaryText },
         ]}
       >
         <Icon name="calendar" size={14} color={colors.primaryInk} />
         <Text variant="caption" weight="bold" style={[styles.pillValue, { color: colors.primaryInk }]} numberOfLines={1}>{labelFor(value)}</Text>
         <Chevron color={colors.muted} rtl={false} expanded />
-      </Pressable>
+      </PressableScale>
 
       <Sheet visible={open} onClose={() => setOpen(false)} title={t(lang, 'pdSelect')}>
             <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -222,7 +222,7 @@ export function PeriodPicker({
                 const active = value.days === d;
                 const label = labelFor({ days: d });
                 return (
-                  <Pressable
+                  <PressableScale soft
                     key={d}
                     testID={testID ? `${testID}-${d}` : undefined}
                     accessibilityRole="button"
@@ -232,24 +232,24 @@ export function PeriodPicker({
                   >
                     <Text variant="bodySm" weight="bold" style={{ color: active ? colors.primaryInk : colors.text }}>{label}</Text>
                     {active ? <Icon name="check" size={16} color={colors.primaryInk} /> : null}
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
             </View>
             {([0, 1] as const).map((back) => (
-              <Pressable key={back} testID={testID ? `${testID}-${back ? 'last-month' : 'month'}` : undefined} accessibilityRole="button"
+              <PressableScale soft key={back} testID={testID ? `${testID}-${back ? 'last-month' : 'month'}` : undefined} accessibilityRole="button"
                 onPress={() => { onChange(monthPeriod(back)); setOpen(false); }} style={[styles.option, { borderColor: colors.muted }]}>
                 <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, back ? 'pdLastMonth' : 'pdThisMonth')}</Text>
-              </Pressable>
+              </PressableScale>
             ))}
-            <Pressable
+            <PressableScale soft
               testID={testID ? `${testID}-year` : undefined}
               accessibilityRole="button"
               onPress={() => { onChange(thisYear()); setOpen(false); }}
               style={[styles.option, { borderColor: colors.muted }]}
             >
               <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'pdThisYear')}</Text>
-            </Pressable>
+            </PressableScale>
             <View style={[styles.customBox, { borderTopColor: colors.border }]}>
               <Text variant="caption" weight="bold" style={{ color: colors.muted }}>{t(lang, 'pdOrCustom')}</Text>
               <DateField testID={`${testID ?? 'period'}-from`} lang={lang} label={t(lang, 'pdFrom')} value={fromDraft} max={toDraft || today} onChange={setFromDraft} />

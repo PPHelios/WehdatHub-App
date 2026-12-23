@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -23,17 +24,17 @@ export function SavedSearchesScreen() {
   const [open, setOpen] = useState<string | null>(null);
   const list = useQuery({ queryKey: ['saved-searches'], queryFn: () => api.savedSearches() });
   const one = useQuery({ queryKey: ['saved-search', open], queryFn: () => api.savedSearch(open as string), enabled: Boolean(open) });
-  if (list.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (list.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   if (list.isError || !list.data) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={async () => { await list.refetch(); }} />}>
       {list.data.items.length === 0 ? <EmptyView title={t(lang, 'savedSearchesEmpty')} icon="bookmark" actionLabel={t(lang, 'searchNow')} onAction={() => openAssistant(nav)} /> : null}
       {list.data.items.map((s) => (
         <View key={s.id} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Pressable testID={`saved-${s.id}`} accessibilityRole="button" onPress={() => setOpen(open === s.id ? null : s.id)}>
+          <PressableScale soft testID={`saved-${s.id}`} accessibilityRole="button" onPress={() => setOpen(open === s.id ? null : s.id)}>
             <Text variant="body" weight="bold" style={{ color: colors.text }}>{s.alerts ? '🔔 ' : ''}{s.name}</Text>
             <Text style={{ color: colors.muted }}>{s.total} {t(lang, 'results')}{s.fresh ? ` · 🆕 ${s.fresh}` : ''}</Text>
-          </Pressable>
+          </PressableScale>
           {open === s.id && one.data ? one.data.items.map((u) => <UnitCard key={u.id} unit={u} lang={lang} onPress={() => nav.navigate('Unit', { code: u.code })} />) : null}
           <Button testID={`saved-delete-${s.id}`} variant="secondary" label={t(lang, 'delete')} onPress={async () => { await api.deleteSavedSearch(s.id); setOpen(null); await list.refetch(); }} />
         </View>

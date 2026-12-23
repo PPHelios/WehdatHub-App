@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet } from 'react-native';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
@@ -9,9 +10,9 @@ import { Icon } from './Icon';
 export function MenuButton({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable testID="menu-button" accessibilityRole="button" accessibilityLabel={t(currentLang(), 'more')} hitSlop={8} onPress={onPress} style={styles.btn}>
+    <PressableScale soft testID="menu-button" accessibilityRole="button" accessibilityLabel={t(currentLang(), 'more')} hitSlop={8} onPress={onPress} style={styles.btn}>
       <Icon name="more" color={colors.text} size={24} />
-    </Pressable>
+    </PressableScale>
   );
 }
 

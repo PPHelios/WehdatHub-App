@@ -7,6 +7,12 @@ export type ShowingReaction = (typeof SHOWING_REASONS)[number];
 /** What an owner answered about a unit. */
 export type OwnerAnswer = 'available' | 'price' | 'sold' | 'rented' | 'paused';
 export interface UnitToConfirm { code: string; compound: string | null; property_type: string | null; answer: OwnerAnswer | null }
+/** A unit with no photos, or with no price, area or place. broker: whose it is (managers only). */
+export interface UnitToFix { code: string; compound: string | null; property_type: string | null; broker: string | null; missing: ('price' | 'area' | 'location')[] }
+export interface UnitFixes {
+  confirm: number; photos: { total: number; rows: UnitToFix[] }; details: { total: number; rows: UnitToFix[] };
+  /** Managers: how many of each per broker. */ brokers: { id: string; name: string; confirm: number; photos: number; details: number }[];
+}
 
 /** A client's answer on one unit of a shortlist. */
 export interface ShortlistAnswer { code: string; answer: 'like' | 'no' | 'viewing'; reason: 'price' | 'installment' | 'location' | 'size' | 'delivery' | 'other' | null }
@@ -831,7 +837,7 @@ export type CampaignVerdict = 'scale' | 'keep' | 'watch' | 'stop' | 'new';
 export interface Campaign { id: string; name: string; platform: string; start_date: string; end_date: string | null; cost_egp: number; note: string | null }
 /** The form body for a campaign: cost is digits (EGP), dates are YYYY-MM-DD. */
 export interface CampaignInput { name: string; platform: string; startDate: string; endDate: string; cost: string; note?: string }
-export interface CampaignNumbers { spend: number; leads: number; deals: number; commission: number; perLead: number | null; perDeal: number | null }
+export interface CampaignNumbers { spend: number; leads: number; deals: number; commission: number; perLead: number | null; perDeal: number | null; /** Missing on an older server. */ showings?: number; perShowing?: number | null }
 export interface CampaignRow extends CampaignNumbers { id: string; name: string; platform: string; startDate: string; endDate: string | null; cost: number; verdict: CampaignVerdict }
 export type CampaignInsight =
   | { kind: 'no_leads'; name: string; spend: number }
@@ -846,7 +852,7 @@ export interface CampaignReport {
   previous: { range: { from: string; to: string }; totals: CampaignNumbers };
   series: { key: string; spend: number; leads: number; deals: number }[];
   insights: CampaignInsight[];
-  noCampaign: { leads: number; deals: number; commission: number };
+  noCampaign: { leads: number; deals: number; commission: number; showings?: number };
   noCampaignShare: number;
   platforms: string[];
   filters: { platforms: string[]; campaignIds: string[] };
@@ -1446,6 +1452,8 @@ export function createApiClient(opts: ApiClientOptions) {
       if (actionId) form.append('actionId', actionId);
       return request<{ q: string; voiceToken?: string }>('POST', '/search/voice', form);
     },
+    /** Whether this phone may look for a quick fix (a switch the platform owner holds, off at first). An older server answers 404. */
+    appFixes: () => request<{ open: boolean }>('GET', '/app-fixes'),
     config: (signal?: AbortSignal) => request<AppConfig>('GET', '/config', undefined, undefined, signal),
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
     removeDevice: (token: string) => request<{ ok: true }>('POST', '/devices/remove', { token }),
@@ -1610,7 +1618,8 @@ export function createApiClient(opts: ApiClientOptions) {
     decideOwnerAnswer: (code: string, id: number, approve: boolean) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/owner-answer/${id}`, { approve }),
     confirmOwnerByPhone: (code: string) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/owner-phone-confirm`),
     recordShortlistAnswer: (id: string, code: string, answer: ShortlistAnswer['answer'], reason?: ShortlistAnswer['reason']) => request<{ ok: true }>('POST', `/compare/${id}/answer`, { code, answer, ...(reason ? { reason } : {}) }),
-    unitsToConfirm: () => request<{ answered: UnitToConfirm[]; waiting: UnitToConfirm[]; due: UnitToConfirm[] }>('GET', '/units/confirm'),
+    /** fixes is missing on an older server. broker: one broker's units (managers). */
+    unitsToConfirm: (broker?: string) => request<{ answered: UnitToConfirm[]; waiting: UnitToConfirm[]; due: UnitToConfirm[]; fixes?: UnitFixes }>('GET', `/units/confirm${broker ? `?broker=${encodeURIComponent(broker)}` : ''}`),
     showingReason: (ref: string) => request<{ ask: { eventId: number } | null }>('GET', `/leads/${encodeURIComponent(ref)}/showing-reason`),
     saveShowingReason: (ref: string, eventId: number, reaction: ShowingReaction) => request<{ ok: true; suggestStage: 'negotiation' | null }>('POST', `/leads/${encodeURIComponent(ref)}/showing-reason`, { eventId, reaction }),
     unitContact: (code: string) => request<{ name: string | null; phone: string | null }>('GET', `/units/${encodeURIComponent(code)}/contact`),

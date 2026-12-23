@@ -60,7 +60,7 @@ test('counted-only shows the counted date, otherwise the closed date', async () 
   mockRouteParams = { closedOnly: true };
   m.deals.mockResolvedValue({ items: [row], more: false, totals: [], statuses: ['signed', 'paid'] });
   await wrap(<DealsScreen />);
-  await waitFor(() => expect(screen.getByTestId('deal-date-9')).toHaveTextContent('2026-11-20'));
+  await waitFor(() => expect(screen.getByTestId('deal-date-9')).toHaveTextContent('20 نوفمبر 2026'));
 });
 
 test('sources: this month by default; a tapped number opens the same source and window; no spend inputs', async () => {

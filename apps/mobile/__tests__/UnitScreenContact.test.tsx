@@ -22,7 +22,7 @@ test('the owner buttons show only when the server gives the number', async () =>
   await waitFor(() => expect(screen.getByTestId('call-owner')).toBeTruthy(), { timeout: 4000 });
   expect(screen.getByText('Ali')).toBeTruthy();
   expect(screen.getByTestId('owner-phone').props.children).toBe(ltr('+20 101 234 5678'));
-  expect(StyleSheet.flatten(screen.getByTestId('unit-owner').props.style).direction).toBe('ltr');
+  expect(StyleSheet.flatten(screen.getByTestId('owner-phone').props.style).writingDirection).toBe('ltr');
   expect(screen.getByTestId('share-link')).toBeTruthy();
 });
 

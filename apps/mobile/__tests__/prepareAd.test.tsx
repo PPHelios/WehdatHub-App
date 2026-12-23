@@ -134,6 +134,7 @@ test.each([[false, true], [true, false]])('unit screen: data entry %s → Prepar
   await waitFor(() => expect(screen.getByTestId('share-link')).toBeTruthy());
   await waitFor(() => expect(mocked.me).toHaveBeenCalled());
   await act(async () => undefined);
+  await fireEvent.press(screen.getByTestId('unit-more'));
   expect(Boolean(screen.queryByTestId('unit-prepare-ad'))).toBe(shown);
 });
 
@@ -142,7 +143,7 @@ test('unit screen: no Prepare ad button on a sold unit', async () => {
   mocked.unitContact.mockRejectedValue(new Error('hidden'));
   mocked.me.mockResolvedValue(me(false));
   await wrap(<UnitScreen code="A-1" />);
-  await waitFor(() => expect(mocked.unit).toHaveBeenCalled());
+  await fireEvent.press(await screen.findByTestId('unit-more'));
   expect(screen.queryByTestId('unit-prepare-ad')).toBeNull();
   // A sold unit has no client link either (the server refuses one).
   expect(screen.queryByTestId('share-link')).toBeNull();

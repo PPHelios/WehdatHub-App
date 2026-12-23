@@ -36,7 +36,7 @@ test('the list is cards with cover, developer, place, fact pills, delivery, stat
   expect(screen.getByTestId('smart-image')).toBeTruthy();
   expect(screen.getByText('Mivida')).toBeTruthy();
   expect(screen.getByText(/Emaar · New Cairo · Cairo/)).toBeTruthy();
-  expect(screen.getByText('من 3 مليون ج.م')).toBeTruthy();
+  expect(screen.getByText('من 3 مليون جنيه')).toBeTruthy();
   expect(screen.getByText('2–3 غرف')).toBeTruthy();
   expect(screen.getByText('20 فدان')).toBeTruthy();
   expect(screen.getByText('مقدم 5%')).toBeTruthy();

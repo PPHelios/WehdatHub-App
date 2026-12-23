@@ -1,4 +1,5 @@
 import React from 'react';
+import { AR_LOCALE } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
@@ -10,7 +11,7 @@ import { VerticalBarChart } from './Charts';
 export function MonthlyDealsChart({ totals, lang }: { totals: Record<string, unknown>[]; lang: Lang }) {
   const { colors } = useTheme();
   const months = [...totals].reverse();
-  const name = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { month: 'short', timeZone: 'UTC' });
+  const name = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { month: 'short', timeZone: 'UTC' });
   return (
     <Card variant="elevated">
       <Text weight="bold">{t(lang, 'dlMonthly')}</Text>

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, ReduceMotion } from 'react-native-reanimated';
 import HapticFeedback from 'react-native-haptic-feedback';
 import { AppText as Text } from './AppText';
@@ -51,13 +52,13 @@ export function ToastHost() {
       exiting={FadeOutDown.duration(DURATION.fast).reduceMotion(ReduceMotion.System)}
       style={[styles.box, elev('lg'), { bottom: insets.bottom + 88, backgroundColor: bad ? colors.danger : colors.text }]}
     >
-      <Pressable testID="toast" accessibilityRole="alert" accessibilityLabel={text.replace(/\s*✓\s*/g, ' ').trim()} accessibilityLiveRegion="polite" onPress={() => useToastStore.setState({ text: null })} style={styles.press}>
+      <PressableScale soft testID="toast" accessibilityRole="alert" accessibilityLabel={text.replace(/\s*✓\s*/g, ' ').trim()} accessibilityLiveRegion="polite" onPress={() => useToastStore.setState({ text: null })} style={styles.press}>
         <Text style={{ color: bad ? colors.onDanger : colors.bg, fontWeight: '600', textAlign: 'center' }}>{text}</Text>
-      </Pressable>
+      </PressableScale>
       {action ? (
-        <Pressable testID="toast-action" accessibilityRole="button" onPress={() => { useToastStore.setState({ text: null }); action.onPress(); }} style={styles.press}>
+        <PressableScale soft testID="toast-action" accessibilityRole="button" onPress={() => { useToastStore.setState({ text: null }); action.onPress(); }} style={styles.press}>
           <Text style={{ color: bad ? colors.onDanger : colors.bg, fontWeight: '700', textAlign: 'center', textDecorationLine: 'underline' }}>{action.label}</Text>
-        </Pressable>
+        </PressableScale>
       ) : null}
     </Animated.View>
   );

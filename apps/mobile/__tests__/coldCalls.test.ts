@@ -264,8 +264,8 @@ test('LeadsScreen filter state sends source & createdBy to api.leads and api.lea
   });
   m.leadCounts.mockResolvedValue({ counts: { all: 1 } });
 
-  wrap(React.createElement(LeadsScreen));
-  await waitFor(() => expect(screen.getByTestId('lead-filter-source')).toBeTruthy());
+  await wrap(React.createElement(LeadsScreen));
+  await fireEvent.press(await screen.findByTestId('leads-filters'));
   await fireEvent.press(screen.getByTestId('lead-filter-source'));
   await waitFor(() => expect(screen.getAllByText('Cold Call').length).toBeGreaterThan(0));
   await fireEvent.press(screen.getAllByText('Cold Call')[0]);

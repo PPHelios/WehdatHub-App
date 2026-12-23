@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from './AppText';
 import { useQuery } from '@tanstack/react-query';
 import type { DeveloperPick, Lang } from '@wehdathub/shared';
@@ -75,15 +76,15 @@ export function DeveloperBox({ fields, patch, lang }: { fields: ProjectFields; p
       {open ? (
         <View testID="dev-list" style={[styles.list, elev('md'), { borderColor: colors.border, backgroundColor: colors.card }]}>
           {items.map((d) => (
-            <Pressable key={'id' in d ? d.id : d.global_id} testID={`dev-opt-${'id' in d ? d.id : d.global_id}`} accessibilityRole="button" onPress={() => pick(d)} style={styles.opt}>
+            <PressableScale soft key={'id' in d ? d.id : d.global_id} testID={`dev-opt-${'id' in d ? d.id : d.global_id}`} accessibilityRole="button" onPress={() => pick(d)} style={styles.opt}>
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{d.name}</Text>
               {d.name_en && d.name_en !== d.name ? <Text variant="bodySm" style={{ color: colors.muted }}>{d.name_en}</Text> : null}
-            </Pressable>
+            </PressableScale>
           ))}
           {typed && !exact ? (
-            <Pressable testID="dev-add" accessibilityRole="button" onPress={() => pick({ name: typed })} style={styles.opt}>
+            <PressableScale soft testID="dev-add" accessibilityRole="button" onPress={() => pick({ name: typed })} style={styles.opt}>
               <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{fill(T.devAdd, { s: typed })}</Text>
-            </Pressable>
+            </PressableScale>
           ) : null}
         </View>
       ) : null}

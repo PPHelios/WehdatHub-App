@@ -1,9 +1,11 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { currentLang } from '../auth';
+import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { CommissionFigure, MoneyFigure, Lang, SearchHomeData } from '@wehdathub/shared';
-import { ltr } from '@wehdathub/shared';
+import { currencyLabel, ltr } from '@wehdathub/shared';
 import type { RootStackParams } from '../navigation';
 import { t } from '../i18n';
 import { toast } from './Toast';
@@ -14,9 +16,9 @@ import { HomeRow } from './HomeRow';
 export function fmtHomeMoney(raw: string): string {
   return raw.replace(/(\d+(?:\.\d+)?)\s*([A-Z]{3})\b/g, (_, numStr, cur) => {
     const n = Number(numStr);
-    if (!Number.isFinite(n)) return `${numStr} ${cur}`;
+    if (!Number.isFinite(n)) return `${numStr} ${currencyLabel(cur, currentLang())}`;
     const formatted = Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return `${formatted} ${cur}`;
+    return `${formatted} ${currencyLabel(cur, currentLang())}`;
   });
 }
 
@@ -119,7 +121,7 @@ export function FinanceHighlights({ lang, cash, developer, booked }: {
   }
   const commissionRows = developer ? [
     { key: 'expected', title: t(lang, 'hxDevExpectedTitle'),
-      value: developer.expected.toLocaleString('en-US') + ' EGP', show: developer.count,
+      value: `${developer.expected.toLocaleString('en-US')} ${t(lang, 'egp')}`, show: developer.count,
       explain: t(lang, 'hxDevExpectedExplain'),
       open: () => nav.navigate('Commissions', { kind: 'developers', tracked: true, from: developer.from, to: developer.to }) },
     { key: 'claimable', title: t(lang, 'hxClaimableTitle'),
@@ -134,10 +136,10 @@ export function FinanceHighlights({ lang, cash, developer, booked }: {
   return <>{[...cards, ...commissionRows].map((row) => (
     <View key={row.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
       <View style={{ flex: 1 }}><HomeRow icon="money" title={row.title} value={row.value} detail={'detail' in row ? row.detail : undefined} onPress={row.open} /></View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutPrefix') + row.title} hitSlop={10}
+      <PressableScale soft accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutPrefix') + row.title} hitSlop={10}
         onPress={() => toast([row.title, row.explain].join('\n'))}>
         <Text style={{ color: colors.primaryText }}>ⓘ</Text>
-      </Pressable>
+      </PressableScale>
     </View>
   ))}</>;
 }

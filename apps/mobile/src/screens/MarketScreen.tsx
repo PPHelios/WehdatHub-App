@@ -57,7 +57,7 @@ export function MarketScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const q = useQuery({ queryKey: ['market'], queryFn: () => api.market() });
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { q.refetch(); }} />;
   const d: MarketData = q.data;
   const r = d.reports;

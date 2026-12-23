@@ -8,6 +8,7 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { errorText } from '../errors';
 import { t } from '../i18n';
+import { sx } from '../sharedStyles';
 import { useTheme } from '../theme';
 import { Button } from './Button';
 import { Field } from './Field';
@@ -128,7 +129,7 @@ export function LeadActions({ lead }: { lead: ApiLead }) {
         <Field label={t(lang, 'eraseConfirm')} value={digits} onChangeText={setDigits} keyboardType="number-pad" />
         <Button testID="lead-erase" label={t(lang, 'eraseLead')} variant="danger" disabled={busy || digits.trim().length < 4} onPress={erase} />
       </Section>
-      {msg ? <Text testID="lead-actions-message" style={{ color: colors.danger }}>{msg}</Text> : null}
+      {msg ? <Text testID="lead-actions-message" style={[{ color: colors.danger }, sx.padding12]}>{msg}</Text> : null}
       <ChoiceSheet ask={ask} onClose={closeSheet} cancelLabel={t(lang, 'cancel')} testID="lead-erase-sheet" />
     </>
   );

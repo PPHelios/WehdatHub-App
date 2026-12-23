@@ -1,4 +1,5 @@
 import React from 'react';
+import { PressableScale } from './PressableScale';
 import { Linking, Pressable, Share, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { formatEgp } from '@wehdathub/shared';
@@ -47,7 +48,7 @@ export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; l
   const more = (p.offers_total ?? offers.length) - offers.length;
   return (
     <View testID="project-card" style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={projectName(p, lang)} onPress={onOpen} disabled={!onOpen} style={styles.top} testID={p.id ? `project-${p.id}` : undefined}>
+      <PressableScale soft accessibilityRole="button" accessibilityLabel={projectName(p, lang)} onPress={onOpen} disabled={!onOpen} style={styles.top} testID={p.id ? `project-${p.id}` : undefined}>
         <View style={[styles.cover, { backgroundColor: colors.border }]}>
           {p.cover_url ? <SmartImage uri={p.cover_url} style={styles.coverImg} /> : null}
           {status ? <View style={styles.badge}><Pill solid tone="primary" label={status} /></View> : null}
@@ -70,7 +71,7 @@ export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; l
             </Text>
           ) : null}
         </View>
-      </Pressable>
+      </PressableScale>
       {offers.length ? (
         <View style={styles.offers} testID="project-offers">
           {offers.map((o, i) => <Text key={i} style={{ color: colors.text }}>{offerLine(o, lang)}</Text>)}
@@ -104,9 +105,9 @@ export function Pager({ page, pages, onPage, lang }: { page: number; pages: numb
   const T = pt(lang);
   if (pages <= 1) return null;
   const btn = (key: string, label: string, to: number, on = false, disabled = false) => (
-    <Pressable key={key} testID={`page-${key}`} accessibilityRole="button" accessibilityState={{ selected: on, disabled }} disabled={disabled || on} onPress={() => onPage(to)} style={[styles.pageBtn, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.card, opacity: disabled ? 0.4 : 1 }]}>
+    <PressableScale soft key={key} testID={`page-${key}`} accessibilityRole="button" accessibilityState={{ selected: on, disabled }} disabled={disabled || on} onPress={() => onPage(to)} style={[styles.pageBtn, { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : colors.card, opacity: disabled ? 0.4 : 1 }]}>
       <Text style={{ color: on ? colors.onPrimary : colors.text, fontWeight: '700' }}>{label}</Text>
-    </Pressable>
+    </PressableScale>
   );
   return (
     <View testID="pager" style={styles.pager}>

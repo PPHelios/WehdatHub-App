@@ -3,7 +3,7 @@ appId: com.wehdathub
 ---
 - runFlow: login.yaml
 - tapOn:
-    id: "tab-Search"
+    id: "(tab|side)-Search"
     optional: true
 - tapOn:
     id: "coach-got-it"
@@ -37,14 +37,14 @@ appId: com.wehdathub
 - runFlow:
     when:
       visible:
-        id: "tab-More"
+        id: "(tab|side)-More"
     commands:
       - tapOn:
-          id: "tab-More"
+          id: "(tab|side)-More"
 - runFlow:
     when:
       notVisible:
-        id: "tab-More"
+        id: "(tab|side)-More"
     commands:
       - tapOn:
           id: "menu-button"
@@ -78,11 +78,11 @@ appId: com.wehdathub
 - runFlow:
     when:
       notVisible:
-        id: "tab-Leads"
+        id: "(tab|side)-Leads"
     commands:
       - back
 - tapOn:
-    id: "tab-Leads"
+    id: "(tab|side)-Leads"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
@@ -100,15 +100,15 @@ appId: com.wehdathub
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${NAME}-08-lead
-- scrollUntilVisible:
-    element:
-      id: "sec-client-requests"
-    direction: DOWN
-    timeout: 12000
-    centerElement: true
-    optional: true
 - tapOn:
-    id: "sec-client-requests"
+    id: "lead-log-call"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-13-log-call
+- back
+- tapOn:
+    id: "lead-tab-requests"
     optional: true
 - scrollUntilVisible:
     element:
@@ -127,9 +127,6 @@ appId: com.wehdathub
     timeout: 12000
     centerElement: true
     optional: true
-- tapOn:
-    id: "sec-offers"
-    optional: true
 - scrollUntilVisible:
     element:
       id: "offer-add"
@@ -143,26 +140,54 @@ appId: com.wehdathub
 - runFlow:
     when:
       notVisible:
-        id: "tab-Leads"
+        id: "(tab|side)-Leads"
     commands:
       - back
 - tapOn:
-    id: "tab-Units"
+    id: "(tab|side)-Units"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${NAME}-11-units
+- tapOn:
+    id: "price-.*"
+    index: 1
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-14-unit
+- tapOn:
+    id: "photo-0"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-15-photo
+- tapOn:
+    id: "photo-close"
+    optional: true
+- swipe:
+    start: 50%, 75%
+    end: 50%, 25%
+- takeScreenshot: ${NAME}-16-unit-rows
+- tapOn:
+    id: "unit-more"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-17-unit-more
+- back
+- back
 - runFlow:
     when:
       visible:
-        id: "tab-More"
+        id: "(tab|side)-More"
     commands:
       - tapOn:
-          id: "tab-More"
+          id: "(tab|side)-More"
 - runFlow:
     when:
       notVisible:
-        id: "tab-More"
+        id: "(tab|side)-More"
     commands:
       - tapOn:
           id: "menu-button"

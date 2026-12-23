@@ -12,7 +12,11 @@ appId: com.wehdathub
 - tapOn:
     id: "phone-input"
 - inputText: ${PHONE}
-- hideKeyboard
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - tapOn:
     id: "send-code"
 - extendedWaitUntil:
@@ -22,7 +26,11 @@ appId: com.wehdathub
 - tapOn:
     id: "code-input"
 - inputText: "123456"
-- hideKeyboard
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - tapOn:
     id: "verify"
     optional: true
@@ -56,7 +64,7 @@ appId: com.wehdathub
 - runFlow:
     when:
       notVisible:
-        id: "tab-Search"
+        id: "(tab|side)-Search"
     commands:
       - back
 - takeScreenshot: ${NAME}-00-signed-in

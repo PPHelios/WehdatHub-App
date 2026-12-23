@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
 import { useBusyDisabled } from '../busy';
@@ -43,7 +44,7 @@ export function NotificationsScreen() {
     if (q.data) setDraft(appAndWebOnly(q.data));
   }, [q.data]);
 
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading) return <Loading kind="lines" />;
   if (q.isError || !draft) return <ErrorView message={t(lang, 'serverError')} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
 
   const channels: { value: NotifyChannel; label: string }[] = [
@@ -159,9 +160,9 @@ export function NotificationsScreen() {
         {REMINDERS.map((m) => {
           const on = draft.reminderMinutes.includes(m);
           return (
-            <Pressable key={m} testID={`reminder-${m}`} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: busy }} onPress={() => toggleReminder(m)} style={[styles.chip, { borderColor: on ? colors.primary : colors.border }, on && { backgroundColor: colors.primary }]}>
+            <PressableScale soft key={m} testID={`reminder-${m}`} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: busy }} onPress={() => toggleReminder(m)} style={[styles.chip, { borderColor: on ? colors.primary : colors.border }, on && { backgroundColor: colors.primary }]}>
               <Text variant="bodySm" weight={on ? 'bold' : 'regular'} style={{ color: on ? colors.onPrimary : colors.text }}>{t(lang, m === 30 ? 'min30' : m === 60 ? 'min60' : 'min120')}</Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>
@@ -174,9 +175,9 @@ export function NotificationsScreen() {
         {(['start', 'end'] as const).map((key) => (
           <View key={key} style={styles.row}>
             <Text style={[styles.flex, { color: draft.quiet.enabled ? colors.text : colors.muted }]}>{t(lang, key === 'start' ? 'quietFrom' : 'quietUntil')}</Text>
-            <Pressable testID={`${key}-minus`} accessibilityLabel="-" disabled={!draft.quiet.enabled || quietBusy} onPress={() => step(key, -1)} style={[styles.step, { borderColor: colors.border, opacity: draft.quiet.enabled ? 1 : 0.4 }]}><Text variant="heading" weight="regular" style={{ color: colors.text }}>−</Text></Pressable>
+            <PressableScale soft testID={`${key}-minus`} accessibilityLabel="-" disabled={!draft.quiet.enabled || quietBusy} onPress={() => step(key, -1)} style={[styles.step, { borderColor: colors.border, opacity: draft.quiet.enabled ? 1 : 0.4 }]}><Text variant="heading" weight="regular" style={{ color: colors.text }}>−</Text></PressableScale>
             <Text testID={`${key}-value`} variant="heading" weight="regular" style={[{ color: colors.text }, sx.minWidth64_textAlignCenter]}>{hh(draft.quiet[key])}</Text>
-            <Pressable testID={`${key}-plus`} accessibilityLabel="+" disabled={!draft.quiet.enabled || quietBusy} onPress={() => step(key, 1)} style={[styles.step, { borderColor: colors.border, opacity: draft.quiet.enabled ? 1 : 0.4 }]}><Text variant="heading" weight="regular" style={{ color: colors.text }}>+</Text></Pressable>
+            <PressableScale soft testID={`${key}-plus`} accessibilityLabel="+" disabled={!draft.quiet.enabled || quietBusy} onPress={() => step(key, 1)} style={[styles.step, { borderColor: colors.border, opacity: draft.quiet.enabled ? 1 : 0.4 }]}><Text variant="heading" weight="regular" style={{ color: colors.text }}>+</Text></PressableScale>
           </View>
         ))}
         <Button testID="save-quiet" label={t(lang, 'save')} onPress={saveQuiet} loading={quietBusy} />

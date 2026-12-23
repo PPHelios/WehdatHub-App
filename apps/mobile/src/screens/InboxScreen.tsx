@@ -130,7 +130,7 @@ export function InboxScreen() {
   const renderItem = useCallback(({ item: r }: { item: Row }) => (r.kind === 'head'
     ? <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.head, { color: colors.text }]}>{r.title}</Text>
     : <InboxCard n={r.item} lang={lang} onRead={read} onDelete={remove} onOpen={open} onReschedule={reschedule} onFollowUp={followUp} />), [colors.text, lang, read, remove, open, reschedule, followUp]);
-  if (list.isPending) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><Loading label={t(lang, 'loading')} /></View>;
+  if (list.isPending) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><Loading kind="people" label={t(lang, 'loading')} /></View>;
   if (list.isError && !list.data) return <View style={[styles.pad, { backgroundColor: colors.bg }]}><ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /></View>;
   return (
     <>

@@ -10,6 +10,22 @@ allowBuilds:
   protobufjs: false
 minimumReleaseAgeExclude:
   - react-native-nitro-sound@0.2.22
+  - "@hot-updater/plugin-insights@1.2.11"
+  - "@hot-updater/plugin-remote-config@1.2.11"
+  - "@hot-updater/protocol@1.2.11"
+  - "@hot-updater/react-native@1.2.11"
+  - "@hot-updater/android-helper@1.2.11"
+  - "@hot-updater/apple-helper@1.2.11"
+  - "@hot-updater/aws@1.2.11"
+  - "@hot-updater/bsdiff@1.2.11"
+  - "@hot-updater/cli-tools@1.2.11"
+  - "@hot-updater/console@1.2.11"
+  - "@hot-updater/plugin-api-keys@1.2.11"
+  - "@hot-updater/plugin-core@1.2.11"
+  - "@hot-updater/server@1.2.11"
+  - "@hot-updater/standalone@1.2.11"
+  - "@hot-updater/storage-s3@1.2.11"
+  - hot-updater@1.2.11
 # Security fixes for indirect packages (pnpm audit). Remove a line once the package that asks for it moves on.
 overrides:
   "cross-spawn@7": ^7.1.1

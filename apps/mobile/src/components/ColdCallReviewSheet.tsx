@@ -61,7 +61,7 @@ export function ColdCallReviewSheet({ sheetId, lang, onClose }: {
           ))}
         </View>
         {runs.isError ? <ErrorView message={errorText(runs.error, lang)} retryLabel={label('حاول تاني', 'Try again')} onRetry={() => runs.refetch()} /> : null}
-        {removals.isPending ? <Loading /> : removals.isError ? (
+        {removals.isPending ? <Loading kind="lines" /> : removals.isError ? (
           <ErrorView message={errorText(removals.error, lang)} retryLabel={label('حاول تاني', 'Try again')} onRetry={() => removals.refetch()} />
         ) : removals.data.requests.length === 0 ? (
           <Text>{label('مفيش طلبات.', 'No requests.')}</Text>

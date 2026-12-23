@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Expandable } from './Expandable';
+import { Linking, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -61,27 +63,27 @@ export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang:
   return <>
     {suggested.length > 0 ? <View testID="shortcut-section-suggested" style={{ gap: spacing.xs }}>
       <HomeRow testID="shortcut-group-suggested" title={t(lang, 'shortcutsSuggested')} expanded={open === '__suggested'} onPress={() => setOpen(open === '__suggested' ? undefined : '__suggested')} />
-      {open === '__suggested' ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
+      <Expandable open={open === '__suggested'}><View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
         {suggested.map((item) => (
           <HomeRow key={item.id} testID={`shortcut-suggested-${item.id}`} title={item[lang]} icon="send" subtle chevron={false} onPress={() => onAsk(item.query[lang], 'auto')} />
         ))}
-      </View> : null}
+      </View></Expandable>
     </View> : null}
     {favorites.length > 0 ? <View testID="shortcut-section-favorites" style={{ gap: spacing.xs }}>
       <HomeRow testID="shortcut-group-favorites" title={t(lang, 'shortcutsFavorites')} expanded={open === '__favorites'} onPress={() => setOpen(open === '__favorites' ? undefined : '__favorites')} />
-      {open === '__favorites' ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
+      <Expandable open={open === '__favorites'}><View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
         {favorites.map((item) => (
           <HomeRow key={item.id} testID={`shortcut-favorite-${item.id}`} title={item.name} icon="star" subtle onPress={() => nav.navigate('SavedSearches')} />
         ))}
-      </View> : null}
+      </View></Expandable>
     </View> : null}
     {recent.length > 0 ? <View testID="shortcut-section-recent" style={{ gap: spacing.xs }}>
       <HomeRow testID="shortcut-group-recent" title={t(lang, 'shortcutsRecent')} expanded={open === '__recent'} onPress={() => setOpen(open === '__recent' ? undefined : '__recent')} />
-      {open === '__recent' ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
+      <Expandable open={open === '__recent'}><View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
         {recent.map((q) => (
           <HomeRow key={q} testID={`shortcut-recent-${q}`} title={q} icon="search" subtle chevron={false} onPress={() => onFill(q, list.data?.recentModes?.[q] ?? 'auto')} />
         ))}
-      </View> : null}
+      </View></Expandable>
     </View> : null}
     {groups.map((group) => {
     const items = [...group.items].sort((a, b) => Number(Boolean(a.need)) - Number(Boolean(b.need)) || (used[`${group.id}:${b.id}`] ?? 0) - (used[`${group.id}:${a.id}`] ?? 0));
@@ -89,20 +91,20 @@ export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang:
     return (
       <React.Fragment key={group.id}>
         <HomeRow testID={`shortcut-group-${group.id}`} title={group.title[lang]} expanded={expanded} onPress={() => setOpen(expanded ? undefined : group.id)} />
-        {expanded ? <View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
+        <Expandable open={expanded}><View style={{ paddingStart: spacing.xl, gap: spacing.sm }}>
           {items.map((item) => (
             <HomeRow key={item.id} testID={`shortcut-${group.id}-${item.id}`} title={item[lang]}
               icon="send" subtle chevron={false}
               detail={item.need ? t(lang, item.need === 'client' ? 'shortcutNeedsClient' : 'shortcutNeedsUnit') : null}
               onPress={() => press(group, item)} />
           ))}
-          <Pressable testID={`shortcut-all-${group.id}`} accessibilityRole="link" accessibilityLabel={t(lang, 'shortcutsAll')}
+          <PressableScale soft testID={`shortcut-all-${group.id}`} accessibilityRole="link" accessibilityLabel={t(lang, 'shortcutsAll')}
             onPress={() => { Linking.openURL(group.helpUrl).catch(() => undefined); }}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.sm, opacity: pressed ? 0.65 : 1 })}>
+            style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.sm }}>
             <Icon name="link" size={16} color={colors.primaryInk} />
             <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'shortcutsAll')}</Text>
-          </Pressable>
-        </View> : null}
+          </PressableScale>
+        </View></Expandable>
       </React.Fragment>
     );
   })}</>;

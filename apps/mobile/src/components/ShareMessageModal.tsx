@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { Sheet } from './Sheet';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from './AppText';
 import type { Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Button } from './Button';
-import { KeyboardLift } from './KeyboardLift';
 import { Chips } from './Chips';
 import { CopyButton } from './CopyButton';
 import { BusySwitch } from './BusySwitch';
@@ -36,10 +36,8 @@ export function ShareMessageModal({ visible, code, startLang, lang, hasLogo = fa
     return () => { live = false; };
   }, [visible, code, msgLang, attempt]);
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <KeyboardLift style={styles.back}>
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
-          <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'iB_sm1')}</Text>
+    <Sheet visible={visible} onClose={onCancel} locked={busy} testID="share-message-sheet" title={t(lang, 'iB_sm1')}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.card} keyboardShouldPersistTaps="handled">
           <Text style={{ color: colors.muted }}>{t(lang, 'iB_sm2')}</Text>
           <Chips testID="msg-lang" options={[{ value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }]} value={msgLang} onChange={(v) => setMsgLang(v === 'en' ? 'en' : 'ar')} />
           <TextInput testID="msg-text" multiline value={text} onChangeText={setText} editable={!failed} style={[styles.box, align, { color: colors.text, borderColor: colors.fieldBorder, backgroundColor: colors.bg }]} />
@@ -58,17 +56,15 @@ export function ShareMessageModal({ visible, code, startLang, lang, hasLogo = fa
           </View>
           {sendFailed ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{t(lang, 'iB_sm7')}</Text> : null}
           <Button label={t(lang, 'cancel')} variant="secondary" disabled={busy} onPress={onCancel} />
-        </View>
-      </KeyboardLift>
-    </Modal>
+      </ScrollView>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  back: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: spacing.lg },
-  card: { borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  card: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   flex: { flex: 1 },
-  h: { fontSize: typeScale.heading.fontSize, fontWeight: '700' },
   box: { minHeight: 160, maxHeight: 320, borderWidth: 1, borderRadius: radius.md, padding: spacing.md, fontSize: typeScale.body.fontSize, textAlignVertical: 'top' },
 });

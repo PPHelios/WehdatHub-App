@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from './AppText';
 import type { BoxFeature, BoxPlace, Lang } from '@wehdathub/shared';
 import { featureChip } from '../featureLabels';
@@ -73,19 +74,19 @@ export function ProjectPlaceBox({ fields, patch, lang, invalid = false }: { fiel
       />
       <View style={styles.chips}>
         {label ? (
-          <Pressable testID="pbox-place" accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: label })} onPress={clearPlace} style={[styles.chip, { backgroundColor: colors.primarySoft, borderColor: colors.primaryText }]}>
+          <PressableScale soft testID="pbox-place" accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: label })} onPress={clearPlace} style={[styles.chip, { backgroundColor: colors.primarySoft, borderColor: colors.primaryText }]}>
             <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{pending ? `${label} · ${T.devNew}` : label}  ×</Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
         {chosen.map((k) => (
-          <Pressable key={k} testID={`pbox-feature-${k}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: featureChip(k, lang).label })} onPress={() => patch({ feature: chosen.filter((c) => c !== k) })} style={[styles.chip, { backgroundColor: colors.primarySoft, borderColor: colors.primaryText }]}>
+          <PressableScale soft key={k} testID={`pbox-feature-${k}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: featureChip(k, lang).label })} onPress={() => patch({ feature: chosen.filter((c) => c !== k) })} style={[styles.chip, { backgroundColor: colors.primarySoft, borderColor: colors.primaryText }]}>
             <Text style={[{ color: colors.primaryInk }, sx.fontWeight600]}>{featureChip(k, lang).label}  ×</Text>
-          </Pressable>
+          </PressableScale>
         ))}
         {others.map((o) => (
-          <Pressable key={o} testID={`pbox-other-${o}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: o })} onPress={() => patch({ features_other: others.filter((x) => x !== o).join('، ') })} style={[styles.chip, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+          <PressableScale soft key={o} testID={`pbox-other-${o}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: o })} onPress={() => patch({ features_other: others.filter((x) => x !== o).join('، ') })} style={[styles.chip, { backgroundColor: colors.bg, borderColor: colors.border }]}>
             <Text style={[{ color: colors.muted }, sx.fontWeight600]}>{o} · {T.notInList}  ×</Text>
-          </Pressable>
+          </PressableScale>
         ))}
       </View>
       {label ? (
@@ -103,23 +104,23 @@ export function ProjectPlaceBox({ fields, patch, lang, invalid = false }: { fiel
         <View testID="pbox-list" style={[styles.list, { borderColor: colors.border, backgroundColor: colors.card }]}>
           {places.length ? <Text style={[styles.group, { color: colors.muted }]}>{T.searchPlaces}</Text> : null}
           {places.map((it) => (
-            <Pressable key={`${it.kind}-${it.id}`} testID={`pbox-opt-${it.id}`} accessibilityRole="button" onPress={() => choose(it)} style={styles.opt}>
+            <PressableScale soft key={`${it.kind}-${it.id}`} testID={`pbox-opt-${it.id}`} accessibilityRole="button" onPress={() => choose(it)} style={styles.opt}>
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{nameOf(it)}</Text>
               {it.path ? <Text variant="bodySm" style={{ color: colors.muted }}>{it.path}</Text> : null}
-            </Pressable>
+            </PressableScale>
           ))}
           {features.length ? <Text style={[styles.group, { color: colors.muted }]}>{T.searchFeatures}</Text> : null}
           {features.map((it) => (
-            <Pressable key={it.key} testID={`pbox-opt-${it.key}`} accessibilityRole="button" onPress={() => choose(it)} style={styles.opt}>
+            <PressableScale soft key={it.key} testID={`pbox-opt-${it.key}`} accessibilityRole="button" onPress={() => choose(it)} style={styles.opt}>
               <Text variant="body" style={{ color: colors.text }}>{it.label}</Text>
-            </Pressable>
+            </PressableScale>
           ))}
-          <Pressable testID="pbox-request" accessibilityRole="button" onPress={() => { setRequesting(true); patch({ compound: typed, compound_new: '1', place_label: typed }); setInput(''); }} style={styles.opt}>
+          <PressableScale soft testID="pbox-request" accessibilityRole="button" onPress={() => { setRequesting(true); patch({ compound: typed, compound_new: '1', place_label: typed }); setInput(''); }} style={styles.opt}>
             <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{fill(T.requestSub, { s: typed })}</Text>
-          </Pressable>
-          <Pressable testID="pbox-other" accessibilityRole="button" onPress={() => addOther(typed)} style={styles.opt}>
+          </PressableScale>
+          <PressableScale soft testID="pbox-other" accessibilityRole="button" onPress={() => addOther(typed)} style={styles.opt}>
             <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{fill(T.addOther, { s: typed })}</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       ) : null}
 
@@ -145,28 +146,28 @@ function NewSubarea({ fields, patch, lang, onCancel, onDone }: { fields: Project
       <Field testID="pbox-new-ar" label={T.subAr} value={str(fields.compound_ar)} onChangeText={(v) => patch({ compound_ar: v })} />
       <Text style={[styles.label, { color: colors.text }]}>{T.subParent}</Text>
       {parent ? (
-        <Pressable testID="pbox-new-parent" accessibilityRole="button" onPress={() => setParent(null)} style={[styles.chip, [{ backgroundColor: colors.primarySoft, borderColor: colors.primaryText }, sx.alignSelfFlexStart]]}>
+        <PressableScale soft testID="pbox-new-parent" accessibilityRole="button" onPress={() => setParent(null)} style={[styles.chip, [{ backgroundColor: colors.primarySoft, borderColor: colors.primaryText }, sx.alignSelfFlexStart]]}>
           <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{nameOf(parent)}  ×</Text>
-        </Pressable>
+        </PressableScale>
       ) : (
         <>
           <TextInput testID="pbox-new-parent-input" value={parentQ} onChangeText={setParentQ} placeholder={T.subParentSearch} placeholderTextColor={colors.muted} autoCorrect={false} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]} />
           {hits.map((a) => (
-            <Pressable key={a.id} testID={`pbox-new-area-${a.id}`} accessibilityRole="button" onPress={() => { setParent(a); setParentQ(''); }} style={styles.opt}>
+            <PressableScale soft key={a.id} testID={`pbox-new-area-${a.id}`} accessibilityRole="button" onPress={() => { setParent(a); setParentQ(''); }} style={styles.opt}>
               <Text variant="body" style={{ color: colors.text }}>{nameOf(a)}</Text>
               {a.path ? <Text variant="bodySm" style={{ color: colors.muted }}>{a.path}</Text> : null}
-            </Pressable>
+            </PressableScale>
           ))}
           {!hits.length && pq.length >= 2 ? <Text style={{ color: colors.muted }}>{T.subParentPick}</Text> : null}
         </>
       )}
       <View style={styles.row}>
-        <Pressable testID="pbox-new-save" accessibilityRole="button" accessibilityState={{ disabled: !ok }} disabled={!ok} onPress={() => { if (parent) { patch(newSubareaPatch(name, str(fields.compound_ar).trim(), parent)); onDone(); } }} style={[styles.btn, { backgroundColor: colors.primary, opacity: ok ? 1 : 0.4 }]}>
+        <PressableScale soft testID="pbox-new-save" accessibilityRole="button" accessibilityState={{ disabled: !ok }} disabled={!ok} onPress={() => { if (parent) { patch(newSubareaPatch(name, str(fields.compound_ar).trim(), parent)); onDone(); } }} style={[styles.btn, { backgroundColor: colors.primary, opacity: ok ? 1 : 0.4 }]}>
           <Text style={[{ color: colors.onPrimary }, sx.fontWeight700]}>{T.subSave}</Text>
-        </Pressable>
-        <Pressable testID="pbox-new-cancel" accessibilityRole="button" onPress={onCancel} style={[styles.btn, [{ borderColor: colors.border }, sx.borderWidth1]]}>
+        </PressableScale>
+        <PressableScale soft testID="pbox-new-cancel" accessibilityRole="button" onPress={onCancel} style={[styles.btn, [{ borderColor: colors.border }, sx.borderWidth1]]}>
           <Text style={[{ color: colors.text }, sx.fontWeight600]}>{T.cancel}</Text>
-        </Pressable>
+        </PressableScale>
       </View>
     </View>
   );

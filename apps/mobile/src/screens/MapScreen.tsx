@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { FlatList, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { useQuery } from '@tanstack/react-query';
@@ -160,19 +161,19 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
             returnKeyType="go"
             loading={map.isFetching && !(expanded && units.isPending)}
             right={(
-              <Pressable testID="map-go" accessibilityRole="button" accessibilityLabel={t(lang, 'mapGoToPlace')} disabled={!suggestions.length} onPress={submitPlace}
+              <PressableScale soft testID="map-go" accessibilityRole="button" accessibilityLabel={t(lang, 'mapGoToPlace')} disabled={!suggestions.length} onPress={submitPlace}
                 style={[styles.go, { backgroundColor: colors.cardSubtle, borderColor: colors.primaryText, opacity: suggestions.length ? 1 : 0.6 }]}>
                 <Text variant="caption" style={{ color: colors.primaryInk }}>{t(lang, 'mapGo')}</Text>
-              </Pressable>
+              </PressableScale>
             )}
           />
           {!panel && suggestions.length ? (
             <ScrollView testID="map-suggestions" style={[styles.list, { borderColor: colors.border, backgroundColor: colors.card }]} keyboardShouldPersistTaps="handled">
               {suggestions.map((p) => (
-                <Pressable key={`${p.kind}-${p.id}`} testID={`map-place-${p.id}`} accessibilityRole="button" onPress={() => goTo(p)} style={styles.item}>
+                <PressableScale soft key={`${p.kind}-${p.id}`} testID={`map-place-${p.id}`} accessibilityRole="button" onPress={() => goTo(p)} style={styles.item}>
                   <Text style={{ color: colors.text }}>{(ar ? p.name_ar || p.name_en : p.name_en || p.name_ar) || ''}</Text>
                   {p.path ? <Text variant="caption" style={{ color: colors.muted }}>{p.path}</Text> : null}
-                </Pressable>
+                </PressableScale>
               ))}
             </ScrollView>
           ) : null}
@@ -181,7 +182,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
           <ScrollView testID="map-filters" style={[styles.overlay, styles.panel, { backgroundColor: colors.card, borderColor: colors.border }, elev('md')]} contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
             <View style={styles.sheetHead}>
               <Text variant="body" weight="bold" accessibilityRole="header" style={{ color: colors.text }}>{t(lang, 'mapFilters')}</Text>
-              <Pressable testID="map-filters-close" accessibilityRole="button" accessibilityLabel={t(lang, 'closePanel')} onPress={() => setPanel(false)} style={styles.close}><Icon name="cross" color={colors.primaryInk} size={18} /></Pressable>
+              <PressableScale soft testID="map-filters-close" accessibilityRole="button" accessibilityLabel={t(lang, 'closePanel')} onPress={() => setPanel(false)} style={styles.close}><Icon name="cross" color={colors.primaryInk} size={18} /></PressableScale>
             </View>
             <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'fBedrooms')}</Text>
             <Chips animateFilter soft testID="map-rooms" value={rooms} options={roomOptions} onChange={setRooms} />
@@ -209,13 +210,13 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
                 {previewPrice ? <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'mapExample')} · {previewPrice}</Text> : null}
               </View>
               {!expanded ? (
-                <Pressable testID="map-view-units" accessibilityRole="button" accessibilityLabel={t(lang, 'mapViewUnits')} onPress={() => setExpanded(true)} style={styles.viewButton}>
+                <PressableScale soft testID="map-view-units" accessibilityRole="button" accessibilityLabel={t(lang, 'mapViewUnits')} onPress={() => setExpanded(true)} style={styles.viewButton}>
                   <View style={[styles.viewPill, fills.action]}>
                     <Text variant="micro" weight="bold" style={{ color: colors.onPrimary }}>{t(lang, 'mapView')}</Text>
                   </View>
-                </Pressable>
+                </PressableScale>
               ) : null}
-              <Pressable testID="map-preview-close" accessibilityRole="button" accessibilityLabel={t(lang, 'closePanel')} onPress={closePreview} style={[styles.close, styles.previewClose]}><Icon name="cross" color={colors.muted} size={16} /></Pressable>
+              <PressableScale soft testID="map-preview-close" accessibilityRole="button" accessibilityLabel={t(lang, 'closePanel')} onPress={closePreview} style={[styles.close, styles.previewClose]}><Icon name="cross" color={colors.muted} size={16} /></PressableScale>
             </View>
             {expanded ? units.isPending ? (
               <Loading kind="rows" label={t(lang, 'loading')} />
@@ -238,7 +239,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
                   const price = priceOf(item);
                   const photo = item.thumb || item.photo;
                   return (
-                    <Pressable accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: item.code })} style={[styles.row, { borderColor: colors.border }]}>
+                    <PressableScale soft accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: item.code })} style={[styles.row, { borderColor: colors.border }]}>
                       {photo ? <SmartImage testID="map-thumb" uri={photo} style={styles.thumb} /> : <View style={[styles.thumb, styles.placeholder, { backgroundColor: colors.cardSubtle }]}><Icon name="units" color={colors.muted} size={23} /></View>}
                       <View style={styles.rowText}>
                         {item.title ? <Text variant="bodySm" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{item.title}</Text> : null}
@@ -250,7 +251,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
                         <Text variant="caption" style={{ color: colors.muted }}>{[item.bedrooms !== null ? `${item.bedrooms} ${t(lang, 'roomsN')}` : null, item.area !== null ? `${item.area} m²` : null].filter(Boolean).join(' · ')}</Text>
                         {price ? <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{price}</Text> : null}
                       </View>
-                    </Pressable>
+                    </PressableScale>
                   );
                 }}
               />

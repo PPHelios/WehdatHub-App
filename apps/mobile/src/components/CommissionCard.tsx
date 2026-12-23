@@ -1,5 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { dayText } from '../dates';
+import { StyleSheet, View } from 'react-native';
 import type { Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { spacing, useTheme } from '../theme';
@@ -12,7 +14,6 @@ import { StatusLine } from './SectionCard';
 
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('en-US'));
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
-const day = (v: unknown) => (v ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(String(v))) : '');
 
 const STATUS: Record<string, [string, string]> = {
   expected: ['متوقعة', 'Expected'], claimable: ['جاهزة للمطالبة', 'Claimable'], claimed: ['اتطالب بيها', 'Claimed'],
@@ -29,7 +30,7 @@ export function CommissionCard({ row, lang, index, onOpen, children }: {
   const id = str(row.id ?? index);
   const amount = row.amount ?? row.commission_total ?? row.expected_amount ?? row.my_share ?? row.mine;
   const title = str(row.developer_name) || str(row.client_name) || str(row.unit_code);
-  const sub = [row.developer_name ? str(row.client_name) : '', str(row.unit_code) !== title ? str(row.unit_code) : '', day(row.counted_at ?? row.closed_at)].filter(Boolean).join(' · ');
+  const sub = [row.developer_name ? str(row.client_name) : '', str(row.unit_code) !== title ? str(row.unit_code) : '', dayText(lang, str(row.counted_at ?? row.closed_at))].filter(Boolean).join(' · ');
   const ref = row.deal_ref ?? row.ref;
   // Developer commissions carry no deal_type: they are primary sales.
   const kind = t(lang, row.deal_type === 'rent' ? 'rent' : row.deal_type ? 'dlResale' : 'dlPrimaryMarket');
@@ -45,10 +46,10 @@ export function CommissionCard({ row, lang, index, onOpen, children }: {
   );
   return (
     <Card variant="elevated" testID={`comm-${id}`}>
-      {onOpen ? <Pressable testID={`comm-open-${id}`} accessibilityRole="button" onPress={onOpen}>{head}</Pressable> : head}
+      {onOpen ? <PressableScale soft testID={`comm-open-${id}`} accessibilityRole="button" onPress={onOpen}>{head}</PressableScale> : head}
       <View style={styles.kind}><Pill tone="primary" label={kind} /></View>
-      <AmountHero label={t(lang, 'dlBookedCommission')} value={`${num(amount)} EGP`}>
-        {row.price ? <MoneyRow label={t(lang, 'dlPropertyPrice')} value={`${num(row.price)} EGP`} /> : null}
+      <AmountHero label={t(lang, 'dlBookedCommission')} value={`${num(amount)} ${t(lang, 'egp')}`}>
+        {row.price ? <MoneyRow label={t(lang, 'dlPropertyPrice')} value={`${num(row.price)} ${t(lang, 'egp')}`} /> : null}
       </AmountHero>
       {row.closing_broker_name ? <PersonRow label={t(lang, 'dlCloser')} name={str(row.closing_broker_name)} avatarUrl={str(row.closingBrokerAvatarUrl) || null} /> : null}
       {children}

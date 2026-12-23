@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Pressable } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop, Rect } from 'react-native-svg';
 import { useGrow } from './charts/motion';
@@ -44,7 +45,7 @@ export function SegmentedControl<T extends string>({
       {options.map((opt) => {
         const active = opt.value === value;
         return (
-          <Pressable
+          <PressableScale soft
             key={opt.value}
             testID={testID ? `${testID}-${opt.value}` : undefined}
             accessibilityRole="button"
@@ -73,7 +74,7 @@ export function SegmentedControl<T extends string>({
             >
               {opt.label}
             </Text>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>
@@ -261,9 +262,9 @@ export function HeroMetricCard({
   );
   if (onPress) {
     return (
-      <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ opacity: pressed ? 0.92 : 1 }]}>
+      <PressableScale soft accessibilityRole="button" onPress={onPress}>
         {content}
-      </Pressable>
+      </PressableScale>
     );
   }
   return content;

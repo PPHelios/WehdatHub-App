@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParams } from '../navigation';
@@ -146,12 +147,12 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
       {counts.isError ? <ErrorView message={errorText(counts.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => counts.refetch()} /> : null}
       {stages && !queryText && !initialTab ? <Card style={styles.card}>
         {selection.highlight}
-        {LEAD_STAGES.map((item) => <Pressable key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, { borderColor: item === stage ? colors.primaryText : 'transparent' }, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
+        {LEAD_STAGES.map((item) => <PressableScale soft key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, { borderColor: item === stage ? colors.primaryText : 'transparent' }, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
           <StatRow label={stageLabel(lang, item)} value={number.format(stages[item] ?? 0)} pct={(stages[item] ?? 0) / max * 100} />
-        </Pressable>)}
+        </PressableScale>)}
       </Card> : null}
       <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{stage ? stageLabel(lang, stage) : initialTab === 'due_today' ? t(lang, 'tabDue') : initialTab === 'no_next_step' ? t(lang, 'tabNoStep') : t(lang, 'leadsTab')}{list.data ? ' · ' + number.format(list.data.pages[0].total) : ''}</Text>
-      {list.isPending && !resolvePending ? <Loading label={t(lang, 'loading')} /> : null}
+      {list.isPending && !resolvePending ? <Loading kind="people" label={t(lang, 'loading')} /> : null}
       {list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => list.refetch()} /> : null}
       {list.isSuccess && !rows.length ? <Text style={{ color: colors.muted }}>{t(lang, 'noLeads')}</Text> : null}
       {rows.map((lead) => <LeadCard key={lead.ref} lead={lead} lang={lang} onPress={() => matching ? selectMatch(lead.ref) : setRef(lead.ref)} />)}
@@ -161,7 +162,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
           {matchRef ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       <Card style={styles.card}>
         <Text variant="heading" style={{ color: colors.text }}>{t(lang, 'matches')} · {matchRef}</Text>
-        {matches.isPending ? <Loading label={t(lang, 'loading')} /> : null}
+        {matches.isPending ? <Loading kind="people" label={t(lang, 'loading')} /> : null}
         {matches.isError ? <ErrorView message={errorText(matches.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => matches.refetch()} /> : null}
         {matches.data?.requests.length === 0 ? <Text style={{ color: colors.muted }}>{t(lang, 'sl_noReq')}</Text> : null}
         {matches.data?.requests.map((request) => <View key={request.id} style={styles.tools}>

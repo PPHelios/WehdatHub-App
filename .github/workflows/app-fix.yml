@@ -1,0 +1,107 @@
+name: Quick app fix
+# Manual: sends a small bug fix to phones without a store update, changes how many get it, or stops it. Steps: docs/OTA_RELEASE.md.
+# Phones look for fixes only while the owner page's "Quick app fixes" switch is on.
+# Needs the secrets HOT_UPDATER_BUNDLE_SIGNING_KEY, APP_FIXES_TOKEN, R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [publish, change share, stop]
+        default: publish
+      platform:
+        description: Phones
+        type: choice
+        options: [android, ios]
+        default: android
+      version:
+        description: "publish: the store version it is for, like 1.0.22"
+      share:
+        description: "publish, change share: how many phones get it, in percent"
+        default: "10"
+      urgent:
+        description: "publish: open it as soon as it is safe, not at the next start"
+        type: boolean
+        default: false
+      note:
+        description: "publish: what it fixes"
+      fix:
+        description: "change share, stop: the fix, like v7"
+
+concurrency:
+  group: app-fix
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fix:
+    name: ${{ inputs.action }} (${{ inputs.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ACTION: ${{ inputs.action }}
+      PLATFORM: ${{ inputs.platform }}
+      VERSION: ${{ inputs.version }}
+      SHARE: ${{ inputs.share }}
+      NOTE: ${{ inputs.note }}
+      FIX: ${{ inputs.fix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Check what was typed
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          if [ "$ACTION" != stop ]; then [[ "$SHARE" =~ ^[0-9]+$ ]] && [ "$SHARE" -ge 1 ] && [ "$SHARE" -le 100 ] || stop "The share is a number from 1 to 100."; fi
+          if [ "$ACTION" = publish ]; then [ -n "$NOTE" ] || stop "Write what it fixes."
+          else [[ "$FIX" =~ ^v[0-9]+$ ]] || stop "Write the fix, like v7."; fi
+      - name: Check it is for a release and changes nothing native
+        if: inputs.action == 'publish'
+        env:
+          HOT_UPDATER_BUNDLE_SIGNING_KEY: ${{ secrets.HOT_UPDATER_BUNDLE_SIGNING_KEY }}
+        run: |
+          build="$(scripts/app-fix-tag.sh check "$PLATFORM" "$VERSION")"
+          echo "BUILD=$build" >> "$GITHUB_ENV"
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --reporter=silent
+      # Checked before anything is signed.
+      - if: inputs.action == 'publish'
+        run: pnpm typecheck --output-logs=errors-only
+      - if: inputs.action == 'publish'
+        run: pnpm test --output-logs=errors-only
+      - name: Build, sign and send
+        if: inputs.action == 'publish'
+        env:
+          URGENT: ${{ inputs.urgent }}
+          HOT_UPDATER_BUNDLE_SIGNING_KEY: ${{ secrets.HOT_UPDATER_BUNDLE_SIGNING_KEY }}
+          APP_FIXES_TOKEN: ${{ secrets.APP_FIXES_TOKEN }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          scripts/stamp-version.sh "$VERSION" "$BUILD"
+          cd apps/mobile
+          flags=(); [ "$URGENT" = true ] && flags+=(-f)
+          npx --no-install hot-updater deploy -p "$PLATFORM" -t "$VERSION" -r "$SHARE" -m "$NOTE" "${flags[@]}" | tee "$RUNNER_TEMP/out"
+          { echo "Fix **$(sed -n 's/^Label *//p' "$RUNNER_TEMP/out")** for $PLATFORM $VERSION, $SHARE% of phones: $NOTE"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Change its share or stop it
+        if: inputs.action != 'publish'
+        working-directory: apps/mobile
+        env:
+          APP_FIXES_TOKEN: ${{ secrets.APP_FIXES_TOKEN }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ "$ACTION" = stop ]; then npx --no-install hot-updater bundle disable "$FIX" -c production -p "$PLATFORM" -y
+          else npx --no-install hot-updater bundle update "$FIX" -c production -p "$PLATFORM" --rollout-cohort-count "$((SHARE * 10))" -y; fi

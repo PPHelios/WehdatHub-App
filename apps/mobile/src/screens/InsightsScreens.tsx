@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import NetInfo from '@react-native-community/netinfo';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -312,9 +313,9 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         /> : null}
         {/* The stage card above already lists these; the plain list is only for a server that sends no stage card. */}
         {Object.entries(d.leadStages ? {} : d.pipeline).map(([k, v]) => (
-          <Pressable key={k} accessibilityRole="button" onPress={() => nav.navigate('LeadsList', { tab: k as never, ...scopeNav })} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+          <PressableScale soft key={k} accessibilityRole="button" onPress={() => nav.navigate('LeadsList', { tab: k as never, ...scopeNav })} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
             <StatRow label={stageLabel(lang, k)} value={String(v)} pct={(Number(v) / Math.max(1, ...Object.values(d.pipeline).map(Number))) * 100} />
-          </Pressable>
+          </PressableScale>
         ))}
       </SectionCard>
       {d.weekly.length ? (

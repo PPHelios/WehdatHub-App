@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { PressableScale } from '../components/PressableScale';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usage } from '../usage';
 import { track } from '../analytics';
-import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import Animated, { FadeIn, ReduceMotion, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -441,7 +442,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
             hideLeadingWhenTyping
             actionDecoration={<SearchCreditRings data={credits.data} loading={credits.isPending} error={credits.isError} ar={ar} />}
             leadingAccessory={
-              <Pressable
+              <PressableScale soft
                 testID="search-mode-trigger"
                 accessibilityRole="button"
                 accessibilityLabel={t(lang, 'sr_modesLabel')}
@@ -450,12 +451,12 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
                 style={styles.modeButton}
               >
                 <Icon name="star" size={20} color={colors.primaryInk} />
-              </Pressable>
+              </PressableScale>
             }
-            accessory={<Pressable testID="search-clear-chat" accessibilityRole="button" accessibilityLabel={t(lang, 'sr_clearChat')}
+            accessory={<PressableScale soft testID="search-clear-chat" accessibilityRole="button" accessibilityLabel={t(lang, 'sr_clearChat')}
               accessibilityState={{ disabled: clearDisabled }} disabled={clearDisabled} onPress={clearChat} style={styles.clearButton}>
               <Icon name="trash" size={20} color={clearDisabled ? colors.border : colors.muted} />
-            </Pressable>}
+            </PressableScale>}
             id="search" label={t(lang, 'mic')} value={text} onChangeText={(v) => { setText(v); if (popoverOpen && v.trim()) setPopoverOpen(false); }}
             placeholder={
               t(lang, mode === 'resale' ? 'sr_phResale' : mode === 'primary' ? 'sr_phPrimary' : mode === 'reports' ? 'sr_phReports' : 'sr_phAuto')

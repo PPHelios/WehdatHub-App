@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { PressableScale } from './PressableScale';
+import { Sheet } from './Sheet';
 import { timed } from '../usage';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useQuery } from '@tanstack/react-query';
 import type { ApiLead } from '@wehdathub/shared';
@@ -10,7 +12,7 @@ import { currentLang } from '../auth';
 import { Button } from './Button';
 import { errorText } from '../errors';
 import { t } from '../i18n';
-import { radius, spacing, typeScale, useTheme } from '../theme';
+import { spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 import { useRights } from '../rights';
 
@@ -49,35 +51,27 @@ export function BulkAssign({ leads, onDone, onCancel, onPartial }: { leads: ApiL
   };
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={styles.back}>
-        <View style={[styles.box, { backgroundColor: colors.card }]}>
-          <Text style={[styles.title, { color: colors.text }]}>{t(lang, 'assignTo')} ({leads.length})</Text>
+    <Sheet visible onClose={onCancel} locked={busy} testID="bulk-assign-sheet" title={`${t(lang, 'assignTo')} (${leads.length})`}>
           {team.isPending ? <ActivityIndicator color={colors.spinner} /> : null}
           {team.isError ? <><Text accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(team.error, lang)}</Text><Button variant="secondary" size="sm" label={t(lang, 'retry')} onPress={() => team.refetch()} /></> : null}
           <ScrollView style={styles.list}>
             {(team.data?.items ?? []).map((m) => (
-              <Pressable key={m.id} testID={`assign-${m.id}`} accessibilityRole="button" disabled={busy || m.away} onPress={() => run(m.id)} style={[styles.row, { borderColor: colors.border, opacity: m.away ? 0.5 : 1 }]}>
+              <PressableScale soft key={m.id} testID={`assign-${m.id}`} accessibilityRole="button" disabled={busy || m.away} onPress={() => run(m.id)} style={[styles.row, { borderColor: colors.border, opacity: m.away ? 0.5 : 1 }]}>
                 <Text style={[{ color: colors.text }, sx.fontWeight600]}>{m.name}{m.me ? ` (${t(lang, 'me')})` : ''}</Text>
                 <Text style={{ color: colors.muted }}>{m.away ? t(lang, 'awayShort') : `${m.open}`}</Text>
-              </Pressable>
+              </PressableScale>
             ))}
           </ScrollView>
-          {rights.teamLead ? <Pressable testID="assign-manager" accessibilityRole="button" disabled={busy} onPress={() => run(null)} style={[styles.row, { borderColor: colors.border }]}>
+          {rights.teamLead ? <PressableScale soft testID="assign-manager" accessibilityRole="button" disabled={busy} onPress={() => run(null)} style={[styles.row, { borderColor: colors.border }]}>
             <Text style={[{ color: colors.text }, sx.fontWeight600]}>{t(lang, 'sendToManager')}</Text>
-          </Pressable> : null}
+          </PressableScale> : null}
           {message ?<Text testID="assign-message" style={{ color: colors.danger }}>{message}</Text> : null}
           <Button variant="secondary" label={t(lang, 'cancel')} onPress={onCancel} disabled={busy} />
-        </View>
-      </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  back: { flex: 1, backgroundColor: 'rgba(0,0,0,0.53)', justifyContent: 'center', padding: spacing.lg },
-  box: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, maxHeight: '80%' },
-  title: { fontSize: typeScale.heading.fontSize, fontWeight: '700' },
-  list: { flexGrow: 0 },
+  list: { flexGrow: 0, flexShrink: 1 },
   row: { flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, paddingVertical: spacing.md },
 });

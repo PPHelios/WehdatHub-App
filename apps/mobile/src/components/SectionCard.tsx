@@ -1,5 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Expandable } from './Expandable';
+import { StyleSheet, View } from 'react-native';
 import { currentLang } from '../auth';
 import { spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
@@ -92,18 +94,18 @@ export function Legend({ title, items, testID }: { title: string; items: { label
   const [open, setOpen] = React.useState(false);
   return (
     <View testID={testID} style={[styles.legend, { borderColor: colors.border }]}>
-      <Pressable testID={testID ? `${testID}-toggle` : undefined} accessibilityRole="button" accessibilityState={{ expanded: open }}
+      <PressableScale soft testID={testID ? `${testID}-toggle` : undefined} accessibilityRole="button" accessibilityState={{ expanded: open }}
         onPress={() => setOpen((v) => !v)} style={styles.legendHead} hitSlop={8}>
         <Icon name="help" size={16} color={colors.muted} />
         <Text style={[styles.legendTitle, { color: colors.muted }]}>{title}</Text>
         <Chevron rtl={currentLang() === 'ar'} expanded={open} color={colors.muted} />
-      </Pressable>
-      {open ? items.map((it) => (
+      </PressableScale>
+      <Expandable open={open}><View style={styles.legendBody}>{items.map((it) => (
         <View key={it.label} style={styles.legendRow}>
           <StatusLine label={it.label} tone={it.tone} icon={it.icon} />
           <Text style={[styles.legendMeaning, { color: colors.text }]}>{it.meaning}</Text>
         </View>
-      )) : null}
+      ))}</View></Expandable>
     </View>
   );
 }
@@ -194,20 +196,20 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   if (footer) {
     return (
       <View style={tileStyle}>
-        <Pressable testID={testID} accessibilityRole={onPress ? 'button' : undefined}
+        <PressableScale soft testID={testID} accessibilityRole={onPress ? 'button' : undefined}
           accessibilityLabel={fullValue ? `${label}: ${fullValue}` : undefined} onPress={onPress}
-          style={({ pressed }) => [{ gap: spacing.xs, flexGrow: 1, opacity: pressed ? 0.78 : 1 }]}>
+          style={[{ gap: spacing.xs, flexGrow: 1 }]}>
           {body}
-        </Pressable>
+        </PressableScale>
         {footer}
       </View>
     );
   }
   if (onPress) {
     return (
-      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={fullValue ? `${label}: ${fullValue}${hint ? ', ' + hint : ''}` : undefined} onPress={onPress} style={({ pressed }) => [...tileStyle, { opacity: pressed ? 0.78 : 1 }]}>
+      <PressableScale soft testID={testID} accessibilityRole="button" accessibilityLabel={fullValue ? `${label}: ${fullValue}${hint ? ', ' + hint : ''}` : undefined} onPress={onPress} style={[...tileStyle]}>
         {body}
-      </Pressable>
+      </PressableScale>
     );
   }
   return (
@@ -233,6 +235,7 @@ const styles = StyleSheet.create({
   legend: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, gap: spacing.sm },
   legendHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
   legendTitle: { flex: 1, fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight + 2, fontWeight: '700' },
+  legendBody: { gap: spacing.sm },
   legendRow: { gap: 4 },
   legendMeaning: { fontSize: typeScale.bodySm.fontSize, lineHeight: typeScale.bodySm.lineHeight },
   strip: { flexDirection: 'row', borderRadius: 12, paddingVertical: spacing.sm },

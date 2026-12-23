@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import type { ScrollViewInstance } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -46,10 +47,10 @@ function Pills({ options, value, onChange, testID }: { options: { value: string;
       {options.map((o) => {
         const on = value.includes(o.value);
         return (
-          <Pressable key={o.value} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])}
+          <PressableScale soft key={o.value} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])}
             style={[styles.pill, { borderColor: on ? colors.primary : colors.border }, on && { backgroundColor: colors.primary }]}>
             <Text style={{ color: on ? colors.onPrimary : colors.text, fontWeight: '600' }}>{o.label}</Text>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>
@@ -189,9 +190,9 @@ export function ProjectFormScreen() {
               const n = (i + 1) as 1 | 2 | 3;
               const on = n === step;
               return (
-                <Pressable key={s} testID={`step-${n}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => (n > 1 && blockers.length ? setFailed(true) : go(n))} style={[styles.stepChip, { borderColor: on ? colors.primary : colors.border }, on && fills.action]}>
+                <PressableScale soft key={s} testID={`step-${n}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => (n > 1 && blockers.length ? setFailed(true) : go(n))} style={[styles.stepChip, { borderColor: on ? colors.primary : colors.border }, on && fills.action]}>
                   <Text style={{ color: on ? colors.onPrimary : colors.text, fontWeight: '700' }}>{n}. {s}</Text>
-                </Pressable>
+                </PressableScale>
               );
             })}
           </View>
@@ -211,9 +212,9 @@ export function ProjectFormScreen() {
             <Button testID="pf-read" label={T.readBtn} variant="secondary" loading={reading} disabled={!paste.trim()} onPress={() => read(paste)} />
             {readNote ? <Text testID="pf-read-note" style={{ color: colors.accentInk }}>{readNote}</Text> : null}
             {existing ? (
-              <Pressable testID="pf-known" accessibilityRole="button" onPress={() => nav.navigate('Project', { id: existing.id, name: existing.name })} style={[styles.box, { borderColor: colors.accent }]}>
+              <PressableScale soft testID="pf-known" accessibilityRole="button" onPress={() => nav.navigate('Project', { id: existing.id, name: existing.name })} style={[styles.box, { borderColor: colors.accent }]}>
                 <Text style={{ color: colors.text }}>{T.known}: {existing.name} · <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{T.open}</Text></Text>
-              </Pressable>
+              </PressableScale>
             ) : null}
             <Field testID="pf-name" label={`${T.name}`} value={str(fields.name)} onChangeText={(v) => set('name', v)} required invalid={missing('name')} maxLength={120} />
             <Field testID="pf-name_en" label={`${T.nameEn} ${T.optional}`} value={str(fields.name_en)} onChangeText={(v) => set('name_en', v)} autoCapitalize="words" maxLength={120} />
