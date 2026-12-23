@@ -68,12 +68,12 @@ test('plain text in Home search still searches', async () => {
 test('two leads with the same name: pick the second, only the second is updated; can switch before confirm', async () => {
   const { onClose } = await show('Move منى علي to interested');
   await fireEvent.press(await screen.findByTestId('lead-card-L-1'));
-  expect(await screen.findByText('Stage · New → Interested')).toBeTruthy();
+  expect(await screen.findByText('Stage · 🆕 New → 👍 Interested')).toBeTruthy();
   await fireEvent.press(screen.getByText('Choose another lead'));
   expect(await screen.findByTestId('lead-card-L-2')).toBeTruthy();
   expect(screen.getByTestId('lead-card-L-1')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('lead-card-L-2'));
-  expect(await screen.findByText('Stage · Showing → Interested')).toBeTruthy();
+  expect(await screen.findByText('Stage · 🏠 Showing → 👍 Interested')).toBeTruthy();
   expect(m.leadUpdate).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByText('Confirm update'));
   await waitFor(() => expect(m.leadUpdate).toHaveBeenCalledTimes(1));
@@ -111,7 +111,7 @@ test('a server-read command shows the card, picks among matches, and sends the r
   m.leadCommand.mockResolvedValue({ kind: 'command', change: { stage: 'interested', contacted: true, followUp: { at: '2027-01-02T10:00:00.000Z', kind: 'call' } }, candidates: [{ ref: 'L-1', name: 'Mona' }, { ref: 'L-2', name: 'Mona' }], readToken: 'rt' });
   await show(said);
   await fireEvent.press(await screen.findByTestId('sla-candidate-L-2'));
-  expect(await screen.findByText('Stage · Showing → Interested')).toBeTruthy();
+  expect(await screen.findByText('Stage · 🏠 Showing → 👍 Interested')).toBeTruthy();
   expect(screen.getByText(`You said: ${said}`)).toBeTruthy();
   expect(m.leadCommand).toHaveBeenCalledWith({ text: said });
   expect(m.leadUpdate).not.toHaveBeenCalled();
@@ -134,7 +134,7 @@ test('AI unavailable: the same card by taps, text kept; a retry reuses the reque
   const { onClose } = await show('called L-1, wants it');
   expect(await screen.findByText('No credits left')).toBeTruthy();
   expect(screen.getByText('You said: called L-1, wants it')).toBeTruthy();
-  await fireEvent.press(await screen.findByText('Lost'));
+  await fireEvent.press(await screen.findByText('❌ Lost'));
   expect(screen.getByTestId('sla-confirm').props.accessibilityState.disabled).toBe(true);
   await fireEvent.changeText(screen.getByTestId('sla-reason'), 'price');
   await fireEvent.press(screen.getByTestId('sla-confirm'));

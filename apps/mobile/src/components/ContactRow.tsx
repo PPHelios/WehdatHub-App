@@ -6,6 +6,7 @@ import { radius, spacing, typeScale, useTheme } from '../theme';
 import { usage } from '../usage';
 import { Icon } from './Icon';
 import { PhoneText } from './PhoneText';
+import { toast } from './Toast';
 
 /** The local Egyptian form becomes international digits for WhatsApp. */
 export function waNumber(phone: string): string {
@@ -30,7 +31,7 @@ export function ContactRow({ phone, lang, kind, index = 0 }: { phone: string; la
         style={[styles.action, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]}
         onPress={() => {
           usage('call_tap', true, undefined, { kind });
-          Linking.openURL(`tel:+${waNumber(phone)}`).catch(() => undefined);
+          Linking.openURL(`tel:+${waNumber(phone)}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true));
         }}>
         <Icon name="phone" color={colors.primaryInk} size={20} />
       </Pressable>

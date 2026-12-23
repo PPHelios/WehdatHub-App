@@ -210,7 +210,8 @@ export function LiveLeadsCard({ live, lang, mineId, onAsk }: { live: LiveLeads |
         onPress={() => setOpen((v) => !v)} /> : null}
       {live.more && (open || live.items.length < 2) ? <Button home testID="live-more" size="sm" variant="quiet" label={t(lang, 'homeSeeAllN').replace('{n}', String(live.total))}
         onPress={() => nav.navigate('LeadsList', live.kind === 'assign' ? { queue: 'unassigned' } : { queue: 'uncontacted', ...(mineId ? { broker: mineId } : {}) })} /> : null}
-      <ChoiceSheet home ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="live-sheet" />
+      {/* an action may open a follow-on sheet (Reassign): close only the one on screen */}
+      <ChoiceSheet home ask={ask} onClose={() => setAsk((cur) => (cur === ask ? null : cur))} cancelLabel={t(lang, 'cancel')} testID="live-sheet" />
     </Card>
   );
 }

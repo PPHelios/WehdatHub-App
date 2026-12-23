@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AR_LOCALE, LEAD_STAGES, formatEgp, type Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
-import { t } from '../i18n';
+import { stageLabel, t } from '../i18n';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
@@ -42,7 +42,7 @@ export function ReportInline({ report, lang, onOpenFull }: { report: ReportSpec;
     const last = new Date(Math.min(start + 7 * 86400000, to) - 86400000).getUTCDate();
     rows.push({ label: `\u200e${number.format(i * 7 + 1)}–${number.format(last)}\u200e ${monthName}`, value: n });
   });
-  else if (report.kind === 'leads' && stages) LEAD_STAGES.forEach((s) => rows.push({ label: t(lang, `st_${s}`), value: stages[s] ?? 0 }));
+  else if (report.kind === 'leads' && stages) LEAD_STAGES.forEach((s) => rows.push({ label: stageLabel(lang, s), value: stages[s] ?? 0 }));
   else if (report.kind === 'ranking' && d) [...d.board].sort((a, b) => (b.deals ?? 0) - (a.deals ?? 0) || (b.value ?? 0) - (a.value ?? 0)).slice(0, 3).forEach((r) => rows.push({
     label: r.name,
     value: r.deals ?? 0,
