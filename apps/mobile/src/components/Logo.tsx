@@ -36,15 +36,16 @@ export function Mark({ height, only }: { height: number; only?: number }) {
   );
 }
 
-/** The name in one language: "Wehdat" + "Hub" (one word) or "وحدات" + "هب", with Hub/هب in the logo mint and the rest in navy, or in light ink in dark mode, as on the website. `onLight`: the ground is light in both themes (the opening animation). */
+/** The name in one language: "Wehdat" + "Hub" (one word) or "وحدات" + "هب", with Hub/هب in the logo green and the rest in navy; in dark mode, light mint and light ink. `onLight`: the ground is light in both themes (the opening animation). */
 export function Word({ lang, fontSize, onLight = false }: { lang: Lang; fontSize: number; onLight?: boolean }) {
   const { colors, scheme } = useTheme();
+  const light = onLight || scheme === 'light';
   const text = [styles.word, { fontSize }];
   // The English word always reads left to right, so "Wehdat" comes before "Hub" even in an RTL layout.
   return (
     <View style={[styles.wordRow, lang === 'en' && styles.ltr]}>
-      <Text style={[...text, { color: onLight || scheme === 'light' ? COLORS.light.ink : colors.text }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
-      <Text style={[...text, { color: PALETTE.light['action-1'] }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
+      <Text style={[...text, { color: light ? COLORS.light.ink : colors.text }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
+      <Text style={[...text, { color: light ? PALETTE.light['action-1'] : colors.primaryInk }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
     </View>
   );
 }

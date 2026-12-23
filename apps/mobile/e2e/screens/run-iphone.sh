@@ -2,7 +2,7 @@
 # CI only: the same on an iPhone simulator that is already started. $1 is the built app.
 out="$PWD/apps/mobile/e2e/screens/out"; rm -rf "$out"; mkdir -p "$out"
 export PATH="$HOME/.maestro/bin:$PATH"
-xcrun simctl install booted "$1" || exit 1
+app="$1"; xcrun simctl install booted "$app" || exit 1
 cd "$out" || exit 1
 record() {
   xcrun simctl terminate booted com.wehdathub > /dev/null 2>&1; sleep 2
@@ -11,7 +11,9 @@ record() {
 }
 for p in ar:01000000001:1 en:01000000002:5; do
   IFS=: read -r name phone lead <<< "$p"
-  maestro test -e NAME="iphone-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$name" ../iphone.yaml > "/tmp/$name.log" 2>&1 || { echo "== $name failed"; grep -iE "fail|error|not found" "/tmp/$name.log" | tail -5; } >> errors-iphone.txt
+  # A fresh app for each person: the sign-in stays in the keychain after the app's data is cleared.
+  xcrun simctl uninstall booted com.wehdathub; xcrun simctl keychain booted reset; xcrun simctl install booted "$app"; sleep 5
+  maestro test -e NAME="iphone-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$name" ../iphone.yaml > "/tmp/$name.log" 2>&1 || { echo "== $name failed"; tail -8 "/tmp/$name.log" | cut -c1-300; } >> errors-iphone.txt
   { echo "== $name skipped steps"; grep -E "WARNED|FAILED" "/tmp/$name.log" | head -12; } >> errors-iphone.txt
   record "iphone-splash-$name"
 done

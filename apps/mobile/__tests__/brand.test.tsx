@@ -69,7 +69,7 @@ test.each(['light', 'dark'] as const)('shows a readable logo in %s mode', async 
   try {
     await render(<Logo lang="en" bar />);
     expect(StyleSheet.flatten(screen.getByText('Wehdat').props.style).color).toBe(COLORS[appearance].ink);
-    expect(StyleSheet.flatten(screen.getByText('Hub').props.style).color).toBe(PALETTE.light['action-1']);
+    expect(StyleSheet.flatten(screen.getByText('Hub').props.style).color).toBe(appearance === 'dark' ? COLORS.dark['brand-ink'] : PALETTE.light['action-1']);
     expect(StyleSheet.flatten(screen.getByText('Wehdat').props.style).textShadowColor).toBeUndefined();
     expect(StyleSheet.flatten(screen.getByText('Hub').props.style).textShadowColor).toBeUndefined();
     expect(StyleSheet.flatten(screen.getByTestId('logo').props.style).backgroundColor).toBeUndefined();

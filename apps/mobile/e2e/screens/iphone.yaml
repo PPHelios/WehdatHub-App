@@ -1,7 +1,6 @@
 # iPhone: the main screens. It opens the app again instead of going back, because an iPhone has no back button. ${NAME} names the pictures.
 appId: com.wehdathub
 ---
-- clearKeychain # the sign-in stays there after the app's data is cleared
 - runFlow: login.yaml
 - tapOn:
     id: "(tab|side)-Search"
