@@ -27,7 +27,7 @@ const report = {
     { platform: 'Facebook', spendShare: 67, leadShare: 100, ...nums({ spend: 10000, leads: 20, deals: 2, perLead: 500 }) },
     { platform: 'Google', spendShare: 33, leadShare: 0, ...nums({ spend: 5000 }) },
   ],
-  totals: nums({ spend: 15000, leads: 20, deals: 2, perLead: 750, perDeal: 7500 }),
+  totals: nums({ spend: 15000, leads: 20, deals: 2, perLead: 750, perDeal: 7500, showings: 5, perShowing: 3000 }),
   previous: { range: { from: '2026-10-02', to: '2026-10-31' }, totals: nums({ spend: 10000, leads: 10, deals: 1, perLead: 1000, perDeal: 10000 }) },
   series: [{ key: '11-01', spend: 500, leads: 1, deals: 0 }, { key: '11-02', spend: 500, leads: 3, deals: 1 }],
   insights: [{ kind: 'no_leads', name: 'Google test', spend: 5000 }],
@@ -52,6 +52,7 @@ test('shows KPIs with change, insights, campaign rows with verdicts; a row and t
   await wrap(<CampaignsScreen />);
   expect(await screen.findByTestId('campaign-c1')).toBeTruthy();
   expect(screen.getByTestId('kpi-leads')).toBeTruthy();
+  expect(screen.getByTestId('kpi-cps')).toHaveTextContent(/3,000/);
   expect(screen.getByTestId('insight-no_leads')).toBeTruthy();
   expect(screen.getByTestId('verdict-scale')).toBeTruthy();
   expect(screen.getByTestId('verdict-stop')).toBeTruthy();

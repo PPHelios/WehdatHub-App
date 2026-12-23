@@ -837,7 +837,7 @@ export type CampaignVerdict = 'scale' | 'keep' | 'watch' | 'stop' | 'new';
 export interface Campaign { id: string; name: string; platform: string; start_date: string; end_date: string | null; cost_egp: number; note: string | null }
 /** The form body for a campaign: cost is digits (EGP), dates are YYYY-MM-DD. */
 export interface CampaignInput { name: string; platform: string; startDate: string; endDate: string; cost: string; note?: string }
-export interface CampaignNumbers { spend: number; leads: number; deals: number; commission: number; perLead: number | null; perDeal: number | null }
+export interface CampaignNumbers { spend: number; leads: number; deals: number; commission: number; perLead: number | null; perDeal: number | null; /** Missing on an older server. */ showings?: number; perShowing?: number | null }
 export interface CampaignRow extends CampaignNumbers { id: string; name: string; platform: string; startDate: string; endDate: string | null; cost: number; verdict: CampaignVerdict }
 export type CampaignInsight =
   | { kind: 'no_leads'; name: string; spend: number }
@@ -852,7 +852,7 @@ export interface CampaignReport {
   previous: { range: { from: string; to: string }; totals: CampaignNumbers };
   series: { key: string; spend: number; leads: number; deals: number }[];
   insights: CampaignInsight[];
-  noCampaign: { leads: number; deals: number; commission: number };
+  noCampaign: { leads: number; deals: number; commission: number; showings?: number };
   noCampaignShare: number;
   platforms: string[];
   filters: { platforms: string[]; campaignIds: string[] };
