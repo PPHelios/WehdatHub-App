@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { setSoloAccount } from './soloAccount';
 import type { ApiWorkspace, Rights, Nav } from '@wehdathub/shared';
 import { meOptions } from './queries';
 import { useAuth } from './auth';
@@ -26,6 +27,7 @@ export function useRightsState(): {
 } {
   const signedIn = useAuth((s) => s.status === 'signedIn');
   const q = useQuery(meOptions(signedIn));
+  setSoloAccount(signedIn && Boolean(q.data?.workspace?.solo || q.data?.workspace?.mode === 'solo'));
   return {
     rights: q.data?.rights ?? PLAIN,
     ready: !q.isPending,
