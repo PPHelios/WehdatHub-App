@@ -7,7 +7,7 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { rowDate } from '../dates';
 import { errorText } from '../errors';
-import { t } from '../i18n';
+import { stageLabel, t } from '../i18n';
 import { manyClients, newRequestId, type LeadCommand } from '../leadCommand';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
@@ -127,10 +127,10 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
         <Text style={{ color: colors.muted }}>{lead.ref}</Text>
         {byTaps ? <>
           <Text style={{ color: colors.muted }}>{t(lang, 'slaPickStage')}</Text>
-          <Chips<LeadStage> testID="sla-stage" options={STAGES.map((s) => ({ value: s, label: t(lang, `st_${s}`) }))} value={stage ?? ''} onChange={setStage} />
+          <Chips<LeadStage> testID="sla-stage" options={STAGES.map((s) => ({ value: s, label: stageLabel(lang, s) }))} value={stage ?? ''} onChange={setStage} />
           <Field testID="sla-note" label={t(lang, 'addNote')} value={noteText} onChangeText={setNote} multiline maxLength={1000} />
         </> : null}
-        {stage ? row(`${t(lang, 'stage')} · ${t(lang, `st_${lead.stage}`)} → ${t(lang, `st_${stage}`)}`) : null}
+        {stage ? row(`${t(lang, 'stage')} · ${stageLabel(lang, lead.stage)} → ${stageLabel(lang, stage)}`) : null}
         {note && !byTaps ? row(`${t(lang, 'addNote')} · ${note}`) : null}
         {contacted ? row(t(lang, 'slaContacted')) : null}
         {followUp ? row(`${t(lang, followUp.kind === 'viewing' ? 'fuViewing' : 'fuCall')} · ${rowDate(lang, followUp.at)}${followUp.unitCode ? ` · ${followUp.unitCode}` : ''}`) : null}

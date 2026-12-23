@@ -140,8 +140,8 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   // Press and hold a lead: call it, or mark it as called, without opening it.
   const callLead = useCallback((l: ApiLead) => {
     tick();
-    if (l.phones[0]) Linking.openURL(`tel:${l.phones[0]}`).catch(() => undefined);
-  }, []);
+    if (l.phones[0]) Linking.openURL(`tel:${l.phones[0]}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true));
+  }, [lang]);
   const markLead = useCallback((l: ApiLead) => {
     tick();
     api.leadCalled(l.ref, l.version).then(() => { tick(); return invalidateLeadWork(queries); }).catch((e) => toast(errorText(e, lang), true));
@@ -151,7 +151,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
     setQuickAsk({
       title: l.name || l.ref,
       actions: [
-        ...(l.phones[0] ? [{ label: t(lang, 'quickCall'), onPress: () => { Linking.openURL(`tel:${l.phones[0]}`).catch(() => undefined); } }] : []),
+        ...(l.phones[0] ? [{ label: t(lang, 'quickCall'), onPress: () => { Linking.openURL(`tel:${l.phones[0]}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true)); } }] : []),
         { label: t(lang, 'markCalled'), onPress: () => { api.leadCalled(l.ref, l.version, 'answered').then(() => { tick(); return invalidateLeadWork(queries); }).catch((e) => toast(errorText(e, lang), true)); } },
         { label: t(lang, 'noAnswerMark'), onPress: () => { api.leadCalled(l.ref, l.version, 'no_answer').then(() => { tick(); return invalidateLeadWork(queries); }).catch((e) => toast(errorText(e, lang), true)); } },
       ],

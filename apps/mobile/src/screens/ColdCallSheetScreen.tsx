@@ -514,7 +514,7 @@ export function ColdCallSheetScreen() {
               label={t(lang, 'call')}
               disabled={!dialPhone || blocked}
               onPress={() => {
-                Linking.openURL(`tel:${dialPhone}`).catch(() => undefined);
+                Linking.openURL(`tel:${dialPhone}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true));
                 // Back from the dialer (or cancelled), the caller logs what happened.
                 if (calling && canAct) setLogRow(item);
               }}
