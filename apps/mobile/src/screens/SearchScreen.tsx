@@ -379,7 +379,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const canMarkUpdate = rights.leads && !report && last?.status === 'done' && Boolean(last.response?.units)
     // Offered only when the words are about a person; on a plain unit search it covered the results.
     && (readLeadCommand(last.question) !== null || /عميل|ليد|عايز|عاوز|client|lead|wants/i.test(last.question));
-  const costKey = voiceConfirmOrigin !== null ? null : text.trim() ? 'costTyped' : 'costVoice';
+  // On Home the voice price waits until the box is opened: there it lay over the first card's buttons.
+  const costKey = voiceConfirmOrigin !== null ? null : text.trim() ? 'costTyped' : turns.length || popoverOpen ? 'costVoice' : null;
   const composer = (
       <Animated.View style={[styles.composerStack, barSlide]}>
         <ComposerPopover
