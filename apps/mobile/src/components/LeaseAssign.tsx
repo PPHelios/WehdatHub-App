@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -40,14 +41,14 @@ export function LeaseAssign({ codes, onClose, onDone }: { codes: string[]; onClo
         {people.isError ? <><Text style={{ color: colors.danger }}>{errorText(people.error, lang)}</Text><Button home label={t(lang, 'retry')} onPress={() => people.refetch()} /></> : null}
         {people.data ? <Button home testID="lease-share" label={t(lang, 'leaseShare')} disabled={busy} onPress={() => run({ distribute: true })} /> : null}
         {people.data?.items.map((p) => (
-          <Pressable key={p.id} testID={`lease-assign-to-${p.id}`} accessibilityRole="button" disabled={busy || p.away} onPress={() => run({ brokerId: p.id })}
+          <PressableScale soft key={p.id} testID={`lease-assign-to-${p.id}`} accessibilityRole="button" disabled={busy || p.away} onPress={() => run({ brokerId: p.id })}
             style={[styles.row, { borderColor: colors.border, opacity: p.away ? 0.5 : 1 }]}>
             <View style={styles.name}>
               <Text weight="bold" numberOfLines={1} style={{ color: colors.text }}>{p.name}</Text>
               {p.role === 'data_entry' || p.away ? <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, p.away ? 'awayShort' : 'leaseDataEntry')}</Text> : null}
             </View>
             <Text style={{ color: colors.muted }}>{`${p.open_leads} ${t(lang, 'leaseLeadCount')} · ${p.leases} ${t(lang, 'leaseCount')}`}</Text>
-          </Pressable>
+          </PressableScale>
         ))}
         {error ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text> : null}
       </ScrollView>

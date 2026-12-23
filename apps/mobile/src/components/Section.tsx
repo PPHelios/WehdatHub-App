@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Expandable } from './Expandable';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Chevron } from './Icon';
@@ -16,7 +17,7 @@ export function Section({ title, testID, startOpen = false, children }: { title:
         <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
         <Chevron rtl={currentLang() === 'ar'} color={colors.muted} expanded={open} />
       </Pressable>
-      {open ? <View style={styles.body}>{children}</View> : null}
+      <Expandable open={open}><View style={styles.body}>{children}</View></Expandable>
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { BusySwitch } from './BusySwitch';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -106,9 +107,9 @@ export function AskResults({ q, onOpenProject, showStatus = false, initial, hide
       {d.chips.length ? (
         <View style={styles.chips}>
           {d.chips.map((c) => (
-            <Pressable key={c.key} testID={`ask-chip-${c.key}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: chipLabel(c, lang) })} onPress={() => { log('chip_drop', c.key); setDrop([...drop, c.key]); reset(); }} style={[styles.chip, { borderColor: colors.border, backgroundColor: colors.card }]}>
+            <PressableScale soft key={c.key} testID={`ask-chip-${c.key}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: chipLabel(c, lang) })} onPress={() => { log('chip_drop', c.key); setDrop([...drop, c.key]); reset(); }} style={[styles.chip, { borderColor: colors.border, backgroundColor: colors.card }]}>
               <Text style={{ color: colors.text }}>{chipLabel(c, lang)}  ×</Text>
-            </Pressable>
+            </PressableScale>
           ))}
         </View>
       ) : null}

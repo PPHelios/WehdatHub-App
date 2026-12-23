@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AR_LOCALE, type ApiViewing, type HomeScope, type Lang } from '@wehdathub/shared';
@@ -75,18 +76,18 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
 
   return (
     <Card testID="home-showings" style={styles.list}>
-      <Pressable testID="home-showings-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={styles.head}>
+      <PressableScale soft testID="home-showings-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={styles.head}>
         <Text accessibilityRole="header" variant="body" weight="bold" style={[styles.title, { color: colors.text }]}>{t(lang, 'sr_title')} · {total}</Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
-      </Pressable>
+      </PressableScale>
       {list.isPending ? <ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /> : null}
       {list.isError && !list.data ? <Button home label={t(lang, 'sh_retry')} variant="secondary" size="sm" onPress={() => { void list.refetch(); }} /> : null}
       {items.slice(0, open ? SHOWN : 1).map((v) => (
         <View key={v.id || v.leadRef} testID={`home-showing-${v.leadRef}`} style={[styles.item, { borderColor: colors.border }]}>
-          <Pressable accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: v.leadRef })}>
+          <PressableScale soft accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: v.leadRef })}>
             <Text weight="bold" style={{ color: colors.text }}>{v.leadName ?? v.leadRef}</Text>
             <Text variant="bodySm" style={{ color: colors.muted }}>{[when.format(new Date(v.startsAt)), v.brokerName].filter(Boolean).join(' · ')}</Text>
-          </Pressable>
+          </PressableScale>
           {buttons(v)}
         </View>
       ))}

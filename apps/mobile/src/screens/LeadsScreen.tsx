@@ -249,7 +249,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       </View>
       <View style={styles.flex}>
         {list.isPending ? (
-          <Loading label={t(lang, 'loading')} />
+          <Loading kind="people" label={t(lang, 'loading')} />
         ) : list.isError && !items.length ? (
           <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />
         ) : (

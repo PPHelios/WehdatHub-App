@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
+import { PressableScale } from '../components/PressableScale';
 import type { LeaseRow } from '@wehdathub/shared';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { LeaseActions, type LeaseAction } from '../components/LeaseActions';
 import { LeaseAssign } from '../components/LeaseAssign';
 import { Chip } from '../components/Chip';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -38,7 +39,7 @@ export function LeasesScreen() {
     queryFn: ({ pageParam }) => api.leases(soon, expired, pageParam, params?.scope, unassigned, { broker: params?.broker, team: params?.team }),
     getNextPageParam: (page) => page.nextOffset ?? undefined,
   });
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const items = [...new Map(q.data.pages.flatMap((page) => page.items).map((item) => [item.code, item])).values()];
   return (
@@ -70,14 +71,14 @@ export function LeasesScreen() {
           : days === 0 ? (t(lang, 'leaseActionToday'))
           : ar ? `فاضل ${duration(days, ar)}` : `${duration(days, ar)} left`;
         return <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Pressable testID={`lease-${z.code}`} accessibilityRole="button" accessibilityLabel={`${t(lang, 'leaseActionOpenUnit')} ${z.code} · ${status}`}
+          <PressableScale soft testID={`lease-${z.code}`} accessibilityRole="button" accessibilityLabel={`${t(lang, 'leaseActionOpenUnit')} ${z.code} · ${status}`}
             onPress={() => nav.navigate('Unit', { code: z.code })} style={styles.header}>
             <View style={styles.row}>
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{z.code}</Text>
               <Text weight="bold" style={{ color: z.done ? colors.muted : days <= 0 ? colors.danger : days <= 7 ? colors.warnInk : colors.accentInk }}>{status}</Text>
             </View>
             <Text style={{ color: colors.muted }}>{t(lang, 'leaseActionEnd')} · {displayDate(z.end)}</Text>
-          </Pressable>
+          </PressableScale>
           <Text style={{ color: colors.text }}>{t(lang, 'leaseActionTenant')} · {z.tenant_name || z.tenant_ref || (t(lang, 'leaseActionUnknown'))}{z.hasTenantPhone === false ? ` · ${t(lang, 'leaseNoNumber')}` : ''}</Text>
           <Text style={{ color: colors.text }}>{t(lang, 'leaseActionOwner')} · {z.ownerName || (t(lang, 'leaseActionUnknown'))}{z.hasOwnerPhone === false ? ` · ${t(lang, 'leaseNoNumber')}` : ''}</Text>
           {unassigned ? <View style={styles.row}>

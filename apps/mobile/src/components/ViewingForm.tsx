@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Linking, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiClientError } from '@wehdathub/shared';
@@ -146,11 +147,11 @@ export function ViewingForm({ lead, unitCode = '', initialAt, initialKind = 'vie
           const showing = here.some((b) => b.kind === 'showing');
           const on = h === hour;
           return (
-            <Pressable key={h} testID={`hour-${h}`} accessibilityRole="button" accessibilityState={{ selected: on }}
+            <PressableScale soft key={h} testID={`hour-${h}`} accessibilityRole="button" accessibilityState={{ selected: on }}
               accessibilityLabel={[`${h}:00`, ...here.map(who)].join(', ')} onPress={() => setHour(h)}
               style={[styles.hour, { borderColor: showing ? colors.danger : here.length ? colors.primaryInk : colors.border, backgroundColor: showing ? colors.badSoft : here.length ? colors.primarySoft : colors.card }, on && styles.hourOn, on && { borderColor: colors.text }]}>
               <Text style={{ color: showing ? colors.danger : colors.text }}>{`${h}:00`}</Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>
@@ -171,9 +172,9 @@ export function ViewingForm({ lead, unitCode = '', initialAt, initialKind = 'vie
         <View testID="viewing-done" style={[styles.result, { borderColor: colors.border }]}>
           <View style={styles.row}>
             <Text style={[styles.flex, { color: colors.accentText }]}>{t(lang, 'viewingSaved')}</Text>
-            <Pressable testID="viewing-info" accessibilityRole="button" accessibilityLabel={t(lang, 'clientMessage')} hitSlop={12} onPress={() => setShowMessage((s) => !s)}>
+            <PressableScale soft testID="viewing-info" accessibilityRole="button" accessibilityLabel={t(lang, 'clientMessage')} hitSlop={12} onPress={() => setShowMessage((s) => !s)}>
               <Text style={[{ color: colors.primaryInk, fontSize: typeScale.heading.fontSize }, sx.fontWeight800]}>ⓘ</Text>
-            </Pressable>
+            </PressableScale>
           </View>
           {showMessage ? <Text testID="viewing-message" style={{ color: colors.text }}>{done.message}</Text> : null}
           {done.wa ? <Button testID="viewing-send" variant="secondary" label={t(lang, 'sendToClient')} onPress={() => { Linking.openURL(done.wa!).catch(() => undefined); }} /> : null}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import type { ScrollViewInstance } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -596,10 +597,10 @@ export function AddUnitScreen() {
                 <View testID="blockers" style={[styles.section, { borderColor: colors.danger }]}>
                   <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{t(lang, 'stillNeeded')}</Text>
                   {allBlockers.map((b) => (
-                    <Pressable key={b.field} testID={`missing-${b.field}`} accessibilityRole="button" style={styles.missingRow} onPress={() => { setFailedCheck(true); toBlocked([b]); }}>
+                    <PressableScale soft key={b.field} testID={`missing-${b.field}`} accessibilityRole="button" style={styles.missingRow} onPress={() => { setFailedCheck(true); toBlocked([b]); }}>
                       <Text style={[styles.flex, { color: colors.text }]}>• {b.label}</Text>
                       <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{lang === 'ar' ? '‹' : '›'}</Text>
-                    </Pressable>
+                    </PressableScale>
                   ))}
                 </View>
               ) : null}
@@ -621,9 +622,9 @@ export function AddUnitScreen() {
 
       <View style={[styles.bar, { backgroundColor: colors.card, borderColor: colors.border }]} testID="unit-bar">
         {failedCheck && saveBlocked && !saving ? (
-          <Pressable testID="save-summary" accessibilityRole="button" onPress={goToFirst} hitSlop={8}>
+          <PressableScale soft testID="save-summary" accessibilityRole="button" onPress={goToFirst} hitSlop={8}>
             <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{allBlockers.length ? t(lang, 'missingGoFirst').replace('{n}', String(allBlockers.length)) : t(lang, 'warningsGo')}</Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
         <Button testID="save-unit" label={saving ? `${t(lang, 'saving')} ${Math.round(progress * 100)}%` : t(lang, 'saveUnit')} progress={saving ? progress : undefined} onPress={() => save(false)} loading={saving} disabled={saveDisabled} />
       </View>

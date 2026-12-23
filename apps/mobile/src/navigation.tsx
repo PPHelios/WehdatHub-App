@@ -1,6 +1,8 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PressableScale } from './components/PressableScale';
+import { pageSlide } from './direction';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { AssistantMode, HomeScope, LeadQueue, LeadTab, PortalEnquiryRead, UnitFields, UploadFile } from '@wehdathub/shared';
 import { rl } from './reviewText';
@@ -211,9 +213,9 @@ function TabsScreen() {
   const headerRight = useCallback(() => (
     <View style={sx.flexDirectionRow_alignItemsCenter}>
       {canQuickAdd ? (
-        <Pressable testID="header-quick-add" accessibilityRole="button" accessibilityLabel={t(lang, 'quickAddTitle')} hitSlop={8} onPress={openQuickAdd} style={{ padding: 8 }}>
+        <PressableScale soft testID="header-quick-add" accessibilityRole="button" accessibilityLabel={t(lang, 'quickAddTitle')} hitSlop={8} onPress={openQuickAdd} style={{ padding: 8 }}>
           <Icon name="plus" color={text} size={22} />
-        </Pressable>
+        </PressableScale>
       ) : null}
       <NotificationBell onPress={openInbox} />
       {hasMoreTab ? null : <MenuButton onPress={openMoreMenu} />}
@@ -222,7 +224,9 @@ function TabsScreen() {
   const screenOptions = useMemo<BottomTabNavigationOptions>(() => ({
     headerTitleAlign: 'center',
     headerBackground: () => <HeaderWash rtl={lang === 'ar'} />,
-    headerLeft: () => <View style={sx.paddingHorizontal8}><Logo bar /></View>,
+    // On a tablet the logo stands at the top of the side menu, once.
+    headerLeft: wide ? undefined : () => <View style={sx.paddingHorizontal8}><Logo bar landing /></View>,
+    animation: 'fade',
     headerStyle: { backgroundColor: bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: border },
     headerTitleStyle: { color: text, fontFamily: FONT_BOLD },
     headerShadowVisible: false,
@@ -247,7 +251,7 @@ function TabsScreen() {
               key={k}
               name={TAB_ROUTE[k] ?? k}
               component={TAB_SCREENS[k]}
-              options={k === 'Search' ? { ...tabOptions[i], headerTitle: '', headerLeft: () => <View style={sx.paddingHorizontal12}><Logo compact size={0.45} /></View> } : tabOptions[i]}
+              options={k === 'Search' ? { ...tabOptions[i], headerTitle: '', headerLeft: wide ? undefined : () => <View style={sx.paddingHorizontal12}><Logo compact landing size={0.45} /></View> } : tabOptions[i]}
               listeners={k === 'AddUnit' ? addUnitListeners : undefined}
             />
           );
@@ -256,6 +260,13 @@ function TabsScreen() {
       <ChoiceSheet ask={quickAddAsk} onClose={() => setQuickAddAsk(null)} cancelLabel={t(lang, 'cancel')} testID="header-quick-add-sheet" />
     </>
   );
+}
+
+/** For the opening animation: true while a first page (a tab or sign-in) is in front, false on any other page, undefined until one is up. */
+export function onFirstPage(): boolean | undefined {
+  if (!navigationRef.isReady()) return undefined;
+  const state = navigationRef.getRootState();
+  return state?.routes[state.index]?.name === 'Tabs';
 }
 
 export function RootNavigation() {
@@ -291,7 +302,7 @@ export function RootNavigation() {
               </SafeAreaView>
             ) : <><PlanBanner topInset={options.headerShown === false} onOpenPlan={() => navigationRef.navigate('Plan')} />{children}</>}
           </BottomSafe>
-        )} screenOptions={{ animation: 'slide_from_right', headerTitleStyle: { fontFamily: FONT_BOLD }, headerTintColor: colors.text, headerStyle: { backgroundColor: colors.bg }, headerBackground: () => <HeaderWash rtl={currentLang() === 'ar'} />, headerShadowVisible: false, headerRight: () => <View style={sx.paddingHorizontal8}><Logo bar /></View> }}>
+        )} screenOptions={{ animation: pageSlide(), headerTitleStyle: { fontFamily: FONT_BOLD }, headerTintColor: colors.text, headerStyle: { backgroundColor: colors.bg }, headerBackground: () => <HeaderWash rtl={currentLang() === 'ar'} />, headerShadowVisible: false, headerRight: () => <View style={sx.paddingHorizontal8}><Logo bar /></View> }}>
           <Stack.Screen name="Tabs" component={TabsScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="Unit" getComponent={lazyScreens.Unit} options={{ headerShown: false }} />

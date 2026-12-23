@@ -78,7 +78,7 @@ test('owner history is collapsed and shows the event details when opened', async
   expect(screen.getByText(/Sara/)).toBeTruthy();
   expect(screen.queryByText(/201000000002/)).toBeNull();
   await fireEvent.press(history);
-  expect(screen.queryByText('B-2')).toBeNull();
+  await waitFor(() => expect(screen.queryByText('B-2')).toBeNull());
 });
 
 test('activity log shows the event and who performed it', async () => {

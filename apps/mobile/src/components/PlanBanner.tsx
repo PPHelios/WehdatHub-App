@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { currentLang } from '../auth';
@@ -22,9 +23,9 @@ export function PlanBanner({ onOpenPlan, topInset = false }: { onOpenPlan?: () =
   const fg = hard ? colors.onDanger : colors.onAccent;
   const open = manager && onOpenPlan ? onOpenPlan : undefined;
   return (
-    <Pressable testID={`plan-banner-${phase}`} accessibilityRole={open ? 'button' : 'alert'} disabled={!open} onPress={open} style={[styles.bar, { backgroundColor: bg, paddingTop: spacing.xs + (topInset ? insets.top : 0) }]}>
+    <PressableScale soft testID={`plan-banner-${phase}`} accessibilityRole={open ? 'button' : 'alert'} disabled={!open} onPress={open} style={[styles.bar, { backgroundColor: bg, paddingTop: spacing.xs + (topInset ? insets.top : 0) }]}>
       <Text style={[styles.text, { color: fg }]}>{text}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 

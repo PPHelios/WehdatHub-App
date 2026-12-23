@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Image, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { BusySwitch } from './BusySwitch';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -129,9 +130,9 @@ export function AppSettings({ section = 'all' }: { section?: AppSettingsSection 
           <View style={styles.avatarBox}>
             <View>
               <Avatar name={me?.name ?? null} uri={me?.avatarUrl} size={96} hidden={hidesAvatar(me?.role)} />
-              <Pressable testID="avatar-pick" accessibilityRole="button" accessibilityLabel={t(lang, 'avatarChange')} onPress={changeAvatar} style={[styles.camera, { backgroundColor: colors.primary, borderColor: colors.bg }]}>
+              <PressableScale soft testID="avatar-pick" accessibilityRole="button" accessibilityLabel={t(lang, 'avatarChange')} onPress={changeAvatar} style={[styles.camera, { backgroundColor: colors.primary, borderColor: colors.bg }]}>
                 <Icon name="edit" color={colors.onPrimary} size={16} />
-              </Pressable>
+              </PressableScale>
             </View>
             {me?.avatarUrl ? <Button testID="avatar-remove" size="sm" variant="secondary" label={t(lang, 'avatarRemove')} onPress={removeAvatar} /> : null}
           </View>

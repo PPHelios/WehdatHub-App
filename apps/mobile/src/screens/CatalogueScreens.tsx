@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -47,7 +48,7 @@ function Card({ children, testID }: { children: React.ReactNode; testID?: string
 
 function Gate<T>({ q, children }: { q: { isPending: boolean; isError: boolean; error: unknown; data?: T; refetch: () => Promise<unknown> }; children: (d: T) => React.ReactElement }) {
   const lang = currentLang();
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   return children(q.data);
 }
@@ -166,7 +167,7 @@ export function ProjectScreen() {
             {d.canEdit ? <PriceSheetsCard projectId={id} lang={lang} /> : null}
             {d.materials.length ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.files}</Text><ProjectFiles materials={d.materials} projectName={lang === 'en' ? str(p.name_en) || str(p.name) : str(p.name)} lang={lang} /></Card> : null}
             <Card><Text style={[styles.h, { color: colors.text }]}>{T.projectUnits} ({d.units.length})</Text>{d.units.map((u) => (
-              <Pressable key={str(u.id)} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: str(u.code) })}><Text style={{ color: colors.primaryInk }}>{str(u.code)} · {num(u.price_value)} {currencyLabel((u.details as { currency?: string } | null)?.currency, lang)} · {unitStatusText(str(u.status), lang)}</Text></Pressable>
+              <PressableScale soft key={str(u.id)} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: str(u.code) })}><Text style={{ color: colors.primaryInk }}>{str(u.code)} · {num(u.price_value)} {currencyLabel((u.details as { currency?: string } | null)?.currency, lang)} · {unitStatusText(str(u.status), lang)}</Text></PressableScale>
             ))}</Card>
             {d.canEdit ? <Button testID="project-edit" label={T.editProject} onPress={() => nav.navigate('ProjectForm', { id })} /> : null}
             {d.canEdit && d.project.archived_at ? <Button testID="project-restore" variant="secondary" label={lang === 'ar' ? 'رجّعه من الأرشيف' : 'Restore'} onPress={() => { archive(false); }} /> : null}

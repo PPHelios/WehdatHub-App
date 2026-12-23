@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { dayText } from '../dates';
 import { Linking } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -92,7 +93,7 @@ export function UnitPrivateForms({ code, prefill, leaseOnly = false, noLease = f
           </> : null}
           {lease.data?.lease?.history?.length ? <>
             <Text weight="bold">{t(lang, 'leaseHistory')}</Text>
-            {lease.data.lease.history.map((h) => <Text key={`${h.startDate}-${h.months}`} style={{ color: colors.muted }}>{[h.startDate.split('-').reverse().join('/'), `${h.months} ${t(lang, 'leaseMonthsShort')}`, h.tenantName, h.rent?.toLocaleString('en-US')].filter(Boolean).join(' · ')}</Text>)}
+            {lease.data.lease.history.map((h) => <Text key={`${h.startDate}-${h.months}`} style={{ color: colors.muted }}>{[dayText(lang, h.startDate), `${h.months} ${t(lang, 'leaseMonthsShort')}`, h.tenantName, h.rent?.toLocaleString('en-US')].filter(Boolean).join(' · ')}</Text>)}
           </> : null}
           {lease.data?.lease && !entry && lease.data.canWrite !== false ? <Button variant="secondary" label={t(lang, 'leaseRemove')} onPress={() => setAsk({ title: t(lang, 'leaseRemoveAsk'), actions: [{ label: t(lang, 'leaseRemove'), variant: 'danger', onPress: () => { run(() => api.saveUnitLease(code, { remove: true }), t(lang, 'leaseBad')).catch(() => {}); } }] })} /> : null}
         </Section>

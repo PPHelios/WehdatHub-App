@@ -68,7 +68,7 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
   // One failure line on Home (the alerts part), never an empty section that reads as "nothing to do".
   if (part && part !== 'agenda' && q.isPending) return null;
   if (part === 'rest' && (q.isError || !q.data)) return null;
-  if (q.isPending) return suppressLoading ? null : <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return suppressLoading ? null : <Loading kind="lines" label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} altLabel={t(lang, 'openUnits')} onAlt={() => stack.navigate('UnitsList')} />;
   const { counts, tasks, moreTasks, coldCallCallbacks, coldCallDue, coldCallCampaigns } = q.data;
   const callbacks = coldCallCallbacks ?? [];

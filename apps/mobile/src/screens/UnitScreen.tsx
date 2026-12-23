@@ -1,9 +1,11 @@
 import { track } from '../analytics';
+import { PressableScale } from '../components/PressableScale';
+import { Sheet } from '../components/Sheet';
 import React, { useState } from 'react';
 import { timed, usage } from '../usage';
 import { UnitLifecycle } from '../components/UnitLifecycle';
 import { UnitPrivateForms } from '../components/UnitPrivateForms';
-import { Image, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image, Linking, Modal, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -266,16 +268,16 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   };
 
   const back = !code ? (
-    <Pressable testID="unit-back" accessibilityRole="button" accessibilityLabel={t(lang, 'awayBack')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => nav.goBack()}>
+    <PressableScale soft testID="unit-back" accessibilityRole="button" accessibilityLabel={t(lang, 'awayBack')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => nav.goBack()}>
       <Chevron color={colors.onPrimary} rtl={!wantsRtl(lang)} />
-    </Pressable>
+    </PressableScale>
   ) : null;
   if (unit.isPending || unit.isError) {
     return (
       <View style={[styles.flex, { backgroundColor: colors.bg }]}>
         {back ? <View style={styles.loadingBack}>{back}</View> : null}
         {unit.isPending
-          ? <Loading label={t(lang, 'loading')} />
+          ? <Loading kind="cards" label={t(lang, 'loading')} />
           : <ErrorView message={errorText(unit.error, lang, 'unit')} retryLabel={t(lang, 'retry')} onRetry={() => unit.refetch()} />}
       </View>
     );
@@ -334,27 +336,27 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         )}
         <View pointerEvents="box-none" style={styles.heroActions}>
           {back ?? <View />}
-          <Pressable testID="share-unit" accessibilityRole="button" accessibilityLabel={t(lang, 'shareUnit')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => setMsgOpen(true)}>
+          <PressableScale soft testID="share-unit" accessibilityRole="button" accessibilityLabel={t(lang, 'shareUnit')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => setMsgOpen(true)}>
             <Icon name="share" color={colors.onPrimary} size={21} />
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
       <View style={[styles.info, { backgroundColor: colors.bg, borderColor: colors.border }]}>
         {ownerNumber || ownerName ? (
           <View testID="unit-owner" style={[styles.owner, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
             {phone ? (
-              <Pressable testID="whatsapp-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'whatsappOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'owner' }); Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined); }}>
+              <PressableScale soft testID="whatsapp-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'whatsappOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'owner' }); Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined); }}>
                 <Icon name="chat" color={colors.primaryInk} size={20} />
-              </Pressable>
+              </PressableScale>
             ) : null}
             <View style={styles.flex}>
               <Text variant="bodySm" weight="bold" style={[ownerTextDirection, phone && styles.centered, { color: colors.text }]}>{ownerName || t(lang, 'unitOwnerGeneric')}</Text>
               {ownerNumber ? <PhoneText testID="owner-phone" copyable value={ownerNumber} style={[styles.caption, ownerTextDirection, phone && styles.centered, { color: colors.muted }]} /> : null}
             </View>
             {phone ? (
-              <Pressable testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true)); }}>
+              <PressableScale soft testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true)); }}>
                 <Icon name="phone" color={colors.primaryInk} size={20} />
-              </Pressable>
+              </PressableScale>
             ) : null}
           </View>
         ) : null}
@@ -432,8 +434,8 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         ) : null}
         {/* A lease can belong to someone who doesn't edit the unit; the server decides who reads it. */}
         <UnitPrivateForms code={u.code} prefill={routeParams?.lease} noLease={u.dealType === 'sale' && !routeParams?.lease} leaseOnly={!(u.canManagePrivate ?? u.canEdit)} />
-        <Modal visible={pickLead} onRequestClose={() => { if (!leadSharing) setPickLead(false); }}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.leadModal, { backgroundColor: colors.bg }]}>
+        <Sheet visible={pickLead} onClose={() => setPickLead(false)} locked={leadSharing} testID="unit-lead-sheet" title={lang === 'ar' ? 'ابعت الوحدة لليد' : 'Send unit to a lead'}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.leadSheet} contentContainerStyle={styles.leadModal}>
             {recipient ? <>
               <Text style={{ color: colors.text }}>{[unitCode, recipient.name, recipient.ref, recipient.phones[0] ? '•••' + recipient.phones[0].slice(-4) : null].filter(Boolean).join(' · ')}</Text>
               <Button testID="unit-confirm-lead-send" label={lang === 'ar' ? 'افتح واتساب لليد ده' : 'Open WhatsApp for this lead'} loading={leadSharing} onPress={sendToLead} />
@@ -441,7 +443,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             </> : <LeadPicker onPick={setRecipient} />}
             <Button variant="secondary" label={t(lang, 'cancel')} disabled={leadSharing} onPress={() => setPickLead(false)} />
           </ScrollView>
-        </Modal>
+        </Sheet>
         <ClientLinkModal headline={routeParams?.firstLink ? t(lang, 'firstLinkHeadline') : undefined} visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} />
         <ShareMessageModal visible={msgOpen} code={u.code} startLang={clientLang()} lang={lang} hasLogo={hasLogo} onSend={sendMessage} onCancel={() => setMsgOpen(false)} />
         {u.status === 'active' ? <Section testID="unit-flyers" title={t(lang, 'unitFlyersTitle')}>
@@ -477,7 +479,8 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 },
   // paddingBottom clears the system navigation bar.
   flyerBack: { flex: 1, justifyContent: 'center', padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: 64, gap: spacing.sm },
-  leadModal: { padding: spacing.xl, gap: spacing.md, flexGrow: 1 },
+  leadSheet: { flexGrow: 0, flexShrink: 1 },
+  leadModal: { gap: spacing.md },
   centered: { textAlign: 'center' },
   flyerImg: { flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center' },
   flyerButtons: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg },

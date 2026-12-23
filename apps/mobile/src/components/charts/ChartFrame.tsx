@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { PressableScale } from '../PressableScale';
+import { View } from 'react-native';
 import type { AssistantCardLink } from '@wehdathub/shared';
 import { CardBlock } from '../SectionCard';
 
@@ -17,7 +18,7 @@ export function ChartFrame({ testID, title, subtitle, summary, link, onNavigate,
   const body = <View accessible={Boolean(summary) && !linked} accessibilityLabel={linked ? undefined : summary}>{children}</View>;
   return (
     <CardBlock testID={testID} title={title} subtitle={subtitle}>
-      {link && onNavigate ? <Pressable accessibilityRole="button" accessibilityLabel={summary} onPress={() => onNavigate(link.screen, link.params)}>{body}</Pressable> : body}
+      {link && onNavigate ? <PressableScale soft accessibilityRole="button" accessibilityLabel={summary} onPress={() => onNavigate(link.screen, link.params)}>{body}</PressableScale> : body}
     </CardBlock>
   );
 }

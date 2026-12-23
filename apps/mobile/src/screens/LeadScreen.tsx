@@ -81,7 +81,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
   };
 
   return <>
-    {q.isPending ? <Loading label={t(lang, 'loading')} /> : null}
+    {q.isPending ? <Loading kind="lines" label={t(lang, 'loading')} /> : null}
     {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} /> : null}
     {q.data?.requests.length === 0 ? <Text style={{ color: colors.muted }}>{t(lang, 'noRequests')}</Text> : null}
     {canWork && shortlisted.length >= 2 ? <Button testID="lead-shortlist" variant="secondary" label={`${t(lang, 'slSend')} (${shortlisted.length})`} onPress={() => nav.navigate('Compare', { codes: shortlisted, lead: lead.ref })} /> : null}
@@ -243,7 +243,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     return act.mutateAsync(fn).then(() => true, () => false);
   };
 
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
   if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const { lead, timeline } = q.data;
   const isClosed = lead.stage === 'won' || lead.stage === 'lost' || lead.stage === 'junk';

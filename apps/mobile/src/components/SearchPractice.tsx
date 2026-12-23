@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { BackHandler, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, StretchInY, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { track } from '../analytics';
 import { currentLang, useAuth } from '../auth';
@@ -68,7 +69,7 @@ export function SearchPractice({ onClose }: { onClose: () => void }) {
             : t(lang, 'iB_sp12');
   const row = (key: string, title: string, onPress?: () => void) => (
     <Animated.View key={key} layout={reorder} entering={appear} exiting={disappear} style={[styles.row, { borderColor: colors.border }]}>
-      {onPress ? <Pressable testID={key} accessibilityRole="button" onPress={onPress} style={styles.tap}><Text style={{ color: colors.primaryInk }}>{title}</Text></Pressable>
+      {onPress ? <PressableScale soft testID={key} accessibilityRole="button" onPress={onPress} style={styles.tap}><Text style={{ color: colors.primaryInk }}>{title}</Text></PressableScale>
         : <Text testID={key} style={{ color: colors.text }}>{title}</Text>}
     </Animated.View>
   );
@@ -104,12 +105,12 @@ export function SearchPractice({ onClose }: { onClose: () => void }) {
           </> : owner ? <>
             <View style={styles.chart}>
               {[3, 2, 4].map((count, i) => (
-                <Pressable key={i} testID={`practice-bar-${i}`} accessibilityRole="button" accessibilityState={{ selected: picked === String(i) }}
+                <PressableScale soft key={i} testID={`practice-bar-${i}`} accessibilityRole="button" accessibilityState={{ selected: picked === String(i) }}
                   accessibilityLabel={t(lang, 'iB_spWeek').replace('{i}', number(i + 1)).replace('{count}', number(count))}
                   onPress={() => done(String(i))} style={styles.column}>
                   <Text style={{ color: colors.text }}>{number(count)}</Text>
                   <Animated.View entering={reveal} style={[styles.bar, { height: count * 20, backgroundColor: picked === String(i) ? colors.primaryInk : colors.primary }]} />
-                </Pressable>
+                </PressableScale>
               ))}
             </View>
             {picked !== undefined ? Array.from({ length: [3, 2, 4][Number(picked)] }, (_, i) => row(`practice-deal-${i}`, `D-0${Number(picked) + 1}0${i + 1}`)) : null}

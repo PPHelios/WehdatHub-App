@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Expandable } from './Expandable';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { AR_LOCALE, ApiClientError, ltr, type Lang, type AssistantCard, type AssistantMode, type AssistantQueryResponse, type BrokerDiscipline, type LeadQueue } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -114,7 +116,7 @@ function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassi
             const hasActions = (card.canAssign && !doneTo && recs.length > 0) || (card.canNudge && Boolean(item.assigneeId));
             return (
               <View key={item.ref} style={[styles.leadCard, { borderColor: colors.border, backgroundColor: leadBg }]}>
-                <Pressable accessibilityRole="button" onPress={() => onOpenLead(item.ref)} style={styles.leadHead}>
+                <PressableScale soft accessibilityRole="button" onPress={() => onOpenLead(item.ref)} style={styles.leadHead}>
                   <View style={styles.rowLines}>
                     <Text variant="body" weight="bold" style={[styles.rowName, { color: colors.text }]}>{primaryName}</Text>
                     {item.name && item.name !== item.ref ? (
@@ -132,7 +134,7 @@ function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassi
                     {!card.split && !item.note ? <Pill tone={stageTone(item.stage)} label={stageLabel(lang, item.stage)} /> : null}
                     {!item.when && vState && vState !== 'planned' ? <UrgencyBadge testID={`viewing-state-${item.ref}`} tone="ok" label={t(lang, vState === 'booked' ? 'vs_booked' : 'vs_confirmed')} /> : null}
                   </View>
-                </Pressable>
+                </PressableScale>
                 {/* A call on the asker's own list carries no id: their name is not repeated on every row. */}
                 {item.when && !item.assigneeId ? null : <View style={styles.leadMeta}>
                   {doneTo ? (
@@ -180,13 +182,13 @@ function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassi
   }
   return (
     <View testID={`card-stuck-group-${card.queue ?? title}`} style={[styles.groupBox, { borderColor: colors.border, backgroundColor: colors.cardSubtle }]}>
-      <Pressable testID={`card-stuck-toggle-${card.queue ?? title}`} accessibilityRole="button" accessibilityState={{ expanded: open }}
+      <PressableScale soft testID={`card-stuck-toggle-${card.queue ?? title}`} accessibilityRole="button" accessibilityState={{ expanded: open }}
         onPress={() => setOpen((v) => !v)} style={styles.groupHead}>
         <Text variant="body" weight="bold" style={[styles.flex1, { color: colors.text }]}>{title}</Text>
         <UrgencyBadge tone={card.total > 0 ? 'warn' : 'ok'} label={num(card.total)} />
         <Chevron rtl={ar} expanded={open} color={colors.muted} />
-      </Pressable>
-      {open ? <View testID="card-stuck-leads" style={styles.groupBody}>{body}</View> : null}
+      </PressableScale>
+      <Expandable open={open}><View testID="card-stuck-leads" style={styles.groupBody}>{body}</View></Expandable>
     </View>
   );
 }
@@ -313,7 +315,7 @@ function CardBody({
       <CardBlock testID="card-client-matches" title={card.title || undefined}>
         <View style={styles.leadList}>
           {card.items.map((item) => (
-            <Pressable key={item.ref} testID={`client-match-${item.ref}`} accessibilityRole="button" onPress={() => onOpenLead(item.ref)}
+            <PressableScale soft key={item.ref} testID={`client-match-${item.ref}`} accessibilityRole="button" onPress={() => onOpenLead(item.ref)}
               style={[styles.leadCard, { borderColor: colors.border, backgroundColor: colors.cardSubtle }]}>
               <View style={styles.leadHead}>
                 <View style={styles.rowLines}>
@@ -329,7 +331,7 @@ function CardBody({
                   <Text variant="caption" weight="bold" style={[styles.assigneeText, { color: colors.muted }]}>{item.brokerName}</Text>
                 </View>
               ) : null}
-            </Pressable>
+            </PressableScale>
           ))}
         </View>
       </CardBlock>
@@ -373,8 +375,8 @@ export function ChoiceButton({ testID, label, value, role, avatarUrl, onPress }:
   const ring = useRoleRing(role);
   const person = role !== undefined && role !== null;
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={value ? `${label} · ${value}` : label} onPress={onPress}
-      style={({ pressed }) => [styles.choiceButton, { borderColor: colors.border, backgroundColor: colors.card, opacity: pressed ? 0.7 : 1 }]}>
+    <PressableScale soft testID={testID} accessibilityRole="button" accessibilityLabel={value ? `${label} · ${value}` : label} onPress={onPress}
+      style={[styles.choiceButton, { borderColor: colors.border, backgroundColor: colors.card }]}>
       {person ? <Avatar name={label.split(' · ')[0]} uri={avatarUrl} size={28} ring={ring} hidden={hidesAvatar(role)} /> : null}
       {/* A hidden photo (the owner's) keeps its place in a counted list, so the names stay in one column. */}
       {value && person && hidesAvatar(role) ? <View style={styles.choiceNoPhoto} /> : null}
@@ -383,7 +385,7 @@ export function ChoiceButton({ testID, label, value, role, avatarUrl, onPress }:
       <Text variant={value ? 'body' : 'bodySm'} weight="bold" style={[styles.choiceLabel, { color: colors.text }]}>{(currentLang() === 'ar' ? '\u200F' : '\u200E') + label}</Text>
       {value ? <View style={[styles.choiceValue, { backgroundColor: colors.bg }]}><Text variant="bodySm" weight="bold" style={[styles.choiceNumber, { color: colors.text }]}>{value}</Text></View> : null}
       <Chevron rtl={currentLang() === 'ar'} color={colors.muted} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -391,12 +393,12 @@ export function ChoiceButton({ testID, label, value, role, avatarUrl, onPress }:
 export function ChoiceRow({ testID, label, onPress, chevron = true, icon }: { testID?: string; label: string; onPress: () => void; chevron?: boolean; icon?: IconName }) {
   const { colors } = useTheme();
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={({ pressed }) => [styles.choiceRow, { borderTopColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+    <PressableScale soft testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={[styles.choiceRow, { borderTopColor: colors.border }]}>
       {icon ? <Icon name={icon} size={16} color={colors.primaryInk} /> : null}
       <Text variant="bodySm" weight="bold" style={[styles.choiceLabel, { color: colors.text }]}>{label}</Text>
       {chevron ? <Chevron rtl={currentLang() === 'ar'} color={colors.muted} /> : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -445,20 +447,20 @@ export function AnswerFooter({ response, query, lang, onShareSummary, onChangeSe
   return (
     <View style={[styles.footer, { borderTopColor: colors.border }]}>
       {canShare ? (
-        <Pressable testID="assistant-share-summary" accessibilityRole="button" accessibilityLabel={t(lang, 'shareSummary')} style={styles.footAction}
+        <PressableScale soft testID="assistant-share-summary" accessibilityRole="button" accessibilityLabel={t(lang, 'shareSummary')} style={styles.footAction}
           onPress={() => {
             onShareSummary?.();
             Share.share({ message: summary }).catch(() => undefined);
           }}>
           <Icon name="share" size={18} color={colors.primaryInk} />
-        </Pressable>
+        </PressableScale>
       ) : null}
       {canShare ? <CopyButton testID="assistant-copy-summary" text={summary} kind="assistant" /> : null}
       {canEdit ? (
-        <Pressable testID="assistant-change-search" accessibilityRole="button" accessibilityLabel={changeSearchAction?.label || t(lang, 'changeSearch')} style={styles.footAction}
+        <PressableScale soft testID="assistant-change-search" accessibilityRole="button" accessibilityLabel={changeSearchAction?.label || t(lang, 'changeSearch')} style={styles.footAction}
           onPress={() => onChangeSearch?.(changeSearchAction?.query ?? query)}>
           <Icon name="edit" size={18} color={colors.primaryInk} />
-        </Pressable>
+        </PressableScale>
       ) : null}
       {footer ? <View style={styles.footEnd}>{footer}</View> : null}
     </View>

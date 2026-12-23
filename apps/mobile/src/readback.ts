@@ -51,7 +51,7 @@ export function readArea(area: string, price: string, isLand: boolean, lang: 'ar
   if (!isLand && a < 15) return lang === 'ar' ? '⚠️ صغيرة أوي: راجع المساحة' : '⚠️ Very small: check the area';
   if (!isLand && a > 3000) return lang === 'ar' ? '⚠️ كبيرة أوي: راجع المساحة' : '⚠️ Very large: check the area';
   const p = numberOf(price);
-  return p >= 1000 ? `≈ ${Math.round(p / a).toLocaleString('en')} ${lang === 'ar' ? 'ج.م للمتر' : 'EGP per m²'}` : '';
+  return p >= 1000 ? `≈ ${Math.round(p / a).toLocaleString('en')} ${lang === 'ar' ? 'جنيه للمتر' : 'EGP per m²'}` : '';
 }
 
 /** Paid + remaining installments, added up: a plain sum for the person to see, never a check (the two are not always the price). */

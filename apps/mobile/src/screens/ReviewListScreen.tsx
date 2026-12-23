@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -67,10 +68,10 @@ function MoveSheet({ item, others, onClose, onDone }: { item: ReviewListItem | n
               {item.photos.map((p, i) => {
                 const on = picked.includes(p.key);
                 return (
-                  <Pressable key={p.key} testID={`review-pick-${i}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={fill(x.photo, { n: String(i + 1) })}
+                  <PressableScale soft key={p.key} testID={`review-pick-${i}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={fill(x.photo, { n: String(i + 1) })}
                     onPress={() => setPicked((cur) => (on ? cur.filter((k) => k !== p.key) : [...cur, p.key]))} style={[styles.pick, { borderColor: on ? colors.primary : colors.border }]}>
                     <SmartImage uri={p.thumb ?? p.url} style={styles.pickPhoto} />
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
             </View>
@@ -202,7 +203,7 @@ export function ReviewListScreen() {
             {typed ? <HubTabs<Tab> testID="review-tabs" active={tab} onSelect={setTab} tabs={tabs.map((k) => ({ id: k, label: x[k], count: k === 'all' ? items.length : items.filter((i) => kindOf(i) === k).length, testID: `review-tab-${k}` }))} /> : null}
           </View>
         )}
-        ListEmptyComponent={list.isPending ? <Loading label={t(lang, 'loading')} />
+        ListEmptyComponent={list.isPending ? <Loading kind="people" label={t(lang, 'loading')} />
           : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />
           : job ? null : items.length ? <EmptyView icon="inbox" title={x.emptyTab} hint={x.emptyTabHint} actionLabel={x.all} onAction={() => setTab('all')} />
           : <EmptyView icon="inbox" title={x.empty} hint={x.emptyHint} actionLabel={x.refresh} onAction={() => { void list.refetch(); }} />}

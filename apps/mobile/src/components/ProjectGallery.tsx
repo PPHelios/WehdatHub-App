@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { ApiClientError } from '@wehdathub/shared';
 import type { Lang, ProjectImage, ProjectImageRole, UploadFile } from '@wehdathub/shared';
@@ -57,14 +58,14 @@ export function ProjectGallery({ projectId, images, lang, onChanged }: { project
           <View style={styles.flex}>
             <View style={styles.roles}>
               {ROLES.map((r) => (
-                <Pressable key={r} testID={`role-${i.id}-${r}`} accessibilityRole="button" accessibilityState={{ selected: i.role === r }} disabled={busy || i.role === r} onPress={() => run(() => api.projectImageRole(projectId, i.id, r))} style={[styles.role, { borderColor: i.role === r ? colors.primaryText : colors.muted }, i.role === r && { backgroundColor: colors.primarySoft }]}>
+                <PressableScale soft key={r} testID={`role-${i.id}-${r}`} accessibilityRole="button" accessibilityState={{ selected: i.role === r }} disabled={busy || i.role === r} onPress={() => run(() => api.projectImageRole(projectId, i.id, r))} style={[styles.role, { borderColor: i.role === r ? colors.primaryText : colors.muted }, i.role === r && { backgroundColor: colors.primarySoft }]}>
                   <Text variant="bodySm" style={{ color: i.role === r ? colors.primaryInk : colors.text }}>{roleText(r)}</Text>
-                </Pressable>
+                </PressableScale>
               ))}
             </View>
-            <Pressable testID={`delete-${i.id}`} accessibilityRole="button" disabled={busy} onPress={() => run(() => api.deleteProjectImage(projectId, i.id))} style={styles.del}>
+            <PressableScale soft testID={`delete-${i.id}`} accessibilityRole="button" disabled={busy} onPress={() => run(() => api.deleteProjectImage(projectId, i.id))} style={styles.del}>
               <Text style={{ color: colors.danger }}>{T.galleryDelete}</Text>
-            </Pressable>
+            </PressableScale>
           </View>
         </View>
       ))}

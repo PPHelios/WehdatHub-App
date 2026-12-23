@@ -1,5 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import Animated from 'react-native-reanimated';
 import type { ApiUnitListItem, Lang, SearchResult, UnitStatus } from '@wehdathub/shared';
@@ -50,11 +51,11 @@ export function FullResults({ full, lang, onStatus, onRetry, onMore, onOpen, onS
         <View style={styles.chips}>
           {selection.highlight}
           {(['active', 'sold', 'archived'] as const).map((st) => (
-            <Pressable key={st} onLayout={selection.measure(st)} accessibilityRole="button" accessibilityState={{ selected: st === full.params.status }} disabled={full.pending || full.loadingMore}
+            <PressableScale soft key={st} onLayout={selection.measure(st)} accessibilityRole="button" accessibilityState={{ selected: st === full.params.status }} disabled={full.pending || full.loadingMore}
               onPress={() => onStatus(st)}
               style={[styles.chip, { borderColor: st === full.params.status ? colors.primary : colors.border }, st === full.params.status && !selection.highlight && fills.action]}>
               <Text weight="bold" style={{ color: st === full.params.status ? colors.onPrimary : colors.text }}>{t(lang, st)} ({counts[st] ?? 0})</Text>
-            </Pressable>
+            </PressableScale>
           ))}
         </View>
       ) : null}

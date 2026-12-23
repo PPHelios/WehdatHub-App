@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { PressableScale } from '../components/PressableScale';
+import { dayText } from '../dates';
 import { looksLikePhone, ltr, type Lang } from '@wehdathub/shared';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -77,7 +79,7 @@ export function OwnersScreen() {
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <View style={styles.pad}>
         <Field label={ot(lang, 'search')} value={q} onChangeText={setQ} testID="owner-search" />
-        <Pressable
+        <PressableScale soft
           testID="owners-cc-unitless-filter"
           accessibilityRole="button"
           accessibilityState={{ selected: coldCallUnitless }}
@@ -87,9 +89,9 @@ export function OwnersScreen() {
           <Text variant="caption" weight="bold" style={{ color: coldCallUnitless ? colors.primaryInk : colors.text }}>
             📞 {t(lang, 'owners_cc_unitless')}
           </Text>
-        </Pressable>
+        </PressableScale>
       </View>
-      {list.isPending ? <Loading label={t(lang, 'loading')} /> : (
+      {list.isPending ? <Loading kind="people" label={t(lang, 'loading')} /> : (
         <FlashList
           data={items}
           keyExtractor={(o) => o.id}
@@ -97,8 +99,8 @@ export function OwnersScreen() {
           onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
           ListEmptyComponent={<EmptyView title={ot(lang, 'none')} icon="owners" actionLabel={t(lang, rights.addUnits ? 'addUnit' : 'askAssistant')} onAction={() => (rights.addUnits ? nav.navigate('AddUnit') : openAssistant(nav))} />}
           renderItem={({ item }) => (
-            <Pressable testID={`owner-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('Owner', { id: item.id, name: item.name || ot(lang, 'noName') })}
-              style={({ pressed }) => [styles.card, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.84 : 1 }]}>
+            <PressableScale soft testID={`owner-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('Owner', { id: item.id, name: item.name || ot(lang, 'noName') })}
+              style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.identity}>
                 <View style={styles.person}>
                   <Text variant="body" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : ot(lang, 'noName')}</Text>
@@ -136,7 +138,7 @@ export function OwnersScreen() {
                 </View>
                 <Chevron rtl={lang === 'ar'} color={colors.muted} />
               </View>
-            </Pressable>
+            </PressableScale>
           )}
         />
       )}
@@ -216,7 +218,7 @@ export function OwnerScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [contact, setContact] = useState<{ type: string; note: string } | null>(null);
   const [vipUnits, setVipUnits] = useState<string[] | null>(null);
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const { owner, events, lead } = q.data;
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
@@ -256,17 +258,17 @@ export function OwnerScreen() {
         {owner.flag ? <Text style={[styles.caption, { color: colors.danger }]}>{owner.flag}</Text> : null}
         {owner.notes ? <Text style={{ color: colors.text }}>{owner.notes}</Text> : null}
         {lead ? (
-          <Pressable accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: `L-${String(lead.ref).padStart(4, '0')}` })} style={styles.link}>
+          <PressableScale soft accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: `L-${String(lead.ref).padStart(4, '0')}` })} style={styles.link}>
             <Icon name="link" color={colors.primaryInk} size={16} />
             <Text style={{ color: colors.primaryInk }}>{ot(lang, 'alsoLead')} · L-{String(lead.ref).padStart(4, '0')}</Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
         {!lead && rights.leads && !rights.dataEntry && !owner.phones_masked && owner.phones[0] ? (
           <Button testID="owner-create-lead" variant="secondary" label={ot(lang, 'createLead')} onPress={() => nav.navigate('NewLead', { name: owner.name ?? undefined, phone: `+${owner.phones[0]}` })} />
         ) : null}
       </View>
       {msg ? <Text testID="owner-msg" style={{ color: colors.muted }}>{msg}</Text> : null}
-      {owner.last_contacted_at ? <Text testID="owner-last-contact" style={{ color: colors.muted }}>{ot(lang, 'lastContact')}: {new Date(owner.last_contacted_at).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}</Text> : null}
+      {owner.last_contacted_at ? <Text testID="owner-last-contact" style={{ color: colors.muted }}>{ot(lang, 'lastContact')}: {dayText(lang, owner.last_contacted_at)}</Text> : null}
       {owner.canEdit && !contact ? <Button testID="owner-contact" variant="secondary" label={ot(lang, 'logContact')} onPress={() => setContact({ type: 'answered', note: '' })} /> : null}
       {contact ? (
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -287,7 +289,7 @@ export function OwnerScreen() {
         {owner.units.map((u) => {
           const status = labelOf(UNIT_STATUS, u.status, lang);
           return (
-            <Pressable key={u.code} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: u.code })}
+            <PressableScale soft key={u.code} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: u.code })}
               style={[styles.unitRow, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
               <View style={styles.person}>
                 {u.compound ? <Text variant="body" weight="bold" style={{ color: colors.text }}>{u.compound}</Text> : null}
@@ -298,7 +300,7 @@ export function OwnerScreen() {
                 </View>
               </View>
               <Chevron rtl={lang === 'ar'} color={colors.muted} />
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
@@ -26,15 +27,15 @@ export function PipelineScreen() {
   const [broker, setBroker] = useState('');
   const team = useQuery(teamOptions());
   const counts = useQuery({ queryKey: ['leads', 'counts', { broker }], queryFn: () => api.leadCounts(undefined, broker || undefined) });
-  if (counts.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (counts.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
   if (counts.isError && !counts.data) return <ErrorView message={errorText(counts.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await counts.refetch(); }} />;
   const n = counts.data.counts;
   const open = (tab: LeadTab) => nav.navigate('LeadsList', { tab, broker: broker || undefined });
   const row = (tab: LeadTab, label: string, warn = false) => (
-    <Pressable key={tab} testID={`pipe-${tab}`} accessibilityRole="button" onPress={() => open(tab)} style={[styles.row, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <PressableScale soft key={tab} testID={`pipe-${tab}`} accessibilityRole="button" onPress={() => open(tab)} style={[styles.row, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Text variant="body" style={{ color: colors.text }}>{label}</Text>
       <Text variant="heading" weight="bold" style={{ color: warn && (n[tab] ?? 0) > 0 ? colors.danger : colors.accentInk }}>{n[tab] ?? 0}</Text>
-    </Pressable>
+    </PressableScale>
   );
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={counts.isRefetching} onRefresh={async () => { await counts.refetch(); }} />}>

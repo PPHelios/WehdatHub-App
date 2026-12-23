@@ -14,7 +14,7 @@ const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 800;
 
 /** Shared bottom sheet: fading backdrop, spring-up panel, drag down to dismiss, Android back and backdrop tap close it. Reduced motion: fade only. */
-export function Sheet({ visible, onClose, title, children, testID }: { visible: boolean; onClose: () => void; title?: string; children?: React.ReactNode; testID?: string }) {
+export function Sheet({ visible, onClose, title, children, testID, locked = false }: { visible: boolean; onClose: () => void; title?: string; children?: React.ReactNode; testID?: string; /** Something is being saved: it cannot be dragged or tapped away until that ends. */ locked?: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -37,10 +37,12 @@ export function Sheet({ visible, onClose, title, children, testID }: { visible: 
     return () => clearTimeout(id);
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps -- shared values are stable; only `visible` starts a transition
 
+  const close = () => { if (!locked) onClose(); };
   const pan = Gesture.Pan()
+    .enabled(!locked)
     .onUpdate((e) => { y.value = Math.max(0, e.translationY); })
     .onEnd((e) => {
-      if (e.translationY > DISMISS_DISTANCE || e.velocityY > DISMISS_VELOCITY) runOnJS(onClose)();
+      if (e.translationY > DISMISS_DISTANCE || e.velocityY > DISMISS_VELOCITY) runOnJS(close)();
       else y.value = withSpring(0, SPRING);
     });
 
@@ -49,10 +51,10 @@ export function Sheet({ visible, onClose, title, children, testID }: { visible: 
 
   if (!mounted && !visible) return null;
   return (
-    <Modal transparent statusBarTranslucent visible animationType="none" onRequestClose={onClose}>
+    <Modal transparent statusBarTranslucent visible animationType="none" onRequestClose={close}>
       <GestureHandlerRootView style={styles.fill}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
-          <Pressable testID={testID ? `${testID}-backdrop` : 'sheet-backdrop'} accessibilityRole="button" accessibilityLabel={title ?? 'Close'} style={styles.fill} onPress={onClose} />
+          <Pressable testID={testID ? `${testID}-backdrop` : 'sheet-backdrop'} accessibilityRole="button" accessibilityLabel={title ?? 'Close'} style={styles.fill} onPress={close} />
         </Animated.View>
         <View style={[styles.bottom, { paddingBottom: kb.lift }]} onLayout={kb.onLayout} pointerEvents="box-none">
             <Animated.View testID={testID} style={[styles.panel, { backgroundColor: colors.bg, borderColor: colors.border, paddingBottom: insets.bottom + spacing.lg }, panelStyle]}>

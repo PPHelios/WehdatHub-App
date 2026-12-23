@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, I18nManager, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { ActivityIndicator, AppState, I18nManager, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from './AppText';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -506,9 +507,9 @@ export function VoiceBar({ id, label, onFile, onError, onNote, disabled = false,
       ) : (
         <>
           {heldNote ? (
-            <Pressable testID={`${id}-bin`} accessibilityRole="button" accessibilityLabel={t(lang, 'voiceDiscard')} hitSlop={8} onPress={() => discard(true)} style={styles.binBtn}>
+            <PressableScale soft testID={`${id}-bin`} accessibilityRole="button" accessibilityLabel={t(lang, 'voiceDiscard')} hitSlop={8} onPress={() => discard(true)} style={styles.binBtn}>
               <Icon name="trash" color={colors.danger} size={22} />
-            </Pressable>
+            </PressableScale>
           ) : null}
           <Animated.View style={[styles.dot, { backgroundColor: colors.danger }, dotStyle]} />
           <Text testID={`${id}-timer`} style={[styles.timer, { color: colors.text }]}>{mm}</Text>
@@ -545,7 +546,7 @@ export function VoiceBar({ id, label, onFile, onError, onNote, disabled = false,
         multiline={multiline}
       />
       {value && value.length > 0 ? (
-        <Pressable
+        <PressableScale soft
           testID={`${id}-clear`}
           accessibilityRole="button"
           accessibilityLabel={lang === 'ar' ? 'مسح النص' : 'Clear text'}
@@ -556,7 +557,7 @@ export function VoiceBar({ id, label, onFile, onError, onNote, disabled = false,
           <View style={[styles.clearCircle, { backgroundColor: colors.border }]}>
             <Icon name="cross" size={12} color={colors.text} />
           </View>
-        </Pressable>
+        </PressableScale>
       ) : null}
     </View>
   ) : (
@@ -609,7 +610,7 @@ export function VoiceBar({ id, label, onFile, onError, onNote, disabled = false,
           </Animated.View>
         </GestureDetector> : null}
         {showSend ? (
-          <Pressable
+          <PressableScale soft
             testID={`${id}-go`}
             accessibilityRole="button"
             accessibilityLabel={t(lang, heldNote ? 'voiceSend' : 'sendBtn')}

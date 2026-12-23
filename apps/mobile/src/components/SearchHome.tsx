@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { DURATION } from '../motion';
 import { failedIntakeChannels, intakeChannels, intakeReason, intakeTitle } from '../assistant/intakeCopy';
@@ -284,10 +284,10 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
     const hint = details.filter(Boolean).join('\n');
     if (!hint) return null;
     return (
-      <Pressable testID={`${id}-hint`} accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + title}
+      <PressableScale soft testID={`${id}-hint`} accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + title}
         onPress={() => setTileSheet({ title, hint })} style={styles.info}>
         <Icon name="help" size={18} color={colors.primaryInk} />
-      </Pressable>
+      </PressableScale>
     );
   };
   const actionFooter = (d: Decision | undefined, title: string, hint?: string, metric = false) => {
@@ -300,11 +300,11 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       : d.p.id === 'overdue' && d.p.count > 1 ? (lang === 'ar' ? 'نبّه الفريق' : 'Nudge team')
       : (lang === 'ar' ? 'نبّه البروكر' : 'Nudge broker');
     return (
-      <Pressable testID={`${d.v.testID}-menu`} accessibilityRole="button" accessibilityLabel={`${label} · ${title}`}
+      <PressableScale soft testID={`${d.v.testID}-menu`} accessibilityRole="button" accessibilityLabel={`${label} · ${title}`}
         onPress={() => setTileSheet({ title, hint, d })} style={[styles.tileFooter, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}>
         <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{label}</Text>
         <Icon name="chevron-down" size={16} color={colors.primaryInk} />
-      </Pressable>
+      </PressableScale>
     );
   };
 
@@ -340,12 +340,12 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       <>
       <KpiTile testID={d.v.testID} compact label={title} value={n(d.p.count)} tone="warn" note={ageNote(d.p)}
         onPress={() => setTileSheet({ title, hint: tile.hint, d, request: kind })}
-        footer={<Pressable testID={`${d.v.testID}-menu`} accessibilityRole="button"
+        footer={<PressableScale soft testID={`${d.v.testID}-menu`} accessibilityRole="button"
           onPress={() => setTileSheet({ title, hint: tile.hint, d, request: kind })}
           style={[styles.tileFooter, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}>
           <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{lang === 'ar' ? 'راجع الطلبات' : 'Review requests'}</Text>
           <Icon name="chevron-down" size={16} color={colors.primaryInk} />
-        </Pressable>} />
+        </PressableScale>} />
       {tileHint(d.v.testID, title, [tile.hint])}
       </>
     );
@@ -361,11 +361,11 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
         <View key="leases" style={[styles.metricCell, styles.wideCell]}>
           <Card testID="home-leases" style={styles.sheetContent}>
             <Text accessibilityRole="header" variant="body" weight="bold" style={{ color: colors.text }}>{title}</Text>
-            <Pressable testID="home-leases-hint" accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + title}
+            <PressableScale soft testID="home-leases-hint" accessibilityRole="button" accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + title}
               onPress={() => setTileSheet({ title, hint, leaseReport: Boolean(counts.soon && onTryPrompt && (effectiveScope === 'agency' || (effectiveScope === 'me' && (isSolo || !manager && !teamLead)))) })}
               style={styles.info}>
               <Icon name="help" size={18} color={colors.primaryInk} />
-            </Pressable>
+            </PressableScale>
             <View style={styles.metrics}>
               {counts.expired > 0 ? <View style={styles.metricCell}><Button home size="sm" variant="critical" testID="home-leases-expired"
                 label={`${lang === 'ar' ? 'انتهت' : 'Expired'} (${n(counts.expired)})`}
@@ -396,10 +396,10 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
           <KpiTile testID={d.v.testID} compact label={d.v.title} value={n(d.p.count)} tone={tile.tone === 'urgent' ? 'critical' : 'neutral'} onPress={sheet}
             footer={<View>
               {d.v.detail ? <Text variant="bodySm" style={{ color: colors.muted }}>{d.v.detail}</Text> : null}
-              <Pressable accessibilityRole="button" onPress={sheet} style={[styles.tileFooter, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}>
+              <PressableScale soft accessibilityRole="button" onPress={sheet} style={[styles.tileFooter, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}>
                 <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{tile.key === 'intake_failed' ? (lang === 'ar' ? 'راجع الطلبات' : 'Review submissions') : (lang === 'ar' ? 'راجع الربط' : 'Review connection')}</Text>
                 <Chevron rtl={lang === 'ar'} color={colors.primaryInk} />
-              </Pressable>
+              </PressableScale>
             </View>} />
           {tileHint(d.v.testID, d.v.title, [tile.hint])}
         </View>
@@ -470,10 +470,10 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       }} /> : null}
       {!hasFinancials && data?.newLeadsSeries ? <HeroMetricCard testID="home-new-leads-chart" title={t(lang, 'newLeadsChart')}
         value={n(data.newLeadsSeries[leadWindow].total)} values={data.newLeadsSeries[leadWindow].values}
-        footer={<Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutPrefix') + t(lang, 'newLeadsChart')} hitSlop={10}
+        footer={<PressableScale soft accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutPrefix') + t(lang, 'newLeadsChart')} hitSlop={10}
           onPress={() => toast(t(lang, 'newLeadsChart') + '\n' + t(lang, 'hxLeadsExplain'))}>
           <Text style={{ color: colors.onPrimary }}>ⓘ</Text>
-        </Pressable>}
+        </PressableScale>}
         onPress={() => { const series = data.newLeadsSeries?.[leadWindow]; if (series) nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: { days: 'custom', from: series.from, to: series.to } }); }}
       /> : null}
     </> : null;
@@ -505,11 +505,11 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       <View style={styles.topRow}>
         <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{date}</Text>
         {trialDaysLeft !== null ? (
-          <Pressable testID="trial-status-pill" accessibilityRole="button" onPress={() => nav.navigate('Usage')} style={[styles.trialPill, { borderColor: colors.border, backgroundColor: colors.card }]}>
+          <PressableScale soft testID="trial-status-pill" accessibilityRole="button" onPress={() => nav.navigate('Usage')} style={[styles.trialPill, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <Text variant="caption" weight="bold" style={{ color: trialDaysLeft <= 3 ? colors.warn : colors.muted }}>
               {`${t(lang, 'trialPill')} · ${n(trialDaysLeft)}${t(lang, 'sh_daysShort')}`}
             </Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
       </View>
       <Text accessibilityRole="header" variant="title" style={{ color: colors.text }}>{greeting}{name ? t(lang, 'sh_withName').replace('{n}', name) : ''}</Text>

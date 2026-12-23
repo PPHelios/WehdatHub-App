@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -196,9 +197,9 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
             <>
               <TextInput testID="compound-input" style={[styles.search2, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]} value={compoundText} onChangeText={setCompoundText} placeholder={t(lang, 'typeCompound')} placeholderTextColor={colors.muted} autoCorrect={false} />
               {(suggest.data?.items ?? []).map((c) => (
-                <Pressable key={c.name} accessibilityRole="button" onPress={() => { setCompound(c.name); setCompoundText(c.name); }} style={[styles.suggest, { borderColor: colors.border }]}>
+                <PressableScale soft key={c.name} accessibilityRole="button" onPress={() => { setCompound(c.name); setCompoundText(c.name); }} style={[styles.suggest, { borderColor: colors.border }]}>
                   <Text style={{ color: colors.text }}>{c.name} ({c.n})</Text>
-                </Pressable>
+                </PressableScale>
               ))}
             </>
           )}
@@ -214,7 +215,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
         </ScrollView>
       ) : null}
       {list.isPending ? (
-        <Loading label={t(lang, 'loading')} />
+        <Loading kind="rows" label={t(lang, 'loading')} />
       ) : list.isError && !items.length ? (
         <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => list.refetch()} />
       ) : (

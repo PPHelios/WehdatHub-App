@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { ActivityIndicator, Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -70,7 +71,7 @@ export function CalendarScreen() {
   }, [q.data]);
   const showing = useShowingResult(lang);
   const heading = label ?? (tomorrow ? (lang === 'ar' ? 'معاينات بكرة' : 'Tomorrow’s showings') : undefined);
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="people" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const sections = groupByDay(items, lang);
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? AR_LOCALE : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
@@ -94,7 +95,7 @@ export function CalendarScreen() {
       renderSectionHeader={({ section }) => <Text style={[styles.day, { color: colors.muted }]}>{section.title}</Text>}
       renderItem={({ item }) => (
         <View style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Pressable testID={`viewing-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: item.leadRef })} style={styles.details}>
+          <PressableScale soft testID={`viewing-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: item.leadRef })} style={styles.details}>
             <View style={styles.row}>
               <Text variant="body" weight="bold" style={{ color: colors.primaryInk }}>{time(item.startsAt)}</Text>
               <Text style={[styles.flex, [{ color: colors.text }, sx.fontWeight700]]}>{item.leadName || item.leadRef}</Text>
@@ -102,7 +103,7 @@ export function CalendarScreen() {
             {item.unitCode || item.place || item.brokerName ? <Text style={{ color: colors.muted }}>{[item.brokerName, item.unitCode, item.place].filter(Boolean).join(' · ')}</Text> : null}
             {/* Under the details, as on the web's narrow calendar, so a long status never squeezes the name. */}
             {item.status ? <Pill testID={`viewing-status-${item.id}`} tone={SHOWING_TONE[item.status] ?? 'neutral'} label={labelOf(VIEWING_STATUS, item.status, lang) ?? item.status} /> : null}
-          </Pressable>
+          </PressableScale>
           {homeQueue === 'overdue' ? showing.buttons(item) : null}
         </View>
       )}

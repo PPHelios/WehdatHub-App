@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { AppState, Linking, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiClientError, type Lang, type LiveLeadItem, type LiveLeads } from '@wehdathub/shared';
@@ -173,10 +174,10 @@ export function LiveLeadsCard({ live, lang, mineId, onAsk }: { live: LiveLeads |
       </View>
       {(open ? live.items : live.items.slice(0, 1)).map((it) => (
         <View key={it.ref} testID={`live-lead-${it.ref}`} style={[styles.row, { borderColor: colors.border }]}>
-          <Pressable accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: it.ref })}>
+          <PressableScale soft accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: it.ref })}>
             <Text weight="bold" style={{ color: colors.text }}>{it.name}{it.broker && !it.broker.me ? ` · ${it.broker.name}` : ''}</Text>
             <Text variant="bodySm" style={{ color: colors.muted }}>{[it.source, it.want].filter(Boolean).join(' · ') || t(lang, 'll_newLead')}</Text>
-          </Pressable>
+          </PressableScale>
           {timerLine(it)}
           {live.kind === 'assign' ? (
             live.suggested ? <Button home testID={`live-assign-${it.ref}`} size="sm" label={t(lang, 'll_assignTo').replace('{name}', live.suggested.name)}

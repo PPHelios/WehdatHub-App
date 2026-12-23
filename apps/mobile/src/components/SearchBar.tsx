@@ -1,5 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { StyleProp, TextInputProps, ViewStyle } from 'react-native';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { currentLang } from '../auth';
@@ -32,10 +33,10 @@ export function SearchBar({ icon = 'search', loading, right, elevated, container
       />
       {loading ? <ActivityIndicator color={colors.primaryInk} /> : null}
       {inputProps.value && inputProps.onChangeText && inputProps.editable !== false ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t(currentLang(), 'clearSearch')}
+        <PressableScale soft accessibilityRole="button" accessibilityLabel={t(currentLang(), 'clearSearch')}
           style={styles.clear} onPress={() => inputProps.onChangeText?.('')}>
           <Icon name="cross" size={18} color={colors.muted} />
-        </Pressable>
+        </PressableScale>
       ) : null}
       {right}
     </View>

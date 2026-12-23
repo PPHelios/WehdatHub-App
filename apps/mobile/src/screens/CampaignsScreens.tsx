@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { dayText } from '../dates';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -27,7 +29,7 @@ import { sourceLabel } from '../sourceLabel';
 import { spacing, useTheme } from '../theme';
 
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('en-US'));
-const money = (v: number | null | undefined, lang: Lang) => (v === null || v === undefined ? '—' : `${num(v)} ${lang === 'ar' ? 'ج.م' : 'EGP'}`);
+const money = (v: number | null | undefined, lang: Lang) => (v === null || v === undefined ? '—' : `${num(v)} ${t(lang, 'egp')}`);
 const cairoDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const shiftDay = (ymd: string, by: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + by * 86400000).toISOString().slice(0, 10);
 const isYmd = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
@@ -154,9 +156,9 @@ export function CampaignsScreen() {
       </View>
       {all.data?.items.length ? (
         <>
-          <Pressable testID="campaign-picks-toggle" accessibilityRole="button" onPress={() => setShowPicks((s) => !s)}>
+          <PressableScale soft testID="campaign-picks-toggle" accessibilityRole="button" onPress={() => setShowPicks((s) => !s)}>
             <Text weight="bold" style={{ color: colors.primaryInk }}>{showPicks ? '▾' : '▸'} {t(lang, 'cp_specific')}{campaignIds.length ? ` (${campaignIds.length})` : ''}</Text>
-          </Pressable>
+          </PressableScale>
           {showPicks ? <View style={styles.wrap}>{all.data.items.map((c) => <Chip key={c.id} testID={`pick-${c.id}`} label={c.name} selected={campaignIds.includes(c.id)} appearance="filter" onPress={() => setCampaignIds((l) => toggle(l, c.id))} />)}</View> : null}
         </>
       ) : null}
@@ -170,17 +172,17 @@ export function CampaignsScreen() {
       {empty ? <Text testID="campaign-empty" style={{ color: colors.muted }}>{t(lang, 'cp_empty')}</Text> : <Charts r={r} lang={lang} />}
       {r.noCampaign.leads ? <Text testID="campaign-nocampaign" style={{ color: colors.muted }}>{r.noCampaign.leads} {t(lang, 'cp_noCampaign')} ({r.noCampaignShare}%)</Text> : null}
       {r.campaigns.map((c) => (
-        <Pressable key={c.id} testID={`campaign-${c.id}`} accessibilityRole="button" onPress={() => nav.navigate('CampaignDetail', { id: c.id })}>
+        <PressableScale soft key={c.id} testID={`campaign-${c.id}`} accessibilityRole="button" onPress={() => nav.navigate('CampaignDetail', { id: c.id })}>
           <Card variant="elevated" style={styles.gap}>
             <View style={styles.between}>
               <Text weight="bold" style={[styles.grow, { color: colors.text }]}>{c.name}</Text>
               {verdictBadge(c.verdict, lang)}
             </View>
-            <Text style={{ color: colors.muted }}>{sourceLabel(c.platform, lang)} · {c.startDate} → {c.endDate ?? '…'}</Text>
+            <Text style={{ color: colors.muted }}>{sourceLabel(c.platform, lang)} · {dayText(lang, c.startDate)} → {c.endDate ? dayText(lang, c.endDate) : '…'}</Text>
             <Text style={{ color: colors.text }}>{money(c.spend, lang)} · {c.leads} {t(lang, 'cp_leads')} · {c.deals} {t(lang, 'cp_deals')}</Text>
             <Text style={{ color: colors.muted }}>{t(lang, 'cp_perLead')} {money(c.perLead, lang)} · {t(lang, 'cp_perDeal')} {money(c.perDeal, lang)}</Text>
           </Card>
-        </Pressable>
+        </PressableScale>
       ))}
       <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cp_note1')}</Text>
     </ScrollView>
@@ -275,7 +277,7 @@ function CampaignForm({ id, d, platforms, onDone }: { id?: string; d?: CampaignD
           <Text weight="bold" style={{ color: colors.text }}>{t(lang, 'cp_latestLeads')}</Text>
           {d.leads.length ? d.leads.map((l) => {
             const ref = `L-${String(l.ref).padStart(4, '0')}`;
-            return <Pressable key={l.ref} testID={`campaign-lead-${ref}`} accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref })}><Text style={{ color: colors.primaryInk }}>{ref} · {l.stage} · {l.day}</Text></Pressable>;
+            return <PressableScale soft key={l.ref} testID={`campaign-lead-${ref}`} accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref })}><Text style={{ color: colors.primaryInk }}>{ref} · {l.stage} · {l.day}</Text></PressableScale>;
           }) : <Text style={{ color: colors.muted }}>{t(lang, 'cp_noLeads')}</Text>}
           <Button testID="campaign-delete" variant="danger" label={t(lang, 'cp_delete')} onPress={remove} />
         </>

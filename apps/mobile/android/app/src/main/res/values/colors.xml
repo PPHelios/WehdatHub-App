@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The opening animation's ground (src/components/Splash.tsx), the same in light and dark. -->
+    <color name="splash_ground">#EEF3F1</color>
+</resources>

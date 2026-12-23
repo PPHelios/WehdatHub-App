@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -86,10 +87,10 @@ export function ThreadView({ turns, lang, mode, onSend, onRetry, onSelect, onSea
   return (
     <View style={styles.flex}>
       <View style={styles.header}>
-        <Pressable testID="new-conversation" accessibilityRole="button" onPress={onNewConversation} style={styles.newButton}>
+        <PressableScale soft testID="new-conversation" accessibilityRole="button" onPress={onNewConversation} style={styles.newButton}>
           <Icon name="plus" size={14} color={colors.primaryInk} />
           <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'newConversation')}</Text>
-        </Pressable>
+        </PressableScale>
       </View>
       <Animated.ScrollView
         ref={scroller}

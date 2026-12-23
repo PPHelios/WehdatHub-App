@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { BusySwitch } from '../components/BusySwitch';
@@ -60,9 +61,9 @@ const RequestCard = memo(function RequestCardView({ r, tab, lang, onOpenLead, on
     <View testID={`request-${r.id}`} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Text style={[{ color: colors.text }, sx.fontWeight700]}>{r.alerts ? '🔔 ' : ''}{lang === 'en' && r.summary_en ? r.summary_en : r.summary}</Text>
       {r.lead ? (
-        <Pressable testID={`request-lead-${r.id}`} accessibilityRole="button" onPress={() => onOpenLead(r.lead!.ref)}>
+        <PressableScale soft testID={`request-lead-${r.id}`} accessibilityRole="button" onPress={() => onOpenLead(r.lead!.ref)}>
           <Text style={{ color: colors.primaryInk }}>👤 {r.lead.name || r.lead.ref}</Text>
-        </Pressable>
+        </PressableScale>
       ) : <Text testID={`request-nolead-${r.id}`} style={{ color: colors.muted }}>{t(lang, 'noLead')}</Text>}
       <Text style={{ color: colors.muted }}>{r.matches} {t(lang, 'matchesN')}</Text>
       <View style={styles.row}>
@@ -114,7 +115,7 @@ export function ClientRequestsScreen() {
           <Chips<'pending' | 'fulfilled'> animateFilter testID="requests-tab" value={tab} options={[{ value: 'pending', label: t(lang, 'tabPending') }, { value: 'fulfilled', label: t(lang, 'tabFulfilled') }]} onChange={setTab} />
         </View>
       )}
-      ListEmptyComponent={list.isPending ? <Loading label={t(lang, 'loading')} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /> : <Text testID="requests-empty" style={{ color: colors.muted }}>{t(lang, 'noRequests')}</Text>}
+      ListEmptyComponent={list.isPending ? <Loading kind="people" label={t(lang, 'loading')} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /> : <Text testID="requests-empty" style={{ color: colors.muted }}>{t(lang, 'noRequests')}</Text>}
       ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : list.isFetchNextPageError ? (
         <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.fetchNextPage(); }} />
       ) : null}

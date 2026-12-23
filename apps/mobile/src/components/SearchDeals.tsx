@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { PressableScale } from './PressableScale';
+import { Sheet } from './Sheet';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -28,7 +30,6 @@ function Bar({ ratio, active }: { ratio: number; active: boolean }) {
 
 export function SearchDeals({ initialPeriod }: { initialPeriod: Period }) {
   const { colors, chart } = useTheme();
-  const reduceMotion = useReducedMotion();
   const lang = currentLang();
   const [period, setPeriod] = useState(initialPeriod);
   const [week, setWeek] = useState<number>();
@@ -58,7 +59,7 @@ export function SearchDeals({ initialPeriod }: { initialPeriod: Period }) {
         { value: 'recent', label: t(lang, 'sd_thisMonth') },
         { value: 'last', label: t(lang, 'sd_lastMonth') },
       ]} />
-      {query.isPending ? <Loading label={t(lang, 'loading')} /> : null}
+      {query.isPending ? <Loading kind="rows" label={t(lang, 'loading')} /> : null}
       {query.isError ? <ErrorView message={errorText(query.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => query.refetch()} /> : null}
       {unavailable ? <ErrorView message={t(lang, 'sd_unavailable')} retryLabel={t(lang, 'retry')} onRetry={() => query.refetch()} /> : null}
       {summary ? <>
@@ -68,13 +69,13 @@ export function SearchDeals({ initialPeriod }: { initialPeriod: Period }) {
           <View style={styles.columns}>
             {summary.weeks.map((n, i) => {
               const range = count.format(i * 7 + 1) + '–' + count.format(Math.min(i * 7 + 7, lastDay));
-              return <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: week === i, disabled: query.isPlaceholderData }} disabled={query.isPlaceholderData} accessibilityLabel={range + '، ' + count.format(n)} onPress={() => setWeek(i === week ? undefined : i)} style={styles.column}>
+              return <PressableScale soft key={i} accessibilityRole="button" accessibilityState={{ selected: week === i, disabled: query.isPlaceholderData }} disabled={query.isPlaceholderData} accessibilityLabel={range + '، ' + count.format(n)} onPress={() => setWeek(i === week ? undefined : i)} style={styles.column}>
                 <Text style={[styles.number, { color: colors.text }]}>{count.format(n)}</Text>
                 <View style={[styles.track, { backgroundColor: chart.track }]}>
                   <Bar ratio={n / maximum} active={week === undefined || week === i} />
                 </View>
                 <Text variant="caption" style={[styles.label, { color: colors.muted }]}>{'‎' + range + '‎'}</Text>
-              </Pressable>;
+              </PressableScale>;
             })}
           </View>
         </Card>
@@ -83,24 +84,19 @@ export function SearchDeals({ initialPeriod }: { initialPeriod: Period }) {
         {!query.isPlaceholderData && !rows.length ? <Text style={{ color: colors.muted }}>{t(lang, 'sd_none')}</Text> : null}
         {!query.isPlaceholderData ? rows.map((row) => {
           const code = 'D-' + String(row.ref).padStart(4, '0');
-          return <Pressable key={code} accessibilityRole="button" onPress={() => setRef(code)} style={[styles.row, { borderColor: colors.border }]}>
+          return <PressableScale soft key={code} accessibilityRole="button" onPress={() => setRef(code)} style={[styles.row, { borderColor: colors.border }]}>
             <Text style={[styles.number, { color: colors.text }]}>{code}{row.unit_code ? ' · ' + String(row.unit_code) : ''}</Text>
             <Text style={{ color: colors.muted }}>{money.format(Number(row.price))}</Text>
-          </Pressable>;
+          </PressableScale>;
         }) : null}
         {query.hasNextPage && !query.isPlaceholderData ? <Button variant="secondary" label={t(lang, 'sd_more')} loading={query.isFetchingNextPage} onPress={() => { query.fetchNextPage(); }} /> : null}
       </> : null}
-      <Modal visible={Boolean(ref)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => setRef(undefined)}>
-        <View style={styles.overlay}>
-          <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: colors.card }]}>
-            <Text variant="heading" style={{ color: colors.text }}>{ref}</Text>
-            {detail.isPending ? <Loading label={t(lang, 'loading')} /> : null}
+      <Sheet visible={Boolean(ref)} onClose={() => setRef(undefined)} testID="search-deal-sheet" title={ref}>
+            {detail.isPending ? <Loading kind="rows" label={t(lang, 'loading')} /> : null}
             {detail.isError ? <ErrorView message={errorText(detail.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => detail.refetch()} /> : null}
             {detail.data ? <Text style={{ color: colors.text }}>{[detail.data.deal.unit_code, detail.data.deal.closing_broker_name, money.format(Number(detail.data.deal.price))].filter(Boolean).join(' · ')}</Text> : null}
             <Button variant="secondary" label={t(lang, 'sd_close')} onPress={() => setRef(undefined)} />
-          </View>
-        </View>
-      </Modal>
+      </Sheet>
     </ScrollView>
   );
 }
@@ -116,6 +112,4 @@ const styles = StyleSheet.create({
   number: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   label: { textAlign: 'center' },
   row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.md, gap: spacing.xs },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { padding: spacing.xl, paddingBottom: 48, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, gap: spacing.md },
 });

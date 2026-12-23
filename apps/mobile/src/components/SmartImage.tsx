@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Image, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { currentLang } from '../auth';
@@ -26,9 +27,9 @@ export function SmartImage({ uri, style, testID }: { uri: string; style: StylePr
       {state !== 'failed' ? <Image testID="smart-image" key={attempt} source={{ uri: src }} style={StyleSheet.absoluteFill} resizeMode="cover" resizeMethod="resize" onLoad={() => setState('ok')} onError={failed} /> : null}
       {state === 'loading' ? <View testID="image-placeholder" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.cardSubtle }]} /> : null}
       {state === 'failed' ? (
-        <Pressable testID="image-retry" accessibilityRole="button" onPress={() => { setAttempt(0); setState('loading'); }} style={[styles.retry, { minHeight: 44, justifyContent: 'center' }]}>
+        <PressableScale soft testID="image-retry" accessibilityRole="button" onPress={() => { setAttempt(0); setState('loading'); }} style={[styles.retry, { minHeight: 44, justifyContent: 'center' }]}>
           <Text style={[{ color: colors.muted, fontSize: typeScale.caption.fontSize }, sx.textAlignCenter]}>{t(lang, 'tapRetry')}</Text>
-        </Pressable>
+        </PressableScale>
       ) : null}
     </View>
   );

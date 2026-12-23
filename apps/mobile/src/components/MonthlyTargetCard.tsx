@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { View } from 'react-native';
 import type { Lang, SearchHomeData } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { toast } from './Toast';
@@ -25,18 +26,18 @@ export function MonthlyTargetCard({ lang, target, open }: {
     <Card style={{ padding: spacing.md, gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text weight="bold">{title} · {month}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutTarget')} hitSlop={10}
+        <PressableScale soft accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutTarget')} hitSlop={10}
           onPress={() => toast(title + '\n' + t(lang, 'hxTargetExplain'))}>
           <Text weight="bold" style={{ color: colors.primaryText }}>ⓘ</Text>
-        </Pressable>
+        </PressableScale>
       </View>
       {metrics.map(({ key, label, actual, goal }) => goal != null && goal > 0 ? (
-        <Pressable key={key} accessibilityRole="button" onPress={() => open(key)} style={{ gap: spacing.xs }}>
+        <PressableScale soft key={key} accessibilityRole="button" onPress={() => open(key)} style={{ gap: spacing.xs }}>
           <Text>{label} · {actual.toLocaleString('en-US')} / {goal.toLocaleString('en-US')} · {Math.round(actual * 100 / goal)}%</Text>
           <View style={{ height: 5, borderRadius: 4, backgroundColor: colors.border }}>
             <GrowBar pct={actual / goal * 100} />
           </View>
-        </Pressable>
+        </PressableScale>
       ) : null)}
     </Card>
   );

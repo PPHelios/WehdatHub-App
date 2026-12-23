@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { dayText } from '../dates';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
@@ -120,7 +121,7 @@ export function CompareScreen() {
           <Text weight="bold">{lang === 'ar' ? 'مقارناتك السابقة' : 'Your earlier comparisons'}</Text>
           {d.items.length ? d.items.map((link) => <View key={link.token_hash}>
               <View style={styles.row}>
-            <Text style={styles.flex}>{link.codes.join(' · ')}{'\n'}{new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(link.created_at))} · {fill(t(lang, 'dlOpens'), { n: link.open_count })}</Text>
+            <Text style={styles.flex}>{link.codes.join(' · ')}{'\n'}{dayText(lang, link.created_at)} · {fill(t(lang, 'dlOpens'), { n: link.open_count })}</Text>
             <Button testID={`compare-stop-${link.token_hash}`} variant="secondary" label={t(lang, 'dlStop')} onPress={() => setStopHash(link.token_hash)} />
           </View>
               {link.answers?.length ? <Text testID={`compare-answers-${link.token_hash}`} style={{ color: colors.muted }}>{link.answers.map((x) => `${x.code}: ${t(lang, ANSWER_KEY[x.answer])}${x.reason ? ` (${t(lang, REASON_KEY[x.reason])})` : ''}`).join('\n')}</Text> : null}

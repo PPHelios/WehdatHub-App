@@ -6,24 +6,30 @@ import { enter } from '../motion';
 import { AppText as Text } from './AppText';
 import { spacing, typeScale, useTheme } from '../theme';
 import { Button } from './Button';
-import { SkeletonCard, SkeletonRow } from './Skeleton';
+import { SkeletonCard, SkeletonLines, SkeletonPerson, SkeletonRow } from './Skeleton';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
-function Placeholders({ kind }: { kind: 'rows' | 'cards' }) {
-  const Item = kind === 'cards' ? SkeletonCard : SkeletonRow;
+/** The shape of what is coming: units or files with a picture (rows), a page with a big picture (cards), people and messages (people), plain text (lines). */
+type LoadingShape = 'rows' | 'cards' | 'people' | 'lines';
+const SHAPES: Record<LoadingShape, { Item: () => React.ReactElement; count: number }> = {
+  rows: { Item: SkeletonRow, count: 3 }, cards: { Item: SkeletonCard, count: 3 }, people: { Item: SkeletonPerson, count: 6 }, lines: { Item: SkeletonLines, count: 1 },
+};
+
+function Placeholders({ kind }: { kind: LoadingShape }) {
+  const { Item, count } = SHAPES[kind];
   return (
     <View style={styles.blocks}>
-      {[0, 1, 2].map((i) => <View key={i} testID="loading-placeholder" importantForAccessibility={i ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={i > 0}><Item /></View>)}
+      {Array.from({ length: count }, (_, i) => i).map((i) => <View key={i} testID="loading-placeholder" importantForAccessibility={i ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={i > 0}><Item /></View>)}
     </View>
   );
 }
 
-export function Loading({ label, kind = 'spinner' }: { label?: string; kind?: 'spinner' | 'rows' | 'cards' }) {
+export function Loading({ label, kind = 'spinner' }: { label?: string; kind?: 'spinner' | LoadingShape }) {
   const { colors } = useTheme();
   const { busy } = useBusy();
   return (
-    <View style={styles.center} accessibilityLiveRegion="polite">
+    <View style={kind === 'spinner' ? styles.center : kind === 'lines' ? styles.inline : styles.top} accessibilityLiveRegion="polite">
       {kind !== 'spinner' ? <Placeholders kind={kind} /> : null}
       {kind === 'spinner' && !busy ? <ActivityIndicator color={colors.spinner} size="large" /> : null}
       {label ? <Text style={[styles.text, { color: colors.muted }]}>{label}</Text> : null}
@@ -63,6 +69,9 @@ export function EmptyView({ title, hint, actionLabel, onAction, actionVariant = 
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
+  // Placeholders start where the real content will, so nothing jumps when it arrives.
+  top: { flex: 1, padding: spacing.lg, gap: spacing.md },
+  inline: { alignSelf: 'stretch' },
   title: { fontSize: typeScale.heading.fontSize, fontWeight: '700', textAlign: 'center' },
   text: { fontSize: typeScale.body.fontSize, textAlign: 'center' },
   iconCircle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },

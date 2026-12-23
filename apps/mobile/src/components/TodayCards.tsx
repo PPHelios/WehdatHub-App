@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Expandable } from './Expandable';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,9 +40,9 @@ export function OldUnitActions({ code }: { code: string }) {
   };
   return <View style={styles.actions}>
     {([['active', 'stActive', colors.primaryInk], ['sold', 'stSold', colors.primaryInk], ['archived', 'stArchived', colors.muted]] as const).map(([status, key, tone]) => (
-      <Pressable key={status} testID={`old-${status}-${code}`} accessibilityRole="button" disabled={busy} onPress={() => quick(status)} style={[styles.action, { borderColor: colors.border, backgroundColor: colors.cardSubtle }]}>
+      <PressableScale soft key={status} testID={`old-${status}-${code}`} accessibilityRole="button" disabled={busy} onPress={() => quick(status)} style={[styles.action, { borderColor: colors.border, backgroundColor: colors.cardSubtle }]}>
         <Text style={[{ color: tone, fontSize: typeScale.caption.fontSize }, sx.fontWeight700]}>{t(lang, key)}</Text>
-      </Pressable>
+      </PressableScale>
     ))}
   </View>;
 }
@@ -74,11 +76,13 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
       const title = cards.money.scope === 'agency'
         ? (lang === 'ar' ? 'تحصيل الشركة الشهر ده' : 'Agency collections this month')
         : (lang === 'ar' ? 'اتدفع لك الشهر ده' : 'Paid to you this month');
+      // Arabic amounts end in an Arabic word ("50,000 جنيه"), so only the English ones are held left to right.
+      const sideways = (s: string) => (lang === 'ar' ? s : ltr(s));
       const estimate = figure.egp.missing.length
         ? (lang === 'ar' ? 'تقدير الجنيه ناقص' : 'EGP estimate incomplete')
-        : ltr(`≈ ${fmtHomeMoney(figure.egp.display)}`);
+        : sideways(`≈ ${fmtHomeMoney(figure.egp.display)}`);
       const details = figure.original.length
-        ? [...figure.original.map((amount) => ltr(fmtHomeMoney(amount))), ...(figure.original.some((amount) => !amount.endsWith(' EGP')) ? [estimate] : [])].join('\n')
+        ? [...figure.original.map((amount) => sideways(fmtHomeMoney(amount))), ...(figure.original.some((amount) => !amount.endsWith(' EGP')) ? [estimate] : [])].join('\n')
         : (lang === 'ar' ? 'لسه مفيش تحصيل' : 'No collections yet');
       info.push(tile('money', 'money', title, details, () => nav.navigate('Deals', { showMoneyOverview: true })));
     }
@@ -116,8 +120,8 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
         <View testID="today-card-old" style={styles.info}>
           <HomeRow testID="old-toggle" title={t(lang, 'tcOldUnits')} value={String(cards.oldUnits.total)} icon="units"
             expanded={open} onPress={() => setOpen((v) => !v)} />
-          {open ? (
-            <>
+          <Expandable open={open}>
+            <View style={styles.info}>
               <Text style={{ color: colors.muted }}>{t(lang, 'tcOldUnitsHint')}</Text>
               <ScrollView style={only ? styles.list : undefined} contentContainerStyle={styles.info} nestedScrollEnabled>
                 {cards.oldUnits.items.map((u) => (
@@ -129,8 +133,8 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
               </ScrollView>
               <HomeRow testID="old-show-all" title={t(lang, 'tcShowAll')} onPress={showAll}
                 value={cards.oldUnits.total > cards.oldUnits.items.length ? `+${cards.oldUnits.total - cards.oldUnits.items.length}` : undefined} />
-            </>
-          ) : null}
+            </View>
+          </Expandable>
         </View>
       ) : null}
     </>

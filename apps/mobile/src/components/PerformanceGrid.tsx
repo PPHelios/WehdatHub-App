@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import type { Lang } from '@wehdathub/shared';
 import { AppText as Text } from './AppText';
 import { Card } from './Card';
@@ -22,12 +23,12 @@ export function PerformanceGrid({ lang, cards }: {
           <Card style={styles.card}>
             <View style={styles.heading}>
               <Text weight="bold" style={styles.title}>{card.title}</Text>
-              <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + card.title}
+              <PressableScale soft accessibilityRole="button" hitSlop={8} accessibilityLabel={(lang === 'ar' ? 'شرح ' : 'About ') + card.title}
                 onPress={() => toast(card.title + '\n' + card.explanation)}>
                 <Text style={{ color: colors.primaryText }}>ⓘ</Text>
-              </Pressable>
+              </PressableScale>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={card.title + ' ' + card.total} onPress={card.open} style={styles.metric}>
+            <PressableScale soft accessibilityRole="button" accessibilityLabel={card.title + ' ' + card.total} onPress={card.open} style={styles.metric}>
               <Text variant="title" weight="bold">{card.total.toLocaleString('en-US')}</Text>
               {card.previous !== undefined && (card.previous !== 0 || card.total !== 0) ? (
                 <Text variant="caption" style={{ color: colors.muted }}>
@@ -37,7 +38,7 @@ export function PerformanceGrid({ lang, cards }: {
                 </Text>
               ) : null}
               {card.values?.length ? <Sparkline values={card.values.length > 1 ? card.values : [...card.values, ...card.values]} height={28} stroke={colors.primaryText} /> : null}
-            </Pressable>
+            </PressableScale>
           </Card>
         </View>
       ))}

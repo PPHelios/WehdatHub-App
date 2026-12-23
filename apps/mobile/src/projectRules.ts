@@ -17,13 +17,13 @@ export const MAX_PROJECT_PHOTOS = 10;
 const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
 const L = (lang: Lang, ar: string, en: string) => (lang === 'en' ? en : ar);
 
-/** 2,000,000 as "2M EGP" / "2 مليون ج.م", 750,000 as "750K EGP" (the website's card). */
+/** 2,000,000 as "2M EGP" / "2 مليون جنيه", 750,000 as "750K EGP" (the website's card). */
 export function moneyShort(n: unknown, lang: Lang): string | null {
   const v = Number(n);
   if (!(v > 0)) return null;
   const m = v / 1e6;
   const s = m >= 1 ? `${Number(m.toFixed(m >= 10 ? 1 : 2))}${L(lang, ' مليون', 'M')}` : `${Math.round(v / 1000)}${L(lang, ' ألف', 'K')}`;
-  return `${s} ${L(lang, 'ج.م', 'EGP')}`;
+  return `${s} ${L(lang, 'جنيه', 'EGP')}`;
 }
 
 export const projectName = (p: Pick<ProjectCard, 'name' | 'name_en'>, lang: Lang) => (lang === 'en' ? p.name_en || p.name : p.name);

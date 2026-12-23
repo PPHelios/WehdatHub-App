@@ -1,16 +1,22 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { AppText as Text } from './AppText';
 import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
 import { COLORS, PALETTE } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
+import { addSpot, useSplash, type ViewRef } from '../splash';
 import { spacing } from '../theme';
 
-/** The five-bar mark, the same in light and dark: mint bars (action-1 to action-2) and a gold centre bar, from the tokens. */
-function Mark({ height }: { height: number }) {
+/** The five bars, from the start of the logo to its end. The opening animation moves them one by one. */
+export const BARS = [
+  { points: '10,20 32,55 32,150 10,150', gold: false }, { points: '38,95 60,70 60,150 38,150', gold: false }, { points: '66,62 88,35 88,150 66,150', gold: true },
+  { points: '94,70 116,95 116,150 94,150', gold: false }, { points: '122,55 144,20 144,150 122,150', gold: false },
+] as const;
+
+/** The five-bar mark, the same in light and dark: mint bars (action-1 to action-2) and a gold centre bar, from the tokens. `only` draws one bar in its place. */
+export function Mark({ height, only }: { height: number; only?: number }) {
   const g = PALETTE.light;
   return (
     <Svg width={(height * 154) / 140} height={height} viewBox="0 15 154 140" testID="logo-mark">
@@ -25,17 +31,13 @@ function Mark({ height }: { height: number }) {
           <Stop offset="1" stopColor={g['logo-gold-3']} />
         </LinearGradient>
       </Defs>
-      <Polygon points="10,20 32,55 32,150 10,150" fill="url(#wh-mark-green)" />
-      <Polygon points="38,95 60,70 60,150 38,150" fill="url(#wh-mark-green)" />
-      <Polygon points="66,62 88,35 88,150 66,150" fill="url(#wh-mark-gold)" />
-      <Polygon points="94,70 116,95 116,150 94,150" fill="url(#wh-mark-green)" />
-      <Polygon points="122,55 144,20 144,150 122,150" fill="url(#wh-mark-green)" />
+      {BARS.map((b, i) => (only === undefined || only === i ? <Polygon key={i} points={b.points} fill={`url(#wh-mark-${b.gold ? 'gold' : 'green'})`} /> : null))}
     </Svg>
   );
 }
 
 /** The name in one language: "Wehdat" + "Hub" (one word) or "وحدات" + "هب", with Hub/هب in the logo mint and the rest in fixed navy. */
-function Word({ lang, fontSize }: { lang: Lang; fontSize: number }) {
+export function Word({ lang, fontSize }: { lang: Lang; fontSize: number }) {
   const text = [styles.word, { fontSize }];
   // The English word always reads left to right, so "Wehdat" comes before "Hub" even in an RTL layout.
   return (
@@ -55,22 +57,20 @@ export const BAR_WIDTH = 64;
  *  - default and compact: the name in the app language.
  *  - bar: for a screen header. A small mark with the name under it, at most BAR_WIDTH wide, so a long centred title never runs into it.
  *  - bilingual: for the splash screen. The mark with the name in English and in Arabic, whatever the app language.
+ * `landing`: the opening animation ends on this logo, so it stays hidden until then.
  */
-/**
- * Opt-in for the first-visit screen only: the full mark is there from the first frame (it matches the launch screen), the
- * name fades in after it. Every other logo stays static. Reduced motion shows both at once.
- */
-const MARK_IN = FadeIn.duration(400).reduceMotion(ReduceMotion.System);
-const WORD_IN = FadeIn.duration(400).delay(400).reduceMotion(ReduceMotion.System);
-
-export function Logo({ size = 1, compact = false, bar = false, bilingual = false, animated = false, lang: langProp }: { size?: number; compact?: boolean; bar?: boolean; bilingual?: boolean; animated?: boolean; lang?: Lang }) {
+export function Logo({ size = 1, compact = false, bar = false, bilingual = false, landing = false, lang: langProp }: { size?: number; compact?: boolean; bar?: boolean; bilingual?: boolean; landing?: boolean; lang?: Lang }) {
   const lang = langProp ?? currentLang();
   const fontSize = 34 * size;
+  const mark = useRef<ViewRef>(null);
+  const word = useRef<ViewRef>(null);
+  const hidden = useSplash((x) => x.playing) && landing;
+  useEffect(() => (landing ? addSpot({ mark, word }) : undefined), [landing]);
   if (bar) {
     return (
-      <View style={styles.bar} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
-        <Mark height={22 * size} />
-        <Word lang={lang} fontSize={10} />
+      <View style={[styles.bar, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
+        <View ref={mark} collapsable={false}><Mark height={22 * size} /></View>
+        <View ref={word} collapsable={false}><Word lang={lang} fontSize={10} /></View>
       </View>
     );
   }
@@ -86,23 +86,15 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
     );
   }
   return (
-    <View style={[styles.wrap, compact ? styles.compact : styles.stacked]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
-      {animated ? (
-        <>
-          <Animated.View entering={MARK_IN}><Mark height={72 * size} /></Animated.View>
-          <Animated.View entering={WORD_IN}><Word lang={lang} fontSize={fontSize} /></Animated.View>
-        </>
-      ) : (
-        <>
-          <Mark height={72 * size} />
-          <Word lang={lang} fontSize={fontSize} />
-        </>
-      )}
+    <View style={[styles.wrap, compact ? styles.compact : styles.stacked, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
+      <View ref={mark} collapsable={false}><Mark height={72 * size} /></View>
+      <View ref={word} collapsable={false}><Word lang={lang} fontSize={fontSize} /></View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  hidden: { opacity: 0 },
   wrap: { alignItems: 'center' },
   stacked: { gap: 12 },
   splash: { gap: spacing.lg },

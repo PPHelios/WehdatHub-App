@@ -1,9 +1,10 @@
 import { Screen } from '../components/Screen';
+import { PressableScale } from '../components/PressableScale';
 import { useConfirmWarning } from '../components/useConfirmWarning';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ltr } from '@wehdathub/shared';
 import type { DealsFilterOpts, Lang } from '@wehdathub/shared';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
@@ -31,7 +32,7 @@ import { VoiceBar } from '../components/VoiceBar';
 import { useRights } from '../rights';
 import { teamOptions } from '../queries';
 import { ErrorView, Loading } from '../components/StateViews';
-import { rowDate } from '../dates';
+import { dayText, rowDate } from '../dates';
 import { errorText } from '../errors';
 import { dealStatusLabel, t } from '../i18n';
 import { sourceName } from '../sourceLabel';
@@ -190,7 +191,7 @@ export function DealsScreen() {
           {hasFilters ? (
             <View style={styles.wrapRow}>
               {(filters.from || filters.to) ? (
-                <Chip appearance="filter" selected={false} testID="deals-filter-window" label={`${t(lang, 'dlWindow')}: ${dealFilterDate(filters.from)} → ${dealFilterDate(filters.to, true)} ×`} onPress={() => setFilters((f) => ({ ...f, from: undefined, to: undefined }))} />
+                <Chip appearance="filter" selected={false} testID="deals-filter-window" label={`${t(lang, 'dlWindow')}: ${dayText(lang, dealFilterDate(filters.from))} → ${dayText(lang, dealFilterDate(filters.to, true))} ×`} onPress={() => setFilters((f) => ({ ...f, from: undefined, to: undefined }))} />
               ) : null}
               {filters.market ? (
                 <Chip appearance="filter" selected={false} testID="deals-filter-market" label={`${t(lang, 'dlMarket')}: ${t(lang, filters.market === 'primary' ? 'dlPrimaryMarket' : filters.market === 'resale' ? 'dlResale' : 'dlUnknownMarket')} ×`} onPress={() => setFilters((f) => ({ ...f, market: undefined }))} />
@@ -257,7 +258,7 @@ export function DealsScreen() {
         const allowed = Array.isArray(x.allowed) ? x.allowed as string[] : [];
         return (
         <View style={styles.dealItem}>
-          <DealCard deal={x} lang={lang} date={dealFilterDate(str(filters.closedOnly ? x.counted_at : x.closed_at))}
+          <DealCard deal={x} lang={lang} date={dayText(lang, str(filters.closedOnly ? x.counted_at : x.closed_at))}
             shareView={Boolean(filters.shareOnly) || !rights.manager && !rights.agencyOwner}
             onMoney={closingScope !== 'team' && !rights.dataEntry && ['signed', 'paid'].includes(str(x.status))
               ? () => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`) : undefined}
@@ -340,7 +341,7 @@ function MoneyOverview() {
   const [saving, setSaving] = useState<'target' | 'defaults' | null>(null);
   const q = useQuery({ queryKey: ['deal-money-summary'], queryFn: () => api.dealMoneySummary() });
   const defaultsQuery = useQuery({ queryKey: ['deal-finance-defaults'], queryFn: () => api.dealFinanceDefaults() });
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
   const { target, received, paid, scope, ownTarget, with_brokers } = q.data;
   const goal = (current: number, targetValue: number | null) => targetValue ? `${num(current)} / ${num(targetValue)}` : num(current);
@@ -398,7 +399,7 @@ function MoneyOverview() {
                   kind: 'bar_breakdown', title: '',
                   rows: rows.map((row) => ({
                     key: String(row.week), label: `${t(lang, 'ixWeek')} ${row.week + 1}`,
-                    count: Number(row.amount), valueLabel: ltr(fmtHomeMoney(`${row.amount} ${currency}`)),
+                    count: Number(row.amount), valueLabel: lang === 'ar' ? fmtHomeMoney(`${row.amount} ${currency}`) : ltr(fmtHomeMoney(`${row.amount} ${currency}`)),
                   })),
                 }} /> : null}
               </View>;
@@ -514,12 +515,12 @@ export function CommissionsScreen() {
               ) : devs.length > 0 ? (
                 <SectionCard testID="comm-by-developer" title={t(lang, 'dlByDev')}>
                   {devs.map((dev) => (
-                    <Pressable
+                    <PressableScale soft
                       key={dev.developerId}
                       testID={`comm-dev-${dev.developerId}`}
                       accessibilityRole="button"
                       onPress={() => { setDeveloperId(dev.developerId); setDeveloperName(dev.developerName); }}
-                      style={({ pressed }) => [styles.devRow, { borderColor: colors.border, opacity: pressed ? 0.78 : 1 }]}
+                      style={[styles.devRow, { borderColor: colors.border }]}
                     >
                       <View style={styles.devCopy}>
                         <Text variant="body" weight="bold" style={{ color: colors.text }}>{dev.developerName}</Text>
@@ -531,7 +532,7 @@ export function CommissionsScreen() {
                         {dev.overdueCount > 0 ? <UrgencyBadge tone="critical" label={`${dev.overdueCount} ${t(lang, 'dlOverdueBadge')}`} /> : null}
                         {dev.claimable > 0 ? <UrgencyBadge tone="warn" label={t(lang, 'dlClaim')} /> : null}
                       </View>
-                    </Pressable>
+                    </PressableScale>
                   ))}
                 </SectionCard>
               ) : null}
@@ -711,7 +712,7 @@ const LinkItem = memo(function LinkItemView({ x, lang, index }: { x: LinkRowData
   return (
     <Animated.View style={styles.item} entering={enter(Math.min(index, 8))} layout={layout}>
       {open ? <LinkOpensSheet hash={str(x.token_hash)} title={str(x.unit_code)} lang={lang} onClose={() => setOpen(false)} /> : null}
-      <Pressable disabled={!canOpen} accessibilityRole={canOpen ? 'button' : undefined} accessibilityHint={canOpen ? t(lang, 'dlEveryOpen') : undefined} onPress={() => setOpen(true)}>
+      <PressableScale soft disabled={!canOpen} accessibilityRole={canOpen ? 'button' : undefined} accessibilityHint={canOpen ? t(lang, 'dlEveryOpen') : undefined} onPress={() => setOpen(true)}>
       <Card variant="elevated" style={styles.cardGap} testID="link-row">
         <View style={styles.rowBetween}>
           <Text weight="bold" style={[styles.flex1, { color: colors.primaryInk }]}>{str(x.unit_code)}{x.compound ? ` · ${str(x.compound)}` : ''}</Text>
@@ -722,7 +723,7 @@ const LinkItem = memo(function LinkItemView({ x, lang, index }: { x: LinkRowData
         {x.last_opened_at ? <Text style={{ color: colors.muted }}>{t(lang, 'dlLastOpened')} {whenText(x.last_opened_at, lang)}</Text> : null}
         {canOpen ? <Text style={{ color: colors.primaryInk }}>{t(lang, 'dlEveryOpen')} ›</Text> : null}
       </Card>
-      </Pressable>
+      </PressableScale>
       {x.token_hash ? <Button testID="link-stop" variant="quiet" label={t(lang, 'dlStop')} onPress={stop} /> : null}
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="link-stop-sheet" />
     </Animated.View>

@@ -31,7 +31,7 @@ export function UnitsConfirmScreen() {
     }
     await q.refetch();
   };
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const sections: [string, UnitToConfirm[]][] = [['ocAnsweredList', q.data.answered], ['ocWaiting', q.data.waiting], ['ocDue', q.data.due]];
   if (!sections.some(([, rows]) => rows.length)) return <EmptyView icon="units" title={t(lang, 'ocNone')} actionLabel={t(lang, 'openUnits')} onAction={() => nav.goBack()} />;

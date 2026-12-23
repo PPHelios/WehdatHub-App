@@ -1,6 +1,7 @@
 import React from 'react';
+import { PressableScale } from '../components/PressableScale';
 import { currencyLabel } from '@wehdathub/shared';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -44,12 +45,12 @@ export function CashActivityScreen() {
     ListFooterComponent={q.isFetchNextPageError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.fetchNextPage({ cancelRefetch: false })} /> : undefined}
     renderItem={({ item }) => {
       const ref = String(item.ref).startsWith('D-') ? String(item.ref) : `D-${String(item.ref).padStart(4, '0')}`;
-      return <Pressable accessibilityRole="button" accessibilityLabel={ref} onPress={() => nav.navigate('Deals', { moneyRef: ref })}>
+      return <PressableScale soft accessibilityRole="button" accessibilityLabel={ref} onPress={() => nav.navigate('Deals', { moneyRef: ref })}>
         <Card style={styles.card}>
           <Text variant="heading" style={{ color: colors.text }}>{Number(item.amount).toLocaleString('en-US')} {currencyLabel(item.currency, lang)}</Text>
           <Text variant="caption" style={{ color: colors.muted }}>{item.day} · {ref}</Text>
         </Card>
-      </Pressable>;
+      </PressableScale>;
     }}
   />;
 }

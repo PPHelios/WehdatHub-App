@@ -41,7 +41,7 @@ export function LeadOffers({ leadRef, canWork, lang, onStage }: { leadRef: strin
   const suggested = q.data?.suggestStage;
   const set = (part: Partial<typeof EMPTY>) => setForm((f) => ({ ...(f ?? EMPTY), ...part }));
   const failed = save.error ?? reply.error;
-  if (q.isPending) return <Loading label={l('بنحمّل', 'Loading')} />;
+  if (q.isPending) return <Loading kind="lines" label={l('بنحمّل', 'Loading')} />;
   if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={l('جرب تاني', 'Try again')} onRetry={async () => { await q.refetch(); }} />;
   return (
     <View style={styles.box}>
