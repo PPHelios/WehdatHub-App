@@ -19,7 +19,8 @@ export interface Rights { addUnits: boolean; editUnits: boolean; leads: boolean;
 /** The menu the server builds for this role (lib/navSpec.js on the server): the bottom tabs and the grouped More list. */
 export interface NavLabel { ar: string; en: string }
 export interface NavTab { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; fab?: boolean }
-export interface NavItem { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; onBar: boolean }
+/** family: the page this one is a tab of; inside: the row it is folded under (null: its own row); row: that row's own label. Older servers send none. */
+export interface NavItem { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; onBar: boolean; family?: string; inside?: string | null; row?: NavLabel }
 export interface NavGroup { key: string; label: NavLabel; items: NavItem[] }
 /** hubExtras: extra in-page tabs a section's hub shows (by section key), after the section's own rows. */
 export interface Nav { role: string; tabs: NavTab[]; groups: NavGroup[]; hubExtras?: Record<string, NavItem[]> }

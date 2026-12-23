@@ -1,4 +1,4 @@
-import type { Nav, NavLabel, Rights } from '@wehdathub/shared';
+import type { Nav, NavItem, NavLabel, Rights } from '@wehdathub/shared';
 import { ICON_NAMES } from './components/Icon';
 import type { IconName } from './components/Icon';
 import { navPlan, TAB_ICON } from './roleNav';
@@ -6,14 +6,14 @@ import type { MoreScreenName, TabKey } from './roleNav';
 
 /** Mobile uses the server menu for visibility and arranges the bar around Search. */
 /** The server's tab names the app can open (anything else is skipped, never crashes). */
-const TAB_BY_APP: Record<string, TabKey> = { Search: 'Search', Map: 'Map', AddUnit: 'AddUnit', Leads: 'Leads', Units: 'Units', Team: 'Team', Owners: 'Owners', Settings: 'Settings', Dashboard: 'Dashboard', More: 'More' };
+const TAB_BY_APP: Record<string, TabKey> = { Search: 'Search', Map: 'Map', AddUnit: 'AddUnit', Leads: 'Leads', Units: 'Units', Calendar: 'Calendar', Team: 'Team', Owners: 'Owners', Settings: 'Settings', Dashboard: 'Dashboard', More: 'More' };
 
 /** The screens a More row can open. */
 const SCREENS: ReadonlySet<string> = new Set<MoreScreenName>([
   'Calendar', 'SentLinks', 'Team', 'Ask', 'Notifications', 'Inbox', 'ClientRequests', 'ReviewList', 'Owners', 'Requests', 'ActivityLog', 'Dashboard', 'Deals', 'Projects', 'Library', 'Compare',
   'Plan', 'Usage', 'Platform', 'Commissions', 'Sources', 'Campaigns', 'Portal', 'Prices', 'WinLoss', 'Report', 'UnitsList', 'LeadsList', 'MapList', 'AddUnit', 'WhatsAppImport',
   'LeadRules', 'Pipeline', 'ColdCalls', 'Leases', 'SavedSearches', 'Settings',
-  'ClientsHub', 'ProjectsHub', 'TrackingHub', 'DealsHub', 'AdminHub', 'ReportsHub', 'SettingsHub', 'Ads',
+  'ClientsHub', 'ProjectsHub', 'TrackingHub', 'DealsHub', 'AdminHub', 'ReportsHub', 'SettingsHub', 'Ads', 'UnitsConfirm',
 ]);
 
 /** The website's icon names the app draws under another name. */
@@ -39,13 +39,23 @@ export function usableNav(nav: Nav | undefined | null): Nav | null {
 }
 
 const MENU_TABS: Partial<Record<string, TabKey>> = {
-  LeadsList: 'Leads', UnitsList: 'Units', MapList: 'Map', Dashboard: 'Dashboard',
+  LeadsList: 'Leads', UnitsList: 'Units', MapList: 'Map', Calendar: 'Calendar', Dashboard: 'Dashboard',
   Team: 'Team', Owners: 'Owners', Settings: 'Settings', AddUnit: 'AddUnit',
 };
+
+/** The server says which pages are tabs of another one (`inside` on every item): its bar and rows are then used as they are, the same as the website's. */
+export const isFolded = (nav: Nav | undefined | null): boolean => Boolean(usableNav(nav)?.groups.some((g) => g.items.some((i) => i.inside !== undefined)));
 
 /** Preserve server-visible destinations and balance both sides of the Search shortcut. */
 export function tabPlan(nav: Nav | undefined | null, rights: Rights): { tabs: TabSpec[]; initial: TabKey } {
   const n = usableNav(nav);
+  if (n && isFolded(n)) {
+    const tabs = n.tabs.flatMap((tab): TabSpec[] => {
+      const key = tab.app ? TAB_BY_APP[tab.app] : undefined;
+      return key && (key !== 'AddUnit' || rights.addUnits) ? [{ key, icon: iconFor(tab.icon), label: tab.label, fab: Boolean(tab.fab) }] : [];
+    });
+    return { tabs, initial: rights.dataEntry ? 'Units' : 'Search' };
+  }
   // Data entry's bar comes from the role: Search is a side tab and the centre button (AddUnit) adds units.
   if (!n || rights.dataEntry) {
     const p = navPlan(rights);
@@ -102,6 +112,30 @@ export function moreSections(nav: Nav | undefined | null, rights: Rights): MoreS
         .map((i) => ({ id: i.key, icon: iconFor(i.icon), label: i.label, screen: i.app as MoreScreenName })),
     }))
     .filter((g) => g.rows.length);
+}
+
+/** A More row: its page, and the pages that are its tabs (shown under its name). */
+export interface MenuRow extends MoreRow { family: string; tabs: MoreRow[] }
+
+const opens = (i: NavItem, rights: Rights) => Boolean(i.app && SCREENS.has(i.app) && (i.key !== 'waimport' || rights.addUnits));
+const rowOf = (i: NavItem): MoreRow => ({ id: i.key, icon: iconFor(i.icon), label: i.label, screen: i.app as MoreScreenName });
+
+/** The short More list, one row per page family, the same rows as the website; null for a server that does not fold its menu. Add is in the header. */
+export function menuRows(nav: Nav | undefined | null, rights: Rights): MenuRow[] | null {
+  if (!nav || !isFolded(nav)) return null;
+  const bar = new Set(tabPlan(nav, rights).tabs.map((tab) => tab.key));
+  const items = nav.groups.flatMap((g) => g.items).filter((i) => i.key !== 'add' && opens(i, rights));
+  return items
+    .filter((i) => !i.inside && !bar.has(MENU_TABS[i.app ?? ''] as TabKey))
+    .map((i) => ({ ...rowOf(i), label: i.row ?? i.label, family: i.family ?? i.key, tabs: items.filter((x) => x.inside === i.key).map(rowOf) }));
+}
+
+/** The pages of one family in menu order, then the server's extra tabs for it: the tabs at the top of each of them. */
+export function familyRows(nav: Nav | undefined | null, rights: Rights, family: string): MoreRow[] {
+  if (!nav || !isFolded(nav)) return [];
+  const rows = nav.groups.flatMap((g) => g.items).filter((i) => i.family === family && opens(i, rights)).map(rowOf);
+  const extra = (nav.hubExtras?.[family] ?? []).filter((i) => opens(i, rights) && !rows.some((r) => r.id === i.key)).map(rowOf);
+  return [...rows, ...extra];
 }
 
 /** Rows that start a flow (a form or the assistant) rather than show a list: a hub shows them as buttons, not tabs. */
