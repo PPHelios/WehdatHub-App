@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePhoneInsets } from '../offline';
 import { scheduleOnRN } from 'react-native-worklets';
 import { AppText as Text } from './AppText';
 import { Icon } from './Icon';
@@ -37,7 +37,7 @@ export function PhotoViewer({ photos, open, onChange, onClose, closeLabel }: { p
 
 function Viewer({ photos, start, onChange, onClose, closeLabel }: { photos: Photo[]; start: number; onChange?: (index: number) => void; onClose: () => void; closeLabel: string }) {
   const { height, width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+  const insets = usePhoneInsets();
   const { colors } = useTheme();
   const [at, setAt] = useState(start);
   const [zoomed, setZoomed] = useState(false);

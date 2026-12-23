@@ -22,7 +22,7 @@ appId: com.wehdathub
     optional: true
 - takeScreenshot: ${NAME}-07-leads
 - tapOn:
-    id: "lead-card-L-.*${LEAD}"
+    id: "lead-card-L-.*"
     index: 0
     optional: true
 - waitForAnimationToEnd:

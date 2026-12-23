@@ -10,7 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, focusManager } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { DAY, listsBuster, listsStore, shouldKeep } from './src/lists';
-import { OfflineBanner } from './src/offline';
+import { OfflineFrame } from './src/offline';
 import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
 import { isOutdated } from '@wehdathub/shared';
@@ -200,15 +200,16 @@ export default function App() {
         <RootNavigation />
       ) : (
         <PersistQueryClientProvider key={listsBuster(brokerId)} client={queries} persistOptions={{ persister: listsStore, maxAge: DAY, buster: listsBuster(brokerId), dehydrateOptions: { shouldDehydrateQuery: (q) => !!brokerId && q.state.status === 'success' && shouldKeep(q.queryKey) } }}>
-          <BusyProvider>
-            <KeyboardLift>
-              <RootNavigation />
-            </KeyboardLift>
-          </BusyProvider>
+          <OfflineFrame>
+            <BusyProvider>
+              <KeyboardLift>
+                <RootNavigation />
+              </KeyboardLift>
+            </BusyProvider>
+          </OfflineFrame>
           {locked && status === 'signedIn' ? <LockScreen /> : null}
           <PlanBlockedGate />
           <PlanLockSheet onOpenPlan={() => navigationRef.isReady() && navigationRef.navigate('Plan')} />
-          <OfflineBanner />
           <ToastHost />
         </PersistQueryClientProvider>
       )}
