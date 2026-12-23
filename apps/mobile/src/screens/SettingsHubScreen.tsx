@@ -126,6 +126,29 @@ export function SettingsHubScreen() {
     }],
   });
 
+  const askLeave = () => setDeleteAsk({
+    title: lang === 'ar' ? 'تسيب الفريق؟' : 'Leave the team?',
+    body: lang === 'ar' ? 'دخولك للفريق هينتهي فورًا، والليدز المفتوحة بتاعتك هترجع للمدير.' : 'Your access ends at once, and your open leads go back to the manager.',
+    actions: [{
+      label: lang === 'ar' ? 'أيوه، سيب الفريق' : 'Yes, leave the team',
+      variant: 'danger',
+      testID: 'leave-team-confirm',
+      onPress: async () => {
+        setBusy(true);
+        let left = false;
+        try {
+          await api.leaveTeam();
+          left = true;
+        } catch {
+          toast(t(lang, 'deleteAccountFailed'));
+        } finally {
+          setBusy(false);
+        }
+        if (left) await out();
+      },
+    }],
+  });
+
   const showPlanTab = nav ? (hasNavApp(nav, 'Plan') || hasNavApp(nav, 'Usage')) : (rights.manager || rights.agencyOwner);
   const tabs: readonly HubTabItem<SettingsHubTab>[] = [
     { id: 'app', label: t(lang, 'hb_appSettings'), testID: 'hub-tab-app' },
@@ -205,6 +228,11 @@ export function SettingsHubScreen() {
                 size="md"
               />
             </View>
+            {!owner ? (
+              <View style={{ marginTop: spacing.sm }}>
+                <Button testID="leave-team" label={lang === 'ar' ? 'سيب الفريق' : 'Leave the team'} onPress={askLeave} disabled={busy} variant="quiet" size="md" />
+              </View>
+            ) : null}
             <View style={{ marginTop: spacing.sm }}>
               <Button
                 testID="delete-account"
