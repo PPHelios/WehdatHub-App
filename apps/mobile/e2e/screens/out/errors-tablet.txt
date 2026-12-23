@@ -1,0 +1,28 @@
+== broker-ar failed
+  Assert that id: intro-signin is visible... FAILED
+Run login.yaml... FAILED
+Assertion 'id: intro-signin is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+== broker-ar skipped steps
+  Assert that id: intro-signin is visible... FAILED
+Run login.yaml... FAILED
+== broker-en skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Scrolling DOWN until id: sec-offers is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Scrolling DOWN until id: offer-add is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+== lists-en skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: menu-button... WARNED
+Scrolling DOWN until id: more-.*[Oo]wners.* is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Tap on (Optional) id: more-.*[Oo]wners.*... WARNED
+Scrolling DOWN until id: more-.*[Cc]alendar.* is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Tap on (Optional) id: more-.*[Cc]alendar.*... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+== lists-owner skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: menu-button... WARNED
+Scrolling DOWN until id: more-.*[Oo]wners.* is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Tap on (Optional) id: more-.*[Oo]wners.*... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
