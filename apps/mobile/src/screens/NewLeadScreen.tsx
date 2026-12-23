@@ -40,6 +40,8 @@ export function NewLeadScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const qc = useQueryClient();
   const picked = useRoute<RouteProp<RootStackParams, 'NewLead'>>().params;
+  // Kept from the first opening: coming back from the contact picker brings new params without it.
+  const reviewItem = useRef(picked?.reviewItem).current;
   const planState = usePlanState();
   // Owner and manager (not a solo workspace) choose who gets the new lead before saving.
   const me = useAuth((s) => s.broker);
@@ -86,7 +88,7 @@ export function NewLeadScreen() {
     try {
       const r = await timed('lead_paste', () => api.extractLead(paste.trim()));
       // A portal enquiry (managers and the owner): its own screen, not this form.
-      if (r.portal) return nav.replace('PortalEnquiry', { message: paste.trim(), enquiry: r.enquiry });
+      if (r.portal) return nav.replace('PortalEnquiry', { message: paste.trim(), enquiry: r.enquiry, ...(reviewItem ? { reviewItem } : {}) });
       if (r.name) setName(r.name);
       const previousPastedPhone = pastedPhone.current;
       pastedPhone.current = r.phones[0];
@@ -114,7 +116,7 @@ export function NewLeadScreen() {
     try {
       track('lead_save_started');
       const assignTo = assignee === NO_ASSIGNEE ? null : assignee;
-      const r = await api.createLead({ phone1: phone.trim(), phone2: extraPhones[0]?.trim() || undefined, phone3: extraPhones[1]?.trim() || undefined, name: name.trim() || undefined, kind, requestCriteria, notes: notes.trim() || undefined, ...(pickAssignee ? { assignTo } : {}), ...(allowErased ? { allowErased: true } : {}), ...(campaignId ? { campaignId } : {}) });
+      const r = await api.createLead({ phone1: phone.trim(), phone2: extraPhones[0]?.trim() || undefined, phone3: extraPhones[1]?.trim() || undefined, name: name.trim() || undefined, kind, requestCriteria, notes: notes.trim() || undefined, ...(pickAssignee ? { assignTo } : {}), ...(allowErased ? { allowErased: true } : {}), ...(campaignId ? { campaignId } : {}), ...(reviewItem ? { reviewItem } : {}) });
       if (r.outcome === 'created') track('lead_created');
       if (r.outcome === 'merged') {
         toast(r.wasClosed
@@ -123,7 +125,7 @@ export function NewLeadScreen() {
             : (lang === 'ar' ? 'العميل ده كان مقفول قبل كده — راجع المرحلة وحدّد خطوة جديدة' : 'Returning client matched a closed lead — review stage & set a next step'))
           : t(lang, 'leadMerged'));
       }
-      for (const key of ['leads', 'today', 'inbox', 'clientRequests']) await qc.invalidateQueries({ queryKey: [key] });
+      for (const key of ['leads', 'today', 'inbox', 'clientRequests', ...(reviewItem ? ['reviewList'] : [])]) await qc.invalidateQueries({ queryKey: [key] });
       if (r.requestError) toast(t(lang, 'requestSaveWarning'), true);
       if (r.outcome === 'merged' && r.wasClosed && r.previousStage !== 'won') {
         const stay = () => { onDismiss.current = null; nav.replace('Lead', { ref: r.lead.ref }); };
