@@ -9,7 +9,8 @@ jest.mock('../src/rights', () => ({ useRightsState: () => ({ rights: {} }) }));
 jest.mock('../src/planState', () => ({ usePlanState: () => ({ phase: 'none' }) }));
 jest.mock('../src/usage', () => ({ timed: (_: unknown, call: () => unknown) => call() }));
 const mockReplace = jest.fn();
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ replace: mockReplace }), useRoute: () => ({ params: undefined }) }));
+let mockParams: { paste?: string; reviewItem?: string } | undefined;
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ replace: mockReplace }), useRoute: () => ({ params: mockParams }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 test('replacing a pasted message replaces its previous phone numbers before saving', async () => {
@@ -35,6 +36,19 @@ test('a picked campaign is sent with the lead', async () => {
   await fireEvent.press(await screen.findByText('Zayed launch'));
   await fireEvent.press(screen.getByTestId('lead-save'));
   await waitFor(() => expect(api.createLead).toHaveBeenCalledWith(expect.objectContaining({ campaignId: 'c1' })));
+});
+
+test('a lead opened from the review list takes its item with it, also to the portal enquiry screen', async () => {
+  mockParams = { paste: 'Ahmed 01012345678', reviewItem: 'r1' };
+  (api.createLead as jest.Mock).mockResolvedValue({ outcome: 'created', lead: { ref: 'L-0003' } });
+  (api.extractLead as jest.Mock).mockResolvedValueOnce({ portal: true, enquiry: { portal: 'Nawy' }, phones: [] });
+  await render(<QueryClientProvider client={new QueryClient()}><NewLeadScreen /></QueryClientProvider>);
+  await fireEvent.press(screen.getByTestId('lead-fill'));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('PortalEnquiry', { message: 'Ahmed 01012345678', enquiry: { portal: 'Nawy' }, reviewItem: 'r1' }));
+  await fireEvent.changeText(screen.getByTestId('lead-phone'), '01012345678');
+  await fireEvent.press(screen.getByTestId('lead-save'));
+  await waitFor(() => expect(api.createLead).toHaveBeenCalledWith(expect.objectContaining({ reviewItem: 'r1' })));
+  mockParams = undefined;
 });
 
 test('a returning closed client can be reopened and scheduled (5.1)', async () => {

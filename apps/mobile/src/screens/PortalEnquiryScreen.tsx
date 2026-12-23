@@ -33,7 +33,7 @@ export function PortalEnquiryScreen() {
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const qc = useQueryClient();
-  const { message, enquiry: given } = useRoute<RouteProp<RootStackParams, 'PortalEnquiry'>>().params;
+  const { message, enquiry: given, reviewItem } = useRoute<RouteProp<RootStackParams, 'PortalEnquiry'>>().params;
   const [enquiry, setEnquiry] = useState<PortalEnquiryRead | null>(given ?? null);
   const [phone, setPhone] = useState('');
   const [brokerId, setBrokerId] = useState('');
@@ -58,6 +58,8 @@ export function PortalEnquiryScreen() {
     setSaving(true);
     try {
       const r = await api.savePortalEnquiry({ message, phone: p, brokerId: brokerId || undefined });
+      // Saved: it leaves the review list. A failure here only leaves it listed.
+      if (reviewItem) await api.reviewDone(reviewItem).then(() => qc.invalidateQueries({ queryKey: ['reviewList'] })).catch(() => undefined);
       await Promise.all([qc.invalidateQueries({ queryKey: ['portal'] }), qc.invalidateQueries({ queryKey: ['leads'] })]);
       toast(r.assigned ? t(lang, 'peSavedLead') : r.deduped ? t(lang, 'peRepeat') : t(lang, 'peSavedOpen'));
       if (r.assigned && r.leadRef) nav.replace('Lead', { ref: r.leadRef });
