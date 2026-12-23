@@ -46,6 +46,11 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     RCTLinkingManager.scene(scene, continue: userActivity)
   }
 
+  // The launch screen's ground, so nothing dark shows between it and the app's own splash.
+  override func customize(_ rootView: RCTRootView) {
+    rootView.backgroundColor = UIColor(red: 238 / 255, green: 243 / 255, blue: 241 / 255, alpha: 1)
+  }
+
   override func bundleURL() -> URL? {
     #if DEBUG
     RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")

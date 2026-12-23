@@ -18,6 +18,7 @@ import { useRights } from '../rights';
 import { openAssistant } from '../searchLink';
 import { VIEWING_STATUS, labelOf } from '../unitOptions';
 import type { RootStackParams } from '../navigation';
+import { Columns, inRows, useColumns } from '../layout';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
@@ -43,6 +44,7 @@ export function CalendarScreen() {
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const rights = useRights();
+  const columns = useColumns();
   const { tomorrow, from, to, broker, label, homeQueue, scope } = useRoute<RouteProp<RootStackParams, 'Calendar'>>().params ?? {};
   // From an answer (from/to): the very rows it counted. Otherwise the caller's own paginated calendar.
   const q = useInfiniteQuery({
@@ -73,14 +75,14 @@ export function CalendarScreen() {
   const heading = label ?? (tomorrow ? (lang === 'ar' ? 'معاينات بكرة' : 'Tomorrow’s showings') : undefined);
   if (q.isPending) return <Loading kind="people" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
-  const sections = groupByDay(items, lang);
+  const sections = groupByDay(items, lang).map((day) => ({ ...day, data: inRows(day.data, columns) }));
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang === 'ar' ? AR_LOCALE : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
   return (
     <>
     <SectionList
       style={{ backgroundColor: colors.bg }}
       sections={sections}
-      keyExtractor={(v) => v.id}
+      keyExtractor={(row) => row[0].id}
       refreshing={q.isRefetching && !q.isFetchingNextPage}
       onRefresh={() => { q.refetch(); }}
       onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage && !q.isFetchNextPageError) void q.fetchNextPage(); }}
@@ -93,8 +95,9 @@ export function CalendarScreen() {
       ListFooterComponent={q.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : q.isFetchNextPageError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.fetchNextPage(); }} /> : undefined}
       ListEmptyComponent={<EmptyView title={t(lang, 'noViewings')} icon="calendar" actionLabel={t(lang, rights.leads ? 'leadsTab' : 'askAssistant')} onAction={() => (rights.leads ? nav.navigate('LeadsList') : openAssistant(nav))} />}
       renderSectionHeader={({ section }) => <Text style={[styles.day, { color: colors.muted }]}>{section.title}</Text>}
-      renderItem={({ item }) => (
-        <View style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
+      renderItem={({ item: row }) => (
+        <Columns columns={columns}>{row.map((item) => (
+        <View key={item.id} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
           <PressableScale soft testID={`viewing-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: item.leadRef })} style={styles.details}>
             <View style={styles.row}>
               <Text variant="body" weight="bold" style={{ color: colors.primaryInk }}>{time(item.startsAt)}</Text>
@@ -106,6 +109,7 @@ export function CalendarScreen() {
           </PressableScale>
           {homeQueue === 'overdue' ? showing.buttons(item) : null}
         </View>
+        ))}</Columns>
       )}
     />
     {showing.sheet}

@@ -31,6 +31,7 @@ import { openAssistant } from '../searchLink';
 import { UNIT_STATUS, labelOf } from '../unitOptions';
 import { useDebounced } from '../useDebounced';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
+import { useColumns } from '../layout';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { toast, toastError } from '../components/Toast';
 
@@ -38,6 +39,7 @@ import { toast, toastError } from '../components/Toast';
 export function OwnersScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
+  const columns = useColumns();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const rights = useRights();
   const [q, setQ] = useState('');
@@ -93,6 +95,8 @@ export function OwnersScreen() {
       </View>
       {list.isPending ? <Loading kind="people" label={t(lang, 'loading')} /> : (
         <FlashList
+          key={`cols-${columns}`}
+          numColumns={columns}
           data={items}
           keyExtractor={(o) => o.id}
           ListHeaderComponent={renames.data?.items.length ? <RenameRequests items={renames.data.items} /> : null}

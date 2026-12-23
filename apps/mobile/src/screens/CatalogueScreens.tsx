@@ -31,6 +31,7 @@ import { EMPTY_SEARCH, STATUS_TEXT, deliveryOf, isFiltered, moneyShort, numberOf
 import type { CatalogueSearch } from '../projectRules';
 import { pt } from '../projectText';
 import { plain, withCommas } from '../readback';
+import { Columns, useColumns } from '../layout';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { toast } from '../components/Toast';
@@ -55,6 +56,7 @@ function Gate<T>({ q, children }: { q: { isPending: boolean; isError: boolean; e
 
 /** The developer catalogue: one search box with chips, a bedrooms and price filter, project cards, the count and pages. Managers add projects here. */
 export function ProjectsScreen() {
+  const columns = useColumns();
   const { colors } = useTheme();
   const lang = currentLang();
   const T = pt(lang);
@@ -90,9 +92,13 @@ export function ProjectsScreen() {
             {d.canEdit ? <Button testID="catalogue-archived" variant="secondary" label={t(lang, archived ? 'stActive' : 'stArchived')} onPress={() => { setArchived(!archived); setPage(1); }} /> : null}
             {d.canEdit && !archived ? <Button testID="new-project" label={T.newProject} onPress={() => nav.navigate('ProjectForm', {})} /> : null}
             <Count projects={d.projects.total} lang={lang} />
-            {d.projects.items.length ? d.projects.items.map((p, i) => (
-              <ProjectCardView key={p.id ?? i} p={p} lang={lang} onOpen={p.id ? () => nav.navigate('Project', { id: p.id as string, name: p.name }) : undefined} />
-            )) : <Card><Text style={{ color: colors.muted }}>{filtered ? T.noMatch : T.noProjects}</Text></Card>}
+            {d.projects.items.length ? (
+              <Columns columns={columns} gap={spacing.md}>
+                {d.projects.items.map((p, i) => (
+                  <ProjectCardView key={p.id ?? i} p={p} lang={lang} onOpen={p.id ? () => nav.navigate('Project', { id: p.id as string, name: p.name }) : undefined} />
+                ))}
+              </Columns>
+            ) : <Card><Text style={{ color: colors.muted }}>{filtered ? T.noMatch : T.noProjects}</Text></Card>}
             <Pager page={page} pages={d.projects.pages} onPage={setPage} lang={lang} />
             {d.canEdit ? <CatalogueForms /> : null}
           </View>
