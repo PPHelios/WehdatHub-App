@@ -25,6 +25,7 @@ jest.mock('@react-native-async-storage/async-storage', () => {
 });
 jest.mock('react-native-image-picker', () => ({ launchImageLibrary: jest.fn().mockResolvedValue({ assets: [] }), launchCamera: jest.fn().mockResolvedValue({ assets: [] }) }));
 jest.mock('@react-native-documents/picker', () => ({ pick: jest.fn().mockResolvedValue([]), types: { images: 'image/*' }, isErrorWithCode: jest.fn(() => false), errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' } }));
+jest.mock('@hot-updater/react-native', () => ({ HotUpdater: { init: jest.fn() } }));
 jest.mock('react-native-share', () => ({ __esModule: true, default: { open: jest.fn().mockResolvedValue({}) } }));
 jest.mock('@react-native-clipboard/clipboard', () => ({ __esModule: true, default: { setString: jest.fn() } }));
 jest.mock('@notifee/react-native', () => ({ __esModule: true, AndroidImportance: { HIGH: 4 }, EventType: { PRESS: 1, ACTION_PRESS: 2 }, default: { cancelAllNotifications: jest.fn().mockResolvedValue(null), setBadgeCount: jest.fn().mockResolvedValue(null), createChannel: jest.fn().mockResolvedValue('new-leads'), displayNotification: jest.fn().mockResolvedValue(null), cancelNotification: jest.fn().mockResolvedValue(null), getInitialNotification: jest.fn().mockResolvedValue(null), onForegroundEvent: jest.fn(() => () => undefined), onBackgroundEvent: jest.fn() } }));
@@ -36,7 +37,7 @@ jest.mock('react-native-webview', () => {
 });
 jest.mock('@react-native-firebase/app', () => ({ getApps: jest.fn(() => []), initializeApp: jest.fn().mockResolvedValue({}) }));
 jest.mock('@react-native-firebase/analytics', () => ({ getAnalytics: jest.fn(() => ({})), logEvent: jest.fn(), logScreenView: jest.fn(), setAnalyticsCollectionEnabled: jest.fn().mockResolvedValue(null) }));
-jest.mock('@react-native-firebase/crashlytics', () => ({ getCrashlytics: jest.fn(() => ({})), recordError: jest.fn(), setUserId: jest.fn().mockResolvedValue(null), setCrashlyticsCollectionEnabled: jest.fn().mockResolvedValue(null) }));
+jest.mock('@react-native-firebase/crashlytics', () => ({ getCrashlytics: jest.fn(() => ({})), recordError: jest.fn(), setAttribute: jest.fn().mockResolvedValue(null), setUserId: jest.fn().mockResolvedValue(null), setCrashlyticsCollectionEnabled: jest.fn().mockResolvedValue(null) }));
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: jest.fn(() => () => undefined) } }));
 jest.mock('@react-native-firebase/messaging', () => ({ getMessaging: jest.fn(() => ({})), getToken: jest.fn().mockResolvedValue('t'.repeat(30)), requestPermission: jest.fn().mockResolvedValue(1), onMessage: jest.fn(() => () => undefined), onNotificationOpenedApp: jest.fn(() => () => undefined), onTokenRefresh: jest.fn(() => () => undefined), getInitialNotification: jest.fn().mockResolvedValue(null), setBackgroundMessageHandler: jest.fn() }));
 

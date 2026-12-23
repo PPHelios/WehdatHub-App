@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { api } from './api';
 import { APP_VERSION } from './config';
+import { fixLabel } from './hotUpdater';
 
 let last = '';
 
@@ -11,7 +12,7 @@ export function reportError(e: unknown, where: string) {
     const key = `${where}:${err.message}`;
     if (key === last) return;
     last = key;
-    api.reportClientError({ message: err.message.slice(0, 500), stack: String(err.stack || '').slice(0, 4000), screen: where, platform: Platform.OS, appVersion: APP_VERSION }).catch(() => undefined);
+    api.reportClientError({ message: err.message.slice(0, 500), stack: String(err.stack || '').slice(0, 4000), screen: where, platform: Platform.OS, appVersion: [APP_VERSION, fixLabel()].filter(Boolean).join('+') }).catch(() => undefined);
   } catch {
     // Reporting must never break the app.
   }

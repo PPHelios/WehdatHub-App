@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { getApps, initializeApp } from '@react-native-firebase/app';
-import { getCrashlytics, recordError, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
+import { getCrashlytics, recordError, setAttribute, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
+import { fixLabel } from './hotUpdater';
 import { getInitialNotification, getMessaging, getToken, onMessage, onNotificationOpenedApp, onTokenRefresh, requestPermission, setBackgroundMessageHandler } from '@react-native-firebase/messaging';
 import type { AppConfig, LeadTab } from '@wehdathub/shared';
 import { api } from './api';
@@ -78,6 +79,7 @@ export async function startCrashReports() {
   try {
     const c = getCrashlytics();
     await setCrashlyticsCollectionEnabled(c, true);
+    await setAttribute(c, 'quick_fix', fixLabel() ?? 'none');
     const previous = (globalThis as { ErrorUtils?: { getGlobalHandler(): (e: Error, fatal?: boolean) => void; setGlobalHandler(h: (e: Error, fatal?: boolean) => void): void } }).ErrorUtils;
     if (previous) {
       const old = previous.getGlobalHandler();

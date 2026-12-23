@@ -22,7 +22,8 @@ import { SideNav } from './components/SideNav';
 import { HelpButton, type GuideSlug } from './components/HelpButton';
 import { MenuButton } from './components/MenuButton';
 import { NotificationBell, inboxUnreadOptions } from './components/NotificationBell';
-import { ChoiceSheet, type ChoiceAsk } from './components/Sheet';
+import { isBusy } from './busy';
+import { ChoiceSheet, sheetOpen, type ChoiceAsk } from './components/Sheet';
 import type { IconName } from './components/Icon';
 import { Logo } from './components/Logo';
 import { FONT_BOLD } from './fonts';
@@ -155,6 +156,7 @@ import type { PeriodChoice } from './components/FilterPicker';
 export type AddUnitParams = {
   text?: string; photos?: UploadFile[]; voice?: UploadFile;
   /** Code of the unit to edit; the screen then edits instead of adding. */ edit?: string;
+  /** With edit: the section to open at (1 place, 2 size and price, 4 owner and photos; 'photos' the photos themselves). */ at?: 1 | 2 | 'photos';
   /** Opened from the WhatsApp import: start empty (the person's own saved draft is left alone), and when saved go back to the import list. */ fresh?: boolean; importId?: string; coldCallRowId?: string; /** Opened from the review list (with fresh): saving takes this item off it. */ reviewItem?: string;
   /** The import reads by rules only: the message is never sent to AI. */ noAi?: boolean;
   /** The post as the import read it (the server's rules reader): the form opens with these fields filled. */ fields?: UnitFields;
@@ -273,6 +275,14 @@ export function onFirstPage(): boolean | undefined {
   return state?.routes[state.index]?.name === 'Tabs';
 }
 
+/** Nothing on screen that could be lost: a tab without typing is in front, no sheet is up and nothing is being saved. */
+export function atRest(): boolean {
+  if (!onFirstPage() || sheetOpen() || isBusy()) return false;
+  const tabs = navigationRef.getRootState()?.routes[0]?.state;
+  const tab = tabs?.routes[tabs.index ?? 0]?.name;
+  return Boolean(tab) && !['AddUnit', 'Search', 'Settings'].includes(tab as string);
+}
+
 export function RootNavigation() {
   const status = useAuth((s) => s.status);
   const welcome = useWelcomeState(useAuth((s) => s.broker?.id));
@@ -363,7 +373,7 @@ export function RootNavigation() {
           <Stack.Screen name="Usage" getComponent={lazyScreens.Usage} options={{ title: t(currentLang(), 'usage') }} />
           <Stack.Screen name="ConnectTelegram" getComponent={lazyScreens.ConnectTelegram} options={{ title: t(currentLang(), 'connectTgTitle') }} />
           <Stack.Screen name="Platform" getComponent={lazyScreens.Platform} options={{ title: t(currentLang(), 'platform') }} />
-          <Stack.Screen name="UnitsConfirm" getComponent={lazyScreens.UnitsConfirm} options={{ title: t(currentLang(), 'ocTitle'), ...help('owner-confirm') }} />
+          <Stack.Screen name="UnitsConfirm" getComponent={lazyScreens.UnitsConfirm} options={{ title: t(currentLang(), 'fxTitle'), ...help('owner-confirm') }} />
           <Stack.Screen name="UnitReports" getComponent={lazyScreens.UnitReports} options={{ title: t(currentLang(), 'urTitle') }} />
           <Stack.Screen name="UnitsList" component={UnitsScreen} options={{ title: t(currentLang(), 'units') }} />
           <Stack.Screen name="LeadsList" component={LeadsScreen} options={{ title: t(currentLang(), 'leadsTab') }} />

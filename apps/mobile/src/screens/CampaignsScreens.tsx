@@ -166,11 +166,16 @@ export function CampaignsScreen() {
         <KpiTile testID="kpi-spend" label={t(lang, 'cp_spend')} value={money(tt.spend, lang)} hint={hint(tt.spend, pv.spend)} />
         <KpiTile testID="kpi-leads" label={t(lang, 'cp_leads')} value={num(tt.leads)} hint={hint(tt.leads, pv.leads)} tone={tone(tt.leads, pv.leads, 'up')} keepZero />
         <KpiTile testID="kpi-cpl" label={t(lang, 'cp_perLead')} value={money(tt.perLead, lang)} hint={hint(tt.perLead, pv.perLead)} tone={tone(tt.perLead, pv.perLead, 'down')} />
+        {tt.showings !== undefined ? <>
+          <KpiTile testID="kpi-showings" label={t(lang, 'cp_showings')} value={num(tt.showings)} hint={hint(tt.showings, pv.showings ?? 0)} tone={tone(tt.showings, pv.showings ?? 0, 'up')} keepZero />
+          <KpiTile testID="kpi-cps" label={t(lang, 'cp_perShowing')} value={money(tt.perShowing ?? null, lang)} hint={hint(tt.perShowing ?? null, pv.perShowing ?? null)} tone={tone(tt.perShowing ?? null, pv.perShowing ?? null, 'down')} />
+        </> : null}
         <KpiTile testID="kpi-deals" label={t(lang, 'cp_deals')} value={num(tt.deals)} hint={hint(tt.deals, pv.deals)} tone={tone(tt.deals, pv.deals, 'up')} keepZero />
         <KpiTile testID="kpi-cpd" label={t(lang, 'cp_perDeal')} value={money(tt.perDeal, lang)} hint={hint(tt.perDeal, pv.perDeal)} tone={tone(tt.perDeal, pv.perDeal, 'down')} />
       </View>
       {empty ? <Text testID="campaign-empty" style={{ color: colors.muted }}>{t(lang, 'cp_empty')}</Text> : <Charts r={r} lang={lang} />}
       {r.noCampaign.leads ? <Text testID="campaign-nocampaign" style={{ color: colors.muted }}>{r.noCampaign.leads} {t(lang, 'cp_noCampaign')} ({r.noCampaignShare}%)</Text> : null}
+      {r.noCampaign.showings ? <Text testID="showings-nocampaign" style={{ color: colors.muted }}>{r.noCampaign.showings} {t(lang, 'cp_showingsNoCampaign')}</Text> : null}
       {r.campaigns.map((c) => (
         <PressableScale soft key={c.id} testID={`campaign-${c.id}`} accessibilityRole="button" onPress={() => nav.navigate('CampaignDetail', { id: c.id })}>
           <Card variant="elevated" style={styles.gap}>
@@ -181,6 +186,7 @@ export function CampaignsScreen() {
             <Text style={{ color: colors.muted }}>{sourceLabel(c.platform, lang)} · {dayText(lang, c.startDate)} → {c.endDate ? dayText(lang, c.endDate) : '…'}</Text>
             <Text style={{ color: colors.text }}>{money(c.spend, lang)} · {c.leads} {t(lang, 'cp_leads')} · {c.deals} {t(lang, 'cp_deals')}</Text>
             <Text style={{ color: colors.muted }}>{t(lang, 'cp_perLead')} {money(c.perLead, lang)} · {t(lang, 'cp_perDeal')} {money(c.perDeal, lang)}</Text>
+            {c.showings !== undefined ? <Text style={{ color: colors.muted }}>{c.showings} {t(lang, 'cp_showings')} · {t(lang, 'cp_perShowing')} {money(c.perShowing ?? null, lang)}</Text> : null}
           </Card>
         </PressableScale>
       ))}
@@ -258,6 +264,10 @@ function CampaignForm({ id, d, platforms, onDone }: { id?: string; d?: CampaignD
             <KpiTile label={t(lang, 'cp_spend')} value={money(c.spend, lang)} />
             <KpiTile label={t(lang, 'cp_leads')} value={num(c.leads)} keepZero />
             <KpiTile label={t(lang, 'cp_perLead')} value={money(c.perLead, lang)} />
+            {c.showings !== undefined ? <>
+              <KpiTile label={t(lang, 'cp_showings')} value={num(c.showings)} keepZero />
+              <KpiTile label={t(lang, 'cp_perShowing')} value={money(c.perShowing ?? null, lang)} />
+            </> : null}
             <KpiTile label={t(lang, 'cp_deals')} value={num(c.deals)} keepZero />
             <KpiTile label={t(lang, 'cp_perDeal')} value={money(c.perDeal, lang)} />
           </View>
