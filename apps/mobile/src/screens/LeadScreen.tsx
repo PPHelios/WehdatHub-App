@@ -33,6 +33,7 @@ import { stageLabel, t } from '../i18n';
 import { lastCallLine } from '../lastCall';
 import { shareServerFile } from '../shareFile';
 import { toast } from '../components/Toast';
+import { ShowingReason } from '../components/ShowingReason';
 import { eventText } from '../leadEvents';
 import type { RootStackParams } from '../navigation';
 import { useRights } from '../rights';
@@ -391,6 +392,8 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         {canCollaborate && !isClosed && Date.parse(q.data.showingAt) <= Date.now() ? showingButtons('lead-showing') : null}
       </View> : null}
       {message ? <Text testID="lead-message" style={{ color: colors.danger }}>{message}</Text> : null}
+
+      <ShowingReason leadRef={lead.ref} />
 
       {q.data.canClaim ? <Button testID="lead-claim" label={lang === 'ar' ? 'استلم الليد' : 'Take lead'} loading={busyAction === 'claim'} disabled={act.isPending} onPress={() => run((l) => api.claimLead(l.ref, l.version), 'claim')} /> : null}
       {canCollaborate ? <>
