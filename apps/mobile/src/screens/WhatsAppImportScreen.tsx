@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Expandable } from '../components/Expandable';
 import { PressableScale } from '../components/PressableScale';
 import { dayText } from '../dates';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
@@ -756,7 +757,7 @@ export function WhatsAppImportScreen() {
             <Chevron color={colors.muted} rtl={lang !== 'en'} expanded={toolsOpen} />
           </PressableScale>
         ) : null}
-        {toolsOpen ? (
+        <Expandable open={toolsOpen}>
         <View testID="wa-tools" style={styles.gap}>
         {bulkCount.deal + bulkCount.owner > 0 ? (
           <Card testID="wa-bulk" style={styles.card}>
@@ -799,7 +800,7 @@ export function WhatsAppImportScreen() {
         {forgotNote === 'ok' ? <StatusBanner tone="success" testID="wa-forgot-note" message={W.forgotten} /> : null}
         {forgotNote === 'fail' ? <StatusBanner tone="danger" testID="wa-forgot-failed" message={W.forgetFailed} /> : null}
         </View>
-        ) : null}
+        </Expandable>
         {readFailed ? (
           <Card testID="wa-read-failed" accentColor={colors.danger} variant="accent" style={styles.card}>
             <Text weight="bold" style={{ color: colors.danger }}>{W.readFailed}</Text>

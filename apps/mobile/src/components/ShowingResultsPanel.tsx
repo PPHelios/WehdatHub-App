@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Expandable } from './Expandable';
 import { PressableScale } from './PressableScale';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -74,6 +75,16 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
   const list = useQuery({ queryKey: ['today', 'showings', scope, total], queryFn: () => api.viewings({ homeQueue: 'overdue', scope, limit: SHOWN }), placeholderData: keepPreviousData });
   const items = list.data?.items ?? [];
 
+  const row = (v: ApiViewing) => (
+    <View key={v.id || v.leadRef} testID={`home-showing-${v.leadRef}`} style={[styles.item, { borderColor: colors.border }]}>
+      <PressableScale soft accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: v.leadRef })}>
+        <Text weight="bold" style={{ color: colors.text }}>{v.leadName ?? v.leadRef}</Text>
+        <Text variant="bodySm" style={{ color: colors.muted }}>{[when.format(new Date(v.startsAt)), v.brokerName].filter(Boolean).join(' · ')}</Text>
+      </PressableScale>
+      {buttons(v)}
+    </View>
+  );
+
   return (
     <Card testID="home-showings" style={styles.list}>
       <PressableScale soft testID="home-showings-toggle" accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={styles.head}>
@@ -82,15 +93,8 @@ export function ShowingResultsPanel({ scope, lang, total, onSeeAll }: { scope: H
       </PressableScale>
       {list.isPending ? <ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /> : null}
       {list.isError && !list.data ? <Button home label={t(lang, 'sh_retry')} variant="secondary" size="sm" onPress={() => { void list.refetch(); }} /> : null}
-      {items.slice(0, open ? SHOWN : 1).map((v) => (
-        <View key={v.id || v.leadRef} testID={`home-showing-${v.leadRef}`} style={[styles.item, { borderColor: colors.border }]}>
-          <PressableScale soft accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref: v.leadRef })}>
-            <Text weight="bold" style={{ color: colors.text }}>{v.leadName ?? v.leadRef}</Text>
-            <Text variant="bodySm" style={{ color: colors.muted }}>{[when.format(new Date(v.startsAt)), v.brokerName].filter(Boolean).join(' · ')}</Text>
-          </PressableScale>
-          {buttons(v)}
-        </View>
-      ))}
+      {items.slice(0, 1).map(row)}
+      {items.length > 1 ? <Expandable open={open}><View style={styles.list}>{items.slice(1, SHOWN).map(row)}</View></Expandable> : null}
       {list.data ? <Button home testID="home-showings-all" size="md" variant="quiet" label={t(lang, 'homeSeeAllN').replace('{n}', String(total))} onPress={onSeeAll} /> : null}
       {sheet}
     </Card>
