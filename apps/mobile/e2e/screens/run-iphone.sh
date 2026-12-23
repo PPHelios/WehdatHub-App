@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CI only: the same on an iPhone simulator that is already started. $1 is the built app.
-out="$PWD/apps/mobile/e2e/screens/out"; mkdir -p "$out"
+out="$PWD/apps/mobile/e2e/screens/out"; rm -rf "$out"; mkdir -p "$out"
 export PATH="$HOME/.maestro/bin:$PATH"
 xcrun simctl install booted "$1" || exit 1
 cd "$out" || exit 1

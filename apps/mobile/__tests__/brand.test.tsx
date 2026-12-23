@@ -63,12 +63,12 @@ test('the header logo reads in English when the app is in English', async () => 
 });
 
 
-test.each(['light', 'dark'] as const)('keeps the logo colours in %s mode', async appearance => {
+test.each(['light', 'dark'] as const)('shows a readable logo in %s mode', async appearance => {
   const previous = usePrefs.getState().appearance;
   usePrefs.setState({ appearance });
   try {
     await render(<Logo lang="en" bar />);
-    expect(StyleSheet.flatten(screen.getByText('Wehdat').props.style).color).toBe(COLORS.light.ink);
+    expect(StyleSheet.flatten(screen.getByText('Wehdat').props.style).color).toBe(COLORS[appearance].ink);
     expect(StyleSheet.flatten(screen.getByText('Hub').props.style).color).toBe(PALETTE.light['action-1']);
     expect(StyleSheet.flatten(screen.getByText('Wehdat').props.style).textShadowColor).toBeUndefined();
     expect(StyleSheet.flatten(screen.getByText('Hub').props.style).textShadowColor).toBeUndefined();

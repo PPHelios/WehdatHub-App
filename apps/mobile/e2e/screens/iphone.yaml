@@ -1,12 +1,16 @@
 # iPhone: the main screens. It opens the app again instead of going back, because an iPhone has no back button. ${NAME} names the pictures.
 appId: com.wehdathub
 ---
+- clearKeychain # the sign-in stays there after the app's data is cleared
 - runFlow: login.yaml
 - tapOn:
     id: "(tab|side)-Search"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-01-home
 - stopApp
 - launchApp
@@ -14,6 +18,9 @@ appId: com.wehdathub
     id: "(tab|side)-Leads"
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-07-leads
 - tapOn:
     id: "lead-card-L-.*${LEAD}"
@@ -21,6 +28,9 @@ appId: com.wehdathub
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-08-lead
 - stopApp
 - launchApp
@@ -28,6 +38,9 @@ appId: com.wehdathub
     id: "(tab|side)-Units"
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-11-units
 - tapOn:
     id: "price-.*"
@@ -35,10 +48,16 @@ appId: com.wehdathub
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-14-unit
 - tapOn:
     id: "photo-0"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-15-photo

@@ -11,7 +11,7 @@ motion() { for s in window_animation_scale transition_animation_scale animator_d
 record() {
   motion 1 # the emulator runs with animations off, which the app reads as "reduce motion"
   adb shell am force-stop com.wehdathub; adb shell input keyevent KEYCODE_HOME; sleep 3
-  adb shell screenrecord --time-limit 12 /sdcard/splash.mp4 & sleep 1.5
+  adb shell screenrecord --time-limit 18 /sdcard/splash.mp4 & sleep 1.5
   adb shell monkey -p com.wehdathub -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; wait
   adb pull /sdcard/splash.mp4 "$1.mp4" > /dev/null; motion 0
 }
