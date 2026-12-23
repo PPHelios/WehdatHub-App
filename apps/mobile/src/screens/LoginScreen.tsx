@@ -226,6 +226,9 @@ export function LoginScreen() {
   const enabledTiers = trialOpts ? (['solo', 'team'] as const).filter((k) => trialOpts.tiers[k].enabled) : [];
   const activeTierOpt = trialOpts?.tiers[tier];
 
+  // Sent back with the typed code; empty on an older server and for a sign-up.
+  const codeRequest = useRef<string | undefined>(undefined);
+
   const startSignup = async (channel: 'telegram' | 'whatsapp') => {
     const parsed = signupSchema.safeParse({ name, phone, agency: tier === 'team' ? agency : undefined, tier, channel, lang: LANG, referral });
     if (!parsed.success || (tier === 'team' && !agency.trim())) {
@@ -250,6 +253,7 @@ export function LoginScreen() {
         lang: LANG,
         referral: parsed.data.referral,
       });
+      codeRequest.current = undefined;
       track('signup_submitted', { channel });
       setActiveChannel(channel);
       setVerifyUrl(res.verifyUrl);
@@ -293,7 +297,7 @@ export function LoginScreen() {
     setBusy(true);
     setMessage(null);
     try {
-      await api.requestCode(p.data);
+      codeRequest.current = (await api.requestCode(p.data))?.requestId;
       setActiveChannel('telegram');
       setWaAttempt(null);
       setVerifyUrl(null);
@@ -314,7 +318,7 @@ export function LoginScreen() {
     setBusy(true);
     setMessage(null);
     try {
-      const session = await api.verifyCode(p.data, c.data);
+      const session = await api.verifyCode(p.data, c.data, codeRequest.current);
       if (mode === 'signup') track('signup_verified');
       await finishSignIn(session);
     } catch (e) {

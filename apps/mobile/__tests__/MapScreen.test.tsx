@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MapScreen } from '../src/screens/MapScreen';
 import { api } from '../src/api';
+import { API_BASE_URL } from '../src/config';
 import { usePlaces } from '../src/placeList';
 
 const mockNavigate = jest.fn();
@@ -24,6 +25,8 @@ test('tapping a pin lists its units and a unit opens', async () => {
   mocked.mapUnits.mockResolvedValue({ place: { id: 'p1', name_en: 'Mivida', name_ar: null }, items: [{ code: 'MV-1', title: null, propertyType: 'apartment', listingType: 'sale', bedrooms: 3, bathrooms: 2, area: 150, price: 250000, priceText: null, currency: 'USD' }] });
   await wrap();
   await waitFor(() => expect(screen.getByTestId('map-web')).toBeTruthy());
+  // The map page may open our own server only.
+  expect(screen.getByTestId('map-web').props.originWhitelist).toEqual([API_BASE_URL]);
   fireEvent(screen.getByTestId('map-web'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'pin', id: 'p1', name: 'Mivida' }) } });
   // One tap on the compound opens its unit list straight away.
   await waitFor(() => expect(screen.getByText('MV-1')).toBeTruthy());

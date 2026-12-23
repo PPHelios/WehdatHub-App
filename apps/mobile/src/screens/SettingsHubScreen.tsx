@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
+import { ApiClientError } from '@wehdathub/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { AppText as Text } from '../components/AppText';
@@ -10,12 +11,14 @@ import { BusySwitch } from '../components/BusySwitch';
 import { Button } from '../components/Button';
 import { AppSettings } from '../components/AppSettings';
 import { Chips } from '../components/Chips';
+import { DeleteAgencySheet } from '../components/DeleteAgencySheet';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { HubTabs, type HubTabItem } from '../components/HubTabs';
 import { toast } from '../components/Toast';
 import { APP_BUILD, APP_VERSION } from '../config';
 import { syncDirection } from '../direction';
 import { clearDraft } from '../draft';
+import { errorText } from '../errors';
 import { t } from '../i18n';
 import { listsStore } from '../lists';
 import { lockAvailable, useLock } from '../lock';
@@ -103,11 +106,12 @@ export function SettingsHubScreen() {
 
   const [deleteAsk, setDeleteAsk] = useState<ChoiceAsk | null>(null);
   const owner = rights.agencyOwner;
-  const askDelete = () => setDeleteAsk({
+  const [agencyDelete, setAgencyDelete] = useState(false);
+  const confirmDelete = (solo: boolean, requestOnly: boolean) => setDeleteAsk({
     title: t(lang, 'deleteAccountTitle'),
-    body: t(lang, owner ? 'deleteAgencyBody' : 'deleteAccountBody'),
+    body: t(lang, requestOnly ? 'deleteAgencyBody' : solo ? 'deleteSoloBody' : 'deleteAccountBody'),
     actions: [{
-      label: t(lang, owner ? 'deleteAgencyConfirm' : 'deleteAccountConfirm'),
+      label: t(lang, requestOnly ? 'deleteAgencyConfirm' : 'deleteAccountConfirm'),
       variant: 'danger',
       testID: 'delete-account-confirm',
       onPress: async () => {
@@ -122,6 +126,42 @@ export function SettingsHubScreen() {
         }
         if (scope === 'agency') toast(t(lang, 'deleteAgencyDone'));
         else if (scope === 'account') await out();
+      },
+    }],
+  });
+  // The server says what deleting means now: a one-person account closes at once, an agency with a team needs a code.
+  const askDelete = async () => {
+    setBusy(true);
+    try {
+      const info = await api.deletionInfo();
+      if (info?.codeRequired) setAgencyDelete(true);
+      else confirmDelete(info?.scope === 'solo', !info && owner);
+    } catch (e) {
+      toast(errorText(e, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const askSignOutAll = () => setDeleteAsk({
+    title: t(lang, 'signOutAllTitle'),
+    body: t(lang, 'signOutAllBody'),
+    actions: [{
+      label: t(lang, 'signOutAll'),
+      variant: 'danger',
+      testID: 'sign-out-all-confirm',
+      onPress: async () => {
+        setBusy(true);
+        let ended = false;
+        try {
+          await api.logoutAll();
+          ended = true;
+        } catch (e) {
+          toast(e instanceof ApiClientError && e.status === 404 ? t(lang, 'updateServer') : t(lang, 'signOutAllFailed'));
+        } finally {
+          setBusy(false);
+        }
+        if (ended) await out();
       },
     }],
   });
@@ -228,6 +268,9 @@ export function SettingsHubScreen() {
                 size="md"
               />
             </View>
+            <View style={{ marginTop: spacing.sm }}>
+              <Button testID="sign-out-all" label={t(lang, 'signOutAll')} onPress={askSignOutAll} disabled={busy} variant="secondary" size="md" />
+            </View>
             {!owner ? (
               <View style={{ marginTop: spacing.sm }}>
                 <Button testID="leave-team" label={lang === 'ar' ? 'سيب الفريق' : 'Leave the team'} onPress={askLeave} disabled={busy} variant="quiet" size="md" />
@@ -244,6 +287,13 @@ export function SettingsHubScreen() {
               />
             </View>
             <ChoiceSheet ask={deleteAsk} onClose={() => setDeleteAsk(null)} cancelLabel={t(lang, 'cancel')} testID="delete-account-sheet" />
+            <DeleteAgencySheet
+              visible={agencyDelete}
+              lang={lang}
+              onClose={() => setAgencyDelete(false)}
+              onDone={() => { setAgencyDelete(false); toast(t(lang, 'deleteAgencyConfirmed')); }}
+              onSignedOut={out}
+            />
           </ScrollView>
         ) : null}
 
