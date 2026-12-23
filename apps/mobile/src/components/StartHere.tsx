@@ -1,15 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import Animated from 'react-native-reanimated';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiClientError, type Lang, type StartItem, type StartList } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
 import { t } from '../i18n';
+import { exit, layout } from '../motion';
 import { spacing, useTheme } from '../theme';
 import { usage } from '../usage';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
+import { Expandable } from './Expandable';
 import { HomeRow } from './HomeRow';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
 import { toast } from './Toast';
@@ -93,18 +96,21 @@ export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
       {start.items.map((it, i) => {
         const opened = open === it.id;
         return (
-          <HomeRow key={it.id} testID={`start-${it.id}`} number={i + 1} urgent={it.tone === 'bad'} title={it.name} detail={it.reason}
+          <Animated.View key={it.id} layout={layout} exiting={exit}>
+          <HomeRow testID={`start-${it.id}`} number={i + 1} urgent={it.tone === 'bad'} title={it.name} detail={it.reason}
             expanded={it.ref ? opened : undefined} onPress={() => (it.ref ? setOpen(opened ? null : it.id) : openRow(it))}>
-            <View style={styles.list}>
-              {opened ? it.details?.map((line) => <Text key={line} variant="bodySm" style={{ color: colors.muted }}>{line}</Text>) : null}
-              <Button home testID={`start-go-${it.id}`} size="sm" icon={it.action === 'call' ? 'phone' : undefined} label={it.actionLabel} loading={busy === it.id} onPress={() => act(it)} />
-              {opened ? <View style={styles.actions}>
+            <Button home testID={`start-go-${it.id}`} size="sm" icon={it.action === 'call' ? 'phone' : undefined} label={it.actionLabel} loading={busy === it.id} onPress={() => act(it)} />
+            {it.ref ? <Expandable open={opened}><View style={styles.more}>
+              {it.details?.map((line) => <Text key={line} variant="bodySm" style={{ color: colors.muted }}>{line}</Text>)}
+              <View style={styles.actions}>
                 {it.done ? outcomes(it).map((o) => <Button key={o.testID} home testID={o.testID} size="sm" variant="secondary" label={o.label} disabled={busy !== null} onPress={o.onPress} />) : null}
                 {it.phone ? <Button home testID="start-whatsapp" size="sm" variant="secondary" icon="chat" label={t(lang, 'ag_whatsapp')} onPress={() => whatsapp(it)} /> : null}
+                {it.done !== null ? <Button home testID="start-followup" size="sm" variant="secondary" label={t(lang, 'start_followUp')} onPress={() => openLead(it, 'call')} /> : null}
                 <Button home testID="start-open" size="sm" variant="quiet" label={t(lang, 'start_open')} onPress={() => openRow(it)} />
-              </View> : null}
-            </View>
+              </View>
+            </View></Expandable> : null}
           </HomeRow>
+          </Animated.View>
         );
       })}
       <ChoiceSheet home ask={ask} onClose={() => setAsk((cur) => (cur === ask ? null : cur))} cancelLabel={t(lang, 'cancel')} testID="start-sheet" />
@@ -114,5 +120,6 @@ export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
+  more: { gap: spacing.sm, paddingTop: spacing.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
 });

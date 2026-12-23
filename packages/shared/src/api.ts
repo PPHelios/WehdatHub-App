@@ -496,7 +496,8 @@ export interface PhaseInput { id?: string; name: string; status: 'launching' | '
 export interface PlanInput { id?: string; phase_id?: string; name: string; down_payment_pct: string; years: string; frequency: string; discount_pct?: string; maintenance_pct?: string; maintenance_due?: string; maintenance_splits?: string; milestone_pct?: string[]; milestone_months?: string[]; milestone_label?: string[]; fee_label?: string[]; fee_amount?: string[] }
 export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean }
 /** Something shared into the app that waits for the broker to save it as a unit or a lead (own items only). */
-export interface ReviewListItem { id: string; source: string; text: string; createdAt: string; photos: { key: string; url: string; thumb: string | null }[] }
+/** kind: what the item most likely is, a suggestion only (missing on an older server). */
+export interface ReviewListItem { id: string; source: string; text: string; kind?: 'unit' | 'lead' | 'unsure'; createdAt: string; photos: { key: string; url: string; thumb: string | null }[] }
 export interface ClientRequest { id: string; summary: string; summary_en?: string; broker_name?: string; lead: { ref: string; name: string | null } | null; matches: number; alerts: boolean; fulfilled_at: string | null; created_at: string }
 export interface ClientRequestsPage { items: ClientRequest[]; page: number; more?: boolean; pages?: number }
 /** scope: owner/manager items are 'mine' (about the viewer) or 'agency'; missing means mine. */
@@ -1481,7 +1482,7 @@ export function createApiClient(opts: ApiClientOptions) {
     askAction: (logId: string, action: AskAction, detail?: string) => request<void>('POST', '/ask/action', { log_id: logId, action, detail }),
     askReport: (logId: string, note: string) => request<{ ok: true }>('POST', '/ask/report', { log_id: logId, note }),
     /** forwardTo: the WhatsApp number to forward to, only while it is open for this broker. */
-    reviewList: (signal?: AbortSignal) => request<{ items: ReviewListItem[]; forwardTo?: string | null }>('GET', '/review-list', undefined, undefined, signal),
+    reviewList: (signal?: AbortSignal) => request<{ items: ReviewListItem[]; forwardTo?: string | null; forwardMax?: number }>('GET', '/review-list', undefined, undefined, signal),
     /** Keeps one share. The same shareKey twice is kept once; photos must already be in storage (photoUploadLinks). */
     reviewAdd: (b: { text?: string; photoKeys?: string[]; shareKey: string }) => request<{ id: string; joined?: boolean; repeat?: boolean }>('POST', '/review-list', { text: b.text, photo_keys: b.photoKeys ?? [], share_key: b.shareKey }),
     /** Moves photos and/or the message (or everything) to another item; no `to` makes a new one. */
