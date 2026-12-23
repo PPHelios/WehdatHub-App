@@ -1,5 +1,6 @@
 import { Linking } from 'react-native';
 import notifee, { AndroidImportance, EventType, type Event } from '@notifee/react-native';
+import { PALETTE } from '@wehdathub/shared';
 import { api } from './api';
 import { useAuth } from './auth';
 import { waNumber } from './components/ContactRow';
@@ -31,6 +32,9 @@ export async function showLeadAlert(a: LeadAlert): Promise<void> {
       data: { ref: a.ref, url: a.url },
       android: {
         channelId,
+        // Android draws the status bar icon from the alpha alone, so it needs the white mark, not the launcher icon.
+        smallIcon: 'ic_notification',
+        color: PALETTE.light['action-1'],
         importance: AndroidImportance.HIGH,
         pressAction: { id: 'default', launchActivity: 'default' },
         actions: [
