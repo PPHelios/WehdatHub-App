@@ -230,6 +230,9 @@ export interface LiveLeads {
   suggested?: { id: string; name: string; openLeads: number } | null; choices?: { id: string; name: string; openLeads: number }[];
 }
 
+/** Why a unit fits a client's request (server domain/matchReasons.js). "unknown": the unit does not say. */
+export interface MatchReason { key: string; state: 'yes' | 'unknown' | 'no'; text: string }
+
 /** "Start here" on Home (server services/dailyList.js): who needs this person now, in order, one reason and one button each. */
 export interface StartItem {
   id: string; kind: 'late_call' | 'late_showing' | 'new' | 'hot' | 'showing' | 'call' | 'matches' | 'broker' | 'review' | 'unit';
@@ -1519,7 +1522,7 @@ export function createApiClient(opts: ApiClientOptions) {
     addLeadRequest: (ref: string, requestCriteria: LeadRequestCriteria, token?: string) => request<{ id: string; alertsEnabled?: boolean; alertsBlocked?: string[] }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests`, { requestCriteria, ...(token ? { token } : {}) }),
     previewLeadRequest: (body: { kind: ApiLead['kind']; requestCriteria: LeadRequestCriteria; token?: string }) =>
       request<{ ok: boolean; empty: boolean; total: number; summary: string; alertsEligible: boolean; alertsBlocked: string[]; usingDefaultFx: string[] }>('POST', '/leads/request-preview', body),
-    leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; alertsEnabled?: boolean; alertsBlocked?: string[]; items: { code: string; title: string | null; priceDisplay?: string | null; compound?: string | null; area?: string | null; updatedAt?: string | null; updatedDaysAgo?: number | null; isPrimary?: boolean; pendingReports?: number; matchStatus?: 'new' | 'alerted' | 'shortlisted' | 'sent_to_client' | 'dismissed' | null }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
+    leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; alertsEnabled?: boolean; alertsBlocked?: string[]; items: { code: string; title: string | null; priceDisplay?: string | null; compound?: string | null; area?: string | null; updatedAt?: string | null; updatedDaysAgo?: number | null; isPrimary?: boolean; pendingReports?: number; matchStatus?: 'new' | 'alerted' | 'shortlisted' | 'sent_to_client' | 'dismissed' | null; reasons?: MatchReason[] }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
     confirmUnitShare: (ref: string, code: string) => request<{ ok: boolean; refreshedAvailability: boolean }>('POST', `/leads/${encodeURIComponent(ref)}/send/confirm`, { code }),
     setLeadMatchStatus: (ref: string, body: { code: string; status: 'new' | 'shortlisted' | 'dismissed'; dismissReason?: string; searchId?: string }) =>
       request<{ ok: boolean; status: string; dismissReason?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/matches/status`, body),

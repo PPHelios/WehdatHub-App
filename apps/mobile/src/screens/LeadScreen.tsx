@@ -12,6 +12,7 @@ import type { ApiLead, LeadDetail, LeadRequestCriteria, LeadStage } from '@wehda
 import { api } from '../api';
 import { teamOptions } from '../queries';
 import { currentLang } from '../auth';
+import { MatchReasons } from '../components/MatchReasons';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ContactRow, waNumber } from '../components/ContactRow';
@@ -128,6 +129,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
                 <Button variant="secondary" size="sm"
                   label={unit.title ? `${unit.code} · ${unit.title}` : unit.code} onPress={() => nav.navigate('Unit', { code: unit.code })} />
                 {meta ? <Text variant="caption" style={{ color: colors.muted }}>{meta}</Text> : null}
+                <MatchReasons reasons={unit.reasons} lang={lang} />
                 {(unit.pendingReports ?? 0) > 0 ? (
                   <Text variant="caption" style={{ color: colors.danger }}>{lang === 'ar' ? '⏳ في تحديث قيد المراجعة' : '⏳ Update pending review'}</Text>
                 ) : null}

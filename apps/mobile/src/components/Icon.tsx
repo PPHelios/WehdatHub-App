@@ -1,7 +1,6 @@
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { DURATION } from '../motion';
 import React from 'react';
-import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 type Part = { d: string } | { c: [number, number, number] } | { r: [number, number, number, number, number] };
