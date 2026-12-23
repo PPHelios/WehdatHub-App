@@ -1,6 +1,8 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PressableScale } from './components/PressableScale';
+import { pageSlide } from './direction';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { AssistantMode, HomeScope, LeadQueue, LeadTab, PortalEnquiryRead, UnitFields, UploadFile } from '@wehdathub/shared';
 import { rl } from './reviewText';
@@ -20,7 +22,8 @@ import { SideNav } from './components/SideNav';
 import { HelpButton, type GuideSlug } from './components/HelpButton';
 import { MenuButton } from './components/MenuButton';
 import { NotificationBell, inboxUnreadOptions } from './components/NotificationBell';
-import { ChoiceSheet, type ChoiceAsk } from './components/Sheet';
+import { isBusy } from './busy';
+import { ChoiceSheet, sheetOpen, type ChoiceAsk } from './components/Sheet';
 import type { IconName } from './components/Icon';
 import { Logo } from './components/Logo';
 import { FONT_BOLD } from './fonts';
@@ -54,7 +57,11 @@ function SearchTab() {
   const p = useRoute().params as { mode?: AssistantMode; at?: number } | undefined;
   return <SearchScreen initialMode={p?.mode} modeStamp={p?.at} />;
 }
-const SearchNarrow = narrow(SearchTab);
+const SearchCentred = narrow(SearchTab);
+/** Side by side with its chat panel on a big tablet, so it needs the whole width there. */
+function SearchNarrow() {
+  return useWide() ? <SearchTab /> : <SearchCentred />;
+}
 type MoreSectionLink = { key: string; title: string; family?: string };
 const openMore = (nav: NativeStackNavigationProp<RootStackParams>, s: string, section?: MoreSectionLink) => {
   if (section) return nav.navigate('SectionHub', section.family ? { section: section.key, title: section.title, family: section.family, initialItem: section.key } : { section: section.key, title: section.title });
@@ -85,7 +92,7 @@ const lazyScreens = {
   Lead: lazy(() => require('./screens/LeadScreen').LeadScreen, true),
   Contacts: lazy(() => require('./screens/ContactsScreen').ContactsScreen),
   NewLead: lazy(() => require('./screens/NewLeadScreen').NewLeadScreen, true),
-  Calendar: lazy(() => require('./screens/CalendarScreen').CalendarScreen, true),
+  Calendar: lazy(() => require('./screens/CalendarScreen').CalendarScreen),
   // The old "sent links" route (More menu, server links) opens the one links screen with filters and per-open details.
   SentLinks: lazy(() => require('./screens/DealsScreens').LinksScreen, true),
   ReviewList: lazy(() => require('./screens/ReviewListScreen').ReviewListScreen, true),
@@ -149,6 +156,7 @@ import type { PeriodChoice } from './components/FilterPicker';
 export type AddUnitParams = {
   text?: string; photos?: UploadFile[]; voice?: UploadFile;
   /** Code of the unit to edit; the screen then edits instead of adding. */ edit?: string;
+  /** With edit: the section to open at (1 place, 2 size and price, 4 owner and photos; 'photos' the photos themselves). */ at?: 1 | 2 | 'photos';
   /** Opened from the WhatsApp import: start empty (the person's own saved draft is left alone), and when saved go back to the import list. */ fresh?: boolean; importId?: string; coldCallRowId?: string; /** Opened from the review list (with fresh): saving takes this item off it. */ reviewItem?: string;
   /** The import reads by rules only: the message is never sent to AI. */ noAi?: boolean;
   /** The post as the import read it (the server's rules reader): the form opens with these fields filled. */ fields?: UnitFields;
@@ -211,9 +219,9 @@ function TabsScreen() {
   const headerRight = useCallback(() => (
     <View style={sx.flexDirectionRow_alignItemsCenter}>
       {canQuickAdd ? (
-        <Pressable testID="header-quick-add" accessibilityRole="button" accessibilityLabel={t(lang, 'quickAddTitle')} hitSlop={8} onPress={openQuickAdd} style={{ padding: 8 }}>
+        <PressableScale soft testID="header-quick-add" accessibilityRole="button" accessibilityLabel={t(lang, 'quickAddTitle')} hitSlop={8} onPress={openQuickAdd} style={{ padding: 8 }}>
           <Icon name="plus" color={text} size={22} />
-        </Pressable>
+        </PressableScale>
       ) : null}
       <NotificationBell onPress={openInbox} />
       {hasMoreTab ? null : <MenuButton onPress={openMoreMenu} />}
@@ -222,7 +230,9 @@ function TabsScreen() {
   const screenOptions = useMemo<BottomTabNavigationOptions>(() => ({
     headerTitleAlign: 'center',
     headerBackground: () => <HeaderWash rtl={lang === 'ar'} />,
-    headerLeft: () => <View style={sx.paddingHorizontal8}><Logo bar /></View>,
+    // On a tablet the logo stands at the top of the side menu, once.
+    headerLeft: wide ? undefined : () => <View style={sx.paddingHorizontal8}><Logo bar landing /></View>,
+    animation: 'fade',
     headerStyle: { backgroundColor: bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: border },
     headerTitleStyle: { color: text, fontFamily: FONT_BOLD },
     headerShadowVisible: false,
@@ -247,7 +257,7 @@ function TabsScreen() {
               key={k}
               name={TAB_ROUTE[k] ?? k}
               component={TAB_SCREENS[k]}
-              options={k === 'Search' ? { ...tabOptions[i], headerTitle: '', headerLeft: () => <View style={sx.paddingHorizontal12}><Logo compact size={0.45} /></View> } : tabOptions[i]}
+              options={k === 'Search' ? { ...tabOptions[i], headerTitle: '', headerLeft: wide ? undefined : () => <View style={sx.paddingHorizontal12}><Logo compact landing size={0.45} /></View> } : tabOptions[i]}
               listeners={k === 'AddUnit' ? addUnitListeners : undefined}
             />
           );
@@ -256,6 +266,21 @@ function TabsScreen() {
       <ChoiceSheet ask={quickAddAsk} onClose={() => setQuickAddAsk(null)} cancelLabel={t(lang, 'cancel')} testID="header-quick-add-sheet" />
     </>
   );
+}
+
+/** For the opening animation: true while a first page (a tab or sign-in) is in front, false on any other page, undefined until one is up. */
+export function onFirstPage(): boolean | undefined {
+  if (!navigationRef.isReady()) return undefined;
+  const state = navigationRef.getRootState();
+  return state?.routes[state.index]?.name === 'Tabs';
+}
+
+/** Nothing on screen that could be lost: a tab without typing is in front, no sheet is up and nothing is being saved. */
+export function atRest(): boolean {
+  if (!onFirstPage() || sheetOpen() || isBusy()) return false;
+  const tabs = navigationRef.getRootState()?.routes[0]?.state;
+  const tab = tabs?.routes[tabs.index ?? 0]?.name;
+  return Boolean(tab) && !['AddUnit', 'Search', 'Settings'].includes(tab as string);
 }
 
 export function RootNavigation() {
@@ -291,7 +316,7 @@ export function RootNavigation() {
               </SafeAreaView>
             ) : <><PlanBanner topInset={options.headerShown === false} onOpenPlan={() => navigationRef.navigate('Plan')} />{children}</>}
           </BottomSafe>
-        )} screenOptions={{ animation: 'slide_from_right', headerTitleStyle: { fontFamily: FONT_BOLD }, headerTintColor: colors.text, headerStyle: { backgroundColor: colors.bg }, headerBackground: () => <HeaderWash rtl={currentLang() === 'ar'} />, headerShadowVisible: false, headerRight: () => <View style={sx.paddingHorizontal8}><Logo bar /></View> }}>
+        )} screenOptions={{ animation: pageSlide(), headerTitleStyle: { fontFamily: FONT_BOLD }, headerTintColor: colors.text, headerStyle: { backgroundColor: colors.bg }, headerBackground: () => <HeaderWash rtl={currentLang() === 'ar'} />, headerShadowVisible: false, headerRight: () => <View style={sx.paddingHorizontal8}><Logo bar /></View> }}>
           <Stack.Screen name="Tabs" component={TabsScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="Unit" getComponent={lazyScreens.Unit} options={{ headerShown: false }} />
@@ -348,7 +373,7 @@ export function RootNavigation() {
           <Stack.Screen name="Usage" getComponent={lazyScreens.Usage} options={{ title: t(currentLang(), 'usage') }} />
           <Stack.Screen name="ConnectTelegram" getComponent={lazyScreens.ConnectTelegram} options={{ title: t(currentLang(), 'connectTgTitle') }} />
           <Stack.Screen name="Platform" getComponent={lazyScreens.Platform} options={{ title: t(currentLang(), 'platform') }} />
-          <Stack.Screen name="UnitsConfirm" getComponent={lazyScreens.UnitsConfirm} options={{ title: t(currentLang(), 'ocTitle'), ...help('owner-confirm') }} />
+          <Stack.Screen name="UnitsConfirm" getComponent={lazyScreens.UnitsConfirm} options={{ title: t(currentLang(), 'fxTitle'), ...help('owner-confirm') }} />
           <Stack.Screen name="UnitReports" getComponent={lazyScreens.UnitReports} options={{ title: t(currentLang(), 'urTitle') }} />
           <Stack.Screen name="UnitsList" component={UnitsScreen} options={{ title: t(currentLang(), 'units') }} />
           <Stack.Screen name="LeadsList" component={LeadsScreen} options={{ title: t(currentLang(), 'leadsTab') }} />

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import type { LeadTab } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { radius, spacing, useTheme } from '../theme';
@@ -76,15 +77,15 @@ export function LeadsCockpit({
       {tiles.map((tile) => {
         const tc = toneColors(tile.tone, (tile.count ?? 0) > 0);
         return (
-          <Pressable
+          <PressableScale soft
             key={tile.key}
             testID={`cockpit-tile-${tile.key}`}
             accessibilityRole="button"
             onPress={tile.onPress}
-            style={({ pressed }) => [
+            style={[
               styles.tile,
               elev('sm'),
-              { backgroundColor: tc.bg, borderColor: tc.border, opacity: pressed ? 0.8 : 1 },
+              { backgroundColor: tc.bg, borderColor: tc.border },
             ]}
           >
             <Text variant="display" style={{ color: tc.num }} numberOfLines={1}>
@@ -93,7 +94,7 @@ export function LeadsCockpit({
             <Text variant="caption" weight="bold" style={[styles.label, { color: colors.text }]} numberOfLines={2}>
               {tile.label}
             </Text>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </ScrollView>

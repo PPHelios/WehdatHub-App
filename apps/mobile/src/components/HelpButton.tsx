@@ -1,5 +1,6 @@
 import React from 'react';
-import { Linking, Pressable, StyleSheet } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Linking, StyleSheet } from 'react-native';
 import { currentLang } from '../auth';
 import { API_BASE_URL } from '../config';
 import { t } from '../i18n';
@@ -14,10 +15,10 @@ export function HelpButton({ guide }: { guide: GuideSlug }) {
   const { colors } = useTheme();
   const lang = currentLang();
   return (
-    <Pressable testID={`help-${guide}`} accessibilityRole="link" accessibilityLabel={t(lang, 'howTo')} hitSlop={8} style={styles.btn}
+    <PressableScale soft testID={`help-${guide}`} accessibilityRole="link" accessibilityLabel={t(lang, 'howTo')} hitSlop={8} style={styles.btn}
       onPress={() => { Linking.openURL(`${API_BASE_URL}/app/guide?page=${guide}&lang=${lang}`).catch(() => undefined); }}>
       <Icon name="help" color={colors.text} size={22} />
-    </Pressable>
+    </PressableScale>
   );
 }
 

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Linking, StyleSheet, View } from 'react-native';
 import type { Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { radius, spacing, typeScale, useTheme } from '../theme';
@@ -27,22 +28,22 @@ export function ContactRow({ phone, lang, kind, index = 0 }: { phone: string; la
   return (
     <View style={[styles.row, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
       <PhoneText testID={phoneID} copyable value={display} style={[styles.phone, { color: colors.text, textAlign: lang === 'ar' ? 'right' : 'left' }]} />
-      <Pressable testID={callID} accessibilityRole="button" accessibilityLabel={`${callLabel} ${display}`}
+      <PressableScale soft testID={callID} accessibilityRole="button" accessibilityLabel={`${callLabel} ${display}`}
         style={[styles.action, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]}
         onPress={() => {
           usage('call_tap', true, undefined, { kind });
           Linking.openURL(`tel:+${waNumber(phone)}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true));
         }}>
         <Icon name="phone" color={colors.primaryInk} size={20} />
-      </Pressable>
-      <Pressable testID={chatID} accessibilityRole="button" accessibilityLabel={`${chatLabel} ${display}`}
+      </PressableScale>
+      <PressableScale soft testID={chatID} accessibilityRole="button" accessibilityLabel={`${chatLabel} ${display}`}
         style={[styles.action, fills.action]}
         onPress={() => {
           usage('whatsapp_tap', true, undefined, { kind });
           Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined);
         }}>
         <Icon name="chat" color={colors.onPrimary} size={20} />
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

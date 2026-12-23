@@ -15,6 +15,7 @@ import { Button } from '../components/Button';
 import { SearchBar } from '../components/SearchBar';
 import { FilterChip } from '../components/FilterChip';
 import { Tag } from '../components/Tag';
+import { FilterButton, FilterSheet } from '../components/FilterButton';
 import { FilterPicker, periodLabel, type PeriodChoice } from '../components/FilterPicker';
 import { LeadCard } from '../components/LeadCard';
 import { BulkAssign } from '../components/BulkAssign';
@@ -22,7 +23,7 @@ import { useRights } from '../rights';
 import { SwipeRow } from '../components/SwipeRow';
 import { CoachMark } from '../components/CoachMark';
 import { tick } from '../haptics';
-import { EmptyView, ErrorView, Loading } from '../components/StateViews';
+import { EmptyView, ErrorView, Loading, PickHint } from '../components/StateViews';
 import { errorText } from '../errors';
 import { queueLabel as queueName, stageLabel, t, type StringKey } from '../i18n';
 import type { RootStackParams } from '../navigation';
@@ -51,7 +52,7 @@ export function LeadsScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const openLead = useCallback((r: string) => nav.navigate('Lead', { ref: r }), [nav]);
   if (!wide) return <LeadsList onOpen={openLead} />;
-  return <Split list={<LeadsList onOpen={setPicked} single />} detail={picked ? <LeadScreen leadRef={picked} key={picked} /> : <View style={styles.flex} />} />;
+  return <Split list={<LeadsList onOpen={setPicked} single />} detail={picked ? <LeadScreen leadRef={picked} key={picked} /> : <PickHint icon="leads" text={t(currentLang(), 'pickLead')} />} />;
 }
 
 function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; single?: boolean }) {
@@ -83,6 +84,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const [unassigned, setUnassigned] = useState(false);
   const [sourceFilter, setSourceFilter] = useState(params.source ?? '');
   const [creatorFilter, setCreatorFilter] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [quickAsk, setQuickAsk] = useState<ChoiceAsk | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Record<string, ApiLead>>({});
@@ -176,6 +178,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
     nav.navigate('NewLead');
   }, [nav, planState.phase]);
 
+  const creatorName = filterMeta.data?.creators?.find((c) => c.id === creatorFilter)?.name ?? '';
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <View style={styles.viewToggleRow}>
@@ -201,6 +204,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         />
       ) : (
       <>
+      <View style={styles.search}>
       <SearchBar
         testID="leads-search"
         value={text}
@@ -209,28 +213,11 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         autoCorrect={false}
         returnKeyType="search"
         loading={!list.isPending && (text.trim() !== q || (list.isFetching && !list.isFetchingNextPage && !list.isRefetching))}
-        containerStyle={styles.search}
+        containerStyle={styles.flex}
       />
-      <View style={styles.chipsBox}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {manager ? (
-            <FilterChip testID="chip-unassigned" label={t(lang, 'unassigned')} selected={unassigned} onPress={() => setUnassigned((u) => !u)} />
-          ) : null}
-          {(params.tab && HOME_TABS.some(([value]) => value === params.tab) ? [...TABS, ...HOME_TABS] : TABS).map(([v, k]) => (
-            <FilterChip key={v} testID={`lead-filter-${v}`} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : `${TAB_ICON[v] ?? ''} ${t(lang, k)}`.trim()}
-              count={tabCounts?.[v] === undefined ? undefined : `(${tabCounts[v]})`} selected={!queue && v === tab} onPress={() => { setQueue(undefined); setTab(v); }} />
-          ))}
-        </ScrollView>
+      <FilterButton testID="leads-filters" count={Number(Boolean(sourceFilter)) + Number(Boolean(creatorFilter))} onPress={() => setShowFilters(true)} />
       </View>
-      <View style={styles.pickersBox}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {/* What was tapped to get here (card title, broker name), so the list says what it holds. */}
-          {queue ? <FilterChip removable testID="lead-filter-queue" selected label={queueLabel} accessibilityLabel={`${queueLabel} · ${t(lang, 'clear')}`} onPress={() => setQueue(undefined)} />
-            : params.label ? <Tag testID="lead-filter-label" tone="brand" label={params.label} /> : null}
-          {period ? (
-            <FilterChip removable testID="lead-filter-period" selected label={periodLabel(period, lang)} accessibilityLabel={`${periodLabel(period, lang)} · ${t(lang, 'clear')}`}
-              onPress={() => setPeriod(undefined)} />
-          ) : null}
+      <FilterSheet visible={showFilters} onClose={() => setShowFilters(false)} onClear={sourceFilter || creatorFilter ? () => { setSourceFilter(''); setCreatorFilter(''); } : undefined} testID="leads-filter-sheet">
           <FilterPicker
             testID="lead-filter-source"
             label={t(lang, 'filterSource')}
@@ -245,11 +232,35 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
             options={[{ value: '', label: t(lang, 'allCreators') }, ...(filterMeta.data?.creators ?? []).map((c) => ({ value: c.id, label: c.name }))]}
             onChange={setCreatorFilter}
           />
+      </FilterSheet>
+      <View style={styles.chipsBox}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {manager ? (
+            <FilterChip testID="chip-unassigned" label={t(lang, 'unassigned')} selected={unassigned} onPress={() => setUnassigned((u) => !u)} />
+          ) : null}
+          {(params.tab && HOME_TABS.some(([value]) => value === params.tab) ? [...TABS, ...HOME_TABS] : TABS).map(([v, k]) => (
+            <FilterChip key={v} testID={`lead-filter-${v}`} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : `${TAB_ICON[v] ?? ''} ${t(lang, k)}`.trim()}
+              count={tabCounts?.[v] === undefined ? undefined : `(${tabCounts[v]})`} selected={!queue && v === tab} onPress={() => { setQueue(undefined); setTab(v); }} />
+          ))}
         </ScrollView>
       </View>
+      {/* Only what is on now; the choices themselves are behind the filter button. */}
+      {queue || params.label || period || sourceFilter || creatorFilter ? <View style={styles.pickersBox}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {/* What was tapped to get here (card title, broker name), so the list says what it holds. */}
+          {queue ? <FilterChip removable testID="lead-filter-queue" selected label={queueLabel} accessibilityLabel={`${queueLabel} · ${t(lang, 'clear')}`} onPress={() => setQueue(undefined)} />
+            : params.label ? <Tag testID="lead-filter-label" tone="brand" label={params.label} /> : null}
+          {period ? (
+            <FilterChip removable testID="lead-filter-period" selected label={periodLabel(period, lang)} accessibilityLabel={`${periodLabel(period, lang)} · ${t(lang, 'clear')}`}
+              onPress={() => setPeriod(undefined)} />
+          ) : null}
+          {sourceFilter ? <FilterChip removable testID="lead-filter-source-on" selected label={sourceName(sourceFilter, lang)} accessibilityLabel={`${sourceName(sourceFilter, lang)} · ${t(lang, 'clear')}`} onPress={() => setSourceFilter('')} /> : null}
+          {creatorFilter ? <FilterChip removable testID="lead-filter-creator-on" selected label={creatorName} accessibilityLabel={`${creatorName} · ${t(lang, 'clear')}`} onPress={() => setCreatorFilter('')} /> : null}
+        </ScrollView>
+      </View> : null}
       <View style={styles.flex}>
         {list.isPending ? (
-          <Loading label={t(lang, 'loading')} />
+          <Loading kind="people" label={t(lang, 'loading')} />
         ) : list.isError && !items.length ? (
           <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />
         ) : (
@@ -306,7 +317,7 @@ const LeadItem = memo(function LeadItemView({ coach, lead, lang, picked, onPress
 const styles = StyleSheet.create({
   viewToggleRow: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
   flex: { flex: 1 },
-  search: { marginHorizontal: spacing.lg, marginVertical: spacing.md },
+  search: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginVertical: spacing.md },
   chipsBox: { height: 48 },
   pickersBox: { height: 44, marginTop: spacing.sm, marginBottom: spacing.xs },
   chips: { gap: spacing.xs, paddingHorizontal: spacing.lg },

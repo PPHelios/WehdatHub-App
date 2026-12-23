@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -41,7 +42,7 @@ export function LeadRulesScreen() {
     setRr(q.data.roundRobin);
   }, [q.data]);
 
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const d = q.data;
 
@@ -92,9 +93,9 @@ export function LeadRulesScreen() {
         <View key={b.id} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[{ color: colors.text }, sx.fontWeight700_flex1]}>{b.name} · {b.open}</Text>
           {b.away ? (
-            <Pressable testID={`back-${b.id}`} accessibilityRole="button" onPress={() => away(b.id, null)}><Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{t(lang, 'awayBack')}</Text></Pressable>
+            <PressableScale soft testID={`back-${b.id}`} accessibilityRole="button" onPress={() => away(b.id, null)}><Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{t(lang, 'awayBack')}</Text></PressableScale>
           ) : (
-            <Pressable testID={`away-${b.id}`} accessibilityRole="button" onPress={() => away(b.id, day(8))}><Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{t(lang, 'awayWeek')}</Text></Pressable>
+            <PressableScale soft testID={`away-${b.id}`} accessibilityRole="button" onPress={() => away(b.id, day(8))}><Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{t(lang, 'awayWeek')}</Text></PressableScale>
           )}
         </View>
       ))}

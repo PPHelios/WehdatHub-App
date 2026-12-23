@@ -1,5 +1,6 @@
 import React from 'react';
-import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../PressableScale';
+import { I18nManager, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { AssistantCard } from '@wehdathub/shared';
 import { spacing, typeScale, useTheme } from '../../theme';
@@ -40,7 +41,7 @@ export function BarBreakdown({ card, num, onNavigate }: { card: Card; num: (n: n
       {rows.map((r) => {
         const highlight = !r.goal && rows.length > 1 && Number(r.count || 0) === max && max > 0;
         return (
-        <Pressable key={r.key} testID={`bar-${r.key}`} style={r.valueLabel ? styles.rowStack : styles.row} disabled={!r.link || !onNavigate}
+        <PressableScale soft key={r.key} testID={`bar-${r.key}`} style={r.valueLabel ? styles.rowStack : styles.row} disabled={!r.link || !onNavigate}
           accessibilityRole={r.link ? 'button' : undefined} onPress={() => r.link && onNavigate?.(r.link.screen, r.link.params)}>
           {r.valueLabel ? (
             <>
@@ -59,7 +60,7 @@ export function BarBreakdown({ card, num, onNavigate }: { card: Card; num: (n: n
               <Text style={[styles.value, { color: colors.text }]}>{num(r.count)}</Text>
             </>
           )}
-        </Pressable>
+        </PressableScale>
         );
       })}
     </ChartFrame>

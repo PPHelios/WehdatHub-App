@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 
 /** Static one-off styles shared across screens, so they are not written inline in JSX. */
 export const sx = StyleSheet.create({
+  padding12: { padding: 12 },
   alignItemsCenter_flexWrapWrap: { alignItems: 'center', flexWrap: 'wrap' },
   alignSelfFlexStart: { alignSelf: 'flex-start' },
   backgroundColorTransparent: { backgroundColor: 'transparent' },

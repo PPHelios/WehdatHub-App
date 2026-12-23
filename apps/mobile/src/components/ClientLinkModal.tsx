@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { Sheet } from './Sheet';
+import { ScrollView, StyleSheet } from 'react-native';
 import { AppText as Text } from './AppText';
 import { currentLang } from '../auth';
 import { pickContact } from '../contacts';
 import { t } from '../i18n';
-import { radius, spacing, typeScale, useTheme } from '../theme';
+import { spacing, typeScale, useTheme } from '../theme';
 import { Button } from './Button';
-import { KeyboardLift } from './KeyboardLift';
 import { Field } from './Field';
 
 /** Asks who a client link is for: a lead code, a mobile number, a phone contact, or nobody. */
@@ -21,11 +21,9 @@ export function ClientLinkModal({ visible, busy, error, onSubmit, onCancel, head
     pickContact().then((c) => { if (c) setText(c.phone); }).catch(() => setPickError(true));
   };
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? () => undefined : onCancel}>
-      <KeyboardLift style={styles.back}>
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
+    <Sheet visible={visible} onClose={onCancel} locked={busy} testID="client-link-sheet" title={t(lang, 'linkToClient')}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.card} keyboardShouldPersistTaps="handled">
           {headline ? <Text testID="client-headline" style={[styles.h, { color: colors.primaryText }]}>{headline}</Text> : null}
-          <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'linkToClient')}</Text>
           <Field testID="client-to" label={t(lang, 'clientHint')} value={text} onChangeText={setText} autoCapitalize="characters" autoCorrect={false} />
           <Button testID="client-pick-contact" icon="user-plus" label={t(lang, 'pickContact')} variant="secondary" onPress={pick} />
           {pickError ? <Text testID="client-contact-error" style={{ color: colors.danger }}>{t(lang, 'contactsFailed')}</Text> : null}
@@ -33,14 +31,13 @@ export function ClientLinkModal({ visible, busy, error, onSubmit, onCancel, head
           <Button testID="client-make" label={t(lang, 'sendLinkTo')} loading={busy} disabled={!text.trim()} onPress={() => onSubmit(text.trim())} />
           <Button testID="client-skip" label={t(lang, 'skipClient')} variant="secondary" disabled={busy} onPress={() => onSubmit('')} />
           <Button label={t(lang, 'cancel')} variant="secondary" disabled={busy} onPress={onCancel} />
-        </View>
-      </KeyboardLift>
-    </Modal>
+      </ScrollView>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  back: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: spacing.lg },
-  card: { borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  card: { gap: spacing.sm },
   h: { fontSize: typeScale.heading.fontSize, fontWeight: '700' },
 });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { I18nManager, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useGrow } from './charts/motion';
 import type { HomeLeadStageCount, Lang, LeadStage, SearchHomeData } from '@wehdathub/shared';
@@ -44,18 +45,18 @@ export function StageBars({ rows, parts = true }: {
     <View ref={growRef} style={styles.body}>
       {total > 0 ? <Animated.View style={[styles.bar, { backgroundColor: chart.track, transformOrigin: I18nManager.isRTL ? 'right center' : 'left center' }, growing]}>
         {rows.map(({ key, label, count, onPress }, index) => count > 0 ? (
-          <Pressable key={key} accessibilityRole="button" accessibilityLabel={label + ' ' + count}
+          <PressableScale soft key={key} accessibilityRole="button" accessibilityLabel={label + ' ' + count}
             onPress={onPress} style={[{ flex: count }, index === 0 && !byStage ? chart.segmentLead : { backgroundColor: swatch(index) }]} />
         ) : null)}
       </Animated.View> : null}
       {rows.map(({ key, label, count, onPress }, index) => (
-        <Pressable key={key} testID={`bar-${key}`} accessibilityRole="button" onPress={onPress} style={styles.header}>
+        <PressableScale soft key={key} testID={`bar-${key}`} accessibilityRole="button" onPress={onPress} style={styles.header}>
           <View style={styles.legendLabel}>
             <View style={[styles.dot, { backgroundColor: swatch(index) }]} />
             <Text>{label}</Text>
           </View>
           <Text weight="bold">{count.toLocaleString('en-US')}{total ? ' (' + shares[index] + '%)' : ''}</Text>
-        </Pressable>
+        </PressableScale>
       ))}
     </View>
   );
@@ -85,10 +86,10 @@ export function LeadStageBreakdown({ lang, stages, open }: {
           <Text weight="bold">{title}</Text>
           <Text testID="stage-total" weight="bold" style={{ color: colors.muted }}>{total.toLocaleString('en-US')}</Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutLeadsByStage')}
+        <PressableScale soft accessibilityRole="button" accessibilityLabel={t(lang, 'hxAboutLeadsByStage')}
           hitSlop={10} onPress={() => toast([title, dates ? [explanation, dates].join('\n') : explanation].join('\n'))}>
           <Text weight="bold" style={{ color: colors.primaryText }}>ⓘ</Text>
-        </Pressable>
+        </PressableScale>
       </View>
       <SegmentedControl value={mode} onChange={setMode} options={[
         { value: 'pipeline', label: t(lang, 'hxOpenPipeline') },

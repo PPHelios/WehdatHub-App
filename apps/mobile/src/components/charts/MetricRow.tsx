@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../PressableScale';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { AR_LOCALE, formatEgp, type AssistantCard, type AssistantEvidenceFilter, type Lang } from '@wehdathub/shared';
 import { api } from '../../api';
@@ -56,10 +57,10 @@ export function MetricGrid({ items }: { items: MetricCellItem[] }) {
           </>
         );
         return it.onPress ? (
-          <Pressable key={it.key} accessibilityRole="button" accessibilityLabel={`${it.label}: ${it.value}`} onPress={it.onPress}
-            style={({ pressed }) => [...cell, { opacity: pressed ? 0.7 : 1 }]}>
+          <PressableScale soft key={it.key} accessibilityRole="button" accessibilityLabel={`${it.label}: ${it.value}`} onPress={it.onPress}
+            style={[...cell]}>
             {body}
-          </Pressable>
+          </PressableScale>
         ) : <View key={it.key} accessibilityLabel={`${it.label}: ${it.value}`} style={cell}>{body}</View>;
       })}
     </View>
@@ -136,7 +137,7 @@ function EvidenceRows({ filter, label, lang, onOpenLead }: {
             {row.value == null ? '' : ` · ${formatEgp(Number(row.value))} ${t(lang, 'egp')}`}
             {row.commission == null ? '' : ` · ${t(lang, 'dlRecorded')}: ${formatEgp(Number(row.commission))} ${t(lang, 'egp')}`}
           </Text></>;
-        return <Pressable key={row.id} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => filter.kind === 'deals' ? setDealRef(row.ref) : onOpenLead(row.ref)}>{detail}</Pressable>;
+        return <PressableScale soft key={row.id} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => filter.kind === 'deals' ? setDealRef(row.ref) : onOpenLead(row.ref)}>{detail}</PressableScale>;
       })}
       {dealRef ? (
         <Sheet visible title={dealRef} onClose={() => setDealRef(null)} testID="assistant-deal">

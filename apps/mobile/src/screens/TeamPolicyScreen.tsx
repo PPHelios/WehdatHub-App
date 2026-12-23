@@ -25,7 +25,7 @@ export function TeamPolicyScreen() {
   const [rows, setRows] = useState<TeamPolicyKind[]>([]);
   const [saving, setSaving] = useState(false);
   useEffect(() => { if (q.data) setRows(q.data.kinds); }, [q.data]);
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { q.refetch(); }} />;
   const set = (kind: string, patch: Partial<TeamPolicyKind>) => setRows((r) => r.map((x) => (x.kind === kind ? { ...x, ...patch } : x)));
   const channels: { value: NotifyChannel | ''; label: string }[] = [{ value: '', label: t(lang, 'teamPolicyChoose') }, { value: 'both', label: t(lang, 'chBoth') }, { value: 'app', label: t(lang, 'chApp') }, { value: 'web', label: t(lang, 'chWeb') }];

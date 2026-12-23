@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { Image, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -225,11 +226,11 @@ export function PrepareAdScreen() {
               {ad.photos.map((p, i) => {
                 const n = (picked ?? []).indexOf(p.id);
                 return (
-                  <Pressable key={p.id} testID={`ad-photo-${p.id}`} accessibilityRole="checkbox" accessibilityState={{ checked: n >= 0 }} accessibilityLabel={n === 0 ? `${s.photo(i + 1)} · ${s.cover}` : s.photo(i + 1)} onPress={() => toggle(p.id)}
+                  <PressableScale soft key={p.id} testID={`ad-photo-${p.id}`} accessibilityRole="checkbox" accessibilityState={{ checked: n >= 0 }} accessibilityLabel={n === 0 ? `${s.photo(i + 1)} · ${s.cover}` : s.photo(i + 1)} onPress={() => toggle(p.id)}
                     style={[styles.tile, { borderColor: n >= 0 ? colors.primaryInk : colors.border }]}>
                     <Image source={{ uri: photoUrl(p.url), headers }} style={[styles.img, n < 0 && styles.dim]} />
                     {n >= 0 ? <View style={[styles.badge, { backgroundColor: colors.primaryInk }]}><Text variant="caption" weight="bold" style={{ color: colors.onPrimary }}>{n === 0 ? '★ 1' : String(n + 1)}</Text></View> : null}
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
             </View>

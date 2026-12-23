@@ -12,6 +12,17 @@ export function rowDate(lang: Lang, value: string | Date): string {
   return f.format(d);
 }
 
+const days: Partial<Record<Lang, Intl.DateTimeFormat>> = {};
+
+/** The one way a day is written in the app ("23 Dec 2026" / «23 ديسمبر 2026»), from a time or a plain YYYY-MM-DD, on Cairo's calendar. */
+export function dayText(lang: Lang, value: string | number | Date | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '';
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const f = (days[lang] ??= new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { day: 'numeric', month: lang === 'ar' ? 'long' : 'short', year: 'numeric', timeZone: 'Africa/Cairo' }));
+  return f.format(d);
+}
+
 /** A wait in plain words: "1 day 1 hour" / «يوم وساعة», «3 أيام و5 ساعات», «12 دقيقة». */
 export function waitDuration(minutes: number, lang: Lang): string {
   const days = Math.floor(minutes / 1440);

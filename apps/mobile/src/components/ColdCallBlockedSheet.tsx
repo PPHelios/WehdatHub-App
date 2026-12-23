@@ -42,7 +42,7 @@ export function ColdCallBlockedSheet({ lang, onClose }: { lang: Lang; onClose: (
     <Sheet visible title={t(lang, 'iA_ccbTitle')} onClose={onClose} testID="cc-blocked-sheet">
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md }}>
         <Field label={t(lang, 'iA_ccbSearch')} value={search} onChangeText={setSearch} keyboardType="phone-pad" />
-        {blocked.isPending ? <Loading /> : blocked.isError ? (
+        {blocked.isPending ? <Loading kind="lines" /> : blocked.isError ? (
           <ErrorView message={errorText(blocked.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => blocked.refetch()} />
         ) : blocked.data.numbers.length === 0 ? (
           <Text>{t(lang, 'iA_ccbNone')}</Text>

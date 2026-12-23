@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, I18nManager, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { AppState, BackHandler, I18nManager, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { introPending, markIntroSeen } from '../firstVisit';
 import { enter } from '../motion';
@@ -364,7 +365,7 @@ export function LoginScreen() {
             options={[{ value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }]}
           />
         </View>
-        <Logo lang={LANG} animated={intro} />
+        <Logo lang={LANG} landing />
         {intro ? (
           <View testID="intro-choices" style={styles.form}>
             <Animated.View entering={enter(6)}>
@@ -415,10 +416,10 @@ export function LoginScreen() {
                   const opt = trialOpts!.tiers[k];
                   const active = tier === k;
                   return (
-                    <Pressable key={k} testID={`tier-${k}`} onPress={() => setTier(k)} style={[styles.tierCard, { borderColor: active ? colors.primary : colors.border, backgroundColor: colors.card }]}>
+                    <PressableScale soft key={k} testID={`tier-${k}`} onPress={() => setTier(k)} style={[styles.tierCard, { borderColor: active ? colors.primary : colors.border, backgroundColor: colors.card }]}>
                       <Text style={[{ color: colors.text }, sx.fontWeight700, copyDirection]}>{t(LANG, k === 'solo' ? 'tierSolo' : 'tierTeam')}</Text>
                       <Text variant="caption" style={[{ color: colors.muted }, copyDirection]}>{t(LANG, 'tierLine').replace('{d}', String(opt.days)).replace('{s}', String(opt.seats)).replace('{u}', String(opt.units)).replace('{c}', String(opt.credits))}</Text>
-                    </Pressable>
+                    </PressableScale>
                   );
                 })}
               </View>
@@ -430,9 +431,9 @@ export function LoginScreen() {
                 </Text>
                 <View style={styles.summaryRow}>
                   <Text style={[styles.hint, { color: colors.muted }]}>✓ {t(LANG, 'noCard')}</Text>
-                  <Pressable testID="credits-what" onPress={() => setShowCreditsInfo((v) => !v)} hitSlop={8}>
+                  <PressableScale soft testID="credits-what" onPress={() => setShowCreditsInfo((v) => !v)} hitSlop={8}>
                     <Text style={[styles.hint, { color: colors.primaryText }]}>{t(LANG, 'creditsWhat')}</Text>
-                  </Pressable>
+                  </PressableScale>
                 </View>
                 {showCreditsInfo ? (
                   <Text testID="credits-explain" style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, tier === 'team' ? 'teamTrialCredits' : 'soloTrialCredits')} {t(LANG, 'creditsExplain')}</Text>
@@ -455,9 +456,9 @@ export function LoginScreen() {
                 <TextInput testID="signup-referral" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={referral} onChangeText={(v) => { setReferral(v); if (message?.bad) setMessage(null); }} autoCapitalize="characters" autoCorrect={false} maxLength={6} placeholder="ABC123" placeholderTextColor={colors.muted} editable={!busy} />
               </>
             ) : (
-              <Pressable testID="referral-toggle" onPress={() => setShowReferral(true)} hitSlop={8}>
+              <PressableScale soft testID="referral-toggle" onPress={() => setShowReferral(true)} hitSlop={8}>
                 <Text style={[styles.hint, copyDirection, { color: colors.primaryText }]}>{t(LANG, 'referralToggle')}</Text>
-              </Pressable>
+              </PressableScale>
             )}
             {tgMissing ? (
               <View testID="tg-install-hint" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from './AppText';
 import type { BoxFeature, BoxPhase, BoxPlace, Lang, UnitFields } from '@wehdathub/shared';
 import { featureChip } from '../featureLabels';
@@ -133,23 +134,23 @@ export function UnitBox({ fields, patch, onPaste, lang, testID = 'unit-box', inv
         <View testID="ubox-list" style={[styles.list, elev('md'), { borderColor: colors.border, backgroundColor: colors.card }]}>
           {places.length ? <Text style={[styles.group, { color: colors.muted }]}>{L.boxPlaces}</Text> : null}
           {places.map((it) => (
-            <Pressable key={`${it.kind}-${it.id}`} testID={`ubox-opt-${it.id}`} onPress={() => choose(it)} accessibilityRole="button" style={styles.opt}>
+            <PressableScale soft key={`${it.kind}-${it.id}`} testID={`ubox-opt-${it.id}`} onPress={() => choose(it)} accessibilityRole="button" style={styles.opt}>
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{nameOf(it)}</Text>
               {pathOf(it) ? <Text variant="bodySm" style={{ color: colors.muted }}>{pathOf(it)}</Text> : null}
-            </Pressable>
+            </PressableScale>
           ))}
           {features.length ? <Text style={[styles.group, { color: colors.muted }]}>{L.boxFeatures}</Text> : null}
           {features.map((it) => (
-            <Pressable key={it.key} testID={`ubox-opt-${it.key}`} onPress={() => choose(it)} accessibilityRole="button" style={styles.opt}>
+            <PressableScale soft key={it.key} testID={`ubox-opt-${it.key}`} onPress={() => choose(it)} accessibilityRole="button" style={styles.opt}>
               <Text variant="body" style={{ color: colors.text }}>{it.label}</Text>
-            </Pressable>
+            </PressableScale>
           ))}
-          <Pressable testID="ubox-request" onPress={() => { setInput(''); setRequesting(true); patch({ compound: typed, compound_new: '1', area_id: '', subzone_id: '', place_label: typed, place_path: '', place_zones: '', phase_label: '', place_phases: '' }); }} accessibilityRole="button" style={styles.opt}>
+          <PressableScale soft testID="ubox-request" onPress={() => { setInput(''); setRequesting(true); patch({ compound: typed, compound_new: '1', area_id: '', subzone_id: '', place_label: typed, place_path: '', place_zones: '', phase_label: '', place_phases: '' }); }} accessibilityRole="button" style={styles.opt}>
             <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{fill(L.boxRequest, { s: typed })}</Text>
-          </Pressable>
-          <Pressable testID="ubox-other" onPress={() => addOther(typed)} accessibilityRole="button" style={styles.opt}>
+          </PressableScale>
+          <PressableScale soft testID="ubox-other" onPress={() => addOther(typed)} accessibilityRole="button" style={styles.opt}>
             <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{fill(L.boxOther, { s: typed })}</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       ) : null}
 
@@ -197,9 +198,9 @@ function NewPlace({ fields, patch, lang, invalid, onCancel, onDone }: { fields: 
         <>
           <TextInput testID="ubox-new-parent-input" value={parentQ} onChangeText={setParentQ} placeholder={L.newAreaSearch} placeholderTextColor={colors.muted} autoCorrect={false} style={[styles.input, { color: colors.text, borderColor: invalid ? colors.danger : colors.primaryInk, backgroundColor: invalid ? colors.field : colors.requiredField }]} />
           {areaHits.map((a) => (
-            <Pressable key={a.id} testID={`ubox-new-area-${a.id}`} onPress={() => { setParent({ id: a.id, label: nameOf(a) }); setParentQ(''); }} accessibilityRole="button" style={styles.opt}>
+            <PressableScale soft key={a.id} testID={`ubox-new-area-${a.id}`} onPress={() => { setParent({ id: a.id, label: nameOf(a) }); setParentQ(''); }} accessibilityRole="button" style={styles.opt}>
               <Text variant="body" style={{ color: colors.text }}>{nameOf(a)}{a.path ? <Text variant="bodySm" style={{ color: colors.muted }}>{` — ${a.path}`}</Text> : null}</Text>
-            </Pressable>
+            </PressableScale>
           ))}
           {!areaHits.length && pq.length >= 2 ? <Text style={{ color: colors.muted }}>{L.newAreaPick}</Text> : null}
         </>
@@ -209,19 +210,19 @@ function NewPlace({ fields, patch, lang, invalid, onCancel, onDone }: { fields: 
         <View testID="ubox-new-subs">
           <Text style={[styles.label, { color: colors.text }]}>{L.newSub}</Text>
           {subs.map((a) => (
-            <Pressable key={a.id} testID={`ubox-new-sub-${a.id}`} onPress={() => setSub(sub === a.id ? '' : a.id)} accessibilityRole="button" accessibilityState={{ selected: sub === a.id }} style={styles.opt}>
+            <PressableScale soft key={a.id} testID={`ubox-new-sub-${a.id}`} onPress={() => setSub(sub === a.id ? '' : a.id)} accessibilityRole="button" accessibilityState={{ selected: sub === a.id }} style={styles.opt}>
               <Text variant="body" weight={sub === a.id ? 'bold' : 'regular'} style={{ color: sub === a.id ? colors.primaryInk : colors.text }}>{(lang === 'en' ? a.name_en || a.name_ar : a.name_ar || a.name_en) ?? ''}</Text>
-            </Pressable>
+            </PressableScale>
           ))}
         </View>
       ) : null}
       <View style={styles.row}>
-        <Pressable testID="ubox-new-save" onPress={save} disabled={!ok} accessibilityRole="button" accessibilityState={{ disabled: !ok }} style={[styles.btn, fills.action, { opacity: ok ? 1 : 0.4 }]}>
+        <PressableScale soft testID="ubox-new-save" onPress={save} disabled={!ok} accessibilityRole="button" accessibilityState={{ disabled: !ok }} style={[styles.btn, fills.action, { opacity: ok ? 1 : 0.4 }]}>
           <Text style={[{ color: colors.onPrimary }, sx.fontWeight700]}>{L.newSave}</Text>
-        </Pressable>
-        <Pressable testID="ubox-new-cancel" onPress={onCancel} accessibilityRole="button" style={[styles.btn, [{ borderColor: colors.fieldBorder }, sx.borderWidth1]]}>
+        </PressableScale>
+        <PressableScale soft testID="ubox-new-cancel" onPress={onCancel} accessibilityRole="button" style={[styles.btn, [{ borderColor: colors.fieldBorder }, sx.borderWidth1]]}>
           <Text style={[{ color: colors.text }, sx.fontWeight600]}>{L.newCancel}</Text>
-        </Pressable>
+        </PressableScale>
       </View>
     </View>
   );

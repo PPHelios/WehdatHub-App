@@ -37,7 +37,7 @@ export function UnitReportsScreen() {
     await qc.invalidateQueries({ queryKey: unitReportsOptions().queryKey });
     setBusy(null);
   };
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const items: UnitReport[] = [...new Map(q.data.pages.flatMap((p) => p.items).map((r) => [r.id, r])).values()];
   return (

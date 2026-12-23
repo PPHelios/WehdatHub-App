@@ -47,6 +47,30 @@ export function SkeletonRow() {
   );
 }
 
+/** A person, lead or message row: a round picture + 2 lines. */
+export function SkeletonPerson() {
+  return (
+    <View style={styles.person} accessible accessibilityRole="progressbar" accessibilityLabel={t(currentLang(), 'loading')}>
+      <Skeleton width={40} height={40} radius={20} />
+      <View style={styles.lines}>
+        <Skeleton width="55%" height={16} />
+        <Skeleton width="80%" height={12} />
+      </View>
+    </View>
+  );
+}
+
+/** A few lines of text, for a small card, a sheet or a settings page. */
+export function SkeletonLines() {
+  return (
+    <View style={styles.text} accessible accessibilityRole="progressbar" accessibilityLabel={t(currentLang(), 'loading')}>
+      <Skeleton width="60%" height={16} />
+      <Skeleton width="90%" height={12} />
+      <Skeleton width="45%" height={12} />
+    </View>
+  );
+}
+
 /** Hero card: 16:10 block + 3 lines. */
 export function SkeletonCard() {
   return (
@@ -61,6 +85,8 @@ export function SkeletonCard() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md, padding: spacing.md },
+  person: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+  text: { gap: spacing.sm, paddingVertical: spacing.xs },
   lines: { flex: 1, gap: spacing.sm, justifyContent: 'center' },
   card: { gap: spacing.sm, padding: spacing.md },
   hero: { aspectRatio: 16 / 10 },

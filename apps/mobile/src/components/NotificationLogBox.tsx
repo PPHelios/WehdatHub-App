@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Expandable } from './Expandable';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -35,8 +36,8 @@ export function NotificationLogBox() {
       <Text variant="heading" weight="bold" style={{ color: colors.text }}>📋 {t(lang, 'nlTitle')}</Text>
       <Text style={{ color: colors.muted }}>{t(lang, 'nlHint')}</Text>
       <Button testID="nl-toggle" variant="secondary" label={t(lang, open ? 'nlHide' : 'nlShow')} onPress={() => setOpen(!open)} />
-      {open ? (
-        <>
+      <Expandable open={open}>
+        <View style={styles.body}>
           {people.length ? <Chips<string> soft testID="nl-person" value={person} onChange={setPerson} options={[{ value: '', label: t(lang, 'nlEveryone') }, ...people.map((p) => ({ value: p.id, label: p.name }))]} /> : null}
           {items.map((r) => (
             <View key={r.id} testID={`nl-row-${r.id}`} style={styles.row}>
@@ -47,13 +48,14 @@ export function NotificationLogBox() {
           {q.isError ? <View style={styles.row}><Text testID="nl-error" accessibilityRole="alert" style={{ color: colors.danger }}>{errorText(q.error, lang)}</Text><Button testID="nl-retry" size="sm" variant="secondary" label={t(lang, 'retry')} onPress={() => q.refetch()} /></View> : null}
           {q.isSuccess && !items.length ? <Text style={{ color: colors.muted }}>{t(lang, 'nlEmpty')}</Text> : null}
           {q.hasNextPage ? <Button testID="nl-more" size="sm" variant="secondary" label={t(lang, 'nlMore')} loading={q.isFetchingNextPage} onPress={() => { q.fetchNextPage(); }} /> : null}
-        </>
-      ) : null}
+        </View>
+      </Expandable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
+  body: { gap: spacing.sm },
   row: { gap: 2 },
 });

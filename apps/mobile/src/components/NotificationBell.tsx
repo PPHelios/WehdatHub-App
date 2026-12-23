@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
@@ -17,14 +18,14 @@ export function NotificationBell({ onPress }: { onPress: () => void }) {
   const q = useQuery({ ...inboxUnreadOptions, refetchOnWindowFocus: 'always' });
   const unread = q.data?.unread ?? 0;
   return (
-    <Pressable testID="bell" accessibilityRole="button" accessibilityLabel={unread > 0 ? `${t(currentLang(), 'inbox')} (${unread})` : t(currentLang(), 'inbox')} hitSlop={8} onPress={onPress} style={styles.btn}>
+    <PressableScale soft testID="bell" accessibilityRole="button" accessibilityLabel={unread > 0 ? `${t(currentLang(), 'inbox')} (${unread})` : t(currentLang(), 'inbox')} hitSlop={8} onPress={onPress} style={styles.btn}>
       <Icon name="bell" color={colors.text} size={24} />
       {unread > 0 ? (
         <View testID="bell-badge" style={[styles.badge, { backgroundColor: colors.danger }]}>
           <Text style={[styles.count, { color: colors.onDanger }]}>{unread > 99 ? '99+' : unread}</Text>
         </View>
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 

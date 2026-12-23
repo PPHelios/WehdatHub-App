@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { dayText } from '../dates';
 import { ScrollView, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { ColdCallOutcomeKind, Lang } from '@wehdathub/shared';
@@ -63,7 +64,7 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
         </View>
         {results.isError ? (
           <ErrorView message={errorText(results.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => results.refetch()} />
-        ) : !r ? <Loading /> : r.attempts === 0 && !(r.newLeads || r.existingLeads || r.ownersAdded || r.existingOwners || r.unitsCreated) ? (
+        ) : !r ? <Loading kind="lines" /> : r.attempts === 0 && !(r.newLeads || r.existingLeads || r.ownersAdded || r.existingOwners || r.unitsCreated) ? (
           <Text>{t(lang, 'iA_ccNoCalls')}</Text>
         ) : (
           <>
@@ -112,7 +113,7 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
                 ))}
               {kind !== null ? (
                 <View testID="cc-res-drill" style={{ gap: spacing.xs }}>
-                  {drill.isPending ? <Loading /> : drill.isError ? (
+                  {drill.isPending ? <Loading kind="lines" /> : drill.isError ? (
                     <ErrorView message={errorText(drill.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => drill.refetch()} />
                   ) : (
                     <>
@@ -120,7 +121,7 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
                         <View key={row.id} style={{ gap: spacing.xs }}>
                           <Text weight="bold">{row.name ?? t(lang, 'iA_ccNoName')}</Text>
                           <Text variant="caption" style={{ color: colors.muted }}>
-                            {`${row.logged_by ?? '—'} · ${new Date(row.occurred_at).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' })}`}
+                            {`${row.logged_by ?? '—'} · ${dayText(lang, row.occurred_at)}`}
                           </Text>
                         </View>
                       ))}

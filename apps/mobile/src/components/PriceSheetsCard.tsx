@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
@@ -30,14 +31,14 @@ export function PriceSheetsCard({ projectId, lang }: { projectId: string; lang: 
         {pricesUpdatedAt ? `${t(lang, 'psFrom')} ${rowDate(lang, pricesUpdatedAt)}${freshness === 'stale' ? ` · ${t(lang, 'psStale')}` : ''}` : t(lang, 'psNone')}
       </Text>
       {sheets.map((s) => (
-        <Pressable key={s.id} testID={`sheet-${s.id}`} accessibilityRole="button" disabled={s.status !== 'preview'} onPress={() => nav.navigate('PriceSheet', { projectId, sheetId: s.id })} style={styles.row}>
+        <PressableScale soft key={s.id} testID={`sheet-${s.id}`} accessibilityRole="button" disabled={s.status !== 'preview'} onPress={() => nav.navigate('PriceSheet', { projectId, sheetId: s.id })} style={styles.row}>
           <View style={styles.flex}>
             <Text style={{ color: colors.text }}>{s.fileName ?? '—'}</Text>
             <Text variant="caption" style={{ color: colors.muted }}>{rowDate(lang, s.createdAt)}</Text>
           </View>
           <Pill tone={s.status === 'preview' ? 'warn' : 'ok'} label={t(lang, s.status === 'preview' ? 'psStatus_preview' : 'psStatus_applied')} />
           {s.status === 'preview' ? <Chevron rtl={lang === 'ar'} color={colors.muted} /> : null}
-        </Pressable>
+        </PressableScale>
       ))}
       <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'psUploadWeb')}</Text>
     </Card>

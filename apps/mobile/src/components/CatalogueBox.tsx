@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { PressableScale } from './PressableScale';
 import { useQuery } from '@tanstack/react-query';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from './AppText';
 import type { CatalogueBoxItem, Lang } from '@wehdathub/shared';
 import { api } from '../api';
@@ -35,16 +36,16 @@ export function CatalogueBox({ search, onChange, lang, onOpenProject }: {
   const g = boxGroups(items);
   const pick = (patch: Partial<CatalogueSearch>) => { onChange({ ...search, ...patch }); setInput(''); };
   const chip = (key: string, label: string, onRemove: () => void, tone: 'place' | 'feature' | 'other') => (
-    <Pressable key={key} testID={`cbox-chip-${key}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: label })} onPress={onRemove}
+    <PressableScale soft key={key} testID={`cbox-chip-${key}`} accessibilityRole="button" accessibilityLabel={fill(T.removeChip, { s: label })} onPress={onRemove}
       style={[styles.chip, tone === 'place' ? { backgroundColor: colors.primarySoft, borderColor: colors.primaryText } : tone === 'feature' ? { backgroundColor: colors.primarySoft, borderColor: colors.primaryText } : { backgroundColor: colors.bg, borderColor: colors.border }]}>
       <Text style={{ color: tone === 'other' ? colors.text : colors.primaryInk, fontWeight: '700' }}>{label}  ×</Text>
-    </Pressable>
+    </PressableScale>
   );
   const row = (key: string, label: string, sub: string | undefined, onPress: () => void) => (
-    <Pressable key={key} testID={`cbox-opt-${key}`} accessibilityRole="button" onPress={onPress} style={styles.opt}>
+    <PressableScale soft key={key} testID={`cbox-opt-${key}`} accessibilityRole="button" onPress={onPress} style={styles.opt}>
       <Text variant="body" weight="bold" style={{ color: colors.text }}>{label}</Text>
       {sub ? <Text variant="bodySm" style={{ color: colors.muted }}>{sub}</Text> : null}
-    </Pressable>
+    </PressableScale>
   );
   const title = (s: string) => <Text style={[styles.group, { color: colors.muted }]}>{s}</Text>;
   return (
@@ -77,9 +78,9 @@ export function CatalogueBox({ search, onChange, lang, onOpenProject }: {
           {g.developers.map((d) => row(`dev-${d.id}`, d.label, undefined, () => pick({ developer: { id: d.id, label: d.label } })))}
           {g.projects.length ? title(T.searchProjects) : null}
           {g.projects.map((p) => row(`project-${p.id}`, p.label, undefined, () => { setInput(''); onOpenProject(p.id, p.label); }))}
-          <Pressable testID="cbox-text" accessibilityRole="button" onPress={() => pick({ q: typed })} style={styles.opt}>
+          <PressableScale soft testID="cbox-text" accessibilityRole="button" onPress={() => pick({ q: typed })} style={styles.opt}>
             <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{fill(T.searchText, { s: typed })}</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       ) : null}
     </View>

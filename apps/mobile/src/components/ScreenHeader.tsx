@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { currentLang } from '../auth';
 import { t } from '../i18n';
@@ -27,10 +28,10 @@ export function ScreenHeader({ title, subtitle, left, right, onBack, safeTop, gl
   const row = (
     <View style={[styles.row, { paddingTop: spacing.sm + (safeTop ? top : 0) }]}>
       {onBack ? (
-        <Pressable testID="header-back" accessibilityRole="button" accessibilityLabel={t(currentLang(), 'back')} hitSlop={8} onPress={onBack} style={styles.back}>
+        <PressableScale soft testID="header-back" accessibilityRole="button" accessibilityLabel={t(currentLang(), 'back')} hitSlop={8} onPress={onBack} style={styles.back}>
           {/* Chevron points forward; flip it to point back. */}
           <Chevron rtl={!rtl} color={colors.text} />
-        </Pressable>
+        </PressableScale>
       ) : null}
       {left}
       <View style={styles.copy}>

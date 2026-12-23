@@ -3,7 +3,7 @@ appId: com.wehdathub
 ---
 - runFlow: login.yaml
 - tapOn:
-    id: "tab-Search"
+    id: "(tab|side)-Search"
     optional: true
 - tapOn:
     id: "coach-got-it"
@@ -27,14 +27,14 @@ appId: com.wehdathub
 - runFlow:
     when:
       visible:
-        id: "tab-More"
+        id: "(tab|side)-More"
     commands:
       - tapOn:
-          id: "tab-More"
+          id: "(tab|side)-More"
 - runFlow:
     when:
       notVisible:
-        id: "tab-More"
+        id: "(tab|side)-More"
     commands:
       - tapOn:
           id: "menu-button"

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import type { ScrollViewInstance } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -128,6 +129,7 @@ export function AddUnitScreen() {
   // Section positions let us scroll to a blocker returned during save.
   const scroll = useRef<ScrollViewInstance>(null);
   const anchors = useRef<Partial<Record<Step, number>>>({});
+  const photosY = useRef(0);
   // The client description follows the fields while it is empty or still the draft (web: unitFields.js).
   const descAuto = useRef(true);
 
@@ -323,6 +325,15 @@ export function AddUnitScreen() {
   const flow = stepsFor(fields);
   const jump = (s: Step) => scroll.current?.scrollTo({ y: anchors.current[s] ?? 0, animated: true });
 
+  // Opened from "Fix these units": land on the section that needs the work once the unit has loaded and laid out.
+  const at = editCode ? route.params?.at : undefined;
+  useEffect(() => {
+    if (!ready || !at) return;
+    if (at !== 'photos') setFailedCheck(true);
+    const h = setTimeout(() => scroll.current?.scrollTo({ y: at === 'photos' ? (anchors.current[4] ?? 0) + photosY.current : anchors.current[at] ?? 0, animated: true }), 350);
+    return () => clearTimeout(h);
+  }, [ready, at]);
+
   // After a refused save, scrolls to the earliest section that still has a blocker, so the person lands where the fix is.
   const toBlocked = (list: Blocker[]) => {
     if (!list.length) return;
@@ -411,6 +422,7 @@ export function AddUnitScreen() {
         saved.current = true;
         await Promise.all([
           qc.invalidateQueries({ queryKey: ['units'] }),
+          qc.invalidateQueries({ queryKey: ['units-confirm'] }),
           ...[...new Set([editCode, code])].map((unitCode) => qc.invalidateQueries({ queryKey: ['unit', unitCode] })),
           qc.invalidateQueries({ queryKey: ['today'] }),
         ]);
@@ -438,6 +450,7 @@ export function AddUnitScreen() {
       if (!fresh) await clearDraft();
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['units'] }),
+        qc.invalidateQueries({ queryKey: ['units-confirm'] }),
         qc.invalidateQueries({ queryKey: ['me'] }),
         qc.invalidateQueries({ queryKey: ['usage'] }),
         ...(shared.current?.reviewItem ? [qc.invalidateQueries({ queryKey: ['reviewList'] })] : []),
@@ -557,7 +570,7 @@ export function AddUnitScreen() {
           <SectionHead title={L.step4} />
           <OwnerSection fields={fields} set={set} field={field} lang={lang} expanded={Boolean(fields.commission || fields.co_broker || fields.unit_no || fields.address || fields.pin)} onDescribeAgain={writeDraftAgain} />
 
-          <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'photosTitle')} ({kept.length}/{MAX_PHOTOS})</Text>
+          <Text onLayout={(e) => { photosY.current = e.nativeEvent.layout.y; }} style={[styles.h, { color: colors.text }]}>{t(lang, 'photosTitle')} ({kept.length}/{MAX_PHOTOS})</Text>
           <View style={styles.row}>
             <View style={styles.flex}><Button testID="add-photos" size="sm" label={t(lang, 'addPhotos')} variant="secondary" onPress={() => addPhotos(() => pickPhotos(MAX_POOL - photos.length))} /></View>
             <View style={styles.flex}><Button testID="take-photo" size="sm" label={t(lang, 'takePhoto')} variant="secondary" onPress={() => addPhotos(takePhoto)} disabled={photos.length >= MAX_POOL} /></View>
@@ -596,10 +609,10 @@ export function AddUnitScreen() {
                 <View testID="blockers" style={[styles.section, { borderColor: colors.danger }]}>
                   <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{t(lang, 'stillNeeded')}</Text>
                   {allBlockers.map((b) => (
-                    <Pressable key={b.field} testID={`missing-${b.field}`} accessibilityRole="button" style={styles.missingRow} onPress={() => { setFailedCheck(true); toBlocked([b]); }}>
+                    <PressableScale soft key={b.field} testID={`missing-${b.field}`} accessibilityRole="button" style={styles.missingRow} onPress={() => { setFailedCheck(true); toBlocked([b]); }}>
                       <Text style={[styles.flex, { color: colors.text }]}>• {b.label}</Text>
                       <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{lang === 'ar' ? '‹' : '›'}</Text>
-                    </Pressable>
+                    </PressableScale>
                   ))}
                 </View>
               ) : null}
@@ -621,9 +634,9 @@ export function AddUnitScreen() {
 
       <View style={[styles.bar, { backgroundColor: colors.card, borderColor: colors.border }]} testID="unit-bar">
         {failedCheck && saveBlocked && !saving ? (
-          <Pressable testID="save-summary" accessibilityRole="button" onPress={goToFirst} hitSlop={8}>
+          <PressableScale soft testID="save-summary" accessibilityRole="button" onPress={goToFirst} hitSlop={8}>
             <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{allBlockers.length ? t(lang, 'missingGoFirst').replace('{n}', String(allBlockers.length)) : t(lang, 'warningsGo')}</Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
         <Button testID="save-unit" label={saving ? `${t(lang, 'saving')} ${Math.round(progress * 100)}%` : t(lang, 'saveUnit')} progress={saving ? progress : undefined} onPress={() => save(false)} loading={saving} disabled={saveDisabled} />
       </View>

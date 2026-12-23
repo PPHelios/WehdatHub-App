@@ -61,7 +61,7 @@ export function DealCard({ deal: x, lang, date, shareView, onMoney, onLease, chi
             ? <MoneyRow key={key} label={t(lang, label)} tone={rowTone as MoneyTone} value={collections[key].original.map(fmtHomeMoney).join('\n')} /> : null)}
         </AmountHero>
       ) : null}
-      {str(x.price) ? <MoneyRow label={t(lang, 'dlPropertyPrice')} value={`${num(x.price)} EGP`} /> : null}
+      {str(x.price) ? <MoneyRow label={t(lang, 'dlPropertyPrice')} value={`${num(x.price)} ${t(lang, 'egp')}`} /> : null}
       {x.closing_broker_name ? <PersonRow label={t(lang, 'dlCloser')} name={str(x.closing_broker_name)} avatarUrl={str(x.closingBrokerAvatarUrl) || null} /> : null}
       {onMoney ? <Button label={t(lang, 'dealMoneyTitle')} onPress={onMoney} /> : null}
       {onLease ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={onLease} /> : null}

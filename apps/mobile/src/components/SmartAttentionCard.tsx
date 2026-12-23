@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Lang, SmartAttentionData, SmartAttentionItem } from '@wehdathub/shared';
@@ -63,7 +64,7 @@ export function SmartAttentionCard({ data, lang, onDashboardTab }: {
       ) : (
         <View style={styles.list}>
           {visible.map((item, idx) => (
-            <Pressable
+            <PressableScale soft
               key={item.id}
               testID={`smart-insight-${item.id}`}
               accessibilityRole={item.action.screen ? 'button' : undefined}
@@ -82,10 +83,10 @@ export function SmartAttentionCard({ data, lang, onDashboardTab }: {
                   </Text>
                 </View>
               ) : null}
-            </Pressable>
+            </PressableScale>
           ))}
           {items.length > (data.top?.length ?? 3) ? (
-            <Pressable
+            <PressableScale soft
               testID="smart-attention-toggle"
               accessibilityRole="button"
               onPress={() => setExpanded((v) => !v)}
@@ -96,7 +97,7 @@ export function SmartAttentionCard({ data, lang, onDashboardTab }: {
                   ? t(lang, 'saShowLess')
                   : t(lang, 'saViewAllN').replace('{n}', String(items.length))}
               </Text>
-            </Pressable>
+            </PressableScale>
           ) : null}
         </View>
       )}

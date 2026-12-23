@@ -6,7 +6,7 @@ import { ApiClientError, ltr } from '@wehdathub/shared';
 import { LeadScreen } from '../src/screens/LeadScreen';
 import { api } from '../src/api';
 import { currentLang, useAuth } from '../src/auth';
-import { t } from '../src/i18n';
+import { stageLabel, t } from '../src/i18n';
 import { sendUnitToClient } from '../src/sendToClient';
 import { ToastHost, useToastStore } from '../src/components/Toast';
 
@@ -28,7 +28,7 @@ beforeEach(() => {
 test('I called sends the version the screen shows', async () => {
   m.leadCalled.mockResolvedValue({ lead: { ...lead, version: 4 } });
   await wrap();
-  await waitFor(() => expect(screen.getByTestId('lead-called')).toBeTruthy());
+  await fireEvent.press(await screen.findByTestId('lead-log-call'));
   await fireEvent.press(screen.getByTestId('lead-called'));
   await waitFor(() => expect(m.leadCalled).toHaveBeenCalledWith('L-0001', 3));
 });
@@ -42,7 +42,7 @@ test('the stage panel opens the lead without a message language control', async 
 test('a change made elsewhere shows a clear message and reloads', async () => {
   m.leadCalled.mockRejectedValue(new ApiClientError(409, 'conflict'));
   await wrap();
-  await waitFor(() => expect(screen.getByTestId('lead-called')).toBeTruthy());
+  await fireEvent.press(await screen.findByTestId('lead-log-call'));
   await fireEvent.press(screen.getByTestId('lead-called'));
   await waitFor(() => expect(screen.getByTestId('lead-message')).toBeTruthy());
   expect(m.lead.mock.calls.length).toBeGreaterThan(1);
@@ -51,12 +51,11 @@ test('a change made elsewhere shows a clear message and reloads', async () => {
 test('lead contact actions keep the number readable and open the right call and chat links', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await wrap();
-  await waitFor(() => expect(screen.getByTestId('whatsapp-201012345678')).toBeTruthy());
-  const phone = screen.getByTestId('lead-phone-201012345678');
+  const phone = await screen.findByTestId('lead-phone-201012345678');
   expect(phone.props.children).toBe(ltr('201012345678'));
-  expect(StyleSheet.flatten(phone.parent?.props.style).direction).toBe('ltr');
-  await fireEvent.press(screen.getByTestId('call-201012345678'));
-  await fireEvent.press(screen.getByTestId('whatsapp-201012345678'));
+  expect(StyleSheet.flatten(phone.props.style).writingDirection).toBe('ltr');
+  await fireEvent.press(screen.getByTestId('lead-dock-call'));
+  await fireEvent.press(screen.getByTestId('lead-dock-whatsapp'));
   await waitFor(() => expect(open).toHaveBeenCalledWith('tel:+201012345678'));
   expect(open).toHaveBeenCalledWith('https://wa.me/201012345678');
   open.mockRestore();
@@ -65,7 +64,7 @@ test('lead contact actions keep the number readable and open the right call and 
 test('scheduling actions open their pickers without standalone messaging controls', async () => {
   m.leadFollowUp.mockResolvedValue({ lead });
   await wrap();
-  await screen.findByTestId('lead-note');
+  await screen.findByTestId('sec-note');
   expect(screen.queryByTestId('sec-draft')).toBeNull();
   expect(screen.queryByTestId('sec-send')).toBeNull();
   expect(screen.queryByTestId('fu-picker')).toBeNull();
@@ -127,7 +126,7 @@ test('the lead shows requests and saves additional criteria against that lead', 
   m.leadMatches.mockResolvedValue({ requests: [{ id: 'a', summary: 'Mivida · 8M', total: 1, items: [{ code: 'U-1', title: null }] }] });
   m.addLeadRequest.mockResolvedValue({ id: 'b' });
   await wrap();
-  await fireEvent.press(await screen.findByTestId('sec-client-requests'));
+  await fireEvent.press(await screen.findByTestId('lead-tab-requests'));
   expect(await screen.findByText('Mivida · 8M')).toBeTruthy();
   await fireEvent.press(screen.getByText(t(lang, 'addRequest')));
   await fireEvent.changeText(screen.getByLabelText(t(lang, 'requestPlace')), 'Hyde Park');
@@ -139,7 +138,8 @@ test('the lead shows requests and saves additional criteria against that lead', 
 test('a failed note save keeps what the broker typed', async () => {
   m.leadNote.mockRejectedValue(new ApiClientError(409, 'conflict'));
   await wrap();
-  const field = (await screen.findByText(t(currentLang(), 'addNote'))) && screen.getByDisplayValue('');
+  await fireEvent.press(await screen.findByTestId('sec-note'));
+  const field = screen.getByDisplayValue('');
   await fireEvent.changeText(field, 'long note');
   await fireEvent.press(screen.getByTestId('lead-note'));
   await waitFor(() => expect(screen.getByTestId('lead-message')).toBeTruthy());
@@ -174,7 +174,7 @@ test.each(['en', 'ar'] as const)('next action opens the dialer in %s', async (la
 const unit = { code: 'U-1', title: null, matchStatus: 'new' };
 const twoRequests = (item = unit) => ({ requests: [{ id: 'a', summary: 'First', total: 1, items: [item] }, { id: 'b', summary: 'Second', total: 1, items: [item] }] });
 const openRequests = async () => {
-  await fireEvent.press(await screen.findByTestId('sec-client-requests'));
+  await fireEvent.press(await screen.findByTestId('lead-tab-requests'));
   await screen.findByText('First');
 };
 
@@ -232,8 +232,29 @@ test('Undo after Dismiss brings the unit back (5.8)', async () => {
 test('a later assignment without a note hides the old handover note (5.9)', async () => {
   m.lead.mockResolvedValue({ lead, timeline: [{ id: '2', kind: 'assigned', at: '2026-12-02T10:00:00Z', text: null }, { id: '1', kind: 'assigned', at: '2026-12-01T10:00:00Z', text: 'old note' }] });
   await wrap();
-  await screen.findByTestId('lead-note');
+  await screen.findByTestId('sec-note');
   expect(screen.queryByTestId('lead-handover-note')).toBeNull();
+});
+
+test('a call result is chosen in the sheet, which then offers the next step', async () => {
+  m.leadCalled.mockResolvedValue({ lead: { ...lead, version: 4 } });
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('lead-log-call'));
+  await fireEvent.press(screen.getByTestId('lead-outcome-interested'));
+  await waitFor(() => expect(m.leadCalled).toHaveBeenCalledWith('L-0001', 3, 'interested'));
+  await fireEvent.press(await screen.findByTestId('lead-outcome-next-viewing'));
+  expect(await screen.findByTestId('fu-picker')).toBeTruthy();
+});
+
+test('the stage is one line that opens; a reason typed for Lost is still there after looking at another tab', async () => {
+  await wrap();
+  expect(screen.queryByText(stageLabel(currentLang(), 'lost'))).toBeNull();
+  await fireEvent.press(await screen.findByTestId('sec-stage'));
+  await fireEvent.press(screen.getByText(stageLabel(currentLang(), 'lost')));
+  await fireEvent.changeText(screen.getByLabelText(t(currentLang(), 'lostReason')), 'moved abroad');
+  await fireEvent.press(screen.getByTestId('lead-tab-history'));
+  await fireEvent.press(screen.getByTestId('lead-tab-summary'));
+  expect(screen.getByDisplayValue('moved abroad')).toBeTruthy();
 });
 
 test('the same unit in two requests spins once (5.10)', async () => {

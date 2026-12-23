@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
@@ -53,14 +54,14 @@ export function ColdCallsScreen() {
       const unworked = item.unworked_count ?? 0;
       const converted = item.converted_count ?? 0;
       return (
-        <Pressable
+        <PressableScale soft
           testID={`cc-sheet-${item.id}`}
           accessibilityRole="button"
           onPress={() => openSheet(item)}
-          style={({ pressed }) => [
+          style={[
             styles.card,
             elev('sm'),
-            { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.85 : 1 },
+            { backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
           <View style={[styles.iconBox, { backgroundColor: colors.primarySoft }]}>
@@ -78,7 +79,7 @@ export function ColdCallsScreen() {
             </Text>
           </View>
           <Chevron rtl={lang === 'ar'} color={colors.muted} />
-        </Pressable>
+        </PressableScale>
       );
     },
     [colors, elev, lang, openSheet],
@@ -103,7 +104,7 @@ export function ColdCallsScreen() {
       {showImport ? <ColdCallImportSheet lang={lang} onClose={() => setShowImport(false)} onImported={(sheet) => { setShowImport(false); void q.refetch(); openSheet(sheet); }} /> : null}
       <View style={styles.flex}>
         {q.isPending ? (
-          <Loading label={t(lang, 'loading')} />
+          <Loading kind="people" label={t(lang, 'loading')} />
         ) : q.isError ? (
           <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />
         ) : (

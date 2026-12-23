@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AR_LOCALE } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
+import { Icon } from './Icon';
 
 const DAY_MS = 86400000;
 const WEEK_DAYS = 7;
@@ -30,9 +32,9 @@ function Calendar({ view, onView, chosen, min, max, years, dayId, navId, onPick,
     const disabled = step < 0 ? min !== undefined && first <= min : max !== undefined && first + length * DAY_MS > max;
     const clamped = Math.min(max ?? target, Math.max(min ?? target, target));
     return (
-      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} disabled={disabled} hitSlop={8} onPress={() => onView(clamped)} style={styles.arrow}>
+      <PressableScale soft testID={testID} accessibilityRole="button" accessibilityLabel={label} disabled={disabled} hitSlop={8} onPress={() => onView(clamped)} style={styles.arrow}>
         <Text style={{ color: disabled ? colors.muted : colors.primaryInk }}>{mark}</Text>
-      </Pressable>
+      </PressableScale>
     );
   };
   // ‹ and › are mirrored by right-to-left text itself, so they are the same in both languages.
@@ -52,11 +54,11 @@ function Calendar({ view, onView, chosen, min, max, years, dayId, navId, onPick,
           if (ms === null) return <View key={`b${i}`} style={styles.cell} />;
           const off = (min !== undefined && ms < min) || (max !== undefined && ms > max);
           return (
-            <Pressable key={ms} testID={dayId(ms)} accessibilityRole="button" accessibilityLabel={format(lang, ms, { weekday: 'long', day: 'numeric', month: 'long' })}
+            <PressableScale soft key={ms} testID={dayId(ms)} accessibilityRole="button" accessibilityLabel={format(lang, ms, { weekday: 'long', day: 'numeric', month: 'long' })}
               accessibilityState={{ selected: ms === chosen, disabled: off }} disabled={off} onPress={() => onPick(ms)}
               style={[styles.cell, off && styles.past, ms === chosen && { backgroundColor: colors.primarySoft, borderColor: colors.primaryText, borderWidth: 1, borderRadius: radius.sm }]}>
               <Text style={{ color: off ? colors.muted : colors.text }}>{new Date(ms).getUTCDate()}</Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>
@@ -72,11 +74,11 @@ export function DayPicker({ today, value, onChange, lang, testID = 'fu-day' }: {
   const last = Date.UTC(new Date(today).getUTCFullYear(), new Date(today).getUTCMonth() + 12, 0);
   return (
     <View style={styles.box}>
-      <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ expanded: view !== null }}
+      <PressableScale soft testID={testID} accessibilityRole="button" accessibilityState={{ expanded: view !== null }}
         onPress={() => setView((v) => (v === null ? chosen : null))}
         style={[styles.button, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <Text style={{ color: colors.text }}>{format(lang, chosen, { weekday: 'long', day: 'numeric', month: 'long' })}  ▾</Text>
-      </Pressable>
+      </PressableScale>
       {view === null ? null : (
         <Calendar view={view} onView={setView} chosen={chosen} min={today} max={last} navId="month" lang={lang}
           dayId={(ms) => `day-${(ms - today) / DAY_MS}`} onPick={(ms) => { onChange((ms - today) / DAY_MS); setView(null); }} />
@@ -106,15 +108,15 @@ export function DateField({ label, value, onChange, lang, min, max, required, te
     <View style={styles.box}>
       <Text style={[styles.label, { color: colors.muted }]}>{text}{required ? <Text style={{ color: colors.primaryInk }}> *</Text> : null}</Text>
       <View style={styles.row}>
-        <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${text}: ${shown}`} accessibilityState={{ expanded: view !== null }}
+        <PressableScale soft testID={testID} accessibilityRole="button" accessibilityLabel={`${text}: ${shown}`} accessibilityState={{ expanded: view !== null }}
           onPress={() => setView((v) => (v === null ? Math.min(hi ?? Infinity, Math.max(lo ?? -Infinity, chosen ?? cairoToday())) : null))}
           style={[styles.button, styles.fill, { borderColor: empty ? colors.primaryInk : colors.fieldBorder, backgroundColor: empty ? colors.requiredField : colors.field }]}>
           <Text style={{ color: chosen === undefined ? colors.muted : colors.text }}>{shown}  ▾</Text>
-        </Pressable>
+        </PressableScale>
         {chosen !== undefined && !required ? (
-          <Pressable testID={`${testID}-clear`} accessibilityRole="button" accessibilityLabel={`${lang === 'ar' ? 'امسح' : 'Clear'}: ${text}`} onPress={() => { onChange(''); setView(null); }} style={styles.arrow}>
-            <Text style={{ color: colors.muted }}>✕</Text>
-          </Pressable>
+          <PressableScale soft testID={`${testID}-clear`} accessibilityRole="button" accessibilityLabel={`${lang === 'ar' ? 'امسح' : 'Clear'}: ${text}`} onPress={() => { onChange(''); setView(null); }} style={styles.arrow}>
+            <Icon name="cross" color={colors.muted} size={16} />
+          </PressableScale>
         ) : null}
       </View>
       {view === null ? null : (

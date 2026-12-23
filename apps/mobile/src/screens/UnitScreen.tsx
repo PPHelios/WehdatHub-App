@@ -1,9 +1,12 @@
 import { track } from '../analytics';
+import { PressableScale } from '../components/PressableScale';
+import { ActionDock } from '../components/ActionDock';
+import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import React, { useState } from 'react';
 import { timed, usage } from '../usage';
 import { UnitLifecycle } from '../components/UnitLifecycle';
 import { UnitPrivateForms } from '../components/UnitPrivateForms';
-import { Image, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image, Linking, Modal, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -30,10 +33,11 @@ import { PhotoGallery } from '../components/PhotoGallery';
 import { Chevron, Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
 import { MAX_WIDTH } from '../layout';
+import { DURATION } from '../motion';
 import { PhoneText } from '../components/PhoneText';
 import { Pill } from '../components/Pill';
 import { Chip } from '../components/Chip';
-import { Section } from '../components/Section';
+import { Section, SectionGroup } from '../components/Section';
 import { sharePhotos } from '../sharePhotos';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
@@ -82,10 +86,9 @@ function ReportUnitCard({ unit }: { unit: ApiUnitDetail }) {
     }
   };
 
-  if (sent) return <Text variant="caption" style={{ textAlign: 'center' }}>{lang === 'ar' ? '⏳ البلاغ قيد المراجعة' : '⏳ Report pending review'}</Text>;
-  if (!open) return <Button testID="report-unit" home variant="secondary" label={lang === 'ar' ? 'بلّغ عن تغيير سعر أو بيع' : 'Report price change / Sold'} onPress={() => setOpen(true)} />;
   return (
-    <Section title={lang === 'ar' ? 'بلّغ عن تغيير سعر أو بيع' : 'Report price change / Sold'}>
+    <Section testID="report-unit" title={lang === 'ar' ? 'بلّغ عن تغيير سعر أو بيع' : 'Report price change / Sold'}
+      value={sent ? <Pill tone="warn" label={lang === 'ar' ? 'قيد المراجعة' : 'Under review'} /> : undefined} open={open} onToggle={setOpen}>
       <Chips<'price_change' | 'sold' | 'unavailable'> options={[
         { value: 'price_change', label: lang === 'ar' ? 'السعر اتغير' : 'Price changed' },
         { value: 'sold', label: lang === 'ar' ? 'اتباعت أو اتأجرت' : 'Sold / Rented' },
@@ -97,7 +100,6 @@ function ReportUnitCard({ unit }: { unit: ApiUnitDetail }) {
       </> : null}
       <Field label={lang === 'ar' ? 'ملاحظة (اختياري)' : 'Note (optional)'} value={note} onChangeText={setNote} maxLength={500} />
       <Button testID="submit-unit-report" label={lang === 'ar' ? 'ابعت للمراجعة' : 'Send for review'} loading={busy} onPress={submit} />
-      <Button variant="quiet" label={t(lang, 'cancel')} disabled={busy} onPress={() => setOpen(false)} />
     </Section>
   );
 }
@@ -230,6 +232,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     }
   };
   const [msgOpen, setMsgOpen] = useState(false);
+  const [more, setMore] = useState<ChoiceAsk | null>(null);
   // The agency logo can go on the photos only when the agency has one (GET /me).
   const hasLogo = Boolean(useQuery(meOptions()).data?.agency.logoUrl);
   const sendMessage = async (text: string, logo: boolean) => {
@@ -266,16 +269,16 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   };
 
   const back = !code ? (
-    <Pressable testID="unit-back" accessibilityRole="button" accessibilityLabel={t(lang, 'awayBack')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => nav.goBack()}>
+    <PressableScale soft testID="unit-back" accessibilityRole="button" accessibilityLabel={t(lang, 'awayBack')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => nav.goBack()}>
       <Chevron color={colors.onPrimary} rtl={!wantsRtl(lang)} />
-    </Pressable>
+    </PressableScale>
   ) : null;
   if (unit.isPending || unit.isError) {
     return (
       <View style={[styles.flex, { backgroundColor: colors.bg }]}>
         {back ? <View style={styles.loadingBack}>{back}</View> : null}
         {unit.isPending
-          ? <Loading label={t(lang, 'loading')} />
+          ? <Loading kind="cards" label={t(lang, 'loading')} />
           : <ErrorView message={errorText(unit.error, lang, 'unit')} retryLabel={t(lang, 'retry')} onRetry={() => unit.refetch()} />}
       </View>
     );
@@ -301,7 +304,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const facts: { label: string; value: string | null; icon: IconName }[] = [
     { label: t(lang, 'fBedrooms'), value: u.bedrooms == null ? null : String(u.bedrooms), icon: 'bed' },
     { label: t(lang, 'fBathrooms'), value: u.bathrooms == null ? null : String(u.bathrooms), icon: 'bath' },
-    { label: t(lang, 'fArea'), value: u.area == null ? null : String(Math.round(u.area)), icon: 'area' },
+    { label: t(lang, 'fArea'), value: u.area == null ? null : `${Math.round(u.area)} ${t(lang, 'areaUnit')}`, icon: 'area' },
   ];
   const availableFacts = facts.filter((fact) => fact.value !== null);
   const hasInstallments = Boolean(u.downPayment || u.installmentYears || u.installmentValue);
@@ -322,10 +325,21 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const nameIsPhone = Boolean(contactName && looksLikePhone(contactName));
   const ownerName = nameIsPhone ? undefined : contactName;
   const ownerNumber = phone || (nameIsPhone ? contactName : undefined);
-  const ownerTextDirection = ar ? styles.ownerTextAr : styles.ownerTextEn;
+  const statusLabel = t(lang, u.status === 'sold' ? 'stSold' : u.status === 'archived' ? 'stArchived' : 'stActive');
+  const editUnit = () => nav.navigate('AddUnit', { edit: u.code });
+  // A sheet opens after the one before it has gone: iPhone cannot show both.
+  const afterSheet = (open: () => void) => () => { setTimeout(open, DURATION.base + 50); };
+  const active = u.status === 'active';
+  const openMore = () => setMore({ title: t(lang, 'more'), actions: [
+    ...(rights.leads && active ? [{ testID: 'unit-send-to-lead', label: t(lang, 'unitToLead'), onPress: afterSheet(() => { setRecipient(null); setPickLead(true); }) }] : []),
+    { testID: 'more-share-unit', label: t(lang, 'shareUnit'), onPress: afterSheet(() => setMsgOpen(true)) },
+    ...(!rights.dataEntry && active ? [{ testID: 'unit-prepare-ad', label: adt(lang).prepare, onPress: () => nav.navigate('PrepareAd', { code: u.code }) }] : []),
+    ...(u.canEdit ? [{ testID: 'more-edit-unit', label: t(lang, 'editUnit'), onPress: editUnit }] : []),
+  ] });
   const openClientLink = () => { setClientErr(null); setPickClient(true); };
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.body}>
+    <View style={[styles.flex, { backgroundColor: colors.bg }]}>
+    <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
       <View style={[styles.hero, { backgroundColor: colors.cardSubtle }]}>
         {u.images.length ? <PhotoGallery photos={u.images} closeLabel={t(lang, 'closePanel')} hero /> : (
           <View testID="unit-no-photos" style={styles.noPhotos}>
@@ -334,48 +348,27 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         )}
         <View pointerEvents="box-none" style={styles.heroActions}>
           {back ?? <View />}
-          <Pressable testID="share-unit" accessibilityRole="button" accessibilityLabel={t(lang, 'shareUnit')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => setMsgOpen(true)}>
+          <PressableScale soft testID="share-unit" accessibilityRole="button" accessibilityLabel={t(lang, 'shareUnit')} style={[styles.circle, { backgroundColor: withAlpha(colors.mediaBlack, 0.78) }]} onPress={() => setMsgOpen(true)}>
             <Icon name="share" color={colors.onPrimary} size={21} />
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
       <View style={[styles.info, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-        {ownerNumber || ownerName ? (
-          <View testID="unit-owner" style={[styles.owner, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
-            {phone ? (
-              <Pressable testID="whatsapp-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'whatsappOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'owner' }); Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined); }}>
-                <Icon name="chat" color={colors.primaryInk} size={20} />
-              </Pressable>
-            ) : null}
-            <View style={styles.flex}>
-              <Text variant="bodySm" weight="bold" style={[ownerTextDirection, phone && styles.centered, { color: colors.text }]}>{ownerName || t(lang, 'unitOwnerGeneric')}</Text>
-              {ownerNumber ? <PhoneText testID="owner-phone" copyable value={ownerNumber} style={[styles.caption, ownerTextDirection, phone && styles.centered, { color: colors.muted }]} /> : null}
-            </View>
-            {phone ? (
-              <Pressable testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primaryText }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true)); }}>
-                <Icon name="phone" color={colors.primaryInk} size={20} />
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-        {hidden === 'pending' ? <Text testID="access-pending" style={{ color: colors.muted }}>{t(lang, 'accessPending')}</Text> : null}
-        {u.status === 'active' && !u.isPrimary ? <OwnerConfirm code={u.code} /> : null}
-        {hidden === 'ask' ? <Button testID="request-access" variant="secondary" label={t(lang, 'requestAccess')} loading={asking} onPress={requestAccess} /> : null}
         <View style={styles.section}>
-          <View style={styles.chips}>
-            {u.dealType === 'sale' || u.dealType === 'rent' ? <Pill tone="primary" label={t(lang, u.dealType)} /> : null}
-            {propertyType ? <Pill testID="unit-type" tone="primary" label={propertyType} /> : null}
-            {title !== u.code ? <Pill testID="unit-code" tone="primary" label={u.code} copy="unit_code" /> : null}
-            {finishing ? <Pill testID="unit-finishing" tone="primary" label={finishing} /> : null}
-            {installmentPill ? <Pill testID="unit-installments" tone="primary" label={installmentPill} /> : null}
-            {deliveryPill ? <Pill testID="unit-delivery" tone="primary" label={deliveryPill} /> : null}
-          </View>
-          <Text variant="title" accessibilityRole="header" testID="unit-place" style={{ color: colors.text }}>{title}</Text>
+          {price ? <Text variant="display" testID="unit-price" style={{ color: colors.primaryInk, fontVariant: ['tabular-nums'] }}>{price}</Text> : null}
+          <Text variant="heading" accessibilityRole="header" testID="unit-place" style={{ color: colors.text }}>{title}</Text>
           {place ? <View style={styles.place}>
             <Icon name="pin" color={colors.primaryInk} size={16} />
             <Text variant="caption" style={[styles.flex, { color: colors.muted }]}>{place}</Text>
           </View> : null}
-          {price ? <Text variant="title" testID="unit-price" style={{ color: colors.primaryInk, fontVariant: ['tabular-nums'] }}>{price}</Text> : null}
+          {availableFacts.length ? <View testID="unit-facts" style={styles.facts}>
+            {availableFacts.map(({ icon, label, value }) => (
+              <View key={icon} accessible accessibilityLabel={`${label} ${value}`} style={styles.fact}>
+                <Icon name={icon} color={colors.primaryInk} size={18} />
+                <Text variant="bodySm" weight="bold" style={{ color: colors.text, fontVariant: ['tabular-nums'] }}>{value}</Text>
+              </View>
+            ))}
+          </View> : null}
           {u.priceComparison?.diffPct != null && (u.priceComparison.diffPct <= -40 || u.priceComparison.diffPct >= 60) ? (
             <View testID="unit-price-warning" style={{ backgroundColor: colors.warnSoft, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm, alignSelf: 'flex-start' }}>
               <Text variant="caption" weight="bold" style={{ color: colors.warnInk }}>
@@ -385,39 +378,78 @@ export function UnitScreen({ code }: { code?: string } = {}) {
               </Text>
             </View>
           ) : null}
+          <View style={styles.chips}>
+            {u.dealType === 'sale' || u.dealType === 'rent' ? <Pill tone="primary" label={t(lang, u.dealType)} /> : null}
+            {propertyType ? <Pill testID="unit-type" tone="primary" label={propertyType} /> : null}
+            {finishing ? <Pill testID="unit-finishing" tone="primary" label={finishing} /> : null}
+            {furnishing ? <Pill tone="primary" label={furnishing} /> : null}
+            {installmentPill ? <Pill testID="unit-installments" tone="primary" label={installmentPill} /> : null}
+            {deliveryPill ? <Pill testID="unit-delivery" tone="primary" label={deliveryPill} /> : null}
+            {title !== u.code ? <Pill testID="unit-code" label={u.code} copy="unit_code" /> : null}
+          </View>
         </View>
-        {availableFacts.length ? <View testID="unit-facts" style={[styles.facts, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
-          {availableFacts.map(({ icon, label, value }, i) => (
-            <View key={icon} style={[styles.fact, i > 0 && { borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: colors.border }]}>
-              <Icon name={icon} color={colors.primaryInk} size={18} />
-              <Text variant="bodySm" weight="bold" style={[styles.centered, { color: colors.text, fontVariant: ['tabular-nums'] }]}>{value}</Text>
-              <Text variant="caption" style={[styles.centered, { color: colors.muted }]}>{label}</Text>
+        {ownerNumber || ownerName ? (
+          <View testID="unit-owner" style={[styles.owner, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.ownerText}>
+              <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{ownerName || t(lang, 'unitOwnerGeneric')}</Text>
+              {ownerNumber ? <PhoneText testID="owner-phone" copyable value={ownerNumber} style={[styles.caption, { color: colors.muted }]} /> : null}
             </View>
-          ))}
-        </View> : null}
-        {paymentFacts.length ? <View testID="unit-payment" style={[styles.facts, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
-          {paymentFacts.map(({ label, value }, i) => (
-            <View key={label} style={[styles.fact, i > 0 && { borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: colors.border }]}>
-              <Text variant="bodySm" weight="bold" style={[styles.centered, { color: colors.primaryInk, fontVariant: ['tabular-nums'] }]}>{value}</Text>
-              <Text variant="caption" style={[styles.centered, { color: colors.muted }]}>{label}</Text>
+            {phone ? <>
+              <PressableScale soft testID="call-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'callOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft }]} onPress={() => { Linking.openURL(`tel:${phone}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true)); }}>
+                <Icon name="phone" color={colors.primaryInk} size={20} />
+              </PressableScale>
+              <PressableScale soft testID="whatsapp-owner" accessibilityRole="button" accessibilityLabel={t(lang, 'whatsappOwner')} style={[styles.circle, { backgroundColor: colors.primarySoft }]} onPress={() => { usage('whatsapp_tap', true, undefined, { kind: 'owner' }); Linking.openURL(`https://wa.me/${waNumber(phone)}`).catch(() => undefined); }}>
+                <Icon name="chat" color={colors.primaryInk} size={20} />
+              </PressableScale>
+            </> : null}
+          </View>
+        ) : null}
+        {hidden === 'pending' ? <Text testID="access-pending" style={{ color: colors.muted }}>{t(lang, 'accessPending')}</Text> : null}
+        {hidden === 'ask' ? <Button testID="request-access" variant="secondary" label={t(lang, 'requestAccess')} loading={asking} onPress={requestAccess} /> : null}
+        <SectionGroup testID="unit-rows">
+          {active && !u.isPrimary ? <OwnerConfirm code={u.code} /> : null}
+          {paymentFacts.length ? <Section testID="sec-payment" title={t(lang, 'unitPayPlan')} value={`${paymentFacts[0].label} ${paymentFacts[0].value}`}>
+            <View testID="unit-payment" style={styles.section}>
+              {paymentFacts.map(({ label, value }) => (
+                <View key={label} style={styles.pair}>
+                  <Text variant="bodySm" style={[styles.flex, { color: colors.muted }]}>{label}</Text>
+                  <Text variant="bodySm" weight="bold" style={{ color: colors.text, fontVariant: ['tabular-nums'] }}>{value}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View> : null}
-        {furnishing ? <Text variant="caption" style={{ color: colors.muted }}>{furnishing}</Text> : null}
-        {u.features.length ? (
-          <View testID="features" style={styles.section}>
-            <Text variant="bodySm" weight="bold" accessibilityRole="header" style={{ color: colors.text }}>{t(lang, 'features')}</Text>
-            <View style={styles.chips}>
+          </Section> : null}
+          {u.features.length ? <Section testID="sec-features" title={t(lang, 'features')} value={String(u.features.length)}>
+            <View testID="features" style={styles.chips}>
               {u.features.map((k) => {
                 const f = featureChip(k, lang);
                 return <Chip key={f.key} label={f.label} style={styles.chip} />;
               })}
             </View>
-          </View>
-        ) : null}
-        {u.status === 'active' ? <Button testID="share-link" home icon="link" variant="primary" label={t(lang, 'shareLink')} onPress={openClientLink} /> : null}
-        {rights.leads && u.status === 'active' ? <Button testID="unit-send-to-lead" home icon="send" variant="secondary" label={lang === 'ar' ? 'ابعت الوحدة لليد' : 'Send unit to a lead'} onPress={() => { setRecipient(null); setPickLead(true); }} /> : null}
-        {!rights.dataEntry && u.status === 'active' ? <Button testID="unit-prepare-ad" home variant="tonal" icon="megaphone" label={adt(lang).prepare} onPress={() => nav.navigate('PrepareAd', { code: u.code })} /> : null}
+          </Section> : null}
+          {/* A lease can belong to someone who doesn't edit the unit; the server decides who reads it. */}
+          <UnitPrivateForms code={u.code} prefill={routeParams?.lease} noLease={u.dealType === 'sale' && !routeParams?.lease} leaseOnly={!(u.canManagePrivate ?? u.canEdit)} />
+          {active ? <Section testID="unit-flyers" title={t(lang, 'unitFlyersTitle')}>
+            <Button testID="flyer" home icon="card" variant="secondary" label={t(lang, 'unitFlyerBranded')} loading={flyerBusy === 'dark'} disabled={flyerBusy !== null} onPress={() => makeFlyer('dark')} />
+            <View style={styles.flyerVariants}>
+              <View style={styles.flyerOption}><Button size="sm" testID="flyer-light" home icon="sun" variant="quiet" label={t(lang, 'unitFlyerLight')} loading={flyerBusy === 'light'} disabled={flyerBusy !== null} onPress={() => makeFlyer('light')} /></View>
+              <View style={styles.flyerOption}><Button size="sm" testID="flyer-nobrand" home icon="copy" variant="quiet" label={t(lang, 'flyerNoBrand')} loading={flyerBusy === 'nobrand'} disabled={flyerBusy !== null} onPress={() => makeFlyer('nobrand')} /></View>
+            </View>
+          </Section> : null}
+          {u.internalFiles?.length ? (
+            <Section testID="internal-files" title={lang === 'ar' ? 'ملفات داخلية' : 'Internal files'}>
+              <Text variant="caption" style={{ color: colors.muted }}>
+                {lang === 'ar' ? 'للمدير وصاحب الوحدة بس — مبتتبعتش للعميل' : 'For managers and the listing broker only — never shared with clients'}
+              </Text>
+              <PhotoGallery photos={u.internalFiles} closeLabel={t(lang, 'closePanel')} />
+            </Section>
+          ) : null}
+          {u.canEdit || u.canDelete || (u.canEditColleague && u.colleagueEdit) ? (
+            <Section testID="sec-status" title={t(lang, 'unitStatusTitle')} value={statusLabel}><UnitLifecycle code={u.code} status={u.status} canChangeStatus={Boolean(u.canEdit)} canDelete={Boolean(u.canDelete ?? u.canEdit)}>
+              {u.canEdit ? <Button testID="edit-unit" home icon="edit" variant="quiet" label={t(lang, 'editUnit')} onPress={editUnit} /> : null}
+              {u.canEditColleague && u.colleagueEdit ? <ColleagueUnitEdit unit={u} edit={u.colleagueEdit} /> : null}
+            </UnitLifecycle></Section>
+          ) : (!u.isPrimary ? <ReportUnitCard unit={u} /> : null)}
+        </SectionGroup>
         {flyer ? (
           <Modal visible transparent animationType="fade" onRequestClose={() => setFlyer(null)}>
             <View style={[styles.flyerBack, { backgroundColor: withAlpha(colors.mediaBlack, 0.85) }]}>
@@ -430,10 +462,8 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             </View>
           </Modal>
         ) : null}
-        {/* A lease can belong to someone who doesn't edit the unit; the server decides who reads it. */}
-        <UnitPrivateForms code={u.code} prefill={routeParams?.lease} noLease={u.dealType === 'sale' && !routeParams?.lease} leaseOnly={!(u.canManagePrivate ?? u.canEdit)} />
-        <Modal visible={pickLead} onRequestClose={() => { if (!leadSharing) setPickLead(false); }}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.leadModal, { backgroundColor: colors.bg }]}>
+        <Sheet visible={pickLead} onClose={() => setPickLead(false)} locked={leadSharing} testID="unit-lead-sheet" title={lang === 'ar' ? 'ابعت الوحدة لليد' : 'Send unit to a lead'}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.leadSheet} contentContainerStyle={styles.leadModal}>
             {recipient ? <>
               <Text style={{ color: colors.text }}>{[unitCode, recipient.name, recipient.ref, recipient.phones[0] ? '•••' + recipient.phones[0].slice(-4) : null].filter(Boolean).join(' · ')}</Text>
               <Button testID="unit-confirm-lead-send" label={lang === 'ar' ? 'افتح واتساب لليد ده' : 'Open WhatsApp for this lead'} loading={leadSharing} onPress={sendToLead} />
@@ -441,32 +471,17 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             </> : <LeadPicker onPick={setRecipient} />}
             <Button variant="secondary" label={t(lang, 'cancel')} disabled={leadSharing} onPress={() => setPickLead(false)} />
           </ScrollView>
-        </Modal>
+        </Sheet>
         <ClientLinkModal headline={routeParams?.firstLink ? t(lang, 'firstLinkHeadline') : undefined} visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} />
         <ShareMessageModal visible={msgOpen} code={u.code} startLang={clientLang()} lang={lang} hasLogo={hasLogo} onSend={sendMessage} onCancel={() => setMsgOpen(false)} />
-        {u.status === 'active' ? <Section testID="unit-flyers" title={t(lang, 'unitFlyersTitle')}>
-          <Button testID="flyer" home icon="card" variant="secondary" label={t(lang, 'unitFlyerBranded')} loading={flyerBusy === 'dark'} disabled={flyerBusy !== null} onPress={() => makeFlyer('dark')} />
-          <View style={styles.flyerVariants}>
-            <View style={styles.flyerOption}><Button size="sm" testID="flyer-light" home icon="sun" variant="quiet" label={t(lang, 'unitFlyerLight')} loading={flyerBusy === 'light'} disabled={flyerBusy !== null} onPress={() => makeFlyer('light')} /></View>
-            <View style={styles.flyerOption}><Button size="sm" testID="flyer-nobrand" home icon="copy" variant="quiet" label={t(lang, 'flyerNoBrand')} loading={flyerBusy === 'nobrand'} disabled={flyerBusy !== null} onPress={() => makeFlyer('nobrand')} /></View>
-          </View>
-        </Section> : null}
-        {u.internalFiles?.length ? (
-          <Section testID="internal-files" title={lang === 'ar' ? 'ملفات داخلية' : 'Internal files'}>
-            <Text variant="caption" style={{ color: colors.muted }}>
-              {lang === 'ar' ? 'للمدير وصاحب الوحدة بس — مبتتبعتش للعميل' : 'For managers and the listing broker only — never shared with clients'}
-            </Text>
-            <PhotoGallery photos={u.internalFiles} closeLabel={t(lang, 'closePanel')} />
-          </Section>
-        ) : null}
-        {u.canEdit || u.canDelete || (u.canEditColleague && u.colleagueEdit) ? (
-          <UnitLifecycle code={u.code} status={u.status} canChangeStatus={Boolean(u.canEdit)} canDelete={Boolean(u.canDelete ?? u.canEdit)}>
-            {u.canEdit ? <Button testID="edit-unit" home icon="edit" variant="quiet" label={`${t(lang, 'editUnit')}`} onPress={() => nav.navigate('AddUnit', { edit: u.code })} /> : null}
-            {u.canEditColleague && u.colleagueEdit ? <ColleagueUnitEdit unit={u} edit={u.colleagueEdit} /> : null}
-          </UnitLifecycle>
-        ) : (!u.isPrimary ? <ReportUnitCard unit={u} /> : null)}
+        <ChoiceSheet ask={more} onClose={() => setMore(null)} cancelLabel={t(lang, 'cancel')} testID="unit-more-sheet" />
       </View>
     </ScrollView>
+    <ActionDock testID="unit-dock">
+      {active ? <Button testID="share-link" icon="link" label={t(lang, 'dockSend')} onPress={openClientLink} /> : u.canEdit ? <Button testID="dock-edit-unit" icon="edit" label={t(lang, 'editUnit')} onPress={editUnit} /> : null}
+      <Button testID="unit-more" variant="secondary" label={t(lang, 'more')} onPress={openMore} />
+    </ActionDock>
+    </View>
   );
 }
 
@@ -477,8 +492,8 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 },
   // paddingBottom clears the system navigation bar.
   flyerBack: { flex: 1, justifyContent: 'center', padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: 64, gap: spacing.sm },
-  leadModal: { padding: spacing.xl, gap: spacing.md, flexGrow: 1 },
-  centered: { textAlign: 'center' },
+  leadSheet: { flexGrow: 0, flexShrink: 1 },
+  leadModal: { gap: spacing.md },
   flyerImg: { flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center' },
   flyerButtons: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg },
   flyerVariants: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -490,11 +505,11 @@ const styles = StyleSheet.create({
   loadingBack: { padding: spacing.md, alignItems: 'flex-start' },
   noPhotos: { height: 132, alignItems: 'center', justifyContent: 'center' },
   info: { flexGrow: 1, width: '100%', maxWidth: MAX_WIDTH, marginTop: -20, borderTopWidth: StyleSheet.hairlineWidth, borderTopStartRadius: 24, borderTopEndRadius: 24, padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },
-  owner: { direction: 'ltr', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderWidth: 1, borderRadius: radius.lg },
-  ownerTextAr: { textAlign: 'right', writingDirection: 'rtl' },
-  ownerTextEn: { textAlign: 'left', writingDirection: 'ltr' },
+  pair: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  owner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderWidth: 1, borderRadius: radius.lg },
+  ownerText: { flex: 1, alignItems: 'flex-start' },
   place: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   caption: { fontSize: typeScale.caption.fontSize },
-  facts: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.lg, paddingVertical: spacing.md },
-  fact: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs, gap: 3 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });
