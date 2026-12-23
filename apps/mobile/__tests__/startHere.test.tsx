@@ -27,6 +27,18 @@ test('numbered rows with a summary; a row opens for what else is due and the oth
   await r.unmount();
 });
 
+test('an opened row is handed to the page once it has its full height', async () => {
+  jest.useFakeTimers();
+  const onOpened = jest.fn();
+  const r = await render(<QueryClientProvider client={new QueryClient()}><StartHere start={{ kind: 'people', summary: '', items: [row(1)], more: 0 }} lang="en" onOpened={onOpened} /></QueryClientProvider>);
+  await act(async () => { fireEvent.press(r.getByTestId('start-new:L-1')); });
+  expect(onOpened).not.toHaveBeenCalled();
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(onOpened).toHaveBeenCalledTimes(1);
+  await r.unmount();
+  jest.useRealTimers();
+});
+
 test('Call dials, asks once the person is back, saves, and Undo puts it back', async () => {
   let onChange: ((s: string) => void) | undefined;
   const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, fn: (s: string) => void) => { onChange = fn; return { remove: jest.fn() }; }) as never);

@@ -56,6 +56,9 @@ const arMinutes = (m: number) => (m === 1 ? 'دقيقة' : m === 2 ? 'دقيقت
 /** Whose numbers Home starts with: owner/manager Agency, team lead Team, broker Me (the server clamps to what the role may see). */
 export const defaultHomeScope = (role?: string): HomeScope => (role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(role ?? '') ? 'agency' : 'me');
 
+/** The room the floating search box takes at the bottom of the page. */
+const DOCK_SPACE = 90;
+
 export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope, scrollRef, onViewportHeight, onScrollY }: {
   // Held by the parent: Home is unmounted while a chat shows and must come back with the same window and scope.
   leadWindow: HomeWindow; setLeadWindow: (value: HomeWindow) => void;
@@ -89,8 +92,18 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
   const [stuck, setStuck] = useState(false);
   const [passed, setPassed] = useState<SectionId | null>(null);
   const [todayShown, setTodayShown] = useState(false);
+  const scrolled = useRef(0);
+  /** Scrolls an opened row up when its end is under the floating search box. */
+  const showWhole = (row: React.ComponentRef<typeof View>) => {
+    const page = scrollRef?.current as unknown as React.ComponentRef<typeof View> | null | undefined;
+    page?.measureInWindow?.((_x, top, _w, height) => row.measureInWindow((_rx, rowTop, _rw, rowHeight) => {
+      const hidden = rowTop + rowHeight - (top + height - DOCK_SPACE);
+      if (hidden > 0) scrollRef?.current?.scrollTo({ y: scrolled.current + hidden, animated: true });
+    }));
+  };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
+    scrolled.current = y;
     onScrollY?.(y);
     setStuck(y > 0 && y >= barY.current);
     const under = (Object.entries(sectionY.current) as [SectionId, number][]).filter(([, top]) => top <= y + BAR_HEIGHT - TITLE_HEIGHT).sort((a, b) => b[1] - a[1]);
@@ -428,7 +441,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
     onPress={() => nav.navigate('Lead', { ref: reminder.ref })} /> : null;
   // Data entry's old units are already listed below, so only what waits for review is added on top.
   const startList = data?.start && (entry ? { ...data.start, items: data.start.items.filter((it) => it.kind !== 'unit') } : data.start);
-  const start = !all && startList?.items.length ? <StartHere start={startList} lang={lang} /> : null;
+  const start = !all && startList?.items.length ? <StartHere start={startList} lang={lang} onOpened={showWhole} /> : null;
   // An older server sends no list: the agenda stays.
   const agenda = start ?? (!all && !ownerView && !data?.start ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null);
   // Team numbers: the window switch sits with the figures it changes. Commission and finance live on Dashboard (Dec 18).
@@ -669,7 +682,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: 90, gap: spacing.sm, flexGrow: 1 },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: DOCK_SPACE, gap: spacing.sm, flexGrow: 1 },
   page: { flex: 1 },
   intro: { gap: spacing.sm },
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: BAR_HEIGHT, marginHorizontal: -spacing.lg, paddingHorizontal: spacing.lg },
