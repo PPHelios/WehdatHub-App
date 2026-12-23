@@ -8,11 +8,15 @@ appId: com.wehdathub
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${NAME}-01-home
+- tapOn:
+    id: "starter-dismiss"
+    optional: true
 - scrollUntilVisible:
     element:
-      id: "start-here"
+      id: "start-summary"
     direction: DOWN
-    timeout: 20000
+    timeout: 12000
+    centerElement: true
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000

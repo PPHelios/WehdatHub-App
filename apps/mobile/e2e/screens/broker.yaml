@@ -8,11 +8,15 @@ appId: com.wehdathub
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${NAME}-01-home
+- tapOn:
+    id: "starter-dismiss"
+    optional: true
 - scrollUntilVisible:
     element:
-      id: "start-here"
+      id: "start-summary"
     direction: DOWN
-    timeout: 20000
+    timeout: 12000
+    centerElement: true
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
@@ -45,7 +49,8 @@ appId: com.wehdathub
     element:
       id: "more-.*review.*"
     direction: DOWN
-    timeout: 20000
+    timeout: 12000
+    centerElement: true
     optional: true
 - tapOn:
     id: "more-.*review.*"
@@ -53,26 +58,38 @@ appId: com.wehdathub
 - extendedWaitUntil:
     visible:
       id: "review-list"
-    timeout: 20000
+    timeout: 12000
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${NAME}-05-review
 - tapOn:
-    id: "hub-tab-lead"
+    id: "review-tab-lead"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${NAME}-06-review-leads
-- back
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-Leads"
+    commands:
+      - back
 - tapOn:
     id: "tab-Leads"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${NAME}-07-leads
+- scrollUntilVisible:
+    element:
+      id: "lead-card-L-.*${LEAD}"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
 - tapOn:
-    id: "lead-card-.*${LEAD}"
+    id: "lead-card-L-.*${LEAD}"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
@@ -81,7 +98,8 @@ appId: com.wehdathub
     element:
       id: "sec-client-requests"
     direction: DOWN
-    timeout: 20000
+    timeout: 12000
+    centerElement: true
     optional: true
 - tapOn:
     id: "sec-client-requests"
@@ -90,7 +108,8 @@ appId: com.wehdathub
     element:
       id: "match-reasons"
     direction: DOWN
-    timeout: 20000
+    timeout: 12000
+    centerElement: true
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
@@ -99,7 +118,8 @@ appId: com.wehdathub
     element:
       id: "sec-offers"
     direction: DOWN
-    timeout: 20000
+    timeout: 12000
+    centerElement: true
     optional: true
 - tapOn:
     id: "sec-offers"
@@ -108,12 +128,18 @@ appId: com.wehdathub
     element:
       id: "offer-add"
     direction: DOWN
-    timeout: 20000
+    timeout: 12000
+    centerElement: true
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${NAME}-10-lead-offers
-- back
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-Leads"
+    commands:
+      - back
 - tapOn:
     id: "tab-Units"
     optional: true
@@ -138,7 +164,8 @@ appId: com.wehdathub
     element:
       id: "more-.*review.*"
     direction: DOWN
-    timeout: 20000
+    timeout: 12000
+    centerElement: true
     optional: true
 - tapOn:
     id: "more-.*review.*"
