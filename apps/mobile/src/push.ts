@@ -14,7 +14,8 @@ export type Screen =
   | { name: 'LeadsList'; params: { tab?: LeadTab } }
   | { name: 'Calendar'; params: { tomorrow?: boolean } }
   | { name: 'ColdCallSheet'; params: { id: string } }
-  | { name: 'Deals'; params: Record<string, never> };
+  | { name: 'Deals'; params: Record<string, never> }
+  | { name: 'ReviewList'; params: undefined };
 
 /** The screen an alert opens, from the address the server puts in it (a lead ref or a unit code). */
 export function screenFor(url: unknown): Screen | null {
@@ -33,6 +34,7 @@ export function screenFor(url: unknown): Screen | null {
   const sheet = /\/cold-calls\/([A-Za-z0-9-]{1,60})(?:[/?#]|$)/.exec(s);
   if (sheet) return { name: 'ColdCallSheet', params: { id: sheet[1] } };
   if (/\/deals\/D-\d+/i.test(s)) return { name: 'Deals', params: {} };
+  if (/\/app\/review(?:[?#]|$)/.test(s)) return { name: 'ReviewList', params: undefined };
   return null;
 }
 
