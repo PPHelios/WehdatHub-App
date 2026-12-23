@@ -1,0 +1,124 @@
+# The long list pages, one after another: how they use a wide screen. ${NAME} names the pictures.
+appId: com.wehdathub
+---
+- runFlow: login.yaml
+- stopApp
+- launchApp
+- runFlow:
+    when:
+      visible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "(tab|side)-More"
+- runFlow:
+    when:
+      notVisible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "menu-button"
+          optional: true
+- scrollUntilVisible:
+    element:
+      id: "more-.*[Oo]wners.*"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- tapOn:
+    id: "more-.*[Oo]wners.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-21-owners
+- stopApp
+- launchApp
+- runFlow:
+    when:
+      visible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "(tab|side)-More"
+- runFlow:
+    when:
+      notVisible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "menu-button"
+          optional: true
+- scrollUntilVisible:
+    element:
+      id: "more-.*[Cc]alendar.*"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- tapOn:
+    id: "more-.*[Cc]alendar.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-22-calendar
+- stopApp
+- launchApp
+- runFlow:
+    when:
+      visible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "(tab|side)-More"
+- runFlow:
+    when:
+      notVisible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "menu-button"
+          optional: true
+- scrollUntilVisible:
+    element:
+      id: "more-.*[Pp]rojects.*"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- tapOn:
+    id: "more-.*[Pp]rojects.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-23-projects
+- stopApp
+- launchApp
+- runFlow:
+    when:
+      visible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "(tab|side)-More"
+- runFlow:
+    when:
+      notVisible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "menu-button"
+          optional: true
+- scrollUntilVisible:
+    element:
+      id: "more-.*[Dd]eals.*"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- tapOn:
+    id: "more-.*[Dd]eals.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-24-deals
