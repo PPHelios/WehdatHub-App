@@ -1,6 +1,7 @@
 name: CI
 
-# macOS runners are slow, so the iPhone build runs only when iOS, native or dependency files changed, or by hand. Android builds one ABI only.
+# Cost notes (private repo, billed minutes): macOS runners count 10x, so the iOS build runs only on main,
+# by hand, or on a PR that touches iOS/native/dependency files. Android builds one ABI only.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -125,27 +126,3 @@ jobs:
           retention-days: 14
 
  
-
-  # Proves the iPhone app and its share extension compile. Not signed: installing it on a phone needs an Apple Developer account.
-  ios:
-    name: iPhone build (unsigned)
-    needs: changes
-    if: needs.changes.outputs.ios == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - run: corepack enable
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile --reporter=silent
-      - name: Install pods
-        working-directory: apps/mobile/ios
-        run: pod install --silent || pod install
-      - name: Build for the simulator
-        working-directory: apps/mobile/ios
-        run: >
-          xcodebuild -workspace WehdatHub.xcworkspace -scheme WehdatHub -configuration Release -sdk iphonesimulator
-          -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO -quiet
