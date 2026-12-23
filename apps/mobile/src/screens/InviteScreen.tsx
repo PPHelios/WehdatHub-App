@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, Share } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { CopyButton } from '../components/CopyButton';
 import { useQueryClient } from '@tanstack/react-query';
@@ -34,6 +34,7 @@ export function InviteScreen() {
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
+  const [share, setShare] = useState<string | null>(null);
   const allRoles: { value: Role; label: string }[] = [
     { value: 'broker', label: ot(lang, 'broker') },
     ...(rights.agencyOwner ? [{ value: 'manager' as Role, label: ot(lang, 'manager') }] : []),
@@ -51,11 +52,16 @@ export function InviteScreen() {
   const send = async (samePerson?: boolean) => {
     setMsg(null);
     setUrl(null);
+    setShare(null);
     try {
       const r = await api.invite({ name: name.trim(), phone: phone.trim(), role, lang: botLang, ...(samePerson === undefined ? {} : { samePerson }) });
       await qc.invalidateQueries({ queryKey: ['team'] });
-      setMsg(r.url ? `${ot(lang, 'linkReady')} ${r.url}` : ot(lang, 'done'));
+      const ready = r.pending
+        ? (lang === 'ar' ? 'الرقم ده عنده حساب خاص بيه. ابعتله اللينك؛ هينضم بعد ما يوافق.' : 'This number has its own account. Send them the link; they join once they accept.')
+        : ot(lang, 'linkReady');
+      setMsg(r.url ? `${ready} ${r.url}` : ot(lang, 'done'));
       setUrl(r.url || null);
+      setShare(r.shareText || null);
     } catch (e) {
       if (e instanceof ApiClientError && e.code === 'former_member' && samePerson === undefined) {
         const who = typeof e.extra.name === 'string' ? e.extra.name : '';
@@ -79,6 +85,7 @@ export function InviteScreen() {
       <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'لغة رسايل البوت' : 'Bot message language'}</Text>
       <Chips<'ar' | 'en'> testID="invite-lang" options={[{ value: 'ar', label: 'عربي' }, { value: 'en', label: 'English' }]} value={botLang} onChange={setBotLang} />
       {msg ? <View style={styles.row}><Text testID="invite-msg" selectable style={[styles.flex, { color: colors.text }]}>{msg}</Text>{url ? <CopyButton testID="invite-copy" text={url} kind="invite" /> : null}</View> : null}
+      {share ? <Button testID="invite-share" variant="secondary" label={lang === 'ar' ? 'ابعت الدعوة' : 'Share the invite'} onPress={() => { Share.share({ message: share }).catch(() => {}); }} /> : null}
       <Button testID="invite-send" label={ot(lang, 'send')} onPress={() => send()} />
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="invite-former-sheet" />
     </ScrollView>

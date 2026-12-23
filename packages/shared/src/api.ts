@@ -27,7 +27,7 @@ export interface ApiBroker { id: string; name: string; role: string; lang: Lang;
 export interface ApiAgency { id: string; name: string; slug: string; logoUrl: string | null }
 /** Present only for the test number: its roles, its own role, and whether it may view NCH (read only). */
 /** The kind of workspace (GET /me): tier by seats, mode for this person, team style. Menus and pages use it to hide what does not apply. */
-export interface ApiWorkspace { tier: 'solo' | 'team' | 'agency'; mode: 'solo' | 'team' | 'agency'; members: number; solo: boolean; teamStyle: 'shared' | 'structured'; analytics: boolean }
+export interface ApiWorkspace { tier: 'solo' | 'team' | 'agency'; mode: 'solo' | 'team' | 'agency'; members: number; solo: boolean; teamStyle: 'shared' | 'structured'; analytics: boolean; teamWorkflowConfigured?: boolean }
 export interface ApiTestSwitch { roles: string[]; role: string; people?: { id: string; name: string; role: string }[]; actingAs?: string | null; canView: boolean; viewing: boolean }
 export interface LoginResult { token: string; expiresAt: string; broker: ApiBroker; agency: ApiAgency }
 
@@ -342,7 +342,7 @@ export interface ApiLead {
 }
 export interface LeadsPage { items: ApiLead[]; more: boolean; total: number; offset: number; limit: number }
 export interface LeadEvent { id: string; kind: string; at: string; by: string | null; text: string | null; stage: string | null; explanation?: string | null }
-export interface TeamRules { rules: { enabled: boolean; wait_minutes: number; start: number; end: number; days: number[]; max_jumps: number }; roundRobin: boolean; order: string[]; brokers: { id: string; name: string; role: string; away: boolean; open: number }[] }
+export interface TeamRules { /** False below the agency plan: only lead sharing and away dates apply. */ canRules?: boolean; rules: { enabled: boolean; wait_minutes: number; start: number; end: number; days: number[]; max_jumps: number }; roundRobin: boolean; order: string[]; brokers: { id: string; name: string; role: string; away: boolean; open: number }[] }
 /** canManage: this viewer may restore or delete them (only the owner acts on managers). numberMoved: their number now belongs to someone else. */
 export interface FormerMember { id: string; name: string; role: string; deactivatedAt: string | null; canManage?: boolean; numberMoved?: boolean }
 /** What a portal enquiry message (Bayut, Dubizzle, Nawy) states. */
@@ -1567,7 +1567,9 @@ export function createApiClient(opts: ApiClientOptions) {
     saveTeamRouting: (b: { roundRobin: boolean; order: string[] }) => request<{ roundRobin: boolean; order: string[] }>('POST', '/team/routing', b),
     setTeamAway: (id: string, until: string | null) => request<{ id: string; awayUntil: string | null }>('POST', `/team/${encodeURIComponent(id)}/away`, { until }),
     /** samePerson: the answer to a 409 former_member (the number belonged to a suspended member, named in the error). */
-    invite: (b: { name: string; phone: string; role: string; lang?: 'ar' | 'en'; samePerson?: boolean }) => request<{ ok: true; created: boolean; url: string | null }>('POST', '/team/invite', b),
+    invite: (b: { name: string; phone: string; role: string; lang?: 'ar' | 'en'; samePerson?: boolean }) => request<{ ok: true; created: boolean; url: string | null; /** The number has its own account: they must accept. */ pending?: boolean; shareText?: string | null }>('POST', '/team/invite', b),
+    /** Leave the team (never the agency owner): access ends and open leads go to the managers. */
+    leaveTeam: () => request<{ ok: true; restored: boolean }>('POST', '/me/leave-team', { confirm: true }),
     changeRole: (id: string, role: string) => request<{ ok: true }>('POST', `/team/${id}/role`, { role }),
     /** A manager makes a broker a team lead (on) or takes it back (off: their team is cleared). */
     teamRole: (id: string, on: boolean) => request<{ ok: true; from: string; to: string }>('POST', `/team/${id}/team-role`, { on }),
