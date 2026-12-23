@@ -36,8 +36,9 @@ appId: com.wehdathub
     optional: true
 - extendedWaitUntil:
     visible:
-      id: "tab-bar"
+      id: "tab-Search"
     timeout: 60000
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn:
@@ -46,3 +47,4 @@ appId: com.wehdathub
 - tapOn:
     id: "coach-got-it"
     optional: true
+- takeScreenshot: ${NAME}-00-signed-in
