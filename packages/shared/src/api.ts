@@ -1465,7 +1465,8 @@ export function createApiClient(opts: ApiClientOptions) {
     /** What the broker did next, for the search log. Never blocks the screen. */
     askAction: (logId: string, action: AskAction, detail?: string) => request<void>('POST', '/ask/action', { log_id: logId, action, detail }),
     askReport: (logId: string, note: string) => request<{ ok: true }>('POST', '/ask/report', { log_id: logId, note }),
-    reviewList: (signal?: AbortSignal) => request<{ items: ReviewListItem[] }>('GET', '/review-list', undefined, undefined, signal),
+    /** forwardTo: the WhatsApp number to forward to, only while it is open for this broker. */
+    reviewList: (signal?: AbortSignal) => request<{ items: ReviewListItem[]; forwardTo?: string | null }>('GET', '/review-list', undefined, undefined, signal),
     /** Keeps one share. The same shareKey twice is kept once; photos must already be in storage (photoUploadLinks). */
     reviewAdd: (b: { text?: string; photoKeys?: string[]; shareKey: string }) => request<{ id: string; joined?: boolean; repeat?: boolean }>('POST', '/review-list', { text: b.text, photo_keys: b.photoKeys ?? [], share_key: b.shareKey }),
     /** Moves photos and/or the message (or everything) to another item; no `to` makes a new one. */

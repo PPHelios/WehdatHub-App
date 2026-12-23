@@ -173,6 +173,7 @@ export function ReviewListScreen() {
         ListHeaderComponent={(
           <View style={styles.head}>
             <Text variant="bodySm" style={{ color: colors.muted }}>{x.hint}</Text>
+            {list.data?.forwardTo ? <StatusBanner testID="review-forward" message={fill(x.forward, { n: `\u2066${list.data.forwardTo}\u2069` })} /> : null}
             {job && !job.failed ? <StatusBanner testID="share-progress" message={job.job.total ? fill(x.keeping, { done: String(job.done), n: String(job.job.total) }) : x.keepingText} /> : null}
             {job?.failed ? (
               <>
