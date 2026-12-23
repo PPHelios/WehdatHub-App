@@ -1,5 +1,16 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
 
+/** What a client made of a showing. */
+export const SHOWING_REASONS = ['liked', 'price', 'location', 'size', 'payment', 'offer'] as const;
+export type ShowingReaction = (typeof SHOWING_REASONS)[number];
+
+/** What an owner answered about a unit. */
+export type OwnerAnswer = 'available' | 'price' | 'sold' | 'rented' | 'paused';
+export interface UnitToConfirm { code: string; compound: string | null; property_type: string | null; answer: OwnerAnswer | null }
+
+/** A client's answer on one unit of a shortlist. */
+export interface ShortlistAnswer { code: string; answer: 'like' | 'no' | 'viewing'; reason: 'price' | 'installment' | 'location' | 'size' | 'delivery' | 'other' | null }
+
 export type Lang = 'ar' | 'en';
 export type UnitStatus = 'active' | 'sold' | 'archived';
 export type StatusCounts = Record<UnitStatus, number>;
@@ -716,7 +727,7 @@ export interface AssistantQueryResponse {
 }
 export interface PriceRow { place: string; listing_type: 'sale' | 'rent'; units: number; median: number; low: number; high: number }
 export interface WinLossGroup { key: string; name?: string; won: number; lost: number; rate: number | null; top: string | null }
-export interface WinLossData { days: number; won: number; lost: number; rate: number | null; reasons: { key: string; n: number; pct: number }[]; brokers: WinLossGroup[]; sources: WinLossGroup[] }
+export interface WinLossData { days: number; won: number; lost: number; rate: number | null; reasons: { key: string; n: number; pct: number }[]; brokers: WinLossGroup[]; sources: WinLossGroup[]; showings?: { key: ShowingReaction; n: number }[] }
 export type Row = Record<string, unknown>;
 export interface DealsFilterOpts {
   bookedOnly?: boolean;
@@ -1553,6 +1564,14 @@ export function createApiClient(opts: ApiClientOptions) {
     overdueUnits: (offset: number) => request<{ total: number; items: TodayOldUnit[] }>('GET', '/today/overdue-units', undefined, { offset }),
     today: (opts?: { agenda?: TodayAgendaFilter; scope?: HomeScope; offset?: number; limit?: number }) => request<TodayData>('GET', '/today', undefined, opts),
     unit: (code: string) => request<ApiUnitDetail>('GET', `/units/${encodeURIComponent(code)}`),
+    ownerConfirm: (code: string) => request<{ can: boolean; pending: { id: number; answer: OwnerAnswer; newPrice: number | null } | null }>('GET', `/units/${encodeURIComponent(code)}/owner-confirm`),
+    ownerLink: (code: string, showPrice: boolean) => request<{ url: string; whatsapp: string }>('POST', `/units/${encodeURIComponent(code)}/owner-link`, { showPrice }),
+    decideOwnerAnswer: (code: string, id: number, approve: boolean) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/owner-answer/${id}`, { approve }),
+    confirmOwnerByPhone: (code: string) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/owner-phone-confirm`),
+    recordShortlistAnswer: (id: string, code: string, answer: ShortlistAnswer['answer'], reason?: ShortlistAnswer['reason']) => request<{ ok: true }>('POST', `/compare/${id}/answer`, { code, answer, ...(reason ? { reason } : {}) }),
+    unitsToConfirm: () => request<{ answered: UnitToConfirm[]; waiting: UnitToConfirm[]; due: UnitToConfirm[] }>('GET', '/units/confirm'),
+    showingReason: (ref: string) => request<{ ask: { eventId: number } | null }>('GET', `/leads/${encodeURIComponent(ref)}/showing-reason`),
+    saveShowingReason: (ref: string, eventId: number, reaction: ShowingReaction) => request<{ ok: true; suggestStage: 'negotiation' | null }>('POST', `/leads/${encodeURIComponent(ref)}/showing-reason`, { eventId, reaction }),
     unitContact: (code: string) => request<{ name: string | null; phone: string | null }>('GET', `/units/${encodeURIComponent(code)}/contact`),
     /** `to` is a lead ref (L-0042) or a mobile number; leave it out to share without a client. */
     unitMessage: (code: string, lang: Lang) => request<{ message: string }>('GET', `/units/${encodeURIComponent(code)}/message`, undefined, { lang }),
@@ -1695,8 +1714,8 @@ export function createApiClient(opts: ApiClientOptions) {
     archiveProject: (id: string, archived: boolean) => request<{ ok: true }>('POST', `/catalogue/projects/${id}/archive`, { archived }),
     library: (q?: string, page = 0) => request<{ items: Row[]; pages: number }>('GET', '/library', undefined, { q, page }),
     useLibrary: (id: string) => request<{ ok: true; projectId: string }>('POST', `/library/${id}/use`, {}),
-    recentComparisons: () => request<{ items: { token_hash: string; codes: string[]; open_count: number; created_at: string }[] }>('GET', '/compare'),
-    compare: (codes: string[], lang: 'ar' | 'en') => request<{ url: string; codes: string[] }>('POST', '/compare', { codes, lang }),
+    recentComparisons: () => request<{ items: { token_hash: string; codes: string[]; open_count: number; created_at: string; answers?: ShortlistAnswer[] }[] }>('GET', '/compare'),
+    compare: (codes: string[], lang: 'ar' | 'en', lead?: string) => request<{ url: string; codes: string[] }>('POST', '/compare', { codes, lang, ...(lead ? { lead } : {}) }),
     plan: () => request<{ allowance: PlanAllowance; payTo: { instapay: string; bank: string }; limits: Row; payments: Row[]; requests: Row[]; referral: Row | null; canPay: boolean; canBuyCredits?: boolean; managerCanRenewPlan?: boolean; managerCanBuyCredits?: boolean; paymentChoices?: PaymentChoice[] }>('GET', '/plan'),
     planPay: (body: PlanPayBody) => request<{ ok: true; payment: Row }>('POST', '/plan/pay', body),
     updateBillingPermissions: (body: { managerCanRenewPlan?: boolean; managerCanBuyCredits?: boolean }) => request<{ ok: true; permissions: { managerCanRenewPlan: boolean; managerCanBuyCredits: boolean } }>('POST', '/agency/billing-permissions', body),

@@ -145,6 +145,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
             highlightBehind={s === status && Boolean(statusSelection.highlight)} onPress={() => { setReview(false); setStatus(s); }} />
         ))}
         <FilterChip testID="units-old" label={t(lang, 'tcOldUnits')} selected={oldOnly} onPress={() => { setReview(false); setStatus('active'); setOldOnly((v) => !v); }} />
+        <FilterChip testID="units-confirm" selected={false} label={t(lang, 'ocTitle')} onPress={() => nav.navigate('UnitsConfirm')} />
         {openReports ? <FilterChip testID="units-reports" selected={false} label={t(lang, 'urTitle')} count={`(${openReports})`} onPress={() => nav.navigate('UnitReports')} /> : null}
       </View>
       {review ? (

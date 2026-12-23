@@ -33,6 +33,7 @@ import { stageLabel, t } from '../i18n';
 import { lastCallLine } from '../lastCall';
 import { shareServerFile } from '../shareFile';
 import { toast } from '../components/Toast';
+import { ShowingReason } from '../components/ShowingReason';
 import { eventText } from '../leadEvents';
 import type { RootStackParams } from '../navigation';
 import { useRights } from '../rights';
@@ -47,6 +48,8 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
   const qc = useQueryClient();
   const key = ['lead', lead.ref, 'matches'];
   const q = useQuery({ queryKey: key, queryFn: () => api.leadMatches(lead.ref) });
+  // The units marked for this client, up to the five a shortlist holds.
+  const shortlisted = [...new Set((q.data?.requests ?? []).flatMap((r) => r.items.filter((u) => u.matchStatus === 'shortlisted').map((u) => u.code)))].slice(0, 5);
   const [criteria, setCriteria] = useState<LeadRequestCriteria>({});
   const [adding, setAdding] = useState(initialAdding);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -79,6 +82,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
     {q.isPending ? <Loading label={t(lang, 'loading')} /> : null}
     {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} /> : null}
     {q.data?.requests.length === 0 ? <Text style={{ color: colors.muted }}>{t(lang, 'noRequests')}</Text> : null}
+    {canWork && shortlisted.length >= 2 ? <Button testID="lead-shortlist" variant="secondary" label={`${t(lang, 'slSend')} (${shortlisted.length})`} onPress={() => nav.navigate('Compare', { codes: shortlisted, lead: lead.ref })} /> : null}
     {q.data?.requests.map((request) => {
       const blocked = request.alertsBlocked ?? [];
       const alertsOn = request.alertsEnabled !== false && blocked.length === 0;
@@ -388,6 +392,8 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         {canCollaborate && !isClosed && Date.parse(q.data.showingAt) <= Date.now() ? showingButtons('lead-showing') : null}
       </View> : null}
       {message ? <Text testID="lead-message" style={{ color: colors.danger }}>{message}</Text> : null}
+
+      <ShowingReason leadRef={lead.ref} />
 
       {q.data.canClaim ? <Button testID="lead-claim" label={lang === 'ar' ? 'استلم الليد' : 'Take lead'} loading={busyAction === 'claim'} disabled={act.isPending} onPress={() => run((l) => api.claimLead(l.ref, l.version), 'claim')} /> : null}
       {canCollaborate ? <>

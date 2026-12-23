@@ -492,6 +492,9 @@ export function WinLossScreen() {
         </View>
         <Text variant="bodySm" testID="wl-summary" style={{ color: colors.muted }}>{t(lang, 'ixWon')} {d.won} · {t(lang, 'ixLost')} {d.lost} · {rate(d.rate)}</Text>
       </SectionCard>
+      {d.showings?.length ? <SectionCard title={t(lang, 'srAfter')}>
+        {d.showings.map((r) => <StatRow key={r.key} label={t(lang, `sr_${r.key}`)} value={ltr(`${r.n}`)} pct={Math.round((r.n / d.showings!.reduce((sum, x) => sum + x.n, 0)) * 100)} />)}
+      </SectionCard> : null}
       <SectionCard title={t(lang, 'ixWhyLost')}>
         {d.reasons.length ? d.reasons.map((r) => <StatRow key={r.key} label={reasonLabel(lang, r.key)} value={ltr(`${r.n} (${r.pct}%)`)} pct={r.pct} />) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoneShort')}</Text>}
       </SectionCard>
