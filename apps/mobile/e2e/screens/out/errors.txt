@@ -1,0 +1,29 @@
+== broker-ar skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+== broker-en skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+== empty skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+== team-lead skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+== manager skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+== owner skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+== data-entry failed
+ Warning: Element not found: Id matching regex: starter-dismiss
+  Tap on id: menu-button... FAILED
+Run flow when id: tab-More is not visible... FAILED
+Element not found: Id matching regex: menu-button
+Element with Id matching regex: menu-button not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+== data-entry skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: starter-dismiss... WARNED
+Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: menu-button... FAILED
+Run flow when id: tab-More is not visible... FAILED
