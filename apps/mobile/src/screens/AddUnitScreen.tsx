@@ -522,7 +522,7 @@ export function AddUnitScreen() {
           {importId ? null : (
             <>
               <Button testID="fill" label={t(lang, 'fillBtn')} onPress={() => runFill({ describe })} disabled={!describe.trim()} />
-              <VoiceBar compact id="unit" label={t(lang, 'mic')} onFile={onVoice} onError={setError} />
+              <VoiceBar compact id="unit" label={t(lang, 'micUnit')} onFile={onVoice} onError={setError} />
             </>
           )}
           {notice ? (
