@@ -12,6 +12,7 @@ import type { ApiLead, LeadDetail, LeadRequestCriteria, LeadStage } from '@wehda
 import { api } from '../api';
 import { teamOptions } from '../queries';
 import { currentLang } from '../auth';
+import { LeadOffers } from '../components/LeadOffers';
 import { MatchReasons } from '../components/MatchReasons';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
@@ -503,6 +504,9 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           </Section>
         </View>
       ) : null}
+      <Section testID="sec-offers" title={lang === 'ar' ? 'العروض' : 'Offers'}>
+        <LeadOffers leadRef={lead.ref} canWork={canWork} lang={lang} onStage={(stage) => { void run((x) => api.leadStage(x.ref, x.version, stage), `stage-${stage}`); }} />
+      </Section>
       <Section testID="sec-history" title={t(lang, 'history')}>
         {timeline.length ? timeline.map((event, index) => (
           <TimelineEntry key={event.id} at={event.at} title={eventText(event, lang)} actor={event.by}

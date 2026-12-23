@@ -233,6 +233,12 @@ export interface LiveLeads {
 /** Why a unit fits a client's request (server domain/matchReasons.js). "unknown": the unit does not say. */
 export interface MatchReason { key: string; state: 'yes' | 'unknown' | 'no'; text: string }
 
+/** One offer or counter-offer on a lead (server services/leadOffers.js). Only the amount is always there. */
+export interface LeadOffer {
+  id: string; unit: string | null; by: 'client' | 'owner'; amount: number; amountText: string; depositText: string | null; validUntil: string | null;
+  status: 'open' | 'expired' | 'countered' | 'accepted' | 'declined'; at: string; addedBy: string | null;
+}
+
 /** "Start here" on Home (server services/dailyList.js): who needs this person now, in order, one reason and one button each. */
 export interface StartItem {
   id: string; kind: 'late_call' | 'late_showing' | 'new' | 'hot' | 'showing' | 'call' | 'matches' | 'broker' | 'review' | 'unit';
@@ -1762,6 +1768,9 @@ export function createApiClient(opts: ApiClientOptions) {
       return request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/assign`, { version, brokerId, ...(trimmed ? { note: trimmed } : {}) });
     },
     leadContacted: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead; undoEventId?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, outcome }),
+    leadOffers: (ref: string) => request<{ items: LeadOffer[]; suggestStage: LeadStage | null }>('GET', `/leads/${encodeURIComponent(ref)}/offers`),
+    addLeadOffer: (ref: string, body: { amount: string; by: LeadOffer['by']; validUntil?: string; deposit?: string; unit?: string; requestId: string }) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/offers`, body),
+    answerLeadOffer: (ref: string, id: string, status: 'accepted' | 'declined') => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/offers/${encodeURIComponent(id)}`, { status }),
     undoLeadAction: (ref: string, eventId: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/undo`, { eventId }),
     claimLead: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/claim`, { version }),
     ask: (question: string) => request<AskAnswer>('POST', '/ask', { question, ...voice(question) }),
