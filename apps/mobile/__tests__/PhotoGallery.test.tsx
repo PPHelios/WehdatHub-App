@@ -46,7 +46,7 @@ test.each([false, true])('wraps in both directions inline and fullscreen (RTL=%s
       await layout(id);
     }
     await swipe(id, -1);
-    expect(await screen.findByText('15 / 15')).toBeTruthy();
+    expect((await screen.findAllByText('15 / 15')).length).toBe(id === 'gallery' ? 1 : 2);
     await swipe(id, 1);
     await waitFor(() => expect(screen.getAllByText('1 / 15')).toHaveLength(id === 'gallery' ? 1 : 2));
   }
@@ -73,4 +73,46 @@ test('one photo opens without enabling paging', async () => {
 test('renders nothing without photos', async () => {
   await render(<PhotoGallery photos={[]} closeLabel="Close" />);
   expect(screen.queryByTestId('gallery-layout')).toBeNull();
+});
+
+async function openFull() {
+  await render(<PhotoGallery photos={photos} closeLabel="Close" />);
+  await layout('gallery');
+  await fireEvent.press(screen.getByTestId('photo-0'));
+  await layout('gallery-full');
+}
+const gesture = (id: string, events: object[]) => act(async () => { fireGestureHandler(getByGestureTestId(id), events as never); });
+
+test('a small picture jumps to its photo, here and on the page behind', async () => {
+  await openFull();
+  await fireEvent.press(screen.getByTestId('gallery-thumb-3'));
+  await waitFor(() => expect(screen.getAllByText('4 / 15')).toHaveLength(2));
+});
+
+test('a pinch zooms on both systems: the page then stays put, and a pinch back frees it', async () => {
+  await openFull();
+  const pinch = (scale: number) => gesture('gallery-pinch', [
+    { state: State.BEGAN, scale: 1, focalX: 160, focalY: 300 },
+    { state: State.ACTIVE, scale: 1, focalX: 160, focalY: 300 },
+    { state: State.ACTIVE, scale, focalX: 160, focalY: 300 },
+    { state: State.END, scale, focalX: 160, focalY: 300 },
+  ]);
+  await pinch(3);
+  await waitFor(() => expect(getByGestureTestId('gallery-full-swipe').config.enabled).toBe(false));
+  expect(screen.queryByTestId('gallery-thumbs')).toBeNull();
+  await pinch(0.2);
+  await waitFor(() => expect(getByGestureTestId('gallery-full-swipe').config.enabled).toBe(true));
+});
+
+test('pulling the photo down closes it, a small pull does not', async () => {
+  await openFull();
+  const pull = (translationY: number) => gesture('gallery-pull', [
+    { state: State.BEGAN, translationY: 0, velocityY: 0 },
+    { state: State.ACTIVE, translationY, velocityY: 0 },
+    { state: State.END, translationY, velocityY: 0 },
+  ]);
+  await pull(40);
+  expect(screen.getByTestId('gallery-full')).toBeTruthy();
+  await pull(200);
+  await waitFor(() => expect(screen.queryByTestId('gallery-full')).toBeNull());
 });

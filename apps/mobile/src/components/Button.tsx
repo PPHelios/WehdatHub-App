@@ -26,10 +26,12 @@ interface Props {
   expanded?: boolean;
   /** Compact Home actions keep the same hit area with less visual weight. */
   home?: boolean;
+  /** The icon above a small label, for three actions side by side (ActionDock). */
+  stacked?: boolean;
 }
 
 /** Every button shows a spinner while its action runs and ignores taps until it ends (no double submits). */
-export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress, icon, expanded, home }: Props) {
+export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress, icon, expanded, home, stacked }: Props) {
   const { colors, elev, fills } = useTheme();
   const busy = useRef(false);
   const alive = useRef(true);
@@ -83,6 +85,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
         { minHeight: buttonHeight[size], backgroundColor: soft ? soft[0] : wa ? colors.whatsapp : filled ? fill : variant === 'secondary' ? colors.cardSubtle : variant === 'raised' ? colors.card : 'transparent', borderColor: outline, opacity: blocked ? 0.6 : 1 },
         variant === 'primary' && !home && fills.action,
         home && styles.home,
+        stacked && styles.stacked,
         home && variant === 'secondary' && { backgroundColor: colors.card },
         home && variant === 'quiet' && { backgroundColor: colors.primarySoft },
       ]}
@@ -90,7 +93,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
       {progress !== undefined ? <View testID="button-progress" pointerEvents="none" style={[styles.fill, { width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`, backgroundColor: filled ? ink : colors.primary }]} /> : null}
       {spin && progress === undefined ? <ActivityIndicator testID="button-spinner" color={filled ? ink : colors.spinner} /> : null}
       {icon && !spin ? <Icon name={icon} color={ink} size={size === 'sm' ? 16 : 18} /> : null}
-      <Text style={[styles.label, home && !filled && styles.secondaryLabel, { color: ink, fontSize: size === 'sm' ? 14 : 16 }]}>{label}</Text>
+      <Text numberOfLines={stacked ? 1 : undefined} style={[styles.label, home && !filled && styles.secondaryLabel, { color: ink, fontSize: stacked ? typeScale.caption.fontSize : size === 'sm' ? 14 : 16 }]}>{label}</Text>
     </PressableScale>
   );
 }
@@ -98,6 +101,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
 const styles = StyleSheet.create({
   base: { overflow: 'hidden', borderRadius: buttonRadius, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   home: { borderRadius: radius.md, paddingHorizontal: spacing.sm, gap: spacing.xs },
+  stacked: { flexDirection: 'column', minHeight: buttonHeight.lg, gap: 2, paddingHorizontal: spacing.xs },
   secondaryLabel: { fontWeight: '400' },
   label: { flexShrink: 1, fontSize: typeScale.body.fontSize, fontWeight: '700', textAlign: 'center', includeFontPadding: false, paddingHorizontal: 2 },
   fill: { position: 'absolute', start: 0, top: 0, bottom: 0, opacity: 0.22 },

@@ -22,7 +22,11 @@ import { TimelineEntry } from '../components/TimelineEntry';
 import { Pill } from '../components/Pill';
 import { stageTone } from '../components/LeadCard';
 import { Field } from '../components/Field';
-import { Section } from '../components/Section';
+import { Section, SectionGroup } from '../components/Section';
+import { ActionDock } from '../components/ActionDock';
+import { HubTabs } from '../components/HubTabs';
+import { Sheet } from '../components/Sheet';
+import { usage } from '../usage';
 import { LeadActions } from '../components/LeadActions';
 import { LeadRequestFields } from '../components/LeadRequestFields';
 import { ViewingForm } from '../components/ViewingForm';
@@ -41,6 +45,8 @@ import type { RootStackParams } from '../navigation';
 import { useRights } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
+
+type LeadTab = 'summary' | 'requests' | 'history';
 
 function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead; canWork: boolean; initialAdding?: boolean }) {
   const closed = lead.stage === 'won' || lead.stage === 'lost' || lead.stage === 'junk';
@@ -194,8 +200,12 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const [scheduleKind, setScheduleKind] = useState<'call' | 'viewing'>(asked ?? 'call');
   const [assignNote, setAssignNote] = useState('');
   const [outcomePrompt, setOutcomePrompt] = useState<'retry' | 'interested' | 'wrong_number' | 'not_interested' | null>(null);
+  const [tab, setTab] = useState<LeadTab>(autoAddRequest ? 'requests' : 'summary');
+  const [seen, setSeen] = useState<LeadTab[]>([tab]);
+  const [stageOpen, setStageOpen] = useState(false);
+  const [logging, setLogging] = useState(false);
   const [openRequests, setOpenRequests] = useState(autoAddRequest);
-  const requestsY = useRef(0);
+  const panesY = useRef(0);
   const scroll = useRef<ScrollViewInstance>(null);
   const jumped = useRef(!asked);
   const ref = leadRef ?? routeRef ?? '';
@@ -270,6 +280,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     tick();
     setMessage(null);
     setAskLost(false);
+    setStageOpen(false);
     setLostReason('');
     await Promise.all([qc.invalidateQueries({ queryKey: ['lead', ref] }), qc.invalidateQueries({ queryKey: ['leads'] }), qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['inbox'] }), qc.invalidateQueries({ queryKey: ['viewings'] })]);
   }).catch(async (e) => {
@@ -277,6 +288,8 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     await qc.invalidateQueries({ queryKey: ['lead', ref] });
   });
   const openSchedule = (kind: 'call' | 'viewing') => {
+    setLogging(false);
+    showTab('summary');
     setScheduleKind(kind);
     setScheduling(true);
     jumped.current = false;
@@ -288,7 +301,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     setOutcomePrompt(null);
     if (await run((l) => api.leadCalled(l.ref, l.version, outcome), outcome)) {
       setOutcomePrompt(outcome === 'no_answer' || outcome === 'busy' || outcome === 'call_later' ? 'retry' : outcome);
-    }
+    } else setLogging(false);
   };
   const completeShowing = (came: boolean, action: string) => run((l) => api.completeLeadFollowUp(l.ref, l.version, undefined, true, came), action);
   const showingButtons = (prefix: 'lead-next-showing' | 'lead-showing') => (
@@ -303,17 +316,55 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   );
   const addRequestButton = lead.stage === 'won' && canWork && (lead.kind === 'buyer' || lead.kind === 'tenant') ? (
     <Button size="sm" variant="secondary" testID="lead-won-add-request" label={t(lang, 'addRequest')}
-      onPress={() => { setOpenRequests(true); scroll.current?.scrollTo({ y: requestsY.current, animated: true }); }} />
+      onPress={() => { setOpenRequests(true); showTab('requests'); }} />
   ) : null;
   const next = q.data.nextAction;
+  const stagePill = <Pill tone={stageTone(lead.stage)} label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />;
   const stageOptions = LEAD_STAGES.map((s) => ({ value: s, label: stageLabel(lang, s) }));
 
+  const phone = lead.phones[0];
+  const openChat = (to: string) => { usage('whatsapp_tap', true, undefined, { kind: 'lead' }); Linking.openURL(`https://wa.me/${waNumber(to)}`).catch(() => undefined); };
+  const hasRequests = lead.kind === 'buyer' || lead.kind === 'tenant';
+  const canAssign = q.data.canAssign ?? rights.team;
+  const canManage = canWork && (rights.manager || rights.agencyOwner);
+  const showTab = (id: LeadTab) => { setTab(id); setSeen((was) => (was.includes(id) ? was : [...was, id])); };
+  // A visited tab stays alive behind the others, so words typed in it are not lost.
+  const pane = (id: LeadTab, body: () => React.ReactNode) => (seen.includes(id) ? <View key={id} style={[styles.pane, tab !== id && styles.hidden]}>{body()}</View> : null);
+  const meta = [lead.createdByName ? `${t(lang, 'addedBy')} ${lead.createdByName}` : null, lead.source ? sourceLabel(lead.source, lang) : null].filter(Boolean).join(' · ');
+
   return (
-    <ScrollView ref={scroll} style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={async () => { await q.refetch(); }} />}>
-      {canCollaborate ? (
-        <View testID="lead-stage-panel" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text accessibilityRole="header" variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'stage')}</Text>
-          <Chips<LeadStage> options={stageOptions} value={lead.stage} onChange={(s) => (s === 'lost' ? setAskLost(true) : run((l) => api.leadStage(l.ref, l.version, s)))} />
+    <View style={[styles.flex, { backgroundColor: colors.bg }]}>
+    <ScrollView ref={scroll} style={styles.flex} stickyHeaderIndices={[1]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={async () => { await q.refetch(); }} />}>
+      <View testID="lead-profile" style={styles.profile}>
+        <View style={styles.identity}>
+          <View style={styles.flex}>
+            {looksLikePhone(lead.name)
+              ? <PhoneText accessibilityRole="header" value={lead.name!} variant="title" style={{ color: colors.text }} />
+              : <Text accessibilityRole="header" variant="title" style={{ color: colors.text }}>{lead.name || lead.ref}</Text>}
+            {meta ? <Text testID="lead-added-by" variant="caption" style={{ color: colors.muted }}>{meta}</Text> : null}
+          </View>
+          {lead.name && lead.name !== lead.ref ? <Pill testID="lead-ref" label={lead.ref} copy="lead_ref" /> : null}
+        </View>
+        <View style={styles.assignee}>
+          {lead.assignee ? <Avatar name={lead.assignee} uri={lead.assigneeAvatarUrl} size={28} hidden={hidesAvatar(lead.assigneeRole)} /> : null}
+          <Text testID="lead-assignee" variant="caption" style={[styles.flex, { color: colors.muted }]}>{t(lang, 'assignedTo')}: {lead.assigneeId && lead.assigneeId === meId ? t(lang, 'you') : lead.assignee ?? t(lang, 'unassigned')}</Text>
+          {lead.phones.length === 1 ? <PhoneText testID={`lead-phone-${phone}`} copyable value={phone} variant="bodySm" style={{ color: colors.text }} /> : null}
+        </View>
+        {lastCallLine(lead, lang) ? <Text testID="lead-last-call" variant="caption" style={{ color: lead.lastCallOutcome === 'no_answer' ? colors.danger : colors.muted }}>{lastCallLine(lead, lang)}</Text> : null}
+        {lead.phones.length > 1 ? lead.phones.map((to) => <ContactRow key={to} phone={to} kind="lead" lang={lang} />) : null}
+      </View>
+      <HubTabs<LeadTab> testID="lead-tabs" active={tab} onSelect={showTab} tabs={[
+        { id: 'summary', label: t(lang, 'tabSummary'), testID: 'lead-tab-summary' },
+        { id: 'requests', label: hasRequests ? t(lang, 'leadTabRequests') : t(lang, 'leadOffers'), testID: 'lead-tab-requests' },
+        { id: 'history', label: t(lang, 'history'), testID: 'lead-tab-history' },
+      ]} />
+      <View style={styles.panes} onLayout={(e) => { panesY.current = e.nativeEvent.layout.y; }}>
+      {message ? <Text testID="lead-message" style={{ color: colors.danger }}>{message}</Text> : null}
+      {pane('summary', () => <>
+      <SectionGroup testID="lead-stage-panel">
+        {canCollaborate ? (
+        <Section testID="sec-stage" title={t(lang, 'stage')} value={stagePill} open={stageOpen} onToggle={setStageOpen}>
+          <Chips<LeadStage> options={stageOptions} value={lead.stage} onChange={async (s) => { if (s === 'lost') setAskLost(true); else if (await run((l) => api.leadStage(l.ref, l.version, s))) setStageOpen(false); }} />
           {askLost ? (
             <View style={styles.box}>
               <View style={styles.chips}>
@@ -335,34 +386,11 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               <Button label={t(lang, 'confirmLost')} onPress={markLost} />
             </View>
           ) : null}
-        </View>
-      ) : null}
-      <View testID="lead-profile" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.identity}>
-          <View style={styles.flex}>
-            {looksLikePhone(lead.name)
-              ? <PhoneText accessibilityRole="header" value={lead.name!} variant="title" style={{ color: colors.text }} />
-              : <Text accessibilityRole="header" variant="title" style={{ color: colors.text }}>{lead.name || lead.ref}</Text>}
-            <View style={styles.chips}>
-              <Pill tone={stageTone(lead.stage)} label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />
-              {lead.name && lead.name !== lead.ref ? <Pill testID="lead-ref" label={lead.ref} copy="lead_ref" /> : null}
-            </View>
-            {lead.createdByName || lead.source ? (
-              <Text testID="lead-added-by" variant="caption" style={[styles.caption, { color: colors.muted }]}>
-                {[lead.createdByName ? `${t(lang, 'addedBy')} ${lead.createdByName}` : null, lead.source ? sourceLabel(lead.source, lang) : null].filter(Boolean).join(' · ')}
-              </Text>
-            ) : null}
-            <View style={styles.assignee}>
-              {lead.assignee ? <Avatar name={lead.assignee} uri={lead.assigneeAvatarUrl} size={28} hidden={hidesAvatar(lead.assigneeRole)} /> : null}
-              <Text testID="lead-assignee" variant="caption" style={[styles.caption, { color: colors.muted }]}>{t(lang, 'assignedTo')}: {lead.assigneeId && lead.assigneeId === meId ? t(lang, 'you') : lead.assignee ?? t(lang, 'unassigned')}</Text>
-            </View>
-            {lastCallLine(lead, lang) ? <Text testID="lead-last-call" variant="caption" style={[styles.caption, { color: lead.lastCallOutcome === 'no_answer' ? colors.danger : colors.muted }]}>{lastCallLine(lead, lang)}</Text> : null}
-          </View>
-        </View>
-        {lead.phones.map((phone) => <ContactRow key={phone} phone={phone} kind="lead" lang={lang} />)}
-      </View>
+        </Section>
+        ) : <View style={[styles.stageLine]}><Text weight="bold" style={[styles.flex, { color: colors.text }]}>{t(lang, 'stage')}</Text>{stagePill}</View>}
+      </SectionGroup>
       {q.data.nextAction ? (
-        <View testID="lead-next-action" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View testID="lead-next-action" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.primaryText }]}>
           <View style={styles.chips}>
             <Pill
               tone={q.data.nextAction.tone === 'muted' ? 'neutral' : q.data.nextAction.tone}
@@ -394,63 +422,20 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         <Text style={{ color: colors.primaryInk }}>{new Date(q.data.showingAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text>
         {canCollaborate && !isClosed && Date.parse(q.data.showingAt) <= Date.now() ? showingButtons('lead-showing') : null}
       </View> : null}
-      {message ? <Text testID="lead-message" style={{ color: colors.danger }}>{message}</Text> : null}
 
       <ShowingReason leadRef={lead.ref} />
 
       {q.data.canClaim ? <Button testID="lead-claim" label={lang === 'ar' ? 'استلم الليد' : 'Take lead'} loading={busyAction === 'claim'} disabled={act.isPending} onPress={() => run((l) => api.claimLead(l.ref, l.version), 'claim')} /> : null}
-      {canCollaborate ? <>
-        {!isClosed ? <>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={sx.flex1}><Button testID="lead-called" label={t(lang, 'iCalled')} loading={busyAction === 'called'} disabled={act.isPending} onPress={async () => { setOutcomePrompt(null); await run((l) => api.leadCalled(l.ref, l.version), 'called'); }} /></View>
-          <View style={sx.flex1}><Button testID="lead-no-answer" variant="secondary" label={t(lang, 'noAnswerMark')} loading={busyAction === 'no_answer'} disabled={act.isPending} onPress={() => recordOutcome('no_answer')} /></View>
-        </View>
-        <View style={styles.chips}>
-          {([
-            ['busy', 'مشغول', 'Busy'],
-            ['call_later', 'كلّمني بعدين', 'Call later'],
-            ['interested', 'مهتم', 'Interested'],
-            ['not_interested', 'مش مهتم', 'Not interested'],
-            ['wrong_number', 'رقم غلط', 'Wrong number'],
-          ] as const).map(([outcome, ar, en]) => (
-            <Button key={outcome} testID={`lead-outcome-${outcome}`} size="sm" variant="secondary" label={lang === 'ar' ? ar : en} loading={busyAction === outcome} disabled={act.isPending} onPress={() => recordOutcome(outcome)} />
-          ))}
-        </View>
-        {outcomePrompt ? (
-          <View testID="lead-outcome-next" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>
-              {outcomePrompt === 'retry' ? (lang === 'ar' ? 'حدّد ميعاد للمحاولة التانية' : 'Schedule another try')
-                : outcomePrompt === 'interested' ? (lang === 'ar' ? 'العميل مهتم، حدّد الخطوة الجاية' : 'Client is interested: plan the next step')
-                  : outcomePrompt === 'wrong_number' ? (lang === 'ar' ? 'تحب تنقل الليد لـ «غير صالح»؟' : 'Move this lead to Junk?')
-                    : (lang === 'ar' ? 'تحب تسجّل سبب إن العميل مش مهتم؟' : 'Record why the client is not interested?')}
-            </Text>
-            <View style={styles.chips}>
-              {outcomePrompt === 'interested' ? (
-                <Button size="sm" testID="lead-outcome-next-viewing" label={lang === 'ar' ? 'حجز معاينة' : 'Schedule viewing'} onPress={() => { openSchedule('viewing'); setOutcomePrompt(null); }} />
-              ) : null}
-              {outcomePrompt === 'retry' || outcomePrompt === 'interested' ? (
-                <Button size="sm" testID="lead-outcome-next-call" label={lang === 'ar' ? 'تحديد ميعاد مكالمة' : 'Schedule call'} onPress={() => { openSchedule('call'); setOutcomePrompt(null); }} />
-              ) : outcomePrompt === 'wrong_number' ? (
-                <Button size="sm" testID="lead-outcome-mark-junk" label={stageLabel(lang, 'junk')} loading={busyAction === 'junk'} disabled={act.isPending}
-                  onPress={async () => { if (await run((l) => api.leadStage(l.ref, l.version, 'junk'), 'junk')) setOutcomePrompt(null); }} />
-              ) : (
-                <Button size="sm" testID="lead-outcome-mark-lost" label={lang === 'ar' ? 'اختار سبب الإغلاق' : 'Set lost reason'} onPress={() => { setAskLost(true); setOutcomePrompt(null); scroll.current?.scrollTo({ y: 0, animated: true }); }} />
-              )}
-              <Button size="sm" variant="secondary" testID="lead-outcome-later" label={lang === 'ar' ? 'بعدين' : 'Later'} onPress={() => setOutcomePrompt(null)} />
-            </View>
+      {canCollaborate ? (isClosed ? (
+          <View testID="lead-closed-note" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text variant="bodySm" style={{ color: colors.muted }}>{lang === 'ar' ? 'الليد مقفول — غيّر المرحلة فوق لو عايز تفتحه وتجدول متابعة.' : 'This lead is closed — change the stage above to reopen and schedule a follow-up.'}</Text>
           </View>
-        ) : null}
-
-        <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Field label={t(lang, 'addNote')} value={note} onChangeText={setNote} multiline />
-          <Button testID="lead-note" size="sm" variant="secondary" label={t(lang, 'save')} loading={busyAction === 'note'} disabled={act.isPending} onPress={async () => { if (await run((l) => api.leadNote(l.ref, l.version, note), 'note')) setNote(''); }} />
-        </View>
-
+      ) : <>
         {scheduling ? (
           <View testID="fu-picker" style={styles.box} onLayout={(e) => {
             if (jumped.current) return;
             jumped.current = true;
-            scroll.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: true });
+            scroll.current?.scrollTo({ y: panesY.current + e.nativeEvent.layout.y, animated: true });
           }}>
             {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
             {lead.followUpKind ? (
@@ -473,14 +458,14 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             <Button testID="fu-pick" variant="secondary" label={lang === 'ar' ? 'إدارة المتابعة' : 'Manage follow-up'} disabled={act.isPending} onPress={() => openSchedule('call')} />
           </View>
         ) : <Button testID="fu-pick" variant="secondary" label={t(lang, 'addFollowUp')} disabled={act.isPending} onPress={() => openSchedule('call')} />}
-        </> : (
-          <View testID="lead-closed-note" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text variant="bodySm" style={{ color: colors.muted }}>{lang === 'ar' ? 'الليد مقفول — غيّر المرحلة فوق لو عايز تفتحه وتجدول متابعة.' : 'This lead is closed — change the stage above to reopen and schedule a follow-up.'}</Text>
-          </View>
-        )}
-
-      </> : null}
-      {(q.data.canAssign ?? rights.team) ? (
+      {Boolean(q.data.showingAt) ? <Button testID="lead-calendar" variant="secondary" label={t(lang, 'addToCalendar')} onPress={() => shareFile(() => api.leadCalendar(lead.ref), 'noOpenViewing')} /> : null}
+      </>) : null}
+      {(canCollaborate && !isClosed) || canAssign || rights.agencyOwner || canManage ? <SectionGroup testID="lead-rows">
+        {canCollaborate && !isClosed ? <Section testID="sec-note" title={t(lang, 'addNote')}>
+          <Field label={t(lang, 'addNote')} value={note} onChangeText={setNote} multiline />
+          <Button testID="lead-note" size="sm" variant="secondary" label={t(lang, 'save')} loading={busyAction === 'note'} disabled={act.isPending} onPress={async () => { if (await run((l) => api.leadNote(l.ref, l.version, note), 'note')) setNote(''); }} />
+        </Section> : null}
+        {canAssign ? (
         <Section testID="sec-assign" title={t(lang, 'reassign')}>
           <Field testID="lead-assign-note" label={lang === 'ar' ? 'ملاحظة التحويل (اختياري)' : 'Assignment note (optional)'} value={assignNote} onChangeText={setAssignNote} multiline />
           <Chips<string>
@@ -492,29 +477,76 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             }}
           />
         </Section>
-      ) : null}
-      {canCollaborate && !isClosed && Boolean(q.data.showingAt) ? <Button testID="lead-calendar" variant="secondary" label={t(lang, 'addToCalendar')} onPress={() => shareFile(() => api.leadCalendar(lead.ref), 'noOpenViewing')} /> : null}
-      {rights.agencyOwner ? <Button testID="lead-export" variant="secondary" label={t(lang, 'exportData')} onPress={() => shareFile(() => api.leadExport(lead.ref), 'exportFail')} /> : null}
-      {canWork && (rights.manager || rights.agencyOwner) ? <LeadActions lead={lead} /> : null}
-
-      {lead.kind === 'buyer' || lead.kind === 'tenant' ? (
-        <View onLayout={(e) => { requestsY.current = e.nativeEvent.layout.y; }}>
-          <Section key={String(openRequests)} testID="sec-client-requests" title={t(lang, 'clientRequests')} startOpen={openRequests}>
+        ) : null}
+        {rights.agencyOwner ? <Section testID="sec-export" title={t(lang, 'exportData')}><Button testID="lead-export" variant="secondary" label={t(lang, 'exportData')} onPress={() => shareFile(() => api.leadExport(lead.ref), 'exportFail')} /></Section> : null}
+        {canManage ? <LeadActions lead={lead} /> : null}
+      </SectionGroup> : null}
+      </>)}
+      {pane('requests', () => <>
+        {hasRequests ? (
+          <Section key={String(openRequests)} testID="sec-client-requests" title={t(lang, 'clientRequests')} startOpen>
             <LeadRequests lead={lead} canWork={canWork} initialAdding={openRequests} />
           </Section>
-        </View>
-      ) : null}
-      <Section testID="sec-offers" title={lang === 'ar' ? 'العروض' : 'Offers'}>
-        <LeadOffers leadRef={lead.ref} canWork={canWork} lang={lang} onStage={(stage) => { void run((x) => api.leadStage(x.ref, x.version, stage), `stage-${stage}`); }} />
-      </Section>
-      <Section testID="sec-history" title={t(lang, 'history')}>
+        ) : null}
+        <Section testID="sec-offers" title={t(lang, 'leadOffers')} startOpen>
+          <LeadOffers leadRef={lead.ref} canWork={canWork} lang={lang} onStage={(stage) => { void run((x) => api.leadStage(x.ref, x.version, stage), `stage-${stage}`); }} />
+        </Section>
+      </>)}
+      {pane('history', () => <View testID="lead-history" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         {timeline.length ? timeline.map((event, index) => (
           <TimelineEntry key={event.id} at={event.at} title={eventText(event, lang)} actor={event.by}
             lang={lang} first={index === 0} last={index === timeline.length - 1} />
         )) : <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'مفيش نشاط لسه.' : 'No activity yet.'}</Text>}
-      </Section>
+      </View>)}
+      </View>
       {warningSheet}
     </ScrollView>
+    <ActionDock testID="lead-dock">
+      {phone ? <Button testID="lead-dock-call" stacked icon="phone" label={t(lang, 'call')} onPress={() => { usage('call_tap', true, undefined, { kind: 'lead' }); dial(phone); }} /> : null}
+      {phone ? <Button testID="lead-dock-whatsapp" stacked icon="chat" variant="secondary" label={t(lang, 'leadWhatsapp')} onPress={() => openChat(phone)} /> : null}
+      {canCollaborate && !isClosed ? <Button testID="lead-log-call" stacked icon="check" variant="secondary" label={t(lang, 'leadLogCall')} onPress={() => { setOutcomePrompt(null); setLogging(true); }} /> : null}
+    </ActionDock>
+    <Sheet visible={logging} onClose={() => setLogging(false)} locked={act.isPending} testID="lead-log-sheet" title={t(lang, 'leadHowCall')}>
+      {outcomePrompt ? null : <View style={styles.outcomes}>
+        <View style={styles.outcome}><Button testID="lead-called" label={t(lang, 'iCalled')} loading={busyAction === 'called'} disabled={act.isPending} onPress={async () => { await run((l) => api.leadCalled(l.ref, l.version), 'called'); setLogging(false); }} /></View>
+        {([
+          ['no_answer', 'ما ردش', 'No answer'],
+          ['busy', 'مشغول', 'Busy'],
+          ['call_later', 'كلّمني بعدين', 'Call later'],
+          ['interested', 'مهتم', 'Interested'],
+          ['not_interested', 'مش مهتم', 'Not interested'],
+          ['wrong_number', 'رقم غلط', 'Wrong number'],
+        ] as const).map(([outcome, ar, en]) => (
+          <View key={outcome} style={styles.outcome}><Button testID={`lead-outcome-${outcome}`} variant="secondary" label={lang === 'ar' ? ar : en} loading={busyAction === outcome} disabled={act.isPending} onPress={() => recordOutcome(outcome)} /></View>
+        ))}
+      </View>}
+        {outcomePrompt ? (
+          <View testID="lead-outcome-next" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>
+              {outcomePrompt === 'retry' ? (lang === 'ar' ? 'حدّد ميعاد للمحاولة التانية' : 'Schedule another try')
+                : outcomePrompt === 'interested' ? (lang === 'ar' ? 'العميل مهتم، حدّد الخطوة الجاية' : 'Client is interested: plan the next step')
+                  : outcomePrompt === 'wrong_number' ? (lang === 'ar' ? 'تحب تنقل الليد لـ «غير صالح»؟' : 'Move this lead to Junk?')
+                    : (lang === 'ar' ? 'تحب تسجّل سبب إن العميل مش مهتم؟' : 'Record why the client is not interested?')}
+            </Text>
+            <View style={styles.chips}>
+              {outcomePrompt === 'interested' ? (
+                <Button size="sm" testID="lead-outcome-next-viewing" label={lang === 'ar' ? 'حجز معاينة' : 'Schedule viewing'} onPress={() => openSchedule('viewing')} />
+              ) : null}
+              {outcomePrompt === 'retry' || outcomePrompt === 'interested' ? (
+                <Button size="sm" testID="lead-outcome-next-call" label={lang === 'ar' ? 'تحديد ميعاد مكالمة' : 'Schedule call'} onPress={() => openSchedule('call')} />
+              ) : outcomePrompt === 'wrong_number' ? (
+                <Button size="sm" testID="lead-outcome-mark-junk" label={stageLabel(lang, 'junk')} loading={busyAction === 'junk'} disabled={act.isPending}
+                  onPress={async () => { if (await run((l) => api.leadStage(l.ref, l.version, 'junk'), 'junk')) setLogging(false); }} />
+              ) : (
+                <Button size="sm" testID="lead-outcome-mark-lost" label={lang === 'ar' ? 'اختار سبب الإغلاق' : 'Set lost reason'} onPress={() => { setAskLost(true); setStageOpen(true); showTab('summary'); setLogging(false); scroll.current?.scrollTo({ y: 0, animated: true }); }} />
+              )}
+              <Button size="sm" variant="secondary" testID="lead-outcome-later" label={lang === 'ar' ? 'بعدين' : 'Later'} onPress={() => setLogging(false)} />
+            </View>
+          </View>
+        ) : null}
+
+    </Sheet>
+    </View>
   );
 }
 
@@ -522,9 +554,15 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', gap: spacing.sm },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.xs, gap: spacing.xs },
-  caption: { marginTop: spacing.xs },
   assignee: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  content: { padding: spacing.lg, gap: spacing.md },
+  content: { flexGrow: 1 },
+  profile: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm, gap: spacing.sm },
+  panes: { padding: spacing.lg, gap: spacing.md },
+  pane: { gap: spacing.md },
+  hidden: { display: 'none' },
+  stageLine: { flexDirection: 'row', alignItems: 'center', padding: spacing.md },
+  outcomes: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  outcome: { flexGrow: 1, flexBasis: '45%' },
   panel: { padding: spacing.md, gap: spacing.sm, borderWidth: 1, borderRadius: radius.card },
   flex: { flex: 1 },
   box: { gap: spacing.sm },

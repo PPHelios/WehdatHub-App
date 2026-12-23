@@ -8,6 +8,7 @@ import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
 import { errorText } from '../errors';
 import { t } from '../i18n';
+import { sx } from '../sharedStyles';
 import { useTheme } from '../theme';
 import { Button } from './Button';
 import { DateField } from './DayPicker';
@@ -105,7 +106,7 @@ export function UnitPrivateForms({ code, prefill, leaseOnly = false, noLease = f
         <Button testID="private-save" label={t(lang, 'save')} disabled={saved.isPending} onPress={() => run(() => api.saveUnitPrivate(code, priv), t(lang, 'privBad'))} />
       </Section> : null}
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lease-remove-sheet" />
-      {msg ? <Text testID="unit-private-message" accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
+      {msg ? <Text testID="unit-private-message" accessibilityRole={failed ? 'alert' : undefined} style={[{ color: failed ? colors.danger : colors.accentText }, sx.padding12]}>{msg}</Text> : null}
     </>
   );
 }

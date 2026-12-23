@@ -5,6 +5,7 @@ import { AR_LOCALE } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
+import { Icon } from './Icon';
 
 const DAY_MS = 86400000;
 const WEEK_DAYS = 7;
@@ -114,7 +115,7 @@ export function DateField({ label, value, onChange, lang, min, max, required, te
         </PressableScale>
         {chosen !== undefined && !required ? (
           <PressableScale soft testID={`${testID}-clear`} accessibilityRole="button" accessibilityLabel={`${lang === 'ar' ? 'امسح' : 'Clear'}: ${text}`} onPress={() => { onChange(''); setView(null); }} style={styles.arrow}>
-            <Text style={{ color: colors.muted }}>✕</Text>
+            <Icon name="cross" color={colors.muted} size={16} />
           </PressableScale>
         ) : null}
       </View>

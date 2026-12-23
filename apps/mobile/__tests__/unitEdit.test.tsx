@@ -103,11 +103,14 @@ test('the unit page shows Edit only when the server says canEdit', async () => {
   m.unit.mockResolvedValue({ ...unit, canEdit: true });
   m.unitContact.mockResolvedValue({ name: null, phone: null });
   const first = await render(<QueryClientProvider client={client()}><UnitScreen code="A-1" /></QueryClientProvider>);
-  await waitFor(() => expect(screen.getByTestId('edit-unit')).toBeTruthy());
+  await fireEvent.press(await screen.findByTestId('sec-status'));
+  expect(screen.getByTestId('edit-unit')).toBeTruthy();
   first.unmount();
   m.unit.mockResolvedValue({ ...unit, canEdit: false });
   const second = await render(<QueryClientProvider client={client()}><UnitScreen code="A-1" /></QueryClientProvider>);
   await waitFor(() => expect(screen.getByTestId('share-unit')).toBeTruthy());
-  expect(screen.queryByTestId('edit-unit')).toBeNull();
+  expect(screen.queryByTestId('sec-status')).toBeNull();
+  await fireEvent.press(screen.getByTestId('unit-more'));
+  expect(screen.queryByTestId('more-edit-unit')).toBeNull();
   second.unmount();
 });

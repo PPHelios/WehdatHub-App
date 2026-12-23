@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { errorText } from '../errors';
 import { t } from '../i18n';
-import { spacing, useTheme } from '../theme';
+import { useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
-import { Card } from './Card';
+import { Pill } from './Pill';
+import { Section } from './Section';
 import { SwitchRow } from './UnitSections';
 import { toast } from './Toast';
 
@@ -32,9 +33,9 @@ export function OwnerConfirm({ code }: { code: string }) {
   };
   const pending = q.data?.pending;
   if (!q.data?.can && !pending) return null;
+  // An answer that waits for a decision opens by itself.
   return (
-    <Card>
-      <View style={styles.body}>
+    <Section key={String(Boolean(pending))} testID="sec-owner-confirm" title={t(lang, 'ocAsk')} value={pending ? <Pill tone="warn" label={t(lang, 'ocAnswered')} /> : undefined} startOpen={Boolean(pending)}>
         {pending ? (
           <>
             <Text testID="owner-answer" weight="bold" style={{ color: colors.text }}>{`${t(lang, 'ocAnswered')}: ${t(lang, `oc_${pending.answer}`)}${pending.newPrice ? ` · ${pending.newPrice.toLocaleString('en-US')}` : ''}`}</Text>
@@ -49,9 +50,6 @@ export function OwnerConfirm({ code }: { code: string }) {
             <Button testID="ask-owner" icon="send" variant="secondary" label={t(lang, 'ocAsk')} loading={busy} onPress={() => { void run(async () => { const out = await api.ownerLink(code, showPrice); await Linking.openURL(out.whatsapp); }); }} />
           </>
         ) : null}
-      </View>
-    </Card>
+    </Section>
   );
 }
-
-const styles = StyleSheet.create({ body: { gap: spacing.sm } });
