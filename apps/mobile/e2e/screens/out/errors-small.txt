@@ -1,0 +1,10 @@
+== broker-ar skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: photo-0... WARNED
+Tap on (Optional) id: photo-close... WARNED
+== broker-en skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: photo-0... WARNED
+Tap on (Optional) id: photo-close... WARNED
