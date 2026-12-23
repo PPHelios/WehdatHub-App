@@ -18,6 +18,7 @@ import { adt } from '../adText';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
+import { OwnerConfirm } from '../components/OwnerConfirm';
 import { LeadPicker } from '../components/LeadPicker';
 import { useRights } from '../rights';
 import { priceNumber } from '../unitRules';
@@ -358,6 +359,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           </View>
         ) : null}
         {hidden === 'pending' ? <Text testID="access-pending" style={{ color: colors.muted }}>{t(lang, 'accessPending')}</Text> : null}
+        {u.status === 'active' && !u.isPrimary ? <OwnerConfirm code={u.code} /> : null}
         {hidden === 'ask' ? <Button testID="request-access" variant="secondary" label={t(lang, 'requestAccess')} loading={asking} onPress={requestAccess} /> : null}
         <View style={styles.section}>
           <View style={styles.chips}>

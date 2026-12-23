@@ -1,5 +1,9 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
 
+/** What an owner answered about a unit. */
+export type OwnerAnswer = 'available' | 'price' | 'sold' | 'rented' | 'paused';
+export interface UnitToConfirm { code: string; compound: string | null; property_type: string | null; answer: OwnerAnswer | null }
+
 /** A client's answer on one unit of a shortlist. */
 export interface ShortlistAnswer { code: string; answer: 'like' | 'no' | 'viewing'; reason: 'price' | 'installment' | 'location' | 'size' | 'delivery' | 'other' | null }
 
@@ -1544,6 +1548,10 @@ export function createApiClient(opts: ApiClientOptions) {
     overdueUnits: (offset: number) => request<{ total: number; items: TodayOldUnit[] }>('GET', '/today/overdue-units', undefined, { offset }),
     today: (opts?: { agenda?: TodayAgendaFilter; scope?: HomeScope; offset?: number; limit?: number }) => request<TodayData>('GET', '/today', undefined, opts),
     unit: (code: string) => request<ApiUnitDetail>('GET', `/units/${encodeURIComponent(code)}`),
+    ownerConfirm: (code: string) => request<{ can: boolean; pending: { id: number; answer: OwnerAnswer; newPrice: number | null } | null }>('GET', `/units/${encodeURIComponent(code)}/owner-confirm`),
+    ownerLink: (code: string, showPrice: boolean) => request<{ url: string; whatsapp: string }>('POST', `/units/${encodeURIComponent(code)}/owner-link`, { showPrice }),
+    decideOwnerAnswer: (code: string, id: number, approve: boolean) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/owner-answer/${id}`, { approve }),
+    unitsToConfirm: () => request<{ answered: UnitToConfirm[]; waiting: UnitToConfirm[]; due: UnitToConfirm[] }>('GET', '/units/confirm'),
     unitContact: (code: string) => request<{ name: string | null; phone: string | null }>('GET', `/units/${encodeURIComponent(code)}/contact`),
     /** `to` is a lead ref (L-0042) or a mobile number; leave it out to share without a client. */
     unitMessage: (code: string, lang: Lang) => request<{ message: string }>('GET', `/units/${encodeURIComponent(code)}/message`, undefined, { lang }),

@@ -1,0 +1,56 @@
+import React, { useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../api';
+import { currentLang } from '../auth';
+import { errorText } from '../errors';
+import { t } from '../i18n';
+import { spacing, useTheme } from '../theme';
+import { AppText as Text } from './AppText';
+import { Button } from './Button';
+import { Card } from './Card';
+import { SwitchRow } from './UnitSections';
+import { toast } from './Toast';
+
+/** "Ask the owner" on the unit page: send the private link, and decide on the owner's answer. */
+export function OwnerConfirm({ code }: { code: string }) {
+  const { colors } = useTheme();
+  const lang = currentLang();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['unit', code, 'owner-confirm'], queryFn: () => api.ownerConfirm(code), retry: false });
+  const [showPrice, setShowPrice] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await work();
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    }
+    await qc.invalidateQueries({ queryKey: ['unit', code] });
+    setBusy(false);
+  };
+  const pending = q.data?.pending;
+  if (!q.data?.can && !pending) return null;
+  return (
+    <Card>
+      <View style={styles.body}>
+        {pending ? (
+          <>
+            <Text testID="owner-answer" weight="bold" style={{ color: colors.text }}>{`${t(lang, 'ocAnswered')}: ${t(lang, `oc_${pending.answer}`)}${pending.newPrice ? ` · ${pending.newPrice.toLocaleString('en-US')}` : ''}`}</Text>
+            <Button size="sm" testID="owner-approve" label={t(lang, 'ocApprove')} loading={busy} onPress={() => { void run(() => api.decideOwnerAnswer(code, pending.id, true)); }} />
+            <Button size="sm" variant="quiet" testID="owner-refuse" label={t(lang, 'ocRefuse')} disabled={busy} onPress={() => { void run(() => api.decideOwnerAnswer(code, pending.id, false)); }} />
+          </>
+        ) : null}
+        {q.data?.can ? (
+          <>
+            <SwitchRow testID="owner-show-price" label={t(lang, 'ocShowPrice')} value={showPrice} onChange={setShowPrice} />
+            <Button testID="ask-owner" icon="send" variant="secondary" label={t(lang, 'ocAsk')} loading={busy} onPress={() => { void run(async () => { const out = await api.ownerLink(code, showPrice); await Linking.openURL(out.whatsapp); }); }} />
+          </>
+        ) : null}
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({ body: { gap: spacing.sm } });
