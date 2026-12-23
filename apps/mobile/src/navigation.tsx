@@ -17,6 +17,7 @@ import { PlanBanner } from './components/PlanBanner';
 import { Icon } from './components/Icon';
 import { FAB_TEST_ID, FloatingTabBar } from './components/FloatingTabBar';
 import { SideNav } from './components/SideNav';
+import { HelpButton, type GuideSlug } from './components/HelpButton';
 import { MenuButton } from './components/MenuButton';
 import { NotificationBell, inboxUnreadOptions } from './components/NotificationBell';
 import { ChoiceSheet, type ChoiceAsk } from './components/Sheet';
@@ -177,6 +178,9 @@ const openInbox = () => navigationRef.navigate('Inbox');
 const openMoreMenu = () => navigationRef.navigate('MoreMenu');
 const addUnitListeners = { tabPress: (e: { preventDefault: () => void }) => { e.preventDefault(); navigationRef.navigate('AddUnit'); } };
 
+/** A screen with its own guide: the "?" stands where the logo is on the others. */
+const help = (guide: GuideSlug) => ({ headerRight: () => <HelpButton guide={guide} /> });
+
 function TabsScreen() {
   const lang = currentLang();
   const { rights, ready, nav } = useRightsState();
@@ -296,7 +300,7 @@ export function RootNavigation() {
           <Stack.Screen name="NewLead" getComponent={lazyScreens.NewLead} options={{ title: t(currentLang(), 'newLead') }} />
           <Stack.Screen name="Calendar" getComponent={lazyScreens.Calendar} options={{ title: t(currentLang(), 'calendar') }} />
           <Stack.Screen name="SentLinks" getComponent={lazyScreens.SentLinks} options={{ title: t(currentLang(), 'sentLinks') }} />
-          <Stack.Screen name="ReviewList" getComponent={lazyScreens.ReviewList} options={{ title: rl(currentLang()).title }} />
+          <Stack.Screen name="ReviewList" getComponent={lazyScreens.ReviewList} options={{ title: rl(currentLang()).title, ...help('to-review') }} />
           <Stack.Screen name="ClientRequests" getComponent={lazyScreens.ClientRequests} options={{ title: t(currentLang(), 'clientRequests') }} />
           <Stack.Screen name="Inbox" getComponent={lazyScreens.Inbox} options={{ title: t(currentLang(), 'inbox') }} />
           <Stack.Screen name="MoreMenu" component={MoreNarrow} options={{ title: t(currentLang(), 'more') }} />
@@ -339,17 +343,17 @@ export function RootNavigation() {
           <Stack.Screen name="PrepareAd" getComponent={lazyScreens.PrepareAd} options={({ route }) => ({ title: adt(currentLang()).title(route.params.code) })} />
           <Stack.Screen name="Ads" getComponent={lazyScreens.Ads} options={{ title: adt(currentLang()).ads }} />
           <Stack.Screen name="AdsCompound" getComponent={lazyScreens.AdsCompound} options={({ route }) => ({ title: route.params.name })} />
-          <Stack.Screen name="Compare" getComponent={lazyScreens.Compare} options={{ title: t(currentLang(), 'compare') }} />
+          <Stack.Screen name="Compare" getComponent={lazyScreens.Compare} options={{ title: t(currentLang(), 'compare'), ...help('client-shortlist') }} />
           <Stack.Screen name="Plan" component={PlanScreen} options={{ title: t(currentLang(), 'plan') }} />
           <Stack.Screen name="Usage" getComponent={lazyScreens.Usage} options={{ title: t(currentLang(), 'usage') }} />
           <Stack.Screen name="ConnectTelegram" getComponent={lazyScreens.ConnectTelegram} options={{ title: t(currentLang(), 'connectTgTitle') }} />
           <Stack.Screen name="Platform" getComponent={lazyScreens.Platform} options={{ title: t(currentLang(), 'platform') }} />
-          <Stack.Screen name="UnitsConfirm" getComponent={lazyScreens.UnitsConfirm} options={{ title: t(currentLang(), 'ocTitle') }} />
+          <Stack.Screen name="UnitsConfirm" getComponent={lazyScreens.UnitsConfirm} options={{ title: t(currentLang(), 'ocTitle'), ...help('owner-confirm') }} />
           <Stack.Screen name="UnitReports" getComponent={lazyScreens.UnitReports} options={{ title: t(currentLang(), 'urTitle') }} />
           <Stack.Screen name="UnitsList" component={UnitsScreen} options={{ title: t(currentLang(), 'units') }} />
           <Stack.Screen name="LeadsList" component={LeadsScreen} options={{ title: t(currentLang(), 'leadsTab') }} />
           <Stack.Screen name="MapList" component={MapScreen} options={{ title: t(currentLang(), 'mapTab') }} />
-          <Stack.Screen name="AddUnit" getComponent={lazyScreens.AddUnit} options={{ title: t(currentLang(), 'addUnit') }} />
+          <Stack.Screen name="AddUnit" getComponent={lazyScreens.AddUnit} options={{ title: t(currentLang(), 'addUnit'), ...help('add-edit-unit') }} />
           <Stack.Screen name="WhatsAppImport" getComponent={lazyScreens.WhatsAppImport} options={{ title: t(currentLang(), 'whatsappImport') }} />
           <Stack.Screen name="SectionHub" getComponent={lazyScreens.SectionHub} options={({ route }) => ({ title: route.params.title ?? '' })} />
           <Stack.Screen name="ClientsHub" getComponent={lazyScreens.ClientsHub} options={{ title: currentLang() === 'ar' ? 'الليدز' : 'Clients' }} />
