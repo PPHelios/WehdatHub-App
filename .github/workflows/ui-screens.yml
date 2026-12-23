@@ -1,4 +1,4 @@
-# Screenshots of the main screens for UI review. Runs the server on sample data inside the job: no secrets, no live system.
+# Screenshots of the main screens for UI review (and after UI fixes). Runs the server on sample data inside the job: no secrets, no live system.
 name: UI screenshots
 on:
   workflow_dispatch:
