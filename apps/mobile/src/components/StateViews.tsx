@@ -87,5 +87,5 @@ const styles = StyleSheet.create({
   text: { fontSize: typeScale.body.fontSize, textAlign: 'center' },
   iconCircle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   blocks: { alignSelf: 'stretch', gap: spacing.md },
-  actions: { alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.sm },
+  actions: { alignSelf: 'center', width: '100%', maxWidth: 420, gap: spacing.sm, marginTop: spacing.sm },
 });
