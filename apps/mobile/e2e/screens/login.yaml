@@ -1,0 +1,48 @@
+# Signs in as ${PHONE} on the sample server, and closes the first-time screens.
+appId: com.wehdathub
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "intro-signin"
+    timeout: 60000
+- tapOn:
+    id: "intro-signin"
+- tapOn:
+    id: "phone-input"
+- inputText: ${PHONE}
+- hideKeyboard
+- tapOn:
+    id: "send-code"
+- extendedWaitUntil:
+    visible:
+      id: "code-input"
+    timeout: 60000
+- tapOn:
+    id: "code-input"
+- inputText: "123456"
+- hideKeyboard
+- tapOn:
+    id: "verify"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "welcome-skip"
+    timeout: 30000
+    optional: true
+- tapOn:
+    id: "welcome-skip"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-bar"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- tapOn:
+    id: "coach-got-it"
+    optional: true
