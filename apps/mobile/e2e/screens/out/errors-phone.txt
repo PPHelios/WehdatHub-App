@@ -1,13 +1,10 @@
 == broker-ar skipped steps
   Tap on (Optional) id: coach-got-it... WARNED
 Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: photo-0... WARNED
-Tap on (Optional) id: photo-close... WARNED
+Scrolling DOWN until id: lead-card-L-.*${LEAD} is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
 == broker-en skipped steps
   Tap on (Optional) id: coach-got-it... WARNED
 Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: photo-0... WARNED
-Tap on (Optional) id: photo-close... WARNED
 == empty skipped steps
   Tap on (Optional) id: coach-got-it... WARNED
 Tap on (Optional) id: coach-got-it... WARNED
