@@ -75,8 +75,9 @@ export function TeamScreen() {
   };
   const styleSelector = rights.agencyOwner && workspace?.tier === 'team' ? (
     <View style={styles.controls}>
-      <Button testID="team-style-shared" size="sm" variant={workspace.teamStyle === 'shared' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'فريق مشترك' : 'Shared team'} onPress={() => setStyle('shared')} />
-      <Button testID="team-style-owner" size="sm" variant={workspace.teamStyle === 'structured' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'المالك بيوزّع الليدز' : 'Owner-controlled'} onPress={() => setStyle('structured')} />
+      {workspace.teamWorkflowConfigured === false ? <Text testID="team-style-setup" style={{ color: colors.muted }}>{lang === 'ar' ? 'اختار طريقة شغل الفريق عشان تتفعّل.' : 'Choose how your team works to activate it.'}</Text> : null}
+      <Button testID="team-style-shared" size="sm" variant={workspace.teamWorkflowConfigured !== false && workspace.teamStyle === 'shared' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'فريق مشترك' : 'Shared team'} onPress={() => setStyle('shared')} />
+      <Button testID="team-style-owner" size="sm" variant={workspace.teamWorkflowConfigured !== false && workspace.teamStyle === 'structured' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'المالك بيوزّع الليدز' : 'Owner-controlled'} onPress={() => setStyle('structured')} />
     </View>
   ) : null;
   const switcher = canManage ? (

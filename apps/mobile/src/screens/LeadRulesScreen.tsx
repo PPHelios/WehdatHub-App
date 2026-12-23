@@ -45,10 +45,13 @@ export function LeadRulesScreen() {
   if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const d = q.data;
 
+  // Small teams share leads and set away dates; the response rule belongs to the agency plan.
+  const canRules = d.canRules !== false;
+
   const save = async () => {
     setMsg(null);
     try {
-      await api.saveTeamRules({ enabled: on, wait_minutes: wait, start, end, days: d.rules.days, max_jumps: d.rules.max_jumps });
+      if (canRules) await api.saveTeamRules({ enabled: on, wait_minutes: wait, start, end, days: d.rules.days, max_jumps: d.rules.max_jumps });
       await api.saveTeamRouting({ roundRobin: rr, order: d.order });
       await qc.invalidateQueries({ queryKey: ['team-rules'] });
       setMsg(t(lang, 'rulesSaved'));
@@ -70,13 +73,17 @@ export function LeadRulesScreen() {
       <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>{t(lang, 'rrTitle')}</Text>
       <View style={styles.row}><Text style={[{ color: colors.text }, sx.flex1]}>{t(lang, 'rrOn')}</Text><BusySwitch testID="rr-switch" value={rr} onValueChange={setRr} /></View>
       <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'rrLoad')}</Text>
-      <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>{t(lang, 'ruleTitle')}</Text>
-      <View style={styles.row}><Text style={[{ color: colors.text }, sx.flex1]}>{t(lang, 'ruleOn')}</Text><BusySwitch testID="rule-switch" value={on} onValueChange={setOn} /></View>
-      <Field label={t(lang, 'ruleWait')} value={wait} onChangeText={setWait} keyboardType="number-pad" testID="rule-wait" />
-      <View style={styles.row}>
-        <View style={styles.flex}><Field label={t(lang, 'ruleFrom')} value={start} onChangeText={setStart} keyboardType="number-pad" /></View>
-        <View style={styles.flex}><Field label={t(lang, 'ruleTo')} value={end} onChangeText={setEnd} keyboardType="number-pad" /></View>
-      </View>
+      {canRules ? (
+        <>
+          <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>{t(lang, 'ruleTitle')}</Text>
+          <View style={styles.row}><Text style={[{ color: colors.text }, sx.flex1]}>{t(lang, 'ruleOn')}</Text><BusySwitch testID="rule-switch" value={on} onValueChange={setOn} /></View>
+          <Field label={t(lang, 'ruleWait')} value={wait} onChangeText={setWait} keyboardType="number-pad" testID="rule-wait" />
+          <View style={styles.row}>
+            <View style={styles.flex}><Field label={t(lang, 'ruleFrom')} value={start} onChangeText={setStart} keyboardType="number-pad" /></View>
+            <View style={styles.flex}><Field label={t(lang, 'ruleTo')} value={end} onChangeText={setEnd} keyboardType="number-pad" /></View>
+          </View>
+        </>
+      ) : null}
       {msg ? <Text testID="rules-message" style={{ color: colors.accentInk }}>{msg}</Text> : null}
       <Button testID="rules-save" label={t(lang, 'save')} onPress={save} />
       <Text variant="heading" weight="bold" style={[styles.h, { color: colors.text }]}>{t(lang, 'awayTitle')}</Text>
