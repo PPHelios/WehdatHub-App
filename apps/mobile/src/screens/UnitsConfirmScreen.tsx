@@ -10,6 +10,7 @@ import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
+import { toast } from '../components/Toast';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
@@ -21,6 +22,15 @@ export function UnitsConfirmScreen() {
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const q = useQuery({ queryKey: ['units-confirm'], queryFn: () => api.unitsToConfirm() });
+  const confirm = async (code: string) => {
+    try {
+      await api.confirmOwnerByPhone(code);
+      toast(t(lang, 'ocPhoneDone'));
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    }
+    await q.refetch();
+  };
   if (q.isPending) return <Loading label={t(lang, 'loading')} />;
   if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const sections: [string, UnitToConfirm[]][] = [['ocAnsweredList', q.data.answered], ['ocWaiting', q.data.waiting], ['ocDue', q.data.due]];
@@ -33,7 +43,7 @@ export function UnitsConfirmScreen() {
             <Text weight="bold" style={{ color: colors.text }}>{`${t(lang, key as 'ocDue')} (${rows.length})`}</Text>
             {rows.map((r) => (
               <Button key={r.code} size="sm" variant="secondary" testID={`confirm-${r.code}`} label={[r.code, r.compound, r.answer ? t(lang, `oc_${r.answer}`) : null].filter(Boolean).join(' · ')} onPress={() => nav.navigate('Unit', { code: r.code })} />
-            ))}
+            )).flatMap((open, i) => [open, <Button key={`phone-${rows[i].code}`} size="sm" variant="quiet" icon="phone" testID={`phone-${rows[i].code}`} label={`${t(lang, 'ocPhone')} · ${rows[i].code}`} onPress={() => { void confirm(rows[i].code); }} />])}
           </View>
         </Card>
       ) : null))}

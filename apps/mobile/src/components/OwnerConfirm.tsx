@@ -44,6 +44,7 @@ export function OwnerConfirm({ code }: { code: string }) {
         ) : null}
         {q.data?.can ? (
           <>
+            <Button testID="owner-phone" icon="phone" label={t(lang, 'ocPhone')} disabled={busy} onPress={() => { void run(async () => { await api.confirmOwnerByPhone(code); toast(t(lang, 'ocPhoneDone')); }); }} />
             <SwitchRow testID="owner-show-price" label={t(lang, 'ocShowPrice')} value={showPrice} onChange={setShowPrice} />
             <Button testID="ask-owner" icon="send" variant="secondary" label={t(lang, 'ocAsk')} loading={busy} onPress={() => { void run(async () => { const out = await api.ownerLink(code, showPrice); await Linking.openURL(out.whatsapp); }); }} />
           </>

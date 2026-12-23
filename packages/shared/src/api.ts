@@ -1555,6 +1555,8 @@ export function createApiClient(opts: ApiClientOptions) {
     ownerConfirm: (code: string) => request<{ can: boolean; pending: { id: number; answer: OwnerAnswer; newPrice: number | null } | null }>('GET', `/units/${encodeURIComponent(code)}/owner-confirm`),
     ownerLink: (code: string, showPrice: boolean) => request<{ url: string; whatsapp: string }>('POST', `/units/${encodeURIComponent(code)}/owner-link`, { showPrice }),
     decideOwnerAnswer: (code: string, id: number, approve: boolean) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/owner-answer/${id}`, { approve }),
+    confirmOwnerByPhone: (code: string) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/owner-phone-confirm`),
+    recordShortlistAnswer: (id: string, code: string, answer: ShortlistAnswer['answer'], reason?: ShortlistAnswer['reason']) => request<{ ok: true }>('POST', `/compare/${id}/answer`, { code, answer, ...(reason ? { reason } : {}) }),
     unitsToConfirm: () => request<{ answered: UnitToConfirm[]; waiting: UnitToConfirm[]; due: UnitToConfirm[] }>('GET', '/units/confirm'),
     showingReason: (ref: string) => request<{ ask: { eventId: number } | null }>('GET', `/leads/${encodeURIComponent(ref)}/showing-reason`),
     saveShowingReason: (ref: string, eventId: number, reaction: ShowingReaction) => request<{ ok: true; suggestStage: 'negotiation' | null }>('POST', `/leads/${encodeURIComponent(ref)}/showing-reason`, { eventId, reaction }),

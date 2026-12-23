@@ -27,6 +27,7 @@ import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { enter, layout } from '../motion';
+import { RecordAnswer } from '../components/RecordAnswer';
 import { useRightsState } from '../rights';
 import { clientLang } from '../prefs';
 import type { RootStackParams } from '../navigation';
@@ -123,6 +124,7 @@ export function CompareScreen() {
             <Button testID={`compare-stop-${link.token_hash}`} variant="secondary" label={t(lang, 'dlStop')} onPress={() => setStopHash(link.token_hash)} />
           </View>
               {link.answers?.length ? <Text testID={`compare-answers-${link.token_hash}`} style={{ color: colors.muted }}>{link.answers.map((x) => `${x.code}: ${t(lang, ANSWER_KEY[x.answer])}${x.reason ? ` (${t(lang, REASON_KEY[x.reason])})` : ''}`).join('\n')}</Text> : null}
+              <RecordAnswer id={link.token_hash} codes={link.codes} onSaved={() => { void qc.invalidateQueries({ queryKey: ['recentComparisons'] }); }} />
             </View>) : <Text>{t(lang, 'ixNone')}</Text>}
         </Panel>}
       </Gate>
