@@ -1,3 +1,4 @@
+import { isSoloAccount } from './soloAccount';
 import { arCount, type Lang } from '@wehdathub/shared';
 
 /** Plan and expiry ladder words. Egyptian Arabic first. `{n}` is replaced by planFmt. The store apps show no prices, payment or renew buttons: paying is on the website only. */
@@ -117,6 +118,6 @@ export const planT = (lang: Lang, key: PlanTextKey, n?: number | string): string
       return `The account is read-only: you can view and search, but not add, edit or use AI. ${d} before it stops.`;
     }
   }
-  const s: string = P[lang][key];
+  const s: string = key === 'askManager' && isSoloAccount() ? (lang === 'ar' ? 'جدّد الباقة.' : 'Renew the plan.') : P[lang][key];
   return n === undefined ? s : s.replace('{n}', typeof n === 'number' ? n.toLocaleString('en-US') : n);
 };

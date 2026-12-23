@@ -1,8 +1,9 @@
+import { isSoloAccount, soloText } from './soloAccount';
 import type { AdCompoundFilter, AdCompoundTexts, AdContact, AdLang, AdLogoPosition, AdLogoSize, AdPlatform, AdPrice, AdTextKey, Lang } from '@wehdathub/shared';
 
 // Ad Studio words, the same as the web page (server web/routes/ads.js, domain/adWarnings.js) so a broker sees the same words on both.
 type Pair = [ar: string, en: string];
-const pick = (p: Pair, lang: Lang) => (lang === 'en' ? p[1] : p[0]);
+const pick = (p: Pair, lang: Lang) => soloText(lang === 'en' ? p[1] : p[0]);
 
 export const AD_PLATFORMS: AdPlatform[] = ['facebook', 'instagram', 'whatsapp', 'dubizzle', 'portal'];
 export const AD_LANGS: AdLang[] = ['ar', 'en', 'both'];
@@ -114,4 +115,7 @@ const S = {
   },
 };
 
-export const adt = (lang: Lang) => S[lang === 'en' ? 'en' : 'ar'];
+export const adt = (lang: Lang) => {
+  const words = S[lang === 'en' ? 'en' : 'ar'];
+  return isSoloAccount() ? (Object.fromEntries(Object.entries(words).map(([k, v]) => [k, typeof v === 'string' ? soloText(v) : v])) as typeof words) : words;
+};

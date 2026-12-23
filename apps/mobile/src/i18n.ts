@@ -1,4 +1,5 @@
 import type { Lang } from '@wehdathub/shared';
+import { isSoloAccount } from './soloAccount';
 
 const strings = {
   ar: {
@@ -286,7 +287,12 @@ sendClient: 'Send to client', ago0: 'Today', ago1: 'Yesterday', ago2: '2d ago', 
 } as const;
 
 export type StringKey = keyof (typeof strings)['ar'];
-export const t = (lang: Lang, key: StringKey): string => strings[lang][key];
+/** A one-person account has no agency or team to mention (the website does the same). */
+const soloStrings: Record<Lang, Partial<Record<StringKey, string>>> = {
+  ar: { mrCredits: 'رصيد الذكاء الاصطناعي', mrAiPool: 'استهلكت {u} الشهر ده، من رصيدك.', mrHubReports: 'تقاريري', mrHubAdmin: 'الحساب', mrAgencySection: 'الحساب', agencySwitches: 'إعدادات الحساب', sh_secAgency: 'الحساب', hb_agency: 'إعدادات الحساب', hb_agencyDash: 'ملخصي', dashboard: 'ملخصي', ixAgencyDash: 'ملخصي', ixAllAgency: 'الكل', ixUnassignedAgency: 'مش متوزع', sh_tipAgency: 'ملخص أدائك', sh_qAgency: 'ملخصي', scopeAgency: 'الكل', tcAgency: 'الكل', pipelineAll: 'الكل', sl_allBrokers: 'الكل', sl_inventory: 'وحداتي', privateTitle: 'تفاصيل خاصة', logoTitle: 'اللوجو', logoRemoveAsk: 'تشيل اللوجو؟ مش هينفع ترجع.', iB_sm3: 'اللوجو على الصور', iB_sm4: 'اللوجو على الصور', iB_scAgency: ' · رصيدك {remaining} من {limit}', iC_addressAgency: 'العنوان (ليك بس)', flyerNoBrand: 'من غير بياناتك', mapOffHint: 'هتشتغل أول ما تتفعّل لحسابك.', deleteAgencyBody: 'الطلب ده لحذف حسابك كله وبياناته. هنكلمك الأول للتأكيد.', deleteAgencyConfirm: 'اطلب حذف الحساب', cp_commission: 'العمولة', dlSourceCommission: 'عمولتك من الصفقات دي', moneyAgencyPayouts: 'مدفوعاتك', moneyAgencyCollections: 'تحصيلك', hxStageNow: 'كل ليدزك المفتوحة دلوقتي، حسب المرحلة.', hxAgencyLeadsExplain: 'ليدزك اللي اتضافت في الفترة المختارة.', hxAgencyDealsExplain: 'صفقاتك الموقعة أو المدفوعة في الفترة المختارة.', secretRestricted: 'ليك بس' },
+  en: { mrCredits: 'AI credits', mrAiPool: 'You used {u} this month, from your credits.', mrHubReports: 'My reports', mrHubAdmin: 'Account', mrAgencySection: 'Account', agencySwitches: 'Account settings', sh_secAgency: 'Account', hb_agency: 'Account', hb_agencyDash: 'My dashboard', dashboard: 'My dashboard', ixAgencyDash: 'My dashboard', ixAllAgency: 'All', ixUnassignedAgency: 'Unassigned', sh_tipAgency: 'My dashboard', sh_qAgency: 'my dashboard', scopeAgency: 'All', tcAgency: 'All', pipelineAll: 'All', sl_allBrokers: 'All', sl_inventory: 'My units', privateTitle: 'Private details', logoTitle: 'Logo', logoRemoveAsk: 'Remove the logo? This can\'t be undone.', iB_sm3: 'Logo on photos', iB_sm4: 'Logo on photos', iB_scAgency: ' · Credits: {remaining} of {limit}', iC_addressAgency: 'Address (only you)', flyerNoBrand: 'Without your details', deleteAgencyBody: 'This asks to delete your whole account and its data. We confirm with you first.', deleteAgencyConfirm: 'Request account deletion', cp_commission: 'Commission', dlSourceCommission: 'Your commission from these deals', moneyAgencyPayouts: 'Your payouts', moneyAgencyCollections: 'Your collections', hxStageNow: 'All your open leads, grouped by stage.', hxAgencyLeadsExplain: 'Leads added during the selected period.', hxAgencyDealsExplain: 'Deals signed or paid, dated by close.', secretRestricted: 'Only you' },
+};
+export const t = (lang: Lang, key: StringKey): string => (isSoloAccount() ? soloStrings[lang][key] : undefined) ?? strings[lang][key];
 
 const STAGE_ICON: Record<string, string> = { new: '🆕', contacted: '📞', interested: '👍', viewing: '🏠', negotiation: '🤝', reservation: '🏷️', won: '✅', lost: '❌', future_opportunity: '🌱', junk: '🗑️' };
 /** A lead stage with its icon, worded the same as the website. */
