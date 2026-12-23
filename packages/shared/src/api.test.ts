@@ -56,6 +56,15 @@ describe('api client', () => {
     expect(err).toBeInstanceOf(ApiClientError);
     expect(err.status).toBe(0);
   });
+
+  it('says an older server cannot describe the deletion, and sends the code with its request', async () => {
+    const f = vi.fn().mockResolvedValueOnce(reply(404, { error: 'not_found' })).mockResolvedValueOnce(reply(500, { error: 'server_error' })).mockResolvedValueOnce(reply(200, { ok: true, scope: 'agency', confirmed: true }));
+    const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch });
+    expect(await api.deletionInfo()).toBeNull();
+    await expect(api.deletionInfo()).rejects.toMatchObject({ status: 500 });
+    await api.deleteAccount({ code: '123456', requestId: 'r1' });
+    expect(JSON.parse(f.mock.calls[2][1].body)).toEqual({ confirm: 'DELETE', code: '123456', requestId: 'r1' });
+  });
 });
 
 describe('input rules', () => {

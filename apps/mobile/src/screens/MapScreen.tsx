@@ -145,7 +145,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
         <FilterChip testID="map-filters-toggle" icon="funnel" label={`${t(lang, 'mapFilters')}${active ? ` (${active})` : ''}`} selected={active > 0} onPress={panel ? () => setPanel(false) : showFilters} />
       </View>
       <View style={[styles.frame, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
-        <WebView<unknown> ref={web} testID="map-web" style={[styles.flex, { backgroundColor: colors.cardSubtle }]} originWhitelist={['*']} source={{ html, baseUrl: API_BASE_URL }} javaScriptEnabled onMessage={onMessage} onLoadStart={() => setReady(false)} />
+        <WebView<unknown> ref={web} testID="map-web" style={[styles.flex, { backgroundColor: colors.cardSubtle }]} originWhitelist={[API_BASE_URL]} source={{ html, baseUrl: API_BASE_URL }} javaScriptEnabled onMessage={onMessage} onLoadStart={() => setReady(false)} />
         <View pointerEvents="box-none" style={styles.search}>
           <SearchBar
             icon="pin"
