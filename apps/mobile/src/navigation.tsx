@@ -57,7 +57,11 @@ function SearchTab() {
   const p = useRoute().params as { mode?: AssistantMode; at?: number } | undefined;
   return <SearchScreen initialMode={p?.mode} modeStamp={p?.at} />;
 }
-const SearchNarrow = narrow(SearchTab);
+const SearchCentred = narrow(SearchTab);
+/** Side by side with its chat panel on a big tablet, so it needs the whole width there. */
+function SearchNarrow() {
+  return useWide() ? <SearchTab /> : <SearchCentred />;
+}
 type MoreSectionLink = { key: string; title: string; family?: string };
 const openMore = (nav: NativeStackNavigationProp<RootStackParams>, s: string, section?: MoreSectionLink) => {
   if (section) return nav.navigate('SectionHub', section.family ? { section: section.key, title: section.title, family: section.family, initialItem: section.key } : { section: section.key, title: section.title });

@@ -3,10 +3,13 @@ import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { Logo } from '../src/components/Logo';
 import { Splash } from '../src/components/Splash';
+import { useAuth } from '../src/auth';
+import { t } from '../src/i18n';
 import { moveTo, useSplash } from '../src/splash';
 
-beforeEach(() => { jest.useFakeTimers(); useSplash.setState({ playing: true }); });
-afterEach(() => { useSplash.setState({ playing: false }); jest.useRealTimers(); });
+// The frames follow the test's clock.
+beforeEach(() => { jest.useFakeTimers(); jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((go: (t: number) => void) => setTimeout(() => go(0), 16) as unknown as number); useSplash.setState({ playing: true }); });
+afterEach(() => { useSplash.setState({ playing: false }); jest.restoreAllMocks(); jest.useRealTimers(); });
 const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 
 test('the move puts the big logo exactly on the small one, whichever side it is on', () => {
@@ -40,4 +43,13 @@ test('it never keeps the app covered: a page that does not come is shown as it i
   expect(screen.getByTestId('splash')).toBeTruthy();
   await wait(3000);
   expect(screen.queryByTestId('splash')).toBeNull();
+});
+
+test('the name waits for the saved language, so it never changes while it shows', async () => {
+  useAuth.setState({ status: 'loading' });
+  await render(<Splash blocked={false} onSpotScreen={() => undefined} />);
+  await wait(1000);
+  expect(screen.queryByText(t('ar', 'brandWord'), { includeHiddenElements: true })).toBeNull();
+  await act(async () => { useAuth.setState({ status: 'signedOut', broker: null }); });
+  expect(screen.getByText(t('ar', 'brandWord'), { includeHiddenElements: true })).toBeTruthy();
 });

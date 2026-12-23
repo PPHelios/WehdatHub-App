@@ -38,5 +38,22 @@ export function moveTo(from: Box, to: Box, by: 'width' | 'height') {
   return { x: to.x + to.width / 2 - (from.x + from.width / 2), y: to.y + to.height / 2 - (from.y + from.height / 2), scale: to[by] / from[by] };
 }
 
+/** Runs `go` once three frames in a row come on time (the app has finished its heavy start), or after `cap`. Returns the way to call it off. */
+export function whenSmooth(go: () => void, cap = 1200): () => void {
+  const born = Date.now();
+  let last = born;
+  let good = 0;
+  let id = 0;
+  const tick = () => {
+    const now = Date.now();
+    good = now - last < 40 ? good + 1 : 0;
+    last = now;
+    if (good >= 3 || now - born > cap) go();
+    else id = requestAnimationFrame(tick);
+  };
+  id = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(id);
+}
+
 /** False while the opening animation plays: the landing logo stays hidden until the moving one arrives. App.tsx starts it. */
 export const useSplash = create<{ playing: boolean }>(() => ({ playing: false }));

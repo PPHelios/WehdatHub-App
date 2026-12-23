@@ -67,6 +67,17 @@ export function EmptyView({ title, hint, actionLabel, onAction, actionVariant = 
   );
 }
 
+/** The empty side of a list with its item beside it, before anything is picked. */
+export function PickHint({ icon, text }: { icon: IconName; text: string }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="pick-hint" style={styles.center}>
+      <View style={[styles.iconCircle, { backgroundColor: colors.primarySoft }]}><Icon name={icon} color={colors.primaryInk} size={28} /></View>
+      <Text style={[styles.text, { color: colors.muted }]}>{text}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   // Placeholders start where the real content will, so nothing jumps when it arrives.

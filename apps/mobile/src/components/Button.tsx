@@ -4,6 +4,7 @@ import { AppText as Text } from './AppText';
 import { PressableScale } from './PressableScale';
 import { Icon, type IconName } from './Icon';
 import { useBusy } from '../busy';
+import { MAX_WIDTH } from '../layout';
 import { buttonHeight, buttonRadius, radius, spacing, typeScale, useTheme } from '../theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger' | 'whatsapp' | 'warn' | 'critical' | 'tonal' | 'raised';
@@ -99,7 +100,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
 }
 
 const styles = StyleSheet.create({
-  base: { overflow: 'hidden', borderRadius: buttonRadius, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  base: { maxWidth: MAX_WIDTH, overflow: 'hidden', borderRadius: buttonRadius, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   home: { borderRadius: radius.md, paddingHorizontal: spacing.sm, gap: spacing.xs },
   stacked: { flexDirection: 'column', minHeight: buttonHeight.lg, gap: 2, paddingHorizontal: spacing.xs },
   secondaryLabel: { fontWeight: '400' },
