@@ -85,6 +85,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
 
   const [mode, setMode] = useState<AssistantMode>(initialMode ?? 'auto');
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const credits = useSearchCredits();
   const [submitted, setSubmitted] = useState('');
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -379,7 +380,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const canMarkUpdate = rights.leads && !report && last?.status === 'done' && Boolean(last.response?.units)
     // Offered only when the words are about a person; on a plain unit search it covered the results.
     && (readLeadCommand(last.question) !== null || /عميل|ليد|عايز|عاوز|client|lead|wants/i.test(last.question));
-  const costKey = voiceConfirmOrigin !== null ? null : text.trim() ? 'costTyped' : 'costVoice';
+  // On Home the voice price waits until the box or a voice note is opened: there it lay over the first card's buttons.
+  const costKey = voiceConfirmOrigin !== null ? null : text.trim() ? 'costTyped' : turns.length || popoverOpen || noteOpen ? 'costVoice' : null;
   const composer = (
       <Animated.View style={[styles.composerStack, barSlide]}>
         <ComposerPopover
@@ -458,7 +460,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
             placeholder={
               t(lang, mode === 'resale' ? 'sr_phResale' : mode === 'primary' ? 'sr_phPrimary' : mode === 'reports' ? 'sr_phReports' : 'sr_phAuto')
             }
-            onSubmit={() => { submit(text, voiceConfirmOrigin !== null ? 'voice' : 'text'); }} onFile={onVoice} onError={(message) => { voiceFailedAt.current = message ? Date.now() : null; thread.setVoiceError(message); }} disabled={transcribing} busy={busy || transcribing} />
+            onSubmit={() => { submit(text, voiceConfirmOrigin !== null ? 'voice' : 'text'); }} onFile={onVoice} onNote={setNoteOpen} onError={(message) => { voiceFailedAt.current = message ? Date.now() : null; thread.setVoiceError(message); }} disabled={transcribing} busy={busy || transcribing} />
         </View>
         <CoachMark id="mic" targetRef={micRef} text={t(lang, 'coachMic')} />
       </Animated.View>

@@ -14,6 +14,7 @@ const WORDS: Record<string, [string, string]> = {
   match_sent: ['بعت وحدات مناسبة للعميل', 'Sent matching units'],
   viewing: ['حدد معاينة', 'Set a viewing'],
   request_set: ['سجل طلب الليد', 'Saved the client request'],
+  offer: ['سجل عرض سعر', 'Recorded an offer'],
   flag: ['علّم الليد', 'Flagged the lead'],
   flag_handled: ['عالج التنبيه', 'Handled the flag'],
   edited: ['عدّل بيانات الليد', 'Edited the lead'],

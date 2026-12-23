@@ -129,3 +129,27 @@ test('more than 15 photos become more than one item, the message with the first;
   await keepShare(job, () => undefined);
   expect(m.photoUploadLinks.mock.calls.map((c) => c[0])).toEqual([15, 15, 5]);
 });
+
+test('tabs by suggested type, the likely button first, and import for those who have it', async () => {
+  mockRights = { addUnits: true, dataEntry: false, manager: true };
+  m.reviewList.mockResolvedValue({ forwardTo: '+201099990000', forwardMax: 20, items: [{ ...A, kind: 'unit' }, { ...A, id: 'c', text: 'عميل', kind: 'lead' }] });
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('review-tab-lead'));
+  expect(screen.queryByTestId('review-a')).toBeNull();
+  expect(screen.getByTestId('review-c')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('review-import'));
+  expect(mockNav.navigate).toHaveBeenCalledWith('WhatsAppImport');
+});
+
+test('data entry has no Clients tab, and a broker has no import button', async () => {
+  mockRights = { addUnits: true, dataEntry: true, manager: false };
+  m.reviewList.mockResolvedValue({ forwardTo: '+201099990000', items: [{ ...A, kind: 'lead' }] });
+  const r = await wrap();
+  await screen.findByTestId('review-tab-unsure');
+  expect(screen.queryByTestId('review-tab-lead')).toBeNull();
+  await r.unmount();
+  mockRights = { addUnits: true, dataEntry: false, manager: false };
+  await wrap();
+  await screen.findByTestId('review-tab-lead');
+  expect(screen.queryByTestId('review-import')).toBeNull();
+});

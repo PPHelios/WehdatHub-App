@@ -12,6 +12,8 @@ import type { ApiLead, LeadDetail, LeadRequestCriteria, LeadStage } from '@wehda
 import { api } from '../api';
 import { teamOptions } from '../queries';
 import { currentLang } from '../auth';
+import { LeadOffers } from '../components/LeadOffers';
+import { MatchReasons } from '../components/MatchReasons';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ContactRow, waNumber } from '../components/ContactRow';
@@ -128,6 +130,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
                 <Button variant="secondary" size="sm"
                   label={unit.title ? `${unit.code} · ${unit.title}` : unit.code} onPress={() => nav.navigate('Unit', { code: unit.code })} />
                 {meta ? <Text variant="caption" style={{ color: colors.muted }}>{meta}</Text> : null}
+                <MatchReasons reasons={unit.reasons} lang={lang} />
                 {(unit.pendingReports ?? 0) > 0 ? (
                   <Text variant="caption" style={{ color: colors.danger }}>{lang === 'ar' ? '⏳ في تحديث قيد المراجعة' : '⏳ Update pending review'}</Text>
                 ) : null}
@@ -449,7 +452,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
             jumped.current = true;
             scroll.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: true });
           }}>
-            {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
+            {lead.nextFollowUpAt ? <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' })}</Text> : null}
             {lead.followUpKind ? (
               <View style={styles.pair}>
                 <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'خلّصت المتابعة' : 'Complete follow-up'} loading={busyAction === 'fuDone'} disabled={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version), 'fuDone')} /></View>
@@ -461,7 +464,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           </View>
         ) : hasOpenFollowUp ? (
           <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt!).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
+            <Text style={[{ color: colors.accentInk }, sx.fontWeight600]}>{lead.followUpKind === 'viewing' ? t(lang, 'fuViewing') : t(lang, 'fuCall')} · {new Date(lead.nextFollowUpAt!).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' })}</Text>
             <View style={styles.pair}>
               <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'خلّصت المتابعة' : 'Complete follow-up'} loading={busyAction === 'fuDone'} disabled={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version), 'fuDone')} /></View>
               <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={postpone} /></View>
@@ -501,6 +504,9 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           </Section>
         </View>
       ) : null}
+      <Section testID="sec-offers" title={lang === 'ar' ? 'العروض' : 'Offers'}>
+        <LeadOffers leadRef={lead.ref} canWork={canWork} lang={lang} onStage={(stage) => { void run((x) => api.leadStage(x.ref, x.version, stage), `stage-${stage}`); }} />
+      </Section>
       <Section testID="sec-history" title={t(lang, 'history')}>
         {timeline.length ? timeline.map((event, index) => (
           <TimelineEntry key={event.id} at={event.at} title={eventText(event, lang)} actor={event.by}

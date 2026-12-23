@@ -49,6 +49,8 @@ interface Props {
   onFile?: (file: VoiceFile) => void | Promise<unknown>;
   /** Called with a ready message when the mic is refused, or recording failed. */
   onError: (message: string) => void;
+  /** True while a voice note is open (recording, locked or stopped), so the screen can say what sending it costs. */
+  onNote?: (open: boolean) => void;
   disabled?: boolean;
   /** The screen is busy with the last request: the send button shows a spinner. */
   busy?: boolean;
@@ -79,7 +81,7 @@ const clamp = (n: number, lo: number, hi: number) => {
  * The button is a mic when the box is empty (hold to record, lift to send, slide left to cancel, slide up to lock)
  * and a send arrow when there is text. Without text input it is a mic-only bar.
  */
-export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = false, value, onChangeText, placeholder, onSubmit, accessory, leadingAccessory, hideLeadingWhenTyping = false, multiline = false, maxInputHeight = 88, actionDecoration, compact = false, micRef, inputRef }: Props) {
+export function VoiceBar({ id, label, onFile, onError, onNote, disabled = false, busy = false, value, onChangeText, placeholder, onSubmit, accessory, leadingAccessory, hideLeadingWhenTyping = false, multiline = false, maxInputHeight = 88, actionDecoration, compact = false, micRef, inputRef }: Props) {
   const { colors, fills } = useTheme();
   const lang = currentLang();
   const reduced = useReducedMotion();
@@ -132,6 +134,8 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
   };
 
   const inNote = phase === 'recording' || phase === 'locked';
+  const noteOpen = inNote || phase === 'stopped';
+  useEffect(() => { onNote?.(noteOpen); }, [noteOpen, onNote]);
   // Timer, blinking dot and shimmering hint run only while a note is being recorded.
   useEffect(() => {
     if (!inNote) {

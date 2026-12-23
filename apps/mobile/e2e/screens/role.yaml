@@ -1,0 +1,47 @@
+# One role: Home, and the menu. ${NAME} names the pictures.
+appId: com.wehdathub
+---
+- runFlow: login.yaml
+- tapOn:
+    id: "tab-Search"
+    optional: true
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-01-home
+- tapOn:
+    id: "starter-dismiss"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "start-summary"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-02-start-here
+- runFlow:
+    when:
+      visible:
+        id: "tab-More"
+    commands:
+      - tapOn:
+          id: "tab-More"
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-More"
+    commands:
+      - tapOn:
+          id: "menu-button"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-03-menu
+- scroll
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-04-menu-end

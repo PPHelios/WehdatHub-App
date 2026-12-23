@@ -161,7 +161,10 @@ test('Home search shows fixed prices, a command shortcut, and manual client upda
   m.assistantQuery.mockResolvedValue({ intent: 'unit_search', headline: '', cards: [], units: { status: 'none', source: 'parser', total: 0, items: [] }, aiUsed: false });
   m.leadCommand.mockResolvedValue({ kind: 'command', change: {}, candidates: [] });
   await render(<QueryClientProvider client={client()}><SearchScreen /></QueryClientProvider>);
+  expect(screen.queryByTestId('send-cost')).toBeNull(); // it would lie over Home's cards
+  await fireEvent.press(screen.getByTestId('search-mode-trigger'));
   expect(screen.getByText('Voice costs 3 credits')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('search-mode-trigger'));
   await fireEvent.press(screen.getByTestId('search-tools'));
   await fireEvent.press(await screen.findByTestId('shortcut-group-do'));
   await fireEvent.press(screen.getByText('Move Mona to showing'));
