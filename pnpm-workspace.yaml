@@ -10,3 +10,13 @@ allowBuilds:
   protobufjs: false
 minimumReleaseAgeExclude:
   - react-native-nitro-sound@0.2.22
+# Security fixes for indirect packages (pnpm audit). Remove a line once the package that asks for it moves on.
+overrides:
+  "cross-spawn@7": ^7.1.1
+  "websocket-driver@0.7": ^0.8.3
+  "@grpc/grpc-js@1": ^1.13.6
+  "vite@7": ^7.3.8
+  "ws@6": ^6.2.7
+  "ws@7": ^7.5.14
+  "fast-xml-parser@5": ^5.12.1
+  "terser@5": ^5.51.3
