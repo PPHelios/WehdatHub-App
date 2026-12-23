@@ -14,7 +14,7 @@ import { OfflineBanner } from './src/offline';
 import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
 import { isOutdated } from '@wehdathub/shared';
-import type { ApiBroker, AppConfig } from '@wehdathub/shared';
+import type { ApiBroker, AppConfig, Nav } from '@wehdathub/shared';
 import { configOptions, meOptions, resetForRole } from './src/queries';
 import { api } from './src/api';
 import { useAuth } from './src/auth';
@@ -30,6 +30,7 @@ import notifee from '@notifee/react-native';
 import { screenFor, startCrashReports, startFirebase, startPush } from './src/push';
 import { callLead, onLeadAlertEvent, takePendingLeadAlert } from './src/leadAlert';
 import { watchShares } from './src/share';
+import { hasNavApp } from './src/rights';
 import { syncDirection } from './src/direction';
 import { usePrefs } from './src/prefs';
 import { t } from './src/i18n';
@@ -95,24 +96,29 @@ export default function App() {
     if (fresh) void useAuth.getState().syncRole(fresh).then((changed) => { if (changed) void resetForRole(queries); });
   }), []);
 
-  // Something shared in from another app (WhatsApp photos, a voice note, text) opens Add unit with it.
+  // Something shared in from another app: text or photos ask what to do with them (the review list), a voice note opens Add unit.
   useEffect(() => {
     if (status !== 'signedIn') return;
     return watchShares((s) => {
-      // A WhatsApp chat export (a zip) opens the import screen; everything else opens Add unit.
+      // A WhatsApp chat export (a zip) opens the import screen. An old server without the review list still gets Add unit.
       if (s.zip) usage('wa_import_share', true);
       const go = () => (s.zip ? navigationRef.navigate('WhatsAppImport', { zip: s.zip }) : navigationRef.navigate('AddUnit', s));
       const open = (fn: () => void) => (navigationRef.isReady() ? fn() : setTimeout(fn, 800));
+      const keepOrOpen = () => {
+        if (s.zip || s.voice || (!s.text && !s.photos?.length)) return open(go);
+        const ask = (nav?: Nav) => open(hasNavApp(nav, 'ReviewList') ? () => navigationRef.navigate('ReviewList', { share: s }) : go);
+        return queries.fetchQuery(meOptions()).then((m) => ask(m.nav)).catch(() => ask(queries.getQueryData(meOptions().queryKey)?.nav));
+      };
       // Text only, shared by a manager or the owner: a portal enquiry (Bayut, Dubizzle, Nawy) opens its own screen.
       const rights = queries.getQueryData(meOptions().queryKey)?.rights;
       const text = s.text;
       if (text && !s.zip && !s.photos?.length && !s.voice && (rights?.manager || rights?.agencyOwner)) {
         api.readPortalEnquiry(text)
           .then((r) => open(() => navigationRef.navigate('PortalEnquiry', { message: text, enquiry: { portal: r.portal, name: r.name, link: r.link, listingNo: r.listingNo } })))
-          .catch(() => open(go));
+          .catch(keepOrOpen);
         return;
       }
-      open(go);
+      void keepOrOpen();
     });
   }, [status]);
 

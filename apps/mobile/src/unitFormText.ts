@@ -5,7 +5,7 @@ const TEXT = {
   ar: {
     step1: 'الوحدة والمكان', step2: 'المساحة والسعر', step3: 'التسليم والدفع', step4: 'المالك والصور',
     next: 'التالي', back: 'رجوع', jump: 'أقسام البيانات',
-    boxLabel: 'المكان والمميزات *', boxPlaceholder: 'اكتب كمبوند، منطقة، أو ميزة… (مثال: ميفيدا، بحري، روف)',
+    boxLabel: 'المكان والمميزات *', boxPlaceholder: 'اكتب كمبوند أو منطقة أو ميزة',
     boxRequest: 'اطلب مكان جديد: «{s}»', boxOther: 'ضيف «{s}» كميزة تانية', boxNotInList: 'مش في القائمة', boxNew: 'جديد',
     boxSwap: 'اتغير المكان: {a} بقى {b}', boxPlaces: 'الأماكن', boxFeatures: 'المميزات', boxNoPlace: 'اختار مكان من القايمة',
     boxFromText: 'اتقرا من الرسالة. راجعه قبل الحفظ.', boxRemove: 'شيل {s}',
@@ -24,7 +24,7 @@ const TEXT = {
   en: {
     step1: 'Unit and place', step2: 'Size and price', step3: 'Delivery and payment', step4: 'Owner and photos',
     next: 'Next', back: 'Back', jump: 'Form sections',
-    boxLabel: 'Place and features *', boxPlaceholder: 'Type a compound, an area or a feature… (e.g. Mivida, north facing, roof)',
+    boxLabel: 'Place and features *', boxPlaceholder: 'Type a compound, area or feature',
     boxRequest: 'Request a new place: “{s}”', boxOther: 'Add “{s}” as another feature', boxNotInList: 'not in the list', boxNew: 'new',
     boxSwap: 'Place changed: {a} is now {b}', boxPlaces: 'Places', boxFeatures: 'Features', boxNoPlace: 'Pick a place from the list',
     boxFromText: 'Read from the message. Check it before saving.', boxRemove: 'Remove {s}',

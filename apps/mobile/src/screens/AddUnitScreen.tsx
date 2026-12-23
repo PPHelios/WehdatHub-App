@@ -427,7 +427,7 @@ export function AddUnitScreen() {
       // The agency's first unit opens with the client link ready, once (onboarding comes from the cached /me; no cache, no prompt).
       const me = qc.getQueryData<{ broker?: { id?: string }; onboarding?: { hasUnit?: boolean } }>(['me']);
       const firstUnit = me?.onboarding?.hasUnit === false && me.broker?.id ? me.broker.id : null;
-      const r = await withSaveCheck(api.createUnit(sent, prepared, saveKey.current, keyed ? files.map((p) => p.key as string) : undefined, shared.current?.coldCallRowId), () => api.unitSaveStatus(saveKey.current));
+      const r = await withSaveCheck(api.createUnit(sent, prepared, saveKey.current, keyed ? files.map((p) => p.key as string) : undefined, shared.current?.coldCallRowId, undefined, shared.current?.reviewItem), () => api.unitSaveStatus(saveKey.current));
       setProgress(1);
       saveKey.current = newSaveKey();
       saved.current = true;
@@ -440,6 +440,7 @@ export function AddUnitScreen() {
         qc.invalidateQueries({ queryKey: ['units'] }),
         qc.invalidateQueries({ queryKey: ['me'] }),
         qc.invalidateQueries({ queryKey: ['usage'] }),
+        ...(shared.current?.reviewItem ? [qc.invalidateQueries({ queryKey: ['reviewList'] })] : []),
       ]);
       if (importId) return nav.popTo('WhatsAppImport', { saved: { id: importId, code: r.code } });
       nav.replace('Unit', firstUnit && await claimOnce('firstClientLink', firstUnit) ? { code: r.code, firstLink: true } : { code: r.code });
@@ -522,7 +523,7 @@ export function AddUnitScreen() {
           {importId ? null : (
             <>
               <Button testID="fill" label={t(lang, 'fillBtn')} onPress={() => runFill({ describe })} disabled={!describe.trim()} />
-              <VoiceBar compact id="unit" label={t(lang, 'mic')} onFile={onVoice} onError={setError} />
+              <VoiceBar compact id="unit" label={t(lang, 'micUnit')} onFile={onVoice} onError={setError} />
             </>
           )}
           {notice ? (
