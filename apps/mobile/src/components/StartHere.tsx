@@ -7,7 +7,7 @@ import { ApiClientError, type Lang, type StartItem, type StartList } from '@wehd
 import { api } from '../api';
 import { errorText } from '../errors';
 import { t } from '../i18n';
-import { exit, layout } from '../motion';
+import { DURATION, exit, layout } from '../motion';
 import { spacing, useTheme } from '../theme';
 import { usage } from '../usage';
 import { AppText as Text } from './AppText';
@@ -21,13 +21,23 @@ import { toast } from './Toast';
  * "Start here" on Home: who needs this person now, in the server's order (services/dailyList.js; the website draws the same
  * rows): a summary line and up to five numbered rows, each with its reason and one button; a row opens for the rest. A finished row leaves the list and the toast offers Undo.
  */
-export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
+export function StartHere({ start, lang, onOpened }: {
+  start: StartList; lang: Lang;
+  /** The row that has just opened, for the page to scroll clear of the search box floating over it. */
+  onOpened?: (row: React.ComponentRef<typeof View>) => void;
+}) {
   const { colors } = useTheme();
   const nav = useNavigation<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   const queries = useQueryClient();
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const rows = useRef<Record<string, React.ComponentRef<typeof View> | null>>({});
+  useEffect(() => {
+    if (!open || !onOpened) return undefined;
+    const timer = setTimeout(() => { const row = rows.current[open]; if (row) onOpened(row); }, DURATION.base);
+    return () => clearTimeout(timer);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- once per opening
   // After Call, the question waits until the person is back in the app, not over the dialer.
   const called = useRef<StartItem | null>(null);
   const askRef = useRef<(it: StartItem) => void>(() => undefined);
@@ -97,6 +107,7 @@ export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
         const opened = open === it.id;
         return (
           <Animated.View key={it.id} layout={layout} exiting={exit}>
+          <View collapsable={false} ref={(row) => { rows.current[it.id] = row; }}>
           <HomeRow testID={`start-${it.id}`} number={i + 1} urgent={it.tone === 'bad'} title={it.name} detail={it.reason}
             expanded={it.ref ? opened : undefined} onPress={() => (it.ref ? setOpen(opened ? null : it.id) : openRow(it))}>
             <Button home testID={`start-go-${it.id}`} size="sm" icon={it.action === 'call' ? 'phone' : undefined} label={it.actionLabel} loading={busy === it.id} onPress={() => act(it)} />
@@ -110,6 +121,7 @@ export function StartHere({ start, lang }: { start: StartList; lang: Lang }) {
               </View>
             </View></Expandable> : null}
           </HomeRow>
+          </View>
           </Animated.View>
         );
       })}

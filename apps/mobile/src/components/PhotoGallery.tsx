@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from './AppText';
 import { PhotoPager, type Photo } from './PhotoPager';
 import { PhotoViewer } from './PhotoViewer';
@@ -11,6 +11,9 @@ export function PhotoGallery({ photos, closeLabel, hero = false }: { photos: Pho
   const [index, setIndex] = useState(0);
   const [full, setFull] = useState<number | null>(null);
   const { colors } = useTheme();
+  // On a wide, short screen (a tablet on its side) the photo leaves room for the price and the facts under it.
+  const most = useWindowDimensions().height * 0.45;
+  const heightFor = (width: number) => Math.round(Math.min(width * (hero ? 0.76 : 0.72), most));
   if (!photos.length) return null;
   return (
     <View>
@@ -20,10 +23,10 @@ export function PhotoGallery({ photos, closeLabel, hero = false }: { photos: Pho
         onChange={setIndex}
         maxWidth={MAX_WIDTH}
         testID="gallery"
-        heightForWidth={(width) => Math.round(width * (hero ? 0.76 : 0.72))}
+        heightForWidth={heightFor}
         renderPhoto={(photo, width, photoIndex, active) => (
           <Pressable accessibilityRole="imagebutton" testID={active ? `photo-${photoIndex}` : undefined} onPress={() => setFull(photoIndex)}>
-            <Image source={{ uri: photo.url }} style={{ width, height: Math.round(width * (hero ? 0.76 : 0.72)) }} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
+            <Image source={{ uri: photo.url }} style={{ width, height: heightFor(width) }} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
           </Pressable>
         )}
       />
