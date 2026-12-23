@@ -4,7 +4,8 @@ import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { api } from '../api';
 import { usageOptions } from '../queries';
@@ -26,6 +27,7 @@ import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { enter, layout } from '../motion';
+import { RecordAnswer } from '../components/RecordAnswer';
 import { useRightsState } from '../rights';
 import { clientLang } from '../prefs';
 import type { RootStackParams } from '../navigation';
@@ -77,7 +79,10 @@ export function LibraryScreen() {
   );
 }
 
-/** Pick 2-3 unit codes and get a comparison link to send a client. */
+const ANSWER_KEY = { like: 'slLike', no: 'slNo', viewing: 'slViewing' } as const;
+const REASON_KEY = { price: 'slPrice', installment: 'slInstallment', location: 'slLocation', size: 'slSize', delivery: 'slDelivery', other: 'slOther' } as const;
+
+/** Pick 2-5 unit codes and get a comparison link to send a client. */
 export function CompareScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -92,17 +97,19 @@ export function CompareScreen() {
       toast(t(lang, 'dlStopped'));
     } catch (e) { toast(errorText(e, lang), true); }
   };
-  const [codes, setCodes] = useState(['', '', '']);
+  const params = useRoute<RouteProp<RootStackParams, 'Compare'>>().params;
+  const [codes, setCodes] = useState(() => Array.from({ length: 5 }, (_, i) => params?.codes?.[i] ?? ''));
   const [url, setUrl] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const make = async () => {
     if (busy) return; // a second tap while the first is still going would make a second link
     setBusy(true); setMsg(null); setUrl(null);
-    try { const r = await api.compare(codes.map((c) => c.trim()).filter(Boolean), clientLang()); setUrl(r.url); await qc.invalidateQueries({ queryKey: ['recentComparisons'] }); } catch (e) { setMsg(toastError(errorText(e, lang))); } finally { setBusy(false); }
+    try { const r = await api.compare(codes.map((c) => c.trim()).filter(Boolean), clientLang(), params?.lead); setUrl(r.url); await qc.invalidateQueries({ queryKey: ['recentComparisons'] }); } catch (e) { setMsg(toastError(errorText(e, lang))); } finally { setBusy(false); }
   };
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
+      <Text style={{ color: colors.muted }}>{t(lang, 'slMax')}</Text>
       {codes.map((c, i) => <Field key={i} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} autoCapitalize="characters" testID={`compare-code-${i}`} />)}
       {msg ? <Text testID="compare-msg" style={{ color: colors.danger }}>{msg}</Text> : null}
       {url ? <View style={styles.row}><Text testID="compare-url" selectable style={[styles.flex, { color: colors.text }]}>{url}</Text><CopyButton testID="compare-copy" text={url} kind="compare_link" /></View> : null}
@@ -111,10 +118,14 @@ export function CompareScreen() {
       <Gate q={recent}>
         {(d) => <Panel>
           <Text weight="bold">{lang === 'ar' ? 'مقارناتك السابقة' : 'Your earlier comparisons'}</Text>
-          {d.items.length ? d.items.map((link) => <View key={link.token_hash} style={styles.row}>
+          {d.items.length ? d.items.map((link) => <View key={link.token_hash}>
+              <View style={styles.row}>
             <Text style={styles.flex}>{link.codes.join(' · ')}{'\n'}{new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(link.created_at))} · {fill(t(lang, 'dlOpens'), { n: link.open_count })}</Text>
             <Button testID={`compare-stop-${link.token_hash}`} variant="secondary" label={t(lang, 'dlStop')} onPress={() => setStopHash(link.token_hash)} />
-          </View>) : <Text>{t(lang, 'ixNone')}</Text>}
+          </View>
+              {link.answers?.length ? <Text testID={`compare-answers-${link.token_hash}`} style={{ color: colors.muted }}>{link.answers.map((x) => `${x.code}: ${t(lang, ANSWER_KEY[x.answer])}${x.reason ? ` (${t(lang, REASON_KEY[x.reason])})` : ''}`).join('\n')}</Text> : null}
+              <RecordAnswer id={link.token_hash} codes={link.codes} onSaved={() => { void qc.invalidateQueries({ queryKey: ['recentComparisons'] }); }} />
+            </View>) : <Text>{t(lang, 'ixNone')}</Text>}
         </Panel>}
       </Gate>
       <ChoiceSheet ask={stopHash ? { title: t(lang, 'dlStopAsk'), actions: [{ label: t(lang, 'dlStop'), testID: 'compare-stop-confirm', variant: 'danger', onPress: () => { stop(stopHash); } }] } : null} onClose={() => setStopHash(null)} cancelLabel={t(lang, 'cancel')} />
