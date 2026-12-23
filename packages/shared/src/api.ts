@@ -1,5 +1,8 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
 
+/** A client's answer on one unit of a shortlist. */
+export interface ShortlistAnswer { code: string; answer: 'like' | 'no' | 'viewing'; reason: 'price' | 'installment' | 'location' | 'size' | 'delivery' | 'other' | null }
+
 export type Lang = 'ar' | 'en';
 export type UnitStatus = 'active' | 'sold' | 'archived';
 export type StatusCounts = Record<UnitStatus, number>;
@@ -1681,8 +1684,8 @@ export function createApiClient(opts: ApiClientOptions) {
     archiveProject: (id: string, archived: boolean) => request<{ ok: true }>('POST', `/catalogue/projects/${id}/archive`, { archived }),
     library: (q?: string, page = 0) => request<{ items: Row[]; pages: number }>('GET', '/library', undefined, { q, page }),
     useLibrary: (id: string) => request<{ ok: true; projectId: string }>('POST', `/library/${id}/use`, {}),
-    recentComparisons: () => request<{ items: { token_hash: string; codes: string[]; open_count: number; created_at: string }[] }>('GET', '/compare'),
-    compare: (codes: string[], lang: 'ar' | 'en') => request<{ url: string; codes: string[] }>('POST', '/compare', { codes, lang }),
+    recentComparisons: () => request<{ items: { token_hash: string; codes: string[]; open_count: number; created_at: string; answers?: ShortlistAnswer[] }[] }>('GET', '/compare'),
+    compare: (codes: string[], lang: 'ar' | 'en', lead?: string) => request<{ url: string; codes: string[] }>('POST', '/compare', { codes, lang, ...(lead ? { lead } : {}) }),
     plan: () => request<{ allowance: PlanAllowance; payTo: { instapay: string; bank: string }; limits: Row; payments: Row[]; requests: Row[]; referral: Row | null; canPay: boolean; canBuyCredits?: boolean; managerCanRenewPlan?: boolean; managerCanBuyCredits?: boolean; paymentChoices?: PaymentChoice[] }>('GET', '/plan'),
     planPay: (body: PlanPayBody) => request<{ ok: true; payment: Row }>('POST', '/plan/pay', body),
     updateBillingPermissions: (body: { managerCanRenewPlan?: boolean; managerCanBuyCredits?: boolean }) => request<{ ok: true; permissions: { managerCanRenewPlan: boolean; managerCanBuyCredits: boolean } }>('POST', '/agency/billing-permissions', body),
