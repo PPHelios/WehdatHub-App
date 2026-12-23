@@ -3,6 +3,7 @@ import { createApiClient } from '@wehdathub/shared';
 import { API_BASE_URL, APP_VERSION } from './config';
 import { useAuth } from './auth';
 import { BACKGROUND_WRITE, beginBusy } from './busy';
+import { forgetPushToken } from './pushToken';
 import { usePlanLock } from './planLock';
 import { voiceTokenFor } from './voiceHeard';
 
@@ -17,6 +18,8 @@ export const api = createApiClient({
   // The plan guard said 402: the pay / ask-your-manager sheet opens (no raw error text).
   onPlanLocked: (e) => usePlanLock.getState().show(e),
   onUnauthorized: () => {
+    // The server no longer takes this session's calls, so the phone drops its alert token itself.
+    void forgetPushToken();
     useAuth.getState().signOut();
   },
 });
