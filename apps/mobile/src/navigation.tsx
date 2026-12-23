@@ -373,7 +373,7 @@ export function RootNavigation() {
           <Stack.Screen name="Usage" getComponent={lazyScreens.Usage} options={{ title: t(currentLang(), 'usage') }} />
           <Stack.Screen name="ConnectTelegram" getComponent={lazyScreens.ConnectTelegram} options={{ title: t(currentLang(), 'connectTgTitle') }} />
           <Stack.Screen name="Platform" getComponent={lazyScreens.Platform} options={{ title: t(currentLang(), 'platform') }} />
-          <Stack.Screen name="UnitsConfirm" getComponent={lazyScreens.UnitsConfirm} options={{ title: t(currentLang(), 'ocTitle'), ...help('owner-confirm') }} />
+          <Stack.Screen name="UnitsConfirm" getComponent={lazyScreens.UnitsConfirm} options={{ title: t(currentLang(), 'fxTitle'), ...help('owner-confirm') }} />
           <Stack.Screen name="UnitReports" getComponent={lazyScreens.UnitReports} options={{ title: t(currentLang(), 'urTitle') }} />
           <Stack.Screen name="UnitsList" component={UnitsScreen} options={{ title: t(currentLang(), 'units') }} />
           <Stack.Screen name="LeadsList" component={LeadsScreen} options={{ title: t(currentLang(), 'leadsTab') }} />
