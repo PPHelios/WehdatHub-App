@@ -26,6 +26,7 @@ import { ColdCallCard } from './ColdCallCard';
 import { PerformanceGrid } from './PerformanceGrid';
 import { MonthlyTargetCard } from './MonthlyTargetCard';
 import { HeroMetricCard, SegmentedControl } from './Charts';
+import { StartHere } from './StartHere';
 import { ShowingResultsPanel } from './ShowingResultsPanel';
 import { PressableScale } from './PressableScale';
 import { HomeRow } from './HomeRow';
@@ -425,7 +426,11 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
     title={`${t(lang, 'scopeMe')} · ${lang === 'ar' ? 'معاينة مع' : 'Showing with'} ${reminder.name || reminder.ref}`}
     value={reminderMinutes === 0 ? (lang === 'ar' ? 'دلوقتي' : 'now') : lang === 'ar' ? `بعد ${arMinutes(reminderMinutes)}` : `in ${reminderMinutes} min`}
     onPress={() => nav.navigate('Lead', { ref: reminder.ref })} /> : null;
-  const agenda = !all && !ownerView ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null;
+  // Data entry's old units are already listed below, so only what waits for review is added on top.
+  const startList = data?.start && (entry ? { ...data.start, items: data.start.items.filter((it) => it.kind !== 'unit') } : data.start);
+  const start = !all && startList?.items.length ? <StartHere start={startList} lang={lang} /> : null;
+  // An older server sends no list: the agenda stays.
+  const agenda = start ?? (!all && !ownerView && !data?.start ? <TodayDetails suppressLoading={loading} entry={entry} scope={effectiveScope} brief={todayBrief} part="agenda" /> : null);
   // Team numbers: the window switch sits with the figures it changes. Commission and finance live on Dashboard (Dec 18).
   const performance = !entry ? <>
       {data?.newLeadsSeries ? (
@@ -607,7 +612,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
         {loading ? <Card style={styles.loading}><ActivityIndicator accessibilityLabel={t(lang, 'loading')} color={colors.spinner} /></Card> :
           failed ? row('home-retry', t(lang, 'sh_retry'), () => { refresh.refetch(); }) :
           entry ? <>{rows}</> :
-          tiles.length || live?.total || tilesFailed ? null :
+          tiles.length || start || live?.total || tilesFailed ? null :
             <Card testID="home-all-clear" style={styles.clear}>
               <Icon name="check" size={20} color={colors.primaryInk} />
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{allClearLine(lang)}</Text>

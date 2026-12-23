@@ -230,8 +230,21 @@ export interface LiveLeads {
   suggested?: { id: string; name: string; openLeads: number } | null; choices?: { id: string; name: string; openLeads: number }[];
 }
 
+/** "Start here" on Home (server services/dailyList.js): who needs this person now, in order, one reason and one button each. */
+export interface StartItem {
+  id: string; kind: 'late_call' | 'late_showing' | 'new' | 'hot' | 'showing' | 'call' | 'matches' | 'broker' | 'review' | 'unit';
+  name: string; reason: string; tone: string; actionLabel: string;
+  action: 'call' | 'result' | 'matches' | 'open' | 'reassign' | 'review' | 'confirm';
+  /** What finishing the row records; null when it leaves the list by itself. */
+  done: 'contacted' | 'follow_up' | null;
+  ref?: string; version?: number; phone?: string | null; code?: string | null; at?: string | null; broker?: string; count?: number;
+}
+export interface StartList { kind: 'people' | 'brokers' | 'entry'; items: StartItem[]; more: number }
+
 export interface SearchHomeData {
   hour: number;
+  /** Missing on an older server: the app then keeps the agenda. */
+  start?: StartList | null;
   attention?: HomeAttention;
   liveLeads?: LiveLeads | null;
   units?: { total: number; items: TodayOldUnit[] } | null;
@@ -1520,7 +1533,7 @@ export function createApiClient(opts: ApiClientOptions) {
     leadUpdate: (ref: string, change: LeadUpdateInput) =>
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, { ...change, ...voice(change.text) }),
     leadStage: (ref: string, version: number, stage: LeadStage, lostReason?: string, yes?: Record<string, string>) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/stage`, { version, stage, lostReason, ...yes }),
-    completeLeadFollowUp: (ref: string, version: number, note?: string, showing?: boolean, came?: boolean, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version, ...(note ? { note } : {}), ...(showing ? { showing } : {}), ...(came === false ? { came } : {}), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
+    completeLeadFollowUp: (ref: string, version: number, note?: string, showing?: boolean, came?: boolean, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead; undoEventId?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version, ...(note ? { note } : {}), ...(showing ? { showing } : {}), ...(came === false ? { came } : {}), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
     /** Moves the open follow-up one Cairo day on (the website's Postpone a day). */
     postponeLeadFollowUp: (ref: string, version?: number, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead; moved?: { text: string; wa: string | null } }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/postpone`, { ...(version === undefined ? {} : { version }), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
     leadFollowUp: (ref: string, version: number, at: string, kind: 'call' | 'viewing', note?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up`, { version, at, kind, note }),
@@ -1742,7 +1755,8 @@ export function createApiClient(opts: ApiClientOptions) {
       const trimmed = note?.trim();
       return request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/assign`, { version, brokerId, ...(trimmed ? { note: trimmed } : {}) });
     },
-    leadContacted: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, outcome }),
+    leadContacted: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead; undoEventId?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, outcome }),
+    undoLeadAction: (ref: string, eventId: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/undo`, { eventId }),
     claimLead: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/claim`, { version }),
     ask: (question: string) => request<AskAnswer>('POST', '/ask', { question, ...voice(question) }),
     unitStatus: (code: string, status: 'active' | 'sold' | 'archived') => request<{ ok: true; status: string }>('POST', `/units/${encodeURIComponent(code)}/status`, { status }),
