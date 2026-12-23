@@ -1438,6 +1438,8 @@ export function createApiClient(opts: ApiClientOptions) {
       if (actionId) form.append('actionId', actionId);
       return request<{ q: string; voiceToken?: string }>('POST', '/search/voice', form);
     },
+    /** Whether this phone may look for a quick fix (a switch the platform owner holds, off at first). An older server answers 404. */
+    appFixes: () => request<{ open: boolean }>('GET', '/app-fixes'),
     config: (signal?: AbortSignal) => request<AppConfig>('GET', '/config', undefined, undefined, signal),
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
     removeDevice: (token: string) => request<{ ok: true }>('POST', '/devices/remove', { token }),

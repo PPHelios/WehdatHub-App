@@ -23,7 +23,8 @@ import { UpdateScreen } from './src/components/UpdateScreen';
 import { APP_VERSION } from './src/config';
 import { LOCK_AFTER_MS, useLock } from './src/lock';
 import { clearPlaces, usePlaceSync } from './src/placeList';
-import { RootNavigation, navigationRef, onFirstPage } from './src/navigation';
+import { RootNavigation, navigationRef, atRest, onFirstPage } from './src/navigation';
+import { startAppFixes } from './src/appFixes';
 import { startAnalytics } from './src/analytics';
 import { installErrorReporting } from './src/errorReport';
 import notifee from '@notifee/react-native';
@@ -77,6 +78,9 @@ export default function App() {
     // A restored or new session means this install has been used: the first-visit choices never show again.
     if (status === 'signedIn') markIntroSeen();
   }, [status, lang]);
+
+  // Quick fixes without a store update. Asked again after sign-in: a trial is open by phone number.
+  useEffect(() => (status === 'loading' ? undefined : startAppFixes(atRest)), [status]);
 
   // Lock after 30 seconds in the background.
   useEffect(() => {

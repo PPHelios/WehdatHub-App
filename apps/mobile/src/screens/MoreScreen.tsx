@@ -25,6 +25,7 @@ import { stopPush } from '../push';
 import { radius, spacing, useTheme } from '../theme';
 import { usePrefs } from '../prefs';
 import { APP_BUILD, APP_VERSION } from '../config';
+import { fixLabel } from '../hotUpdater';
 import { syncDirection } from '../direction';
 import { toast } from '../components/Toast';
 import { enter, layout } from '../motion';
@@ -332,7 +333,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
 
       <View style={styles.footer}>
         <Text variant="caption" testID="app-version" style={[styles.center, { color: colors.muted }]}>
-          {t(lang, 'appVersionLabel')}: {APP_VERSION} ({APP_BUILD})
+          {t(lang, 'appVersionLabel')}: {[`${APP_VERSION} (${APP_BUILD})`, fixLabel()].filter(Boolean).join(' · ')}
         </Text>
         {mode === 'menu' ? signOutButton : null}
       </View>

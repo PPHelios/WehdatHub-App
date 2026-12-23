@@ -22,7 +22,8 @@ import { SideNav } from './components/SideNav';
 import { HelpButton, type GuideSlug } from './components/HelpButton';
 import { MenuButton } from './components/MenuButton';
 import { NotificationBell, inboxUnreadOptions } from './components/NotificationBell';
-import { ChoiceSheet, type ChoiceAsk } from './components/Sheet';
+import { isBusy } from './busy';
+import { ChoiceSheet, sheetOpen, type ChoiceAsk } from './components/Sheet';
 import type { IconName } from './components/Icon';
 import { Logo } from './components/Logo';
 import { FONT_BOLD } from './fonts';
@@ -268,6 +269,14 @@ export function onFirstPage(): boolean | undefined {
   if (!navigationRef.isReady()) return undefined;
   const state = navigationRef.getRootState();
   return state?.routes[state.index]?.name === 'Tabs';
+}
+
+/** Nothing on screen that could be lost: a tab without typing is in front, no sheet is up and nothing is being saved. */
+export function atRest(): boolean {
+  if (!onFirstPage() || sheetOpen() || isBusy()) return false;
+  const tabs = navigationRef.getRootState()?.routes[0]?.state;
+  const tab = tabs?.routes[tabs.index ?? 0]?.name;
+  return Boolean(tab) && !['AddUnit', 'Search', 'Settings'].includes(tab as string);
 }
 
 export function RootNavigation() {

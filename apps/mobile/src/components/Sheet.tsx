@@ -14,6 +14,10 @@ const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 800;
 
 /** Shared bottom sheet: fading backdrop, spring-up panel, drag down to dismiss, Android back and backdrop tap close it. Reduced motion: fade only. */
+let open = 0;
+/** True while any sheet is up. */
+export const sheetOpen = () => open > 0;
+
 export function Sheet({ visible, onClose, title, children, testID, locked = false }: { visible: boolean; onClose: () => void; title?: string; children?: React.ReactNode; testID?: string; /** Something is being saved: it cannot be dragged or tapped away until that ends. */ locked?: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -36,6 +40,12 @@ export function Sheet({ visible, onClose, title, children, testID, locked = fals
     const id = setTimeout(() => setMounted(false), DURATION.base);
     return () => clearTimeout(id);
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps -- shared values are stable; only `visible` starts a transition
+
+  useEffect(() => {
+    if (!visible) return undefined;
+    open += 1;
+    return () => { open -= 1; };
+  }, [visible]);
 
   const close = () => { if (!locked) onClose(); };
   const pan = Gesture.Pan()

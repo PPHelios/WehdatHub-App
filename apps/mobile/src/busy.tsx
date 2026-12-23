@@ -71,6 +71,9 @@ export function BusyProvider({ children }: { children: React.ReactNode }) {
 
 export const useBusy = (): BusyValue => value(useSyncExternalStore(subscribe, snapshot));
 
+/** True while a server write runs, outside React. */
+export const isBusy = snapshot;
+
 /** For a control that is not a Button (a switch, a field, a row): true while another call runs, so it should be disabled. */
 export const useBusyDisabled = () => useSyncExternalStore(subscribe, snapshot);
 

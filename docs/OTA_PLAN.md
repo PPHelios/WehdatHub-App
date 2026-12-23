@@ -1,5 +1,7 @@
 # OTA (over-the-air) JS updates for WehdatHub mobile app
 
+> **Built 2026-12-23, off at first.** Hot Updater 1.2.11, with its server part inside our own server instead of a Cloudflare Worker, and files in R2. Of the two options to compare, the CodePush fork has no signing and does not support RN 0.88. A fix targets an exact store version; `scripts/app-fix-tag.sh` refuses one that changes native code. Steps: `docs/OTA_RELEASE.md`. Not done yet: the device matrix below, and the iPhone release workflow.
+
 ## Context
 Fixing a critical bug today means a new store release: an AAB to Google Play, an IPA to the App Store, review, then waiting for users to update. The goal is to push **small critical JS fixes** straight to installed Android and iOS apps, with no store release. Requirements:
 - Secure, stable, and invisible to non-tech brokers.

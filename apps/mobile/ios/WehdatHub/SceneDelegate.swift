@@ -1,3 +1,4 @@
+import HotUpdater
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
@@ -55,7 +56,8 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     #if DEBUG
     RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
     #else
-    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+    // A downloaded quick fix, else the bundle this build came with (docs/OTA_RELEASE.md).
+    HotUpdater.bundleURL()
     #endif
   }
 }
