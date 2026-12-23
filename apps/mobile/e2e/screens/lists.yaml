@@ -31,6 +31,9 @@ appId: com.wehdathub
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-21-owners
 - stopApp
 - launchApp
@@ -61,6 +64,9 @@ appId: com.wehdathub
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-22-calendar
 - stopApp
 - launchApp
@@ -91,6 +97,9 @@ appId: com.wehdathub
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-23-projects
 - stopApp
 - launchApp
@@ -121,4 +130,7 @@ appId: com.wehdathub
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+- tapOn:
+    id: "coach-got-it"
+    optional: true
 - takeScreenshot: ${NAME}-24-deals

@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 import { COLORS } from '@wehdathub/shared';
-import { currentLang } from '../auth';
+import { currentLang, useAuth } from '../auth';
 import { DURATION } from '../motion';
-import { boxOf, findSpot, moveTo, useSplash, type ViewRef } from '../splash';
+import { boxOf, findSpot, moveTo, useSplash, whenSmooth, type ViewRef } from '../splash';
 import { spacing } from '../theme';
 import { BARS, Mark, Word } from './Logo';
 
@@ -19,9 +19,9 @@ const SLOW = 2000;
 const GIVE_UP = 6000;
 const out = Easing.out(Easing.cubic);
 
-function Bar({ i, still }: { i: number; still: boolean }) {
+function Bar({ i, still, on }: { i: number; still: boolean; on: boolean }) {
   const up = useSharedValue(still ? 1 : 0);
-  useEffect(() => { if (!still) up.value = withDelay(START[i], withTiming(1, { duration: RISE, easing: out })); }, [i, still, up]);
+  useEffect(() => { if (on && !still) up.value = withDelay(START[i], withTiming(1, { duration: RISE, easing: out })); }, [i, on, still, up]);
   const style = useAnimatedStyle(() => ({ transform: [{ scaleY: up.value }] }));
   return <Animated.View style={[styles.bar, style]}><Mark height={MARK} only={i} /></Animated.View>;
 }
@@ -49,24 +49,34 @@ function Playing({ blocked, onSpotScreen }: React.ComponentProps<typeof Splash>)
   const word = useRef<ViewRef>(null);
   const [to, setTo] = useState<{ mark: Move; word: Move } | null>(null);
   const [slow, setSlow] = useState(false);
+  // The bars start once the phone draws smoothly: started earlier, a slow phone would skip them.
+  const [began, setBegan] = useState(0);
+  // The name waits for the saved language, so it never shows in one language and changes to the other.
+  const known = useAuth((s) => s.status !== 'loading');
   const name = useSharedValue(still ? 1 : 0);
   const go = useSharedValue(0);
   const ground = useSharedValue(1);
   const all = useSharedValue(1);
   const now = useRef({ blocked, onSpotScreen, window });
+  const start = useRef(0);
   now.current = { blocked, onSpotScreen, window };
 
+  useEffect(() => whenSmooth(() => { start.current = Date.now(); setBegan(start.current); }), []);
   useEffect(() => {
-    if (!still) name.value = withDelay(460, withTiming(1, { duration: 280, easing: out }));
+    if (began && known && !still) name.value = withDelay(Math.max(0, began + 460 - Date.now()), withTiming(1, { duration: 280, easing: out }));
+  }, [began, known, name, still]);
+
+  useEffect(() => {
     const born = Date.now();
     let leaving = false;
     let away = 0;
     let end: ReturnType<typeof setTimeout> | undefined;
+    let stop: (() => void) | undefined;
     const finish = (ms: number) => { end = setTimeout(() => useSplash.setState({ playing: false }), ms); };
     const fade = () => { all.value = withTiming(0, { duration: DURATION.base }); finish(DURATION.base); };
     const look = async () => {
       const age = Date.now() - born;
-      if (leaving || age < INTRO) return;
+      if (leaving || (age < GIVE_UP && (!start.current || Date.now() - start.current < INTRO))) return;
       leaving = true;
       const page = now.current.onSpotScreen();
       if (now.current.blocked || page === false || age > GIVE_UP) return fade();
@@ -76,9 +86,12 @@ function Playing({ blocked, onSpotScreen }: React.ComponentProps<typeof Splash>)
         const [m, w] = spot ? await Promise.all([boxOf(mark), boxOf(word)]) : [];
         if (spot && m && w) {
           setTo({ mark: moveTo(m, spot.mark, 'height'), word: moveTo(w, spot.word, 'width') });
-          go.value = withTiming(1, { duration: FLY, easing: Easing.inOut(Easing.cubic) });
-          ground.value = withDelay(FLY - DURATION.base, withTiming(0, { duration: DURATION.base }));
-          return finish(FLY + 40);
+          stop = whenSmooth(() => {
+            go.value = withTiming(1, { duration: FLY, easing: Easing.inOut(Easing.cubic) });
+            ground.value = withDelay(FLY - DURATION.base, withTiming(0, { duration: DURATION.base }));
+            finish(FLY + 40);
+          });
+          return undefined;
         }
         // The logo is not there: wait a moment in case the page is still being drawn, then fade.
         if (++away > 6) return fade();
@@ -88,7 +101,7 @@ function Playing({ blocked, onSpotScreen }: React.ComponentProps<typeof Splash>)
       return undefined;
     };
     const timer = setInterval(() => { void look(); }, 50);
-    return () => { clearInterval(timer); if (end) clearTimeout(end); };
+    return () => { clearInterval(timer); stop?.(); if (end) clearTimeout(end); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- plays once; the changing values are read through `now`
 
   const markStyle = useMove(go, to?.mark ?? null);
@@ -100,10 +113,10 @@ function Playing({ blocked, onSpotScreen }: React.ComponentProps<typeof Splash>)
     <Animated.View testID="splash" accessible accessibilityRole="image" accessibilityLabel="WehdatHub وحدات هب" style={[styles.fill, allStyle]}>
       <Animated.View style={[styles.fill, styles.ground, groundStyle]} />
       <Animated.View ref={mark} style={[styles.mark, markStyle]}>
-        {BARS.map((_, i) => <Bar key={i} i={i} still={still} />)}
+        {BARS.map((_, i) => <Bar key={i} i={i} still={still} on={began > 0} />)}
       </Animated.View>
       <Animated.View style={wordStyle}>
-        <Animated.View style={nameStyle}><View ref={word} collapsable={false}><Word lang={currentLang()} fontSize={34} /></View></Animated.View>
+        <Animated.View style={nameStyle}><View ref={word} collapsable={false}>{known ? <Word lang={currentLang()} fontSize={34} /> : null}</View></Animated.View>
       </Animated.View>
       <View style={styles.wait}>{slow && !to ? <ActivityIndicator color={COLORS.light.brand} /> : null}</View>
     </Animated.View>

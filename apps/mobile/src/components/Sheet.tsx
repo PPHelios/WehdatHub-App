@@ -8,10 +8,13 @@ import { Button } from './Button';
 import { useKeyboardLift } from './KeyboardLift';
 import { ToastHost } from './Toast';
 import { DURATION, SPRING } from '../motion';
+import { MAX_WIDTH } from '../layout';
 import { elevation, spacing, useTheme } from '../theme';
 
 const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 800;
+/** The page behind stays visible, dimmed. */
+const DIM = 0.5;
 
 /** Shared bottom sheet: fading backdrop, spring-up panel, drag down to dismiss, Android back and backdrop tap close it. Reduced motion: fade only. */
 export function Sheet({ visible, onClose, title, children, testID, locked = false }: { visible: boolean; onClose: () => void; title?: string; children?: React.ReactNode; testID?: string; /** Something is being saved: it cannot be dragged or tapped away until that ends. */ locked?: boolean }) {
@@ -47,7 +50,7 @@ export function Sheet({ visible, onClose, title, children, testID, locked = fals
     });
 
   const panelStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }], opacity: reduce ? fade.value : 1 }));
-  const backdropStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: fade.value * DIM }));
 
   if (!mounted && !visible) return null;
   return (
@@ -111,6 +114,7 @@ const styles = StyleSheet.create({
   backdrop: { backgroundColor: elevation.lg.shadowColor, opacity: 0 },
   bottom: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   header: { gap: spacing.md },
-  panel: { maxHeight: '92%', borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: spacing.xl, borderTopRightRadius: spacing.xl, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md },
+  // A readable width in the middle on a tablet; the whole width on a phone.
+  panel: { maxHeight: '92%', width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: spacing.xl, borderTopRightRadius: spacing.xl, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: spacing.xs },
 });

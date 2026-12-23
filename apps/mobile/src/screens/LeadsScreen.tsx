@@ -23,7 +23,7 @@ import { useRights } from '../rights';
 import { SwipeRow } from '../components/SwipeRow';
 import { CoachMark } from '../components/CoachMark';
 import { tick } from '../haptics';
-import { EmptyView, ErrorView, Loading } from '../components/StateViews';
+import { EmptyView, ErrorView, Loading, PickHint } from '../components/StateViews';
 import { errorText } from '../errors';
 import { queueLabel as queueName, stageLabel, t, type StringKey } from '../i18n';
 import type { RootStackParams } from '../navigation';
@@ -52,7 +52,7 @@ export function LeadsScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const openLead = useCallback((r: string) => nav.navigate('Lead', { ref: r }), [nav]);
   if (!wide) return <LeadsList onOpen={openLead} />;
-  return <Split list={<LeadsList onOpen={setPicked} single />} detail={picked ? <LeadScreen leadRef={picked} key={picked} /> : <View style={styles.flex} />} />;
+  return <Split list={<LeadsList onOpen={setPicked} single />} detail={picked ? <LeadScreen leadRef={picked} key={picked} /> : <PickHint icon="leads" text={t(currentLang(), 'pickLead')} />} />;
 }
 
 function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; single?: boolean }) {

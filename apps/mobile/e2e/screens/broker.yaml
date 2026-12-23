@@ -151,7 +151,7 @@ appId: com.wehdathub
 - takeScreenshot: ${NAME}-11-units
 - tapOn:
     id: "price-.*"
-    index: 0
+    index: 1
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000

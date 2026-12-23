@@ -478,7 +478,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
       </View>
     </ScrollView>
     <ActionDock testID="unit-dock">
-      {active ? <Button testID="share-link" icon="link" label={t(lang, 'shareLink')} onPress={openClientLink} /> : u.canEdit ? <Button testID="dock-edit-unit" icon="edit" label={t(lang, 'editUnit')} onPress={editUnit} /> : null}
+      {active ? <Button testID="share-link" icon="link" label={t(lang, 'dockSend')} onPress={openClientLink} /> : u.canEdit ? <Button testID="dock-edit-unit" icon="edit" label={t(lang, 'editUnit')} onPress={editUnit} /> : null}
       <Button testID="unit-more" variant="secondary" label={t(lang, 'more')} onPress={openMore} />
     </ActionDock>
     </View>

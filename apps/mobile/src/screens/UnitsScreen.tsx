@@ -12,7 +12,7 @@ import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
 import { api } from '../api';
 import { currentLang } from '../auth';
-import { EmptyView, ErrorView, Loading } from '../components/StateViews';
+import { EmptyView, ErrorView, Loading, PickHint } from '../components/StateViews';
 import { Button } from '../components/Button';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { Chips } from '../components/Chips';
@@ -55,7 +55,7 @@ export function UnitsScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const openUnit = useCallback((code: string) => nav.navigate('Unit', { code }), [nav]);
   if (!wide) return <UnitsList onOpen={openUnit} />;
-  return <Split list={<UnitsList onOpen={setPicked} single />} detail={picked ? <UnitScreen code={picked} key={picked} /> : <View style={styles.flex} />} />;
+  return <Split list={<UnitsList onOpen={setPicked} single />} detail={picked ? <UnitScreen code={picked} key={picked} /> : <PickHint icon="building" text={t(currentLang(), 'pickUnit')} />} />;
 }
 
 function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void; single?: boolean }) {
