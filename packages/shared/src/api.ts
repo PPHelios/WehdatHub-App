@@ -1411,10 +1411,24 @@ export function createApiClient(opts: ApiClientOptions) {
     whatsappLoginStart: (phone: string) => request<{ ok: true; loginUrl: string; pollToken: string; expiresMinutes: number }>('POST', '/auth/whatsapp-login/start', { phone, flow: 'code' }),
     whatsappLoginStatus: (pollToken: string) => request<{ status: WaStatus }>('POST', '/auth/whatsapp-login/status', { pollToken }),
     whatsappLoginVerify: (pollToken: string, code: string) => request<{ status: 'verified' } & LoginResult>('POST', '/auth/whatsapp-login/verify', { pollToken, code }),
-    requestCode: (phone: string) => request<{ ok: true; codeMinutes: number }>('POST', '/auth/code/request', { phone }),
-    verifyCode: (phone: string, code: string) => request<LoginResult>('POST', '/auth/code/verify', { phone, code }),
+    requestCode: (phone: string) => request<{ ok: true; codeMinutes: number; requestId?: string }>('POST', '/auth/code/request', { phone }),
+    /** requestId: from requestCode (a newer server), so wrong tries count against this request only. */
+    verifyCode: (phone: string, code: string, requestId?: string) => request<LoginResult>('POST', '/auth/code/verify', { phone, code, ...(requestId ? { requestId } : {}) }),
     logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),
-    deleteAccount: () => request<{ ok: true; scope: 'account' | 'agency' }>('POST', '/me/delete', { confirm: 'DELETE' }),
+    /** Ends every session of this person, this one included. An older server answers 404. */
+    logoutAll: () => request<{ ok: true }>('POST', '/auth/logout-all', {}),
+    /** What deleting means for this person, or null on an older server that cannot say. */
+    deletionInfo: async (): Promise<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean } | null> => {
+      try {
+        return await request<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean }>('GET', '/me/delete');
+      } catch (e) {
+        if (e instanceof ApiClientError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    /** The owner of an agency with a team: sends the code that confirms the deletion. */
+    sendDeletionCode: () => request<{ ok: true; requestId: string; codeMinutes: number }>('POST', '/me/delete/code', {}),
+    deleteAccount: (proof?: { code: string; requestId: string }) => request<{ ok: true; scope: 'account' | 'agency'; confirmed?: boolean }>('POST', '/me/delete', { confirm: 'DELETE', ...proof }),
     me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
     testRole: (role: string) => request<{ ok: true; role: string }>('POST', '/test-role', { role }),
     testAct: (user: string) => request<{ ok: true }>('POST', '/test-act', { user }),
