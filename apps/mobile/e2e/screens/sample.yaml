@@ -34,7 +34,6 @@ appId: com.wehdathub
       id: "tour-replay"
     direction: DOWN
     timeout: 20000
-    centerElement: true
 - takeScreenshot: ${NAME}-31-help
 - tapOn:
     id: "tour-replay"
