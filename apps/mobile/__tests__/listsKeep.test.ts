@@ -9,6 +9,7 @@ test('only the plain unit list is saved on the phone; contact, lease and lease-c
   expect(shouldKeep(['unit', 'U-1', 'lease'])).toBe(false);
   expect(shouldKeep(['unit', 'U-1', 'lease-contacts'])).toBe(false);
   expect(shouldKeep(['leads'])).toBe(false);
+  expect(shouldKeep(['platform', 'today'])).toBe(false);
 }) ;
 
 test.each(['broker-a', 'broker-b', undefined])('restores offline units only for their broker (%s)', async (brokerId) => {

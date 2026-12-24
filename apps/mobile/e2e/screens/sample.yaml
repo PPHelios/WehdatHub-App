@@ -1,0 +1,121 @@
+# The sample office and its tour, from the first steps card or Help. ${NAME} names the pictures.
+appId: com.wehdathub
+---
+- runFlow: login.yaml
+- extendedWaitUntil:
+    visible:
+      id: "(tab|side)-More|menu-button"
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: "starter-card"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${NAME}-30-first-steps
+- runFlow:
+    when:
+      visible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "(tab|side)-More"
+- runFlow:
+    when:
+      notVisible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "menu-button"
+          optional: true # the menu may already be open as its own page
+- scrollUntilVisible:
+    element:
+      id: "tour-replay"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${NAME}-31-help
+- tapOn:
+    id: "tour-replay"
+- extendedWaitUntil:
+    visible:
+      id: "tour-card"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${NAME}-32-tour-1
+- runFlow:
+    when:
+      visible:
+        id: "tour-skip"
+    commands:
+      - tapOn:
+          id: "tour-next"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${NAME}-33-tour-2
+- runFlow:
+    when:
+      visible:
+        id: "tour-skip"
+    commands:
+      - tapOn:
+          id: "tour-next"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${NAME}-34-tour-3
+- runFlow:
+    when:
+      visible:
+        id: "tour-skip"
+    commands:
+      - tapOn:
+          id: "tour-next"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${NAME}-35-tour-4
+- runFlow:
+    when:
+      visible:
+        id: "tour-skip"
+    commands:
+      - tapOn:
+          id: "tour-next"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${NAME}-36-tour-5
+- tapOn:
+    id: "tour-keep"
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "(tab|side)-Units"
+    commands:
+      - tapOn:
+          id: "(tab|side)-Units"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${NAME}-37-units
+- tapOn:
+    id: "price-.*"
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${NAME}-38-unit
+- tapOn:
+    id: "call-owner"
+    optional: true
+- takeScreenshot: ${NAME}-39-stopped
+- tapOn:
+    id: "sample-leave"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "starter-card"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${NAME}-40-back

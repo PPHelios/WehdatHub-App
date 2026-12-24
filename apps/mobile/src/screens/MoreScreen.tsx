@@ -11,6 +11,8 @@ import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { CoachMark } from '../components/CoachMark';
 import { AppSettings } from '../components/AppSettings';
+import { SampleCards } from '../components/SampleCards';
+import { sampleStop } from '../sample';
 import { Chevron, Icon, type IconName } from '../components/Icon';
 import { Avatar, hidesAvatar } from '../components/Avatar';
 import { listsStore } from '../lists';
@@ -19,6 +21,7 @@ import { t } from '../i18n';
 import { lockAvailable, useLock } from '../lock';
 import { hasNavApp, useRightsState } from '../rights';
 import { meOptions } from '../queries';
+import { odt } from '../ownerDashText';
 import type { MoreScreenName } from '../roleNav';
 import { familyRows, menuRows, moreSections, sectionIcon, sectionTarget } from '../navFromServer';
 import { stopPush } from '../push';
@@ -101,6 +104,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const setLang = useAuth((a) => a.setLang);
 
   const changeLang = async (l: 'ar' | 'en') => {
+    if (sampleStop()) return;
     await api.setLang(l).catch(() => undefined);
     await setLang(l);
     if (syncDirection(l)) toast(t(l, 'restartForLayout'));
@@ -109,7 +113,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const [busy, setBusy] = useState(false);
   const lang = broker?.lang ?? 'ar';
   const rtl = lang === 'ar';
-  const { rights, nav, workspace } = useRightsState();
+  const { rights, nav, workspace, platformOwner } = useRightsState();
   const isSolo = Boolean(workspace?.solo || workspace?.mode === 'solo');
   const { enabled, enable, disable } = useLock();
   const [lockMsg, setLockMsg] = useState<string | null>(null);
@@ -197,6 +201,12 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
           {agencyName ? <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'agency')}: {agencyName}</Text> : null}
         </>
       )}
+
+      {mode === 'menu' && platformOwner ? (
+        <Card variant="elevated" testID="owner-mode-card" style={styles.group}>
+          <SettingsRow testID="more-owner-mode" icon="gauge" label={odt(lang, 'ownerMode')} hint={odt(lang, 'ownerModeHint')} rtl={rtl} last onPress={() => onOpen?.('Platform')} />
+        </Card>
+      ) : null}
 
       {rows ? (
         <View ref={listRef} collapsable={false}>
@@ -330,6 +340,8 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
           <Chips testID="test-act" value={ts.actingAs ?? 'me'} options={[{ value: 'me', label: t(lang, 'hb_testMe') }, ...(ts.people ?? []).map((p) => ({ value: p.id, label: p.name }))]} onChange={(u) => { switchAct(u); }} />
         </Card>
       ) : null}
+
+      {mode === 'menu' ? <SampleCards /> : null}
 
       <View style={styles.footer}>
         {mode === 'menu' ? <Button testID="more-guide" size="sm" variant="secondary" label={t(lang, 'guideFull')} onPress={() => { Linking.openURL(`${API_BASE_URL}/app/guide?lang=${lang}`).catch(() => undefined); }} /> : null}

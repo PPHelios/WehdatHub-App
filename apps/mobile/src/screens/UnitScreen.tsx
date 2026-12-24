@@ -39,6 +39,7 @@ import { Pill } from '../components/Pill';
 import { Chip } from '../components/Chip';
 import { Section, SectionGroup } from '../components/Section';
 import { sharePhotos } from '../sharePhotos';
+import { authHeaders, sampleStop } from '../sample';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -237,11 +238,12 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   // The agency logo can go on the photos only when the agency has one (GET /me).
   const hasLogo = Boolean(useQuery(meOptions()).data?.agency.logoUrl);
   const sendMessage = async (text: string, logo: boolean) => {
+    if (sampleStop()) { setMsgOpen(false); return; }
     const imgs = (unit.data?.images ?? []).slice(0, 6);
     const token = useAuth.getState().token;
     // With the logo the server makes each photo (bearer needed); without it the stored photos go as they are.
     const r = !imgs.length ? 'failed' : logo && hasLogo && token
-      ? await sharePhotos(imgs.map((i) => `${API_BASE_URL}/api/v1/units/${encodeURIComponent(unitCode)}/ad/photos/${encodeURIComponent(i.id)}?logo=1`), text, 'unit_share', { logo: true }, { Authorization: `Bearer ${token}` })
+      ? await sharePhotos(imgs.map((i) => `${API_BASE_URL}/api/v1/units/${encodeURIComponent(unitCode)}/ad/photos/${encodeURIComponent(i.id)}?logo=1`), text, 'unit_share', { logo: true }, authHeaders(token))
       : await sharePhotos(imgs.map((i) => i.url), text, 'unit_share');
     if (r === 'failed') {
       // Pictures failed (logged in sharePhotos): say so, then still send the text.
@@ -251,6 +253,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     setMsgOpen(false);
   };
   const shareLink = async (to: string) => {
+    if (sampleStop()) { setPickClient(false); return; }
     setSharing(true);
     setClientErr(null);
     try {

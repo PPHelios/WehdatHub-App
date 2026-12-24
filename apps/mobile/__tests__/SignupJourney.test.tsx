@@ -93,3 +93,19 @@ test('English phone sees English text for a taken number', async () => {
   await fireEvent.press(screen.getByTestId('signup-telegram'));
   expect(await screen.findByText('This number is already registered. Tap "I have an account" to sign in.')).toBeTruthy();
 });
+
+test('"how did you hear about us" is one tap, can be undone, and is sent only when chosen', async () => {
+  jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
+  mockedApi.signup.mockRejectedValue(new ApiClientError(503, 'x'));
+  await openForm();
+  await fill('Kareem', '01012345678');
+  expect(screen.queryByText('كود دعوة')).toBeNull();
+  await fireEvent.press(screen.getByText('فيسبوك'));
+  await fireEvent.press(screen.getByTestId('signup-telegram'));
+  await waitFor(() => expect(mockedApi.signup).toHaveBeenLastCalledWith(expect.objectContaining({ source: 'facebook' })));
+  await waitFor(() => expect(screen.getByTestId('signup-telegram').props.accessibilityState.busy).toBe(false));
+  await fireEvent.press(screen.getByText('فيسبوك'));
+  await fireEvent.press(screen.getByTestId('signup-telegram'));
+  await waitFor(() => expect(mockedApi.signup).toHaveBeenCalledTimes(2));
+  expect(mockedApi.signup.mock.calls[1][0]).not.toHaveProperty('source');
+});

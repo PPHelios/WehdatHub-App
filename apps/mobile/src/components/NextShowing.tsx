@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
 import { pickNext, setNextShowing } from '../nextShowing';
+import { useInSample } from '../sample';
 
 const EVERY = 10 * 60_000;
 
@@ -13,11 +14,12 @@ const EVERY = 10 * 60_000;
 export function NextShowing() {
   const status = useAuth((s) => s.status);
   const broker = useAuth((s) => s.broker);
+  const inSample = useInSample(); // the phone's own screen keeps the real showing
   const signedIn = status === 'signedIn' && Boolean(broker);
   const teamLead = broker?.role === 'team_lead';
   const q = useQuery({
     queryKey: ['viewings', 'next', broker?.id],
-    enabled: signedIn,
+    enabled: signedIn && !inSample,
     refetchOnWindowFocus: 'always',
     refetchInterval: EVERY,
     queryFn: async () => {
@@ -30,7 +32,7 @@ export function NextShowing() {
   const { data, dataUpdatedAt } = q;
   useEffect(() => {
     if (status === 'signedOut') void setNextShowing(null);
-    else if (signedIn && data) void setNextShowing(pickNext(data.items, currentLang(), Date.now(), data.mine));
-  }, [status, signedIn, data, dataUpdatedAt]);
+    else if (signedIn && !inSample && data) void setNextShowing(pickNext(data.items, currentLang(), Date.now(), data.mine));
+  }, [status, signedIn, inSample, data, dataUpdatedAt]);
   return null;
 }

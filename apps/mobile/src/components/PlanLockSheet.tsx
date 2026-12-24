@@ -17,7 +17,7 @@ import { sx } from '../sharedStyles';
 export function PlanLockSheet({ onOpenPlan }: { onOpenPlan: () => void }) {
   const { colors } = useTheme();
   const qc = useQueryClient();
-  const signedIn = useAuth((s) => s.status === 'signedIn');
+  const signedIn = useAuth((s) => s.status === 'signedIn' && !s.own);
   const err = usePlanLock((s) => s.error);
   const clear = usePlanLock((s) => s.clear);
   const rights = useRights();

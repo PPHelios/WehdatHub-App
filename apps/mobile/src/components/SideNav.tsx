@@ -20,9 +20,11 @@ export function SideNav({ state, descriptors, navigation }: BottomTabBarProps) {
   const { colors } = useTheme();
   const broker = useAuth((s) => s.broker);
   const lang = currentLang();
+  // In the sample office its bar stands above and already takes the status bar space.
+  const inSample = useAuth((s) => s.own !== null && s.own !== undefined);
   const role = broker?.role ? (ROLE_KEY[broker.role] ? t(lang, ROLE_KEY[broker.role]) : broker.role) : '';
   return (
-    <SafeAreaView edges={['top', 'bottom']} testID="side-nav" style={[styles.nav, { backgroundColor: colors.card, borderEndColor: colors.border }]}>
+    <SafeAreaView edges={inSample ? ['bottom'] : ['top', 'bottom']} testID="side-nav" style={[styles.nav, { backgroundColor: colors.card, borderEndColor: colors.border }]}>
       <View style={styles.logo}><Logo compact landing size={0.6} /></View>
       <ScrollView style={styles.flex} contentContainerStyle={styles.items}>
         {state.routes.map((route, i) => {

@@ -1,0 +1,22 @@
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParams } from './navigation';
+import { openAssistant } from './searchLink';
+
+/** The server's page targets (first steps and the sample office's tour) on the app's screens. A target that is not here is left out. */
+export const OPEN: Record<string, (nav: NativeStackNavigationProp<RootStackParams>) => void> = {
+  home: (nav) => openAssistant(nav),
+  search: (nav) => openAssistant(nav),
+  unit_new: (nav) => nav.navigate('AddUnit'),
+  units: (nav) => nav.navigate('UnitsList'),
+  units_no_photos: (nav) => nav.navigate('UnitsList', { missingPhotos: true }),
+  units_missing: (nav) => nav.navigate('UnitsConfirm', { initialTab: 'details' }),
+  lead_new: (nav) => nav.navigate('NewLead'),
+  leads: (nav) => nav.navigate('LeadsList'),
+  leads_unassigned: (nav) => nav.navigate('LeadsList', { queue: 'unassigned' }),
+  leads_late: (nav) => nav.navigate('LeadsList', { tab: 'overdue_calls' }),
+  calendar: (nav) => nav.navigate('Calendar'),
+  reports: (nav) => nav.navigate('Dashboard'),
+  team: (nav) => nav.navigate('Team'),
+  team_invite: (nav) => nav.navigate('Invite'),
+  telegram: (nav) => nav.navigate('ConnectTelegram'),
+};

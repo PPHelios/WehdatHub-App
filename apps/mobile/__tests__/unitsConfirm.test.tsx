@@ -5,7 +5,7 @@ import { UnitsConfirmScreen } from '../src/screens/UnitsConfirmScreen';
 import { api } from '../src/api';
 
 const mockNav = { navigate: jest.fn(), goBack: jest.fn() };
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNav }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNav, useRoute: () => ({}) }));
 jest.mock('../src/api', () => ({ api: { unitsToConfirm: jest.fn(), confirmOwnerByPhone: jest.fn() } }));
 const load = api.unitsToConfirm as jest.Mock;
 

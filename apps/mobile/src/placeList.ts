@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { suggestPlaces, type ListPlace, type PlaceList, type PlaceMatch } from '@wehdathub/shared';
 import { api } from './api';
+import { useAuth } from './auth';
 
 const KEY = 'wehdathub.places.v1';
 const PENDING_KEY = 'wehdathub.places.pending.v1';
@@ -58,7 +59,7 @@ export async function syncPlaces(force = false): Promise<void> {
 /** A compound the broker typed that is not on the list yet: shown from now on, on this phone only. */
 export async function addPendingPlace(name: string): Promise<void> {
   const n = name.trim();
-  if (n.length < 2) return;
+  if (n.length < 2 || useAuth.getState().own) return;
   const pending = usePlaces.getState().pending;
   if (pending.some((p) => (p.name_en || p.name_ar) === n)) return;
   const row: ListPlace = { id: `pending:${n}`, name_en: n, name_ar: null, aliases: [], area_id: null, subzone_id: null, lat: null, lng: null };

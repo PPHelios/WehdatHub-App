@@ -61,3 +61,17 @@ test('a read on another device clears the tray at 0 and sets the icon number oth
   await background({ data: { kind: 'read_sync', unread: '2' } });
   expect(notifee.setBadgeCount).toHaveBeenLastCalledWith(2);
 });
+
+test('owner alerts open the matching owner page, and only their own addresses', () => {
+  const tab = (screen: string, filter?: string) => ({ name: 'Tabs', params: { screen, params: { filter, at: expect.any(Number) } } });
+  expect(screenFor('https://x.test/app/owner')).toEqual(tab('OwnerToday'));
+  expect(screenFor('/app/owner?tab=problems')).toEqual(tab('OwnerProblems'));
+  expect(screenFor('/app/owner?tab=reports')).toEqual(tab('OwnerProblems', 'reports'));
+  expect(screenFor('/app/owner?tab=money')).toEqual(tab('OwnerMoney'));
+  expect(screenFor('/app/owner?tab=agencies')).toEqual(tab('OwnerAgencies'));
+  expect(screenFor('/app/owner?tab=growth')).toEqual({ name: 'OwnerGrowth', params: undefined });
+  expect(screenFor('/app/owner?tab=map')).toEqual(tab('OwnerToday'));
+  expect(screenFor('/app/owner/agencies/0b1c-22')).toEqual({ name: 'OwnerAgency', params: { id: '0b1c-22' } });
+  expect(screenFor('/app/owners')).toBeNull();
+  expect(screenFor('/app/owners/5')).toBeNull();
+});
