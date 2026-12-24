@@ -9,14 +9,17 @@ record() {
   xcrun simctl io booted recordVideo --codec h264 --force "$1.mp4" > /dev/null 2>&1 & video=$!
   sleep 2; xcrun simctl launch booted com.wehdathub > /dev/null; sleep 9; kill -INT "$video"; wait "$video"
 }
-for p in ar:01000000001:1 en:01000000002:5; do
+mains="ar:01000000001:1 en:01000000002:5"; [ "$ONLY" = sample ] && mains=""
+for p in $mains; do
   IFS=: read -r name phone lead <<< "$p"
+  xcrun simctl keychain booted reset # the sign-in stays there when the app's data is cleared
   maestro test -e NAME="iphone-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$name" ../iphone.yaml > "/tmp/$name.log" 2>&1 || { echo "== $name failed"; grep -iE "fail|error|not found" "/tmp/$name.log" | tail -5; } >> errors-iphone.txt
   { echo "== $name skipped steps"; grep -E "WARNED|FAILED" "/tmp/$name.log" | head -12; } >> errors-iphone.txt
   record "iphone-splash-$name"
 done
 for p in sample-owner:01000000015 sample-solo:01000000009; do
   IFS=: read -r name phone <<< "$p"
+  xcrun simctl keychain booted reset # the sign-in stays there when the app's data is cleared
   maestro test -e NAME="iphone-$name" -e PHONE="$phone" --test-output-dir "/tmp/shots/$name" ../sample.yaml > "/tmp/$name.log" 2>&1 || { echo "== $name failed"; grep -iE "fail|error|not found" "/tmp/$name.log" | tail -5; } >> errors-iphone.txt
 done
 xcrun simctl ui booted appearance dark; record iphone-splash-dark

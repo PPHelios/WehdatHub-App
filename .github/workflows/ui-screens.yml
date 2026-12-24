@@ -4,6 +4,7 @@ on:
   workflow_dispatch: # run it from a work branch: the pictures are saved on that branch, never on the default one
     inputs:
       server_ref: { description: "Server branch (empty: the same name if it exists, else main)", required: false }
+      only: { description: "sample: only the sample office and its tour", required: false }
   push: # only when the screenshot flows themselves change on this one branch
     branches: [claude/project-thread-2un9gn, claude/project-thread-6j3d9e]
     paths: [".github/workflows/ui-screens.yml", "apps/mobile/e2e/screens/*"]
@@ -79,7 +80,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
-        env: { DEVICE: "${{ matrix.device }}", APK: .apk/app-debug.apk }
+        env: { ONLY: "${{ inputs.only }}", DEVICE: "${{ matrix.device }}", APK: .apk/app-debug.apk }
         with:
           api-level: 33
           arch: x86_64
@@ -134,7 +135,8 @@ jobs:
         run: |
           id=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] \(" | head -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
-      - run: bash apps/mobile/e2e/screens/run-iphone.sh /tmp/dd/Build/Products/Release-iphonesimulator/WehdatHub.app
+      - env: { ONLY: "${{ inputs.only }}" }
+        run: bash apps/mobile/e2e/screens/run-iphone.sh /tmp/dd/Build/Products/Release-iphonesimulator/WehdatHub.app
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: ui-screens-iphone, path: apps/mobile/e2e/screens/out, retention-days: 14 }

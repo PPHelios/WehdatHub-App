@@ -22,7 +22,6 @@ Element with Id matching regex: menu-button not found. Check the UI hierarchy in
 == broker-en skipped steps
   Tap on (Optional) id: coach-got-it... WARNED
 Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: starter-dismiss... WARNED
 Tap on (Optional) id: price-.*, Index: 1... WARNED
 Tap on (Optional) id: photo-0... WARNED
 Tap on (Optional) id: photo-close... WARNED

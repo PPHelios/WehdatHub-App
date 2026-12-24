@@ -20,7 +20,10 @@ roles="role:empty:01000000009: role:team-lead:01000000021: role:manager:01000000
 [ "$device" = tablet ] && roles="lists:lists-en:01000000002: lists:lists-owner:01000000015: sample:sample-owner:01000000015:"
 [ "$device" = small ] && roles=""
 # flow : picture name : phone : the client opened (sample-server.js)
-for p in broker:broker-ar:01000000001:1 broker:broker-en:01000000002:5 $roles; do
+mains="broker:broker-ar:01000000001:1 broker:broker-en:01000000002:5"
+# Only the sample office and its tour, for a quicker run.
+[ "$ONLY" = sample ] && { mains=""; roles=$(tr " " "\n" <<< "$roles" | grep "^sample:"); }
+for p in $mains $roles; do
   IFS=: read -r flow name phone lead <<< "$p"
   maestro test -e NAME="$device-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$name" "../$flow.yaml" > "/tmp/$name.log" 2>&1 || { echo "== $name failed"; grep -iE "fail|error|not found" "/tmp/$name.log" | tail -5; } >> "errors-$device.txt"
   { echo "== $name skipped steps"; grep -E "WARNED|FAILED" "/tmp/$name.log" | head -12; } >> "errors-$device.txt"

@@ -2,10 +2,10 @@
 appId: com.wehdathub
 ---
 - runFlow: login.yaml
-- stopApp
-- launchApp
-- waitForAnimationToEnd:
-    timeout: 8000
+- extendedWaitUntil:
+    visible:
+      id: "(tab|side)-More|menu-button"
+    timeout: 60000
 - takeScreenshot: ${NAME}-30-first-steps
 - runFlow:
     when:

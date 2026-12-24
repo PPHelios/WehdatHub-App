@@ -34,7 +34,7 @@ beforeEach(async () => {
 
 test('one welcome page: the tour, or skip to their own account', async () => {
   await open({});
-  expect(screen.getByText('Welcome to WehdatHub')).toBeTruthy();
+  expect(screen.getByText('Welcome!')).toBeTruthy();
   expect(screen.getByText(/quick tour of a sample office/)).toBeTruthy();
   expect(screen.getByText('Start the tour')).toBeTruthy();
   expect(screen.getByText('Skip')).toBeTruthy();
