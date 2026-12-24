@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TodayDetails } from '../src/components/TodayDetails';
 import { api } from '../src/api';
+import { setSoloAccount } from '../src/soloAccount';
 
 import { usePlanState } from '../src/planState';
 
@@ -157,4 +158,12 @@ test('more than two payouts show as one row that opens the money overview; two k
   expect(screen.getByText('D-1')).toBeTruthy();
   expect(screen.getByText('D-2')).toBeTruthy();
   await two.unmount();
+});
+
+test("a solo owner's collections are not called the company's", async () => {
+  const { TodayCards } = require('../src/components/TodayCards');
+  setSoloAccount(true);
+  await render(<TodayCards cards={{ money: { scope: 'agency', received: { original: ['100 EGP'], egp: { missing: [], display: '100 EGP' } } } } as never} />);
+  expect(screen.getByText(/Your collections this month|تحصيلك الشهر ده/)).toBeTruthy();
+  setSoloAccount(false);
 });
