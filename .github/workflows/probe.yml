@@ -1,0 +1,25 @@
+# Temporary: what the Mac image offers for iPhone Duo. Removed before review.
+name: probe
+on:
+  push:
+    branches: [claude/project-thread-6j3d9e]
+    paths: [".github/workflows/probe.yml"]
+permissions: { contents: read }
+jobs:
+  duo:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - run: |
+          say() { echo "::notice title=$1::$(head -c 6000 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; }
+          { sw_vers; xcodebuild -version; ls -d /Applications/Xcode*; xcrun simctl list runtimes; xcrun simctl list devices available | grep -i duo; } 2>&1 | say env
+          xcrun simctl help 2>&1 | say simctl-help
+          { xcrun simctl help ui; xcrun simctl help io; } 2>&1 | say ui-io
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          grep -hE "start: |startDate|case pending" -B1 "$SDK"/System/Library/Frameworks/ActivityKit.framework/Modules/ActivityKit.swiftmodule/arm64-apple-ios-simulator.swiftinterface | head -30 | say activitykit
+          U=$(xcrun simctl list devices available | grep -i 'iPhone Duo' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          P=$(find /Library/Developer /Applications/Xcode*.app/Contents/Developer/Platforms/iPhoneOS.platform -path '*iPhone Duo.simdevicetype*' -name '*.plist' 2>/dev/null | head -4)
+          for f in $P; do echo "$f"; plutil -p "$f" | head -90; done 2>&1 | say profile
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" > /dev/null
+          { xcrun simctl io "$U" enumerate; xcrun simctl ui "$U" ; xcrun simctl help 2>&1 | grep -iE "pose|fold|hinge|posture"; xcrun simctl io "$U" screenshot /tmp/a.png; sips -g pixelWidth -g pixelHeight /tmp/a.png; } 2>&1 | say screens
+          { xcrun --find devicehub; ls /Applications/Xcode.app/Contents/Developer/Applications /Applications/Xcode.app/Contents/Developer/usr/bin | grep -iE "hub|sim|device"; xcrun devicectl help 2>&1 | head -40; } 2>&1 | say hub
