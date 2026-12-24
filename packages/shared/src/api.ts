@@ -545,6 +545,8 @@ export interface DashboardBoardRow {
   /** EGP: the price of the deals counted in `deals`, each deal once. */
   value?: number;
   commission: number;
+  /** EGP: commission past its due date on this broker's deals. */
+  late?: number;
   units?: number;
   open?: number;
   responseMin?: number | null;
@@ -619,7 +621,9 @@ export interface DashboardData {
   /** Overdue viewings: their own tile, same count as the leads list's overdue-viewings tab. */
   overdueViewings?: number;
   units: { active: number; stale: number };
+  /** expected: commission still owed on signed deals, all time. */
   deals: { n: number; commission: number; expected?: number; value: number };
+  commission?: DashboardCommission;
   leads: number;
   conversion?: { total: number; won: number; rate: number | null };
   /** The same counts for the period just before (same length), for the change on the top cards. */
@@ -831,6 +835,33 @@ export interface CommissionMoneyData {
   rows: { dealId: string; ref: number; client: string | null; unit: string | null; payer: string; currency: string; agreed_minor: string; collected_minor: string; outstanding_minor: string; due_on: string | null }[];
   more: boolean;
   canConfigure: boolean;
+  current: CommissionNumbers & { view: CommissionView; deals: CommissionDeal[]; dealsTotal: number; page: number; pageSize: number };
+}
+/** The five commission numbers: came in during the period, still owed (all time), past its due date, waiting to be paid out, and what the office keeps. */
+export type CommissionView = 'collected' | 'owed' | 'late' | 'payout' | 'office';
+export interface CommissionNumbers {
+  /** null: this person may not see that number (what the office keeps is for the agency owner). */
+  summary: Record<CommissionView, MinorByCurrency | null>;
+  /** EGP estimates in whole pounds. */
+  estimates: Record<CommissionView, number | null>;
+  counts: { owed: number; late: number; noDate: number };
+  /** Brokers with no commission rate: they are counted as earning the whole commission. */
+  noRate: { brokerId: string; name: string }[];
+}
+/** One deal behind a number, buyer and seller together. */
+export interface CommissionDeal {
+  dealId: string; ref: number; client: string | null; phone: string | null; unit: string | null; closer: string | null;
+  total: MinorByCurrency; dueOn: string | null; daysLate: number; canReceive: boolean;
+  parties: { payer: string; name: string | null; currency: string; balanceId: string | null; commissionId: string | null; agreed_minor: string; collected_minor: string; outstanding_minor: string; with_brokers_minor: string; due_on: string | null; daysLate: number }[];
+  payees: { type: 'broker' | 'external'; brokerId?: string | null; name: string | null; minor: string; currency: string }[];
+}
+/** Which deals the money view shows; from and to are picked days, both included. */
+export interface CommissionMoneyFilter { view?: CommissionView; broker?: string; team?: string; from?: string; to?: string; page?: number }
+/** The dashboard's commission part: the numbers, the last 12 months (oldest first), team against team, and commission against ad spend. */
+export interface DashboardCommission extends CommissionNumbers {
+  months: { month: string; deals: number; commission: number; collected: number; owed: number }[];
+  teams: { id: string; name: string; leads: number; responseMin: number | null; viewings: number; deals: number; commission: number; late: number }[];
+  ads: { spend: number; leads: number; deals: number; commission: number; noCampaign: { leads: number }; campaigns: { id: string; name: string; spend: number; leads: number; deals: number; commission: number }[]; more: boolean } | null;
 }
 export interface SourcesData { month: string; since: string; until: string; rows: { source: string; leads: number; deals: number; commission: number }[]; totals: { leads: number; deals: number; commission: number } }
 export type CampaignVerdict = 'scale' | 'keep' | 'watch' | 'stop' | 'new';
@@ -1715,7 +1746,7 @@ export function createApiClient(opts: ApiClientOptions) {
     dealStatus: (ref: string, status: string, version?: number, signing?: { commission?: string; markSold?: boolean; confirm?: boolean; confirm_duplicate?: string; confirm_lead_second_unit?: string }) => request<{ ok: true }>('POST', `/deals/${ref}/status`, { status, version, ...signing }),
     commissions: (kind: 'resale' | 'developers', status?: string, page = 0, o: { developer?: string; overdue?: boolean; period?: 'month' | 'week' | 'all'; from?: string; to?: string; tracked?: boolean } = {}) =>
       request<CommissionsData>('GET', '/commissions', undefined, { kind, status, page, developer: o.developer, overdue: o.overdue ? '1' : undefined, period: o.period, from: o.from, to: o.to, tracked: o.tracked ? "1" : undefined }),
-    commissionMoney: (period: 'month' | 'week' | 'all' = 'month', at?: string) => request<CommissionMoneyData>('GET', '/commissions/money', undefined, { period, at }),
+    commissionMoney: (period: 'month' | 'week' | 'all' = 'month', o: CommissionMoneyFilter = {}) => request<CommissionMoneyData>('GET', '/commissions/money', undefined, { period, ...o }),
     commission: (id: string) => request<{ commission: Row }>('GET', `/commissions/${id}`),
     commissionMove: (id: string, body: Row) => request<{ ok: true }>('POST', `/commissions/${id}`, body),
     sources: (f: { days?: string; from?: string; to?: string } = {}) => request<SourcesData>('GET', '/sources', undefined, { days: f.days === 'custom' ? undefined : f.days, from: f.from, to: f.to }),
