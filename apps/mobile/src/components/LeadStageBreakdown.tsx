@@ -1,3 +1,4 @@
+import { AR_LOCALE } from '@wehdathub/shared';
 import React, { useState } from 'react';
 import { PressableScale } from './PressableScale';
 import { I18nManager, StyleSheet, View } from 'react-native';
@@ -74,7 +75,7 @@ export function LeadStageBreakdown({ lang, stages, open }: {
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   const visibleRows = mode === 'pipeline' ? rows : rows.filter((r) => r.count > 0);
   const range = mode === 'cohort' ? { from: stages.from, to: stages.to } : undefined;
-  const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
+  const format = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   const dates = range ? [format.format(new Date(range.from)), format.format(new Date(range.to))].join(" – ") : undefined;
   const explanation = range
     ? t(lang, 'hxStagePeriod')
