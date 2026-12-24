@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { timed, usage, useScreenLoad } from '../usage';
 import { UnitLifecycle } from '../components/UnitLifecycle';
 import { UnitPrivateForms } from '../components/UnitPrivateForms';
-import { Image, Linking, Modal, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, Linking, Modal, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -34,7 +34,7 @@ import { takePhoto } from '../components/SharedPhoto';
 import { SmartImage } from '../components/SmartImage';
 import { Chevron, Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
-import { MAX_WIDTH } from '../layout';
+import { MAX_WIDTH, useRoomWidth } from '../layout';
 import { DURATION } from '../motion';
 import { PhoneText } from '../components/PhoneText';
 import { Pill } from '../components/Pill';
@@ -176,7 +176,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   // Not beside a list (a wide screen passes `code`): the card stays on screen, so there is nothing to fly.
   const [opening] = useState(() => (code ? undefined : takePhoto(`unit:${unitCode}`)));
   const galleryHeight = useGalleryHeight(true);
-  const screenWidth = useWindowDimensions().width;
+  const screenWidth = useRoomWidth();
   // The owner's number comes only when the agency's privacy rules let this broker see it; otherwise the buttons stay hidden.
   const contact = useQuery({ queryKey: ['unit', unitCode, 'contact'], queryFn: () => api.unitContact(unitCode), retry: false, enabled: unit.isSuccess });
   const [flyer, setFlyer] = useState<string | null>(null);

@@ -49,7 +49,7 @@ function MapUnitRow({ item, lang, onOpen }: { item: MapUnit; lang: Lang; onOpen:
   const type = labelOf(ALL_TYPES, item.propertyType, lang);
   const price = unitPrice(item, lang);
   const photo = item.thumb || item.photo;
-  const glide = usePhotoGlide(`unit:${item.code}`, photo);
+  const glide = usePhotoGlide(`unit:${item.code}`, item.photo || photo);
   return (
     <PressableScale soft accessibilityRole="button" onPress={() => { glide.remember(); onOpen(item.code); }} style={[styles.row, { borderColor: colors.border }]}>
       {photo ? <SmartImage testID="map-thumb" uri={photo} style={styles.thumb} sharedTag={glide.tag} /> : <View style={[styles.thumb, styles.placeholder, { backgroundColor: colors.cardSubtle }]}><Icon name="units" color={colors.muted} size={23} /></View>}

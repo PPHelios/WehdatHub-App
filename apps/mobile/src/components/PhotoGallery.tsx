@@ -14,7 +14,7 @@ export function useGalleryHeight(hero: boolean) {
   return (width: number) => Math.round(Math.min(width * (hero ? 0.76 : 0.72), most));
 }
 
-export function PhotoGallery({ photos, closeLabel, hero = false, sharedTag }: { photos: Photo[]; closeLabel: string; hero?: boolean; sharedTag?: string }) {
+export function PhotoGallery({ photos, closeLabel, hero = false, sharedTag, maxWidth = MAX_WIDTH }: { photos: Photo[]; closeLabel: string; hero?: boolean; sharedTag?: string; /** The room the page gives, when it has its own padding. */ maxWidth?: number }) {
   const [index, setIndex] = useState(0);
   const [full, setFull] = useState<number | null>(null);
   const { colors } = useTheme();
@@ -26,7 +26,7 @@ export function PhotoGallery({ photos, closeLabel, hero = false, sharedTag }: { 
         photos={photos}
         index={index}
         onChange={setIndex}
-        maxWidth={MAX_WIDTH}
+        maxWidth={maxWidth}
         testID="gallery"
         heightForWidth={heightFor}
         renderPhoto={(photo, width, photoIndex, active) => (

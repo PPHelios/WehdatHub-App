@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PressableScale } from '../components/PressableScale';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -33,7 +33,7 @@ import { EMPTY_SEARCH, STATUS_TEXT, deliveryOf, isFiltered, moneyShort, numberOf
 import type { CatalogueSearch } from '../projectRules';
 import { pt } from '../projectText';
 import { plain, withCommas } from '../readback';
-import { MAX_WIDTH, Columns, useColumns } from '../layout';
+import { MAX_WIDTH, Columns, useColumns, useRoomWidth } from '../layout';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { toast } from '../components/Toast';
@@ -127,7 +127,7 @@ export function ProjectScreen() {
   // The card's cover, shown while the project loads so it can fly into place.
   const [opening] = useState(() => takePhoto(`project:${id}`));
   const coverHeight = useGalleryHeight(false);
-  const screenWidth = useWindowDimensions().width;
+  const photoWidth = Math.min(useRoomWidth() - spacing.lg * 2, MAX_WIDTH);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const archive = async (on: boolean) => {
     try { await api.archiveProject(id, on); await qc.invalidateQueries({ queryKey: ['catalogue'] }); nav.goBack(); } catch (e) { toast(errorText(e, lang), true); }
@@ -135,7 +135,7 @@ export function ProjectScreen() {
   return (
     <Gate q={query} loading={opening ? (
       <View style={[styles.pad, { backgroundColor: colors.bg }]}>
-        <SmartImage uri={opening.uri} sharedTag={opening.tag} style={{ width: '100%', height: coverHeight(Math.min(screenWidth, MAX_WIDTH) - spacing.lg * 2) }} />
+        <SmartImage uri={opening.uri} sharedTag={opening.tag} style={{ width: photoWidth, height: coverHeight(photoWidth) }} />
         <Loading kind="cards" label={t(lang, 'loading')} />
       </View>
     ) : undefined}>
@@ -151,7 +151,7 @@ export function ProjectScreen() {
         const facts = d.facts ?? [];
         return (
           <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
-            {photos.length ? <PhotoGallery photos={photos} closeLabel={t(lang, 'closePanel')} sharedTag={opening?.tag} /> : <Text testID="project-no-photos" style={{ color: colors.muted }}>{T.noPhotos}</Text>}
+            {photos.length ? <PhotoGallery photos={photos} closeLabel={t(lang, 'closePanel')} sharedTag={opening?.tag} maxWidth={photoWidth} /> : <Text testID="project-no-photos" style={{ color: colors.muted }}>{T.noPhotos}</Text>}
             {d.canEdit ? <ProjectGallery projectId={id} images={d.images ?? []} lang={lang} onChanged={() => { qc.invalidateQueries({ queryKey: ['project', id] }); }} /> : null}
             <Card>
               <Text style={[styles.h, { color: colors.text }]}>{lang === 'en' ? str(p.name_en) || str(p.name) : str(p.name)}</Text>
