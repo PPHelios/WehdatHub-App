@@ -23,6 +23,7 @@ import type { RootStackParams } from '../navigation';
 import { radius, spacing, useTheme } from '../theme';
 import { toast, toastError } from '../components/Toast';
 import { sx } from '../sharedStyles';
+import { SearchBar } from '../components/SearchBar';
 
 function AddRequest({ onDone }: { onDone: () => void }) {
   const { colors } = useTheme();
@@ -46,7 +47,7 @@ function AddRequest({ onDone }: { onDone: () => void }) {
   if (!open) return <Button testID="request-add" icon="plus" label={t(lang, 'addRequest')} onPress={() => { setMsg(null); setOpen(true); }} />;
   return (
     <View style={{ gap: spacing.sm }}>
-      <Field testID="request-q" label={t(lang, 'requestSearch')} value={q} onChangeText={setQ} />
+      <SearchBar testID="request-q" placeholder={t(lang, 'requestSearch')} value={q} onChangeText={setQ} />
       <Field testID="request-lead" label={t(lang, 'requestLead')} value={lead} onChangeText={setLead} />
       <View style={sx.flexDirectionRow_alignItemsCenter_justifyContentSpaceBetween}><Text style={[{ color: colors.text }, sx.flex1]}>{t(lang, 'alertsOn')}</Text><BusySwitch testID="request-alerts" value={alerts} onValueChange={setAlerts} /></View>
       <Button testID="request-save" label={t(lang, 'save')} onPress={save} disabled={!q.trim()} />

@@ -32,6 +32,7 @@ import { FilterPicker } from './FilterPicker';
 import { ErrorView, Loading } from './StateViews';
 import { StatRow } from './StatRow';
 import { LeadCard } from './LeadCard';
+import { SearchBar } from './SearchBar';
 
 const MATCH_FIELDS: [LeadMatchField, string, string][] = [
   ['price_min', 'Minimum budget', 'أقل ميزانية'],
@@ -107,7 +108,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{t(lang, 'sl_title')}</Text>
       <View style={styles.tools}>
-        <Field label={t(lang, 'searchLeads')} testID="search-lead-lookup" value={nameOrPhone} onChangeText={setNameOrPhone} />
+        <SearchBar placeholder={t(lang, 'searchLeads')} testID="search-lead-lookup" value={nameOrPhone} onChangeText={setNameOrPhone} />
         <Button variant="secondary" label={t(lang, 'newLead')} onPress={() => nav.navigate('NewLead')} />
       </View>
       {!queryText ? <Chips<LeadQueue | 'all'> animateFilter value={activeQueue ?? 'all'} options={[
