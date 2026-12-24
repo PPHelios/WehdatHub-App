@@ -72,7 +72,7 @@ export function InboxScreen() {
   const list = useInfiniteQuery({
     queryKey: ['inbox', 'list', show],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => api.notificationsInbox(pageParam, show === 'unread'),
+    queryFn: ({ pageParam }) => (show === 'unread' ? api.notificationsInbox(pageParam, true) : api.notificationsInbox(pageParam)),
     getNextPageParam: (last) => (last.more ? last.page + 1 : undefined),
     refetchOnWindowFocus: 'always',
   });
