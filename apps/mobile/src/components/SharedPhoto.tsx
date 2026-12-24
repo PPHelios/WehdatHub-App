@@ -3,12 +3,15 @@ import { useIsFocused } from '@react-navigation/native';
 import { SharedTransitionBoundary } from 'react-native-reanimated';
 
 /** A unit's photo flies from its card to the unit page (Reanimated shared element transition). */
-export const unitPhotoTag = (code: string) => `unit-photo-${code}`;
-
-// The card's photo, so the unit page can show it while the unit itself is still loading.
-const opening = new Map<string, string>();
-export const rememberUnitPhoto = (code: string, uri: string) => { opening.set(code, uri); };
-export const openingUnitPhoto = (code: string) => opening.get(code);
+// The pressed card's photo and tag: the unit page shows the photo while the unit loads. The tag is the card's own,
+// because one unit can have several cards (tabs, chat answers) and only the pressed one may fly.
+const opening = new Map<string, { uri: string; tag: string }>();
+export const rememberUnitPhoto = (code: string, uri: string, tag: string) => { opening.set(code, { uri, tag }); };
+export const takeUnitPhoto = (code: string) => {
+  const photo = opening.get(code);
+  opening.delete(code);
+  return photo;
+};
 
 /** Wraps every page: photos only fly between the page being left and the page in front. */
 export function PhotoTransitionPage({ children }: { children: ReactNode }) {

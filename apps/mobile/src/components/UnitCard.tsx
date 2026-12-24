@@ -1,4 +1,4 @@
-import React, { memo, useState } from 'react';
+import React, { useId, memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { currencyLabel, formatEgp, formatUnitPrice } from '@wehdathub/shared';
@@ -12,7 +12,7 @@ import { Chip } from './Chip';
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { Pill } from './Pill';
-import { rememberUnitPhoto, unitPhotoTag } from './SharedPhoto';
+import { rememberUnitPhoto } from './SharedPhoto';
 import { SmartImage } from './SmartImage';
 
 /** Width of the full-height leading photo; the card's height follows its content. */
@@ -171,6 +171,7 @@ function SideTag({ label, testID, check }: { label: string; testID: string; chec
  */
 export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons }: { unit: ApiUnitListItem & { features?: string[] }; lang: Lang; onPress: (code: string) => void; reasons?: string[] }) {
   const { colors, elev } = useTheme();
+  const photoTag = `unit-photo-${useId()}`;
   const placeParts = [unit.district, unit.city].filter((p): p is string => Boolean(p));
   const place = placeParts.filter((p, i) => i === 0 || p.toLowerCase() !== placeParts[0].toLowerCase()).join(' · ');
   const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -195,13 +196,13 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
     <PressableScale
       testID={`unit-card-${unit.code}`}
       accessibilityLabel={[name, ...placeParts].join(', ')}
-      onPress={() => { if (unit.photo) rememberUnitPhoto(unit.code, unit.photo); onPress(unit.code); }}
+      onPress={() => { if (unit.photo) rememberUnitPhoto(unit.code, unit.photo, photoTag); onPress(unit.code); }}
       style={[styles.card, elev('sm'), { backgroundColor: colors.card, borderColor: colors.border }]}
     >
       <View style={styles.row}>
         <View testID={unit.photo ? undefined : `no-photo-${unit.code}`} style={[styles.photoWrap, { backgroundColor: unit.photo ? colors.cardSubtle : colors.primarySoft }]}>
           {unit.photo
-            ? <SmartImage key={unit.photo} uri={unit.photo} style={styles.photo} sharedTag={unitPhotoTag(unit.code)} />
+            ? <SmartImage key={unit.photo} uri={unit.photo} style={styles.photo} sharedTag={photoTag} />
             : (
               <View style={styles.none}>
                 <Icon name="units" color={colors.primaryInk} size={28} />

@@ -31,7 +31,7 @@ export function PhotoGallery({ photos, closeLabel, hero = false, sharedTag }: { 
         heightForWidth={heightFor}
         renderPhoto={(photo, width, photoIndex, active) => (
           <Pressable accessibilityRole="imagebutton" testID={active ? `photo-${photoIndex}` : undefined} onPress={() => setFull(photoIndex)}>
-            <Animated.Image sharedTransitionTag={photoIndex === 0 ? sharedTag : undefined} source={{ uri: photo.url }} style={{ width, height: heightFor(width) }} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
+            <Animated.Image sharedTransitionTag={active && photoIndex === 0 ? sharedTag : undefined} source={{ uri: photo.url }} style={{ width, height: heightFor(width) }} resizeMode="cover" resizeMethod="resize" fadeDuration={0} />
           </Pressable>
         )}
       />
