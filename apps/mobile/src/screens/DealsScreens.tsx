@@ -164,7 +164,7 @@ export function DealsScreen() {
   if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   const firstPage = q.data?.pages[0];
   if (!firstPage) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
-  const items = q.data.pages.flatMap((p) => p.items);
+  const items = q.data!.pages.flatMap((p) => p.items);
   const dealSummary = firstPage.dealSummary;
   const commission = firstPage.commissionFigure;
   const commissionValue = commission && commissionDisplay(commission);
@@ -477,7 +477,7 @@ export function CommissionsScreen() {
   if (!d) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const totals = d.totals;
   const devs = kind === 'developers' ? (d.byDeveloper ?? []) : [];
-  const items = q.data.pages.flatMap((p) => p.items);
+  const items = q.data!.pages.flatMap((p) => p.items);
   return (
     <>
     <FlashList
