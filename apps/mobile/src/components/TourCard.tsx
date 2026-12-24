@@ -13,6 +13,7 @@ import { navigationRef, type RootStackParams } from '../navigation';
 import { meOptions } from '../queries';
 import { leaveSample, useInSample } from '../sample';
 import { spacing, useTheme } from '../theme';
+import { useWide } from '../layout';
 import { OPEN } from '../targets';
 import { useTour } from '../tour';
 import { AppText as Text } from './AppText';
@@ -45,6 +46,7 @@ export function TourCard() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
+  const wide = useWide(); // on a tablet it stands at the far side, clear of the menu and the list
   const at = inSample && index !== null && steps.length ? Math.min(index, steps.length - 1) : null;
   const step = at === null ? null : steps[at];
   const stepId = step?.id;
@@ -74,7 +76,7 @@ export function TourCard() {
     if (leave) leaveSample();
   };
   return (
-    <Animated.View entering={enter()} exiting={exit} pointerEvents="box-none" accessibilityViewIsModal={false} style={[styles.wrap, { bottom: insets.bottom + 88 }]}
+    <Animated.View entering={enter()} exiting={exit} pointerEvents="box-none" accessibilityViewIsModal={false} style={[styles.wrap, { bottom: insets.bottom + 88 }, wide && styles.far]}
       onLayout={(e) => useToastStore.setState({ lift: e.nativeEvent.layout.height + spacing.sm })}>
       <Card variant="elevated" testID="tour-card" style={styles.card}>
         <View style={styles.head} accessible accessibilityLabel={count}>
@@ -101,7 +103,8 @@ export function TourCard() {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', start: spacing.lg, end: spacing.lg, alignItems: 'center' },
-  card: { alignSelf: 'stretch', maxWidth: 520, gap: spacing.sm },
+  far: { alignItems: 'flex-end' },
+  card: { width: '100%', maxWidth: 520, gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dots: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   dot: { width: 6, height: 6, borderRadius: 3 },

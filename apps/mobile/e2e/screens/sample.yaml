@@ -6,6 +6,13 @@ appId: com.wehdathub
     visible:
       id: "(tab|side)-More|menu-button"
     timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: "starter-card"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
 - takeScreenshot: ${NAME}-30-first-steps
 - runFlow:
     when:
@@ -104,6 +111,11 @@ appId: com.wehdathub
 - tapOn:
     id: "sample-leave"
     index: 0
+- extendedWaitUntil:
+    visible:
+      id: "starter-card"
+    timeout: 20000
+    optional: true
 - waitForAnimationToEnd:
-    timeout: 8000
+    timeout: 6000
 - takeScreenshot: ${NAME}-40-back
