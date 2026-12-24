@@ -14,7 +14,7 @@ import { ownerPlace, type OwnerPlace } from './ownerDash';
 export type Screen =
   | { name: 'Lead'; params: { ref: string } }
   | { name: 'Unit'; params: { code: string } }
-  | { name: 'LeadsList'; params: { tab?: LeadTab } }
+  | { name: 'LeadsList'; params: { tab?: LeadTab; broker?: string } }
   | { name: 'Calendar'; params: { tomorrow?: boolean } }
   | { name: 'ColdCallSheet'; params: { id: string } }
   | { name: 'Deals'; params: { moneyRef?: string } }
