@@ -112,7 +112,7 @@ jobs:
           xcodebuild -workspace WehdatHub.xcworkspace -scheme WehdatHub -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=NO ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > /tmp/xcode.log 2>&1 || {
             # errors only, as annotations
-            grep -A4 -E "error:" /tmp/xcode.log | grep -v "^--" | sort -u | head -20 | while read -r l; do echo "::error::$l"; done; exit 1; }
+            { grep -E "error:" /tmp/xcode.log | sort -u | head -9; } | while read -r l; do echo "::error::$l"; done; exit 1; }
       - id: server
         env: { WANT: "${{ inputs.server_ref || github.ref_name }}", ASKED: "${{ inputs.server_ref }}" }
         run: |
@@ -138,6 +138,7 @@ jobs:
             [ -n "$id" ] || { echo "::error::no simulator for $d"; continue; }
             xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
             (bash apps/mobile/e2e/screens/run-iphone.sh /tmp/dd/Build/Products/Release-iphonesimulator/WehdatHub.app "${d%%:*}")
+            if [ "${d%%:*}" = duo ]; then { xcrun simctl help; xcrun simctl help ui; xcrun simctl io "$id" enumerate | head -60; } 2>&1 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::notice title=duo::/'; echo; fi
             xcrun simctl shutdown "$id"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
