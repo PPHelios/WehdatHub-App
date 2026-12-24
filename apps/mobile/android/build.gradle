@@ -20,4 +20,11 @@ buildscript {
     }
 }
 
+// Some libraries (react-native-image-picker) fix their own compileSdk below what React Native now needs: use ours.
+subprojects {
+    pluginManager.withPlugin("com.android.library") {
+        androidComponents.finalizeDsl { android -> android.compileSdk = rootProject.ext.compileSdkVersion }
+    }
+}
+
 apply plugin: "com.facebook.react.rootproject"
