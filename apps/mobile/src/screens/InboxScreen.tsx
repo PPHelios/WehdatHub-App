@@ -20,11 +20,16 @@ import { inSample } from '../sample';
 import { openPlace } from '../ownerDash';
 import { screenFor } from '../push';
 import { useNavigation } from '@react-navigation/native';
+import { Chips } from '../components/Chips';
+
+const cairoDay = (v: string | number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(v));
 
 type FollowUpAct = 'done' | 'postpone';
 const InboxCard = memo(function InboxCardView({ n, lang, onRead, onDelete, onOpen, onReschedule, onFollowUp }: { n: InboxItem; lang: Lang; onRead: (id: string) => void; onDelete: (id: string) => void; onOpen: (n: InboxItem) => void; onReschedule: (n: InboxItem) => void; onFollowUp: (n: InboxItem, act: FollowUpAct) => Promise<void> }) {
   const { colors } = useTheme();
-  const opens = Boolean(screenFor(n.url));
+  const target = screenFor(n.url);
+  // A grouped alert points at this list itself: nothing to open.
+  const opens = Boolean(target && target.name !== 'Inbox');
   // Only bound reminders expose quick actions: viewing gets Call/Reschedule, call gets Done/Postpone.
   const fu = n.followUpRef ?? null;
   const isViewing = Boolean(fu && n.targetKind === 'viewing' && n.targetAt);
@@ -63,24 +68,35 @@ export function InboxScreen() {
   const qc = useQueryClient();
   const rights = useRights();
   const split = rights.manager || rights.agencyOwner;
+  const [show, setShow] = useState<'all' | 'unread'>('all');
   const list = useInfiniteQuery({
-    queryKey: ['inbox'],
+    queryKey: ['inbox', 'list', show],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => api.notificationsInbox(pageParam),
+    queryFn: ({ pageParam }) => (show === 'unread' ? api.notificationsInbox(pageParam, true) : api.notificationsInbox(pageParam)),
     getNextPageParam: (last) => (last.more ? last.page + 1 : undefined),
     refetchOnWindowFocus: 'always',
   });
-  const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
+  // Filtered here too: an older server ignores the unread filter.
+  const items = useMemo(() => (list.data?.pages.flatMap((p) => p.items) ?? []).filter((i) => show === 'all' || !i.read), [list.data, show]);
   const rows = useMemo<Row[]>(() => {
-    if (!split) return items.map((item) => ({ kind: 'item' as const, item }));
+    const today = cairoDay(Date.now());
+    const yesterday = cairoDay(Date.now() - 864e5);
+    // Today, Yesterday, Earlier by Cairo calendar days; the items are already newest first.
+    const byDay = (section: string, list: InboxItem[]): Row[] => {
+      const days = [
+        { title: lang === 'ar' ? 'النهارده' : 'Today', items: list.filter((i) => cairoDay(i.created_at) === today) },
+        { title: lang === 'ar' ? 'امبارح' : 'Yesterday', items: list.filter((i) => cairoDay(i.created_at) === yesterday) },
+        { title: lang === 'ar' ? 'قبل كده' : 'Earlier', items: list.filter((i) => ![today, yesterday].includes(cairoDay(i.created_at))) },
+      ];
+      return days.flatMap((d, n) => (d.items.length ? [{ kind: 'head' as const, id: `day-${section}-${n}`, title: d.title }, ...d.items.map((item) => ({ kind: 'item' as const, item }))] : []));
+    };
+    if (!split) return byDay('all', items);
     // A missing scope is about the viewer (mine).
     const mine = items.filter((item) => item.scope !== 'agency');
     const agency = items.filter((item) => item.scope === 'agency');
     return [
-      ...(mine.length ? [{ kind: 'head' as const, id: 'head-mine', title: t(lang, 'sh_secMine') }] : []),
-      ...mine.map((item) => ({ kind: 'item' as const, item })),
-      ...(agency.length ? [{ kind: 'head' as const, id: 'head-agency', title: t(lang, 'sh_secAgency') }] : []),
-      ...agency.map((item) => ({ kind: 'item' as const, item })),
+      ...(mine.length ? [{ kind: 'head' as const, id: 'head-mine', title: t(lang, 'sh_secMine') }, ...byDay('mine', mine)] : []),
+      ...(agency.length ? [{ kind: 'head' as const, id: 'head-agency', title: t(lang, 'sh_secAgency') }, ...byDay('agency', agency)] : []),
     ];
   }, [items, split, lang]);
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: ['inbox'] }), [qc]);
@@ -148,12 +164,15 @@ export function InboxScreen() {
       onEndReachedThreshold={0.6}
       ListHeaderComponent={
         <View style={styles.gap}>
+          <View style={styles.gap}>
+            <Chips<'all' | 'unread'> testID="inbox-filter" value={show} onChange={setShow} options={[{ value: 'all', label: lang === 'ar' ? 'الكل' : 'All' }, { value: 'unread', label: lang === 'ar' ? 'غير المقروء' : 'Unread' }]} />
+          </View>
           {items.length ? (
             <View style={[styles.row, styles.gap]}>
               <View style={styles.flex}><Button testID="inbox-read-all" variant="secondary" label={t(lang, 'markAllRead')} onPress={async () => { try { await api.notificationsReadAll(); await refresh(); } catch (e) { fail(e); } }} /></View>
               <View style={styles.flex}><Button testID="inbox-delete-all" variant="secondary" label={t(lang, 'deleteAll')} onPress={async () => askDeleteAll()} /></View>
             </View>
-          ) : <Text testID="inbox-empty" style={[styles.gap, { color: colors.muted }]}>{t(lang, 'inboxEmpty')}</Text>}
+          ) : <Text testID="inbox-empty" style={[styles.gap, { color: colors.muted }]}>{show === 'unread' ? (lang === 'ar' ? 'مفيش حاجة غير مقروءة.' : 'Nothing unread.') : t(lang, 'inboxEmpty')}</Text>}
           <Button testID="inbox-settings" size="sm" variant="quiet" label={t(lang, 'alertSettings')} onPress={() => (nav as unknown as { navigate: (name: string) => void }).navigate('Notifications')} />
         </View>
       }

@@ -322,7 +322,7 @@ export function DealsScreen() {
       ); }}
       ListFooterComponent={q.isFetchingNextPage ? <View style={styles.footer}><SkeletonRow /></View> : null}
     />
-    {moneyRef ? <DealMoneySheet dealRef={moneyRef} onClose={() => setMoneyRef(null)} onDeveloperCollections={() => {
+    {moneyRef ? <DealMoneySheet dealRef={moneyRef} onClose={() => { setMoneyRef(null); nav.setParams({ moneyRef: undefined } as never); }} onDeveloperCollections={() => {
       setMoneyRef(null);
       nav.navigate('Commissions', { kind: 'developers' });
     }} /> : null}
