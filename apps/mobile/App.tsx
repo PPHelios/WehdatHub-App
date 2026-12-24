@@ -32,6 +32,7 @@ import { startAppFixes } from './src/appFixes';
 import { startAnalytics } from './src/analytics';
 import { installErrorReporting } from './src/errorReport';
 import notifee from '@notifee/react-native';
+import { isOwnerPlace, openPlace } from './src/ownerDash';
 import { screenFor, startCrashReports, startFirebase, startPush } from './src/push';
 import { callLead, onLeadAlertEvent, takePendingLeadAlert } from './src/leadAlert';
 import { watchShares, type SharedItems } from './src/share';
@@ -193,7 +194,7 @@ export default function App() {
         startAnalytics();
         if (status !== 'signedIn') return;
         const off = await startPush((s) => {
-          openInRealAccount(() => navigationRef.navigate(s.name, s.params as never));
+          openInRealAccount(() => openPlace(navigationRef.navigate as never, s));
         }, async (text, s) => {
           if (gone) return;
           toast(text);
@@ -202,6 +203,7 @@ export default function App() {
           const keys = [['inbox'], ['leads'], ['units'], ['today']];
           if (s?.name === 'Lead') keys.push(['lead', s.params.ref]);
           if (s?.name === 'Unit') keys.push(['unit', s.params.code]);
+          if (s && isOwnerPlace(s)) keys.push(['platform']);
           await Promise.all(keys.map((queryKey) => queries.invalidateQueries({ queryKey })));
         });
         // A press on a new-lead alert: open the lead, and for Call also open the dialer with its number.
@@ -209,7 +211,7 @@ export default function App() {
           const p = await takePendingLeadAlert();
           if (!p || gone) return;
           const s = screenFor(p.url) ?? { name: 'Lead' as const, params: { ref: p.ref } };
-          openInRealAccount(() => navigationRef.navigate(s.name, s.params as never));
+          openInRealAccount(() => openPlace(navigationRef.navigate as never, s));
           if (p.action === 'call') await callLead(p.ref).catch(() => undefined);
         };
         void actOnAlert();

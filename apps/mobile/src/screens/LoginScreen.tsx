@@ -6,13 +6,14 @@ import { introPending, markIntroSeen } from '../firstVisit';
 import { enter } from '../motion';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
-import { ApiClientError, codeSchema, phoneSchema, signupSchema } from '@wehdathub/shared';
+import { ApiClientError, SIGNUP_SOURCES, codeSchema, phoneSchema, signupSchema } from '@wehdathub/shared';
 import { api } from '../api';
 import { track } from '../analytics';
 import { SAVED_LANG_KEY, useAuth } from '../auth';
-import type { Lang, LoginResult, WaStatus } from '@wehdathub/shared';
+import type { Lang, LoginResult, SignupSource, WaStatus } from '@wehdathub/shared';
 import { Button } from '../components/Button';
 import { SegmentedControl } from '../components/Charts';
+import { Chips } from '../components/Chips';
 import { HeaderWash } from '../components/HeaderWash';
 import { Logo } from '../components/Logo';
 import { errorText } from '../errors';
@@ -21,6 +22,7 @@ import type { StringKey } from '../i18n';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 import { API_BASE_URL } from '../config';
+import { labelOf, odt } from '../ownerDashText';
 
 /** How long a person waits for a code before the screen says why it may be missing. */
 const NO_CODE_MS = 30000;
@@ -29,6 +31,8 @@ const NO_CODE_MS = 30000;
 export function deviceLang(): Lang {
   try { return /^en/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'en' : 'ar'; } catch { return 'ar'; }
 }
+/** "How did you hear about us?": a friend's code is typed in its own box, so it is not a choice here. */
+const HEARD_FROM = SIGNUP_SOURCES.filter((s) => s !== 'referral');
 const TELEGRAM_STORE = Platform.OS === 'ios' ? 'https://apps.apple.com/app/telegram-messenger/id686449807' : 'https://play.google.com/store/apps/details?id=org.telegram.messenger';
 
 type TrialOptions = Awaited<ReturnType<typeof api.trialOptions>>;
@@ -68,6 +72,7 @@ export function LoginScreen() {
   const [trialError, setTrialError] = useState(false);
   const [phone, setPhone] = useState('');
   const [referral, setReferral] = useState('');
+  const [source, setSource] = useState<SignupSource | ''>('');
   const [showReferral, setShowReferral] = useState(false);
   const [showCreditsInfo, setShowCreditsInfo] = useState(false);
   const [code, setCode] = useState('');
@@ -268,6 +273,7 @@ export function LoginScreen() {
         channel,
         lang: LANG,
         referral: parsed.data.referral,
+        ...(source ? { source } : null),
       });
       codeRequest.current = undefined;
       track('signup_submitted', { channel });
@@ -488,6 +494,8 @@ export function LoginScreen() {
                 <Text style={[styles.hint, copyDirection, { color: colors.primaryText }]}>{t(LANG, 'referralToggle')}</Text>
               </PressableScale>
             )}
+            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{odt(LANG, 'heardAbout')}</Text>
+            <Chips<SignupSource> testID="signup-source" soft value={source} onChange={(v) => setSource(v === source ? '' : v)} disabled={busy} options={HEARD_FROM.map((v) => ({ value: v, label: labelOf(LANG, 'so', v) }))} />
             {tgMissing ? (
               <View testID="tg-install-hint" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
                 <Text style={[styles.hint, copyDirection, { color: colors.text }]}>{t(LANG, waOn ? 'tgInstallHint' : 'tgInstallOnly')}</Text>

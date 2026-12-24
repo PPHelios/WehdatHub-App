@@ -1,4 +1,5 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
+import type { OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerGrowth, OwnerMoney, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
 
 /** What a client made of a showing. */
 export const SHOWING_REASONS = ['liked', 'price', 'location', 'size', 'payment', 'offer'] as const;
@@ -1451,7 +1452,7 @@ export function createApiClient(opts: ApiClientOptions) {
     savePortalAlerts: (on: boolean) => request<{ on: boolean }>('PUT', '/settings/portal-alerts', { on }),
     saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
     trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; /** Missing on an older server: Telegram works. */ tgAvailable?: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options?waCode=1'),
-    signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; pollToken?: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', { ...body, flow: 'code' }),
+    signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string; source?: SignupSource }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; pollToken?: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', { ...body, flow: 'code' }),
     /** Progress only: it never returns a session. */
     signupStatus: (pollToken: string) => request<{ status: WaStatus }>('POST', '/auth/signup/status', { pollToken }),
     signupVerify: (pollToken: string, code: string) => request<{ status: 'verified' } & LoginResult>('POST', '/auth/signup/verify', { pollToken, code }),
@@ -1819,7 +1820,20 @@ export function createApiClient(opts: ApiClientOptions) {
     setManagersCanEditAi: (allowed: boolean) => request<{ ai: AiUsage }>('POST', '/usage/ai-limits/managers', { allowed }),
     fx: () => request<{ rates: Record<string, string | null>; missing: string[] }>('GET', '/fx'),
     saveFx: (body: { USD: string; EUR: string; referenceCurrency?: string; referenceRate?: string }) => request<{ rates: Record<string, string | null> }>('POST', '/fx', body),
-    platform: () => request<{ dashboard: Row; period: Row; agencies: Row[]; signupOpen: boolean; pendingPayments?: Row[]; paymentChannels?: { sms: boolean; telegram: boolean } }>('GET', '/platform'),
+    platformToday: (signal?: AbortSignal) => request<OwnerToday>('GET', '/platform/today', undefined, undefined, signal),
+    platformAgencies: (filter: OwnerAgencyFilter = 'all', q = '', signal?: AbortSignal) => request<OwnerAgencies>('GET', '/platform/agencies', undefined, { filter, q }, signal),
+    platformAgencyInsight: (id: string, signal?: AbortSignal) => request<{ insight: OwnerAgencyInsight }>('GET', `/platform/agencies/${encodeURIComponent(id)}`, undefined, undefined, signal),
+    platformMoney: (signal?: AbortSignal) => request<OwnerMoney>('GET', '/platform/money', undefined, undefined, signal),
+    platformGrowth: (signal?: AbortSignal) => request<OwnerGrowth>('GET', '/platform/growth', undefined, undefined, signal),
+    platformQuality: (signal?: AbortSignal) => request<OwnerQuality>('GET', '/platform/quality', undefined, undefined, signal),
+    platformProblems: (state: 'open' | 'closed', kind: OwnerProblemKind, signal?: AbortSignal) => request<OwnerProblems>('GET', '/platform/problems', undefined, { state, kind }, signal),
+    platformProblemState: (key: string, state: OwnerProblemState) => request<{ ok: true }>('POST', '/platform/problems/state', { key, state }),
+    platformSettings: (signal?: AbortSignal) => request<OwnerSettings>('GET', '/platform/settings', undefined, undefined, signal),
+    /** Only the targets sent change; null clears one. */
+    platformTargets: (body: OwnerTargets) => request<{ ok: true }>('POST', '/platform/targets', body),
+    platformAgencyTest: (id: string, on: boolean) => request<{ ok: true }>('POST', `/platform/agencies/${id}/test`, { on }),
+    platformAgencySource: (id: string, source: SignupSource | null) => request<{ ok: true }>('POST', `/platform/agencies/${id}/source`, { source }),
+    platformAgencyPlan: (id: string, body: OwnerPlanChange) => request<{ ok: true }>('POST', `/platform/agencies/${id}/plan`, body),
     platformPaymentChannels: (body: { sms: boolean; telegram: boolean }) => request<{ ok: true }>('POST', '/platform/payment-channels', body),
     platformConfirmPayment: (id: string) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/confirm`, {}),
     platformCancelPayment: (id: string) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/cancel`, {}),

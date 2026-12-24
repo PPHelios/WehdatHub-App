@@ -9,6 +9,7 @@ import { api } from './api';
 import { forgetPushToken, pushToken, pushTokenForgotten, setPushToken } from './pushToken';
 import { applyReadSync } from './tray';
 import { leadAlertOf, showLeadAlert } from './leadAlert';
+import { ownerPlace, type OwnerPlace } from './ownerDash';
 
 export type Screen =
   | { name: 'Lead'; params: { ref: string } }
@@ -17,11 +18,14 @@ export type Screen =
   | { name: 'Calendar'; params: { tomorrow?: boolean } }
   | { name: 'ColdCallSheet'; params: { id: string } }
   | { name: 'Deals'; params: Record<string, never> }
-  | { name: 'ReviewList'; params: undefined };
+  | { name: 'ReviewList'; params: undefined }
+  | OwnerPlace;
 
 /** The screen an alert opens, from the address the server puts in it (a lead ref or a unit code). */
 export function screenFor(url: unknown): Screen | null {
   const s = typeof url === 'string' ? url : '';
+  const owner = ownerPlace(s);
+  if (owner) return owner;
   const lead = /\/leads?\/(L-\d{3,})/i.exec(s);
   if (lead) return { name: 'Lead', params: { ref: lead[1].toUpperCase() } };
   const unit = /\/units?\/([A-Za-z0-9][A-Za-z0-9-]{0,39})(?:[/?#]|$)/.exec(s);

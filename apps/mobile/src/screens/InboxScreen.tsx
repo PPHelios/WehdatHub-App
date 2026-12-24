@@ -17,6 +17,7 @@ import { t } from '../i18n';
 import { radius, spacing, useTheme } from '../theme';
 import { clearTray } from '../tray';
 import { inSample } from '../sample';
+import { openPlace } from '../ownerDash';
 import { screenFor } from '../push';
 import { useNavigation } from '@react-navigation/native';
 
@@ -96,7 +97,7 @@ export function InboxScreen() {
     const s = screenFor(n.url);
     if (!s) return;
     if (!n.read) void read(n.id);
-    (nav as unknown as { navigate: (name: string, params?: unknown) => void }).navigate(s.name, s.params);
+    openPlace((nav as unknown as { navigate: (name: string, params?: unknown) => void }).navigate, s);
   }, [nav, read]);
   // Reschedule goes to the lead with the booking form open; a plain tap on the alert only opens the lead.
   const reschedule = useCallback((n: InboxItem) => {

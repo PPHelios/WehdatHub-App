@@ -1,0 +1,283 @@
+import React, { useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { AR_LOCALE, type Lang, type OwnerHealth, type OwnerMonth, type OwnerPayment, type OwnerProblem, type OwnerProblemState } from '@wehdathub/shared';
+import { api } from '../../api';
+import { currentLang } from '../../auth';
+import { AppText as Text } from '../../components/AppText';
+import { Button } from '../../components/Button';
+import { Sparkline } from '../../components/Charts';
+import { useConfirmAction } from '../../components/ConfirmAction';
+import { Expandable } from '../../components/Expandable';
+import { Chevron, type IconName } from '../../components/Icon';
+import { PressableScale } from '../../components/PressableScale';
+import { SectionCard, StatusLine, type BadgeTone } from '../../components/SectionCard';
+import { ErrorView, Loading } from '../../components/StateViews';
+import { StatusBanner } from '../../components/StatusBanner';
+import { Tag } from '../../components/Tag';
+import { toast } from '../../components/Toast';
+import { dayText, rowDate } from '../../dates';
+import { errorText } from '../../errors';
+import { t } from '../../i18n';
+import { counted, egp, monthText, planName } from '../../ownerDash';
+import { labelOf, odt } from '../../ownerDashText';
+import { useRightsState } from '../../rights';
+import { spacing, useTheme } from '../../theme';
+
+/** What the owner's pages share: the page frame, the owner-only guard, and the pieces shown on more than one page. */
+
+interface PageQuery<T> { isPending: boolean; isError: boolean; error: unknown; data?: T; refetch: () => Promise<unknown> }
+
+/** Pull to refresh that spins only for the pull itself, not for every quiet refetch. */
+export function usePull(refetch: () => Promise<unknown>) {
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try { await refetch(); } finally { setRefreshing(false); }
+  };
+  return { refreshing, onRefresh };
+}
+
+/** A page of cards over one query: placeholders, the error with a retry, pull to refresh, and a line when the numbers shown are old. */
+export function OwnerPage<T>({ q, testID, children }: { q: PageQuery<T>; testID?: string; children: (d: T) => React.ReactNode }) {
+  const { colors } = useTheme();
+  const lang = currentLang();
+  const pull = usePull(q.refetch);
+  if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
+  if (q.data === undefined) return <ErrorView message={errorText(q.error, lang, 'server')} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  return (
+    <ScrollView testID={testID} style={{ backgroundColor: colors.bg }} contentContainerStyle={ownerStyles.page} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl {...pull} />}>
+      {q.isError ? <StatusBanner tone="warn" message={odt(lang, 'stale')} /> : null}
+      {children(q.data)}
+    </ScrollView>
+  );
+}
+
+/** A page only the platform owner sees. For anyone else nothing is asked of the server (which would refuse anyway). */
+export function ownerOnly<P extends object>(Screen: React.ComponentType<P>): React.ComponentType<P> {
+  function OwnerOnly(props: P) {
+    const { platformOwner, ready } = useRightsState();
+    const lang = currentLang();
+    if (!ready) return <Loading kind="cards" label={t(lang, 'loading')} />;
+    return platformOwner ? <Screen {...props} /> : <View testID="owner-only" style={ownerStyles.page}><StatusBanner message={odt(lang, 'ownerOnly')} /></View>;
+  }
+  OwnerOnly.displayName = `OwnerOnly(${Screen.displayName || Screen.name || 'Screen'})`;
+  return OwnerOnly;
+}
+
+/** navigate() for links that a tile or a row decides, whatever tab or page it is on. */
+export function useOwnerNav() {
+  const nav = useNavigation();
+  return (nav as unknown as { navigate: (name: string, params?: unknown, options?: { pop?: boolean }) => void }).navigate;
+}
+
+/** After an action: waits for the page on screen (`page`) and refreshes the owner's other pages behind it. */
+export async function refreshPlatform(qc: QueryClient, page: string) {
+  const shown = qc.invalidateQueries({ queryKey: ['platform', page] });
+  qc.invalidateQueries({ queryKey: ['platform'], predicate: (q) => q.queryKey[1] !== page });
+  await shown;
+}
+
+const HEALTH: Record<Exclude<OwnerHealth, 'none'>, { tone: BadgeTone; icon: IconName }> = {
+  risk: { tone: 'critical', icon: 'alert' }, watch: { tone: 'warn', icon: 'minus' }, new: { tone: 'neutral', icon: 'star' }, good: { tone: 'ok', icon: 'check' },
+};
+/** Health in words with an icon, never by colour alone. Nothing when the server did not judge the agency. */
+export function HealthPill({ health, lang }: { health: OwnerHealth; lang: Lang }) {
+  const look = health === 'none' ? undefined : HEALTH[health];
+  return look ? <StatusLine testID={`health-${health}`} label={labelOf(lang, 'health', health)} tone={look.tone} icon={look.icon} /> : null;
+}
+
+/** One line of a list inside a card, with a thin line above all but the first. Tappable when it leads somewhere. */
+export function LinkRow({ title, detail, value, first, onPress, testID }: { title: string; detail?: string | null; value?: string; first?: boolean; onPress?: () => void; testID?: string }) {
+  const { colors } = useTheme();
+  const body = (
+    <>
+      <View style={ownerStyles.grow}>
+        <Text variant="body" weight="bold" style={{ color: colors.text }}>{title}</Text>
+        {detail ? <Text variant="bodySm" style={{ color: colors.muted }}>{detail}</Text> : null}
+      </View>
+      {value ? <Text variant="body" weight="bold" style={[ownerStyles.figure, { color: colors.text }]}>{value}</Text> : null}
+      {onPress ? <Chevron rtl={currentLang() === 'ar'} color={colors.muted} /> : null}
+    </>
+  );
+  const style = [ownerStyles.row, !first && ownerStyles.sep, { borderTopColor: colors.border }];
+  return onPress
+    ? <PressableScale soft testID={testID} accessibilityRole="button" accessibilityLabel={[title, value, detail].filter(Boolean).join(', ')} onPress={onPress} style={style}>{body}</PressableScale>
+    : <View testID={testID} style={style}>{body}</View>;
+}
+
+export const Muted = ({ children, testID }: { children: React.ReactNode; testID?: string }) => {
+  const { colors } = useTheme();
+  return <Text testID={testID} variant="bodySm" style={{ color: colors.muted }}>{children}</Text>;
+};
+
+/** One line of a figure over time, spoken as "from … to …" since a drawing says nothing to a screen reader. */
+export function TrendLine({ label, points, format, lang, id }: { label: string; points: { at: string; v: number }[]; format: (v: number) => string; lang: Lang; id: string }) {
+  const { colors } = useTheme();
+  if (!points.length) return null;
+  const a = points[0];
+  const b = points[points.length - 1];
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={odt(lang, 'trendSpoken', { s: label, a: format(a.v), b: a.at, c: format(b.v), d: b.at })} style={ownerStyles.tight}>
+      <View style={ownerStyles.between}>
+        <Text variant="bodySm" style={[ownerStyles.grow, { color: colors.muted }]}>{label}</Text>
+        <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{format(b.v)}</Text>
+      </View>
+      <Sparkline values={points.map((p) => p.v)} stroke={colors.primary} fillId={`owner-${id}`} dot />
+      <View style={[ownerStyles.between, ownerStyles.timeline]}>
+        <Text variant="micro" style={{ color: colors.muted }}>{a.at}</Text>
+        <Text variant="micro" style={{ color: colors.muted }}>{b.at}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Twelve months of money: what came in, and what the paying agencies are worth a month. */
+export function MonthTrend({ trend, lang }: { trend: OwnerMonth[]; lang: Lang }) {
+  const line = (key: 'monthly' | 'collected') => trend.map((m) => ({ at: monthText(lang, m.month), v: m[key] }));
+  return (
+    <SectionCard testID="owner-trend" title={odt(lang, 'trend')}>
+      {trend.length ? (
+        <>
+          <TrendLine id="monthly" lang={lang} label={odt(lang, 'trendMonthly')} points={line('monthly')} format={(v) => egp(lang, v)} />
+          <TrendLine id="collected" lang={lang} label={odt(lang, 'trendCollected')} points={line('collected')} format={(v) => egp(lang, v)} />
+        </>
+      ) : <Muted>{odt(lang, 'noData')}</Muted>}
+    </SectionCard>
+  );
+}
+
+/** "Plan · Team · 3 months" */
+export function paymentWhat(lang: Lang, p: { kind: string; plan: string | null; months: number | null }): string {
+  return [labelOf(lang, 'kind', p.kind), p.plan ? planName(lang, p.plan) : null, p.months ? counted(lang, p.months, 'month') : null].filter(Boolean).join(' · ');
+}
+
+/** Payments that wait for the owner. Confirming starts the plan, so it asks who is holding the phone; cancelling starts nothing. */
+export function PendingPayments({ items, lang, page, onAgency }: { items: (Omit<OwnerPayment, 'reference'> & { reference?: string | null })[]; lang: Lang; page: string; onAgency?: (id: string, name: string) => void }) {
+  const { colors } = useTheme();
+  const qc = useQueryClient();
+  const { confirm, sheet } = useConfirmAction();
+  return (
+    <SectionCard testID="owner-pending" title={odt(lang, 'pending')}>
+      {items.length === 0 ? <Muted>{odt(lang, 'noPending')}</Muted> : null}
+      {items.map((p, i) => {
+        const n = egp(lang, p.amountEgp);
+        const after = () => refreshPlatform(qc, page);
+        return (
+          <View key={p.id} testID={`pending-${p.id}`} style={[ownerStyles.gap, i > 0 && ownerStyles.sep, { borderTopColor: colors.border }]}>
+            <LinkRow first title={p.agencyName} value={n} detail={[paymentWhat(lang, p), p.reference ? odt(lang, 'reference', { r: p.reference }) : null, rowDate(lang, p.at)].filter(Boolean).join(' · ')}
+              onPress={onAgency ? () => onAgency(p.agencyId, p.agencyName) : undefined} />
+            <View style={ownerStyles.buttons}>
+              <View style={ownerStyles.button}>
+                <Button testID={`pay-confirm-${p.id}`} label={odt(lang, 'confirmPay')} onPress={() => confirm({
+                  title: odt(lang, 'confirmPayAsk', { n, a: p.agencyName }), body: odt(lang, 'confirmPayBody'), label: odt(lang, 'confirmPay'), identity: true, done: odt(lang, 'confirmPayDone'),
+                  run: async () => { await api.platformConfirmPayment(p.id); await after(); },
+                })} />
+              </View>
+              <View style={ownerStyles.button}>
+                <Button testID={`pay-cancel-${p.id}`} variant="secondary" label={odt(lang, 'cancelPay')} onPress={() => confirm({
+                  title: odt(lang, 'cancelPayAsk', { n, a: p.agencyName }), body: odt(lang, 'cancelPayBody'), label: odt(lang, 'cancelPay'), danger: true, done: odt(lang, 'cancelPayDone'),
+                  run: async () => { await api.platformCancelPayment(p.id); await after(); },
+                })} />
+              </View>
+            </View>
+          </View>
+        );
+      })}
+      {sheet}
+    </SectionCard>
+  );
+}
+
+const STATE_DONE = { fixed: 'fixedDone', ignored: 'ignoredDone', open: 'reopenedDone' } as const;
+
+/** One error or one person's report: who it hit, where and when, the technical part folded, and what to do with it. */
+export function ProblemCard({ p, lang, page, onAgency }: { p: OwnerProblem; lang: Lang; page: string; onAgency?: (id: string, name: string) => void }) {
+  const { colors } = useTheme();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const report = p.kind === 'report';
+  const set = async (state: OwnerProblemState) => {
+    try {
+      await api.platformProblemState(p.key, state);
+      toast(odt(lang, STATE_DONE[state]));
+      await refreshPlatform(qc, page);
+    } catch (e) { toast(errorText(e, lang), true); }
+  };
+  const action = (state: OwnerProblemState, label: string, main = false) => (
+    <View style={ownerStyles.button}><Button testID={`problem-${state}-${p.key}`} variant={main ? 'tonal' : 'secondary'} label={label} onPress={() => set(state)} /></View>
+  );
+  const who = p.reporter ? [p.reporter.name, p.reporter.agency].filter(Boolean) : [];
+  return (
+    <SectionCard testID={`problem-${p.key}`}>
+      <View style={ownerStyles.tags}>
+        {p.cameBack ? <StatusLine label={odt(lang, 'cameBack')} tone="critical" icon="refresh" /> : null}
+        {p.state !== 'open' ? <Tag label={labelOf(lang, 'state', p.state)} /> : null}
+        {p.isTest ? <Tag label={odt(lang, 'test')} tone="warn" /> : null}
+        {p.source ? <Tag label={p.source} /> : null}
+      </View>
+      <Text variant="body" weight="bold" style={{ color: colors.text }}>{p.title}</Text>
+      {who.length ? <Muted>{who.length === 2 ? odt(lang, 'byReporter', { a: who[0]!, b: who[1]! }) : who[0]}</Muted> : null}
+      {report ? <Muted>{rowDate(lang, p.lastAt)}</Muted> : (
+        <>
+          <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{`${counted(lang, p.people, 'person')} · ${counted(lang, p.n, 'time')}`}</Text>
+          <Muted>{`${odt(lang, 'since', { d: dayText(lang, p.firstAt) })} · ${odt(lang, 'last', { d: rowDate(lang, p.lastAt) })}`}</Muted>
+        </>
+      )}
+      {p.agencies.length ? (
+        <View style={ownerStyles.tags}>
+          {p.agencies.map((a) => onAgency
+            ? <Button key={a.id} testID={`problem-agency-${a.id}`} size="sm" variant="quiet" label={a.name} onPress={() => onAgency(a.id, a.name)} />
+            : <Tag key={a.id} label={a.name} />)}
+        </View>
+      ) : null}
+      {p.stack || p.where || p.versions.length ? (
+        <>
+          <PressableScale soft testID={`problem-details-${p.key}`} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={ownerStyles.row}>
+            <Text variant="bodySm" weight="bold" style={[ownerStyles.grow, { color: colors.muted }]}>{odt(lang, 'technical')}</Text>
+            <Chevron rtl={lang === 'ar'} expanded={open} color={colors.muted} />
+          </PressableScale>
+          <Expandable open={open}>
+            <View style={ownerStyles.gap}>
+              {p.where ? <Muted>{`${odt(lang, 'whereAt')}: ${p.where}`}</Muted> : null}
+              {p.versions.length ? <Muted>{`${odt(lang, 'versions')}: ${p.versions.join(', ')}`}</Muted> : null}
+              {p.stack ? <Text selectable variant="caption" style={[ownerStyles.code, { color: colors.text, backgroundColor: colors.cardSubtle }]}>{p.stack}</Text> : null}
+            </View>
+          </Expandable>
+        </>
+      ) : null}
+      <View style={ownerStyles.buttons}>
+        {p.state === 'open'
+          ? <>{action('fixed', odt(lang, report ? 'close' : 'fixed'), true)}{report ? null : action('ignored', odt(lang, 'ignore'))}</>
+          : action('open', odt(lang, 'reopen'))}
+      </View>
+    </SectionCard>
+  );
+}
+
+const weeks: Partial<Record<Lang, Intl.DateTimeFormat>> = {};
+/** "21 Dec" for a chart or a week. */
+export function shortDay(lang: Lang, day: string): string {
+  const d = new Date(`${String(day).slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return String(day);
+  return (weeks[lang] ??= new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })).format(d);
+}
+
+export const ownerStyles = StyleSheet.create({
+  page: { padding: spacing.lg, gap: spacing.md },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48, paddingVertical: spacing.xs },
+  sep: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  // Charts are drawn left to right in both languages, so the dates under them are too.
+  timeline: { direction: 'ltr' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  button: { flexGrow: 1, flexBasis: '45%' },
+  grow: { flex: 1 },
+  gap: { gap: spacing.sm },
+  tight: { gap: spacing.xs },
+  figure: { flexShrink: 1, fontVariant: ['tabular-nums'] },
+  code: { padding: spacing.sm, direction: 'ltr', textAlign: 'left', writingDirection: 'ltr' },
+});
