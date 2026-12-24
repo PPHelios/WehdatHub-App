@@ -6,7 +6,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { formatEgp, ltr, type Lang } from '@wehdathub/shared';
+import { formatEgp, ltr, type CommissionView, type Lang } from '@wehdathub/shared';
 import type { RootStackParams } from '../navigation';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -16,6 +16,9 @@ import { HeroMetricCard, VerticalBarChart } from '../components/Charts';
 import { SmartAttentionCard } from '../components/SmartAttentionCard';
 import { ColdCallOutputCards } from '../components/ColdCallOutputs';
 import { FinanceHighlights } from '../components/FinanceHighlights';
+import { AdsCard, MonthsCard, TeamsCard } from '../components/CommissionGrowth';
+import { CommissionNumbers, noRateText } from '../components/CommissionNumbers';
+import { StatusBanner } from '../components/StatusBanner';
 import { PerformanceGrid } from '../components/PerformanceGrid';
 import { MonthlyTargetCard } from '../components/MonthlyTargetCard';
 import { LeadStageBreakdown } from '../components/LeadStageBreakdown';
@@ -105,6 +108,11 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
   const dealsWindow = d.window ?? fallbackWindow;
   const leadsPeriod: PeriodChoice = d.window ? { days: 'custom', ...d.window } : period;
   const openDeals = kind === 'team' ? undefined : () => nav.navigate('Deals', kind === 'broker' ? { ...dealsWindow, closedOnly: true, brokerId: id, brokerRole: 'closer' } : { ...dealsWindow, closedOnly: true });
+  // Collected and kept are for the picked period, so they open the same days; the rest is as of today.
+  const openMoney = (view: CommissionView, scoped: { broker?: string; team?: string } = scopeNav) => nav.navigate('Commissions', {
+    kind: 'money', view, period: 'all', ...scoped,
+    ...((view === 'collected' || view === 'office') && d.window ? { from: cairoYmd(new Date(d.window.from)), to: cairoYmd(new Date(Date.parse(d.window.to) - 1)) } : {}),
+  });
   const ar = lang === 'ar';
   const personal = d.mode === 'solo';
   // "↑ 12% vs the previous 30 days", as on the website: the period of the same length just before; nothing when it had none.
@@ -191,7 +199,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         mint
         title={t(lang, d.deals.commission ? 'ixRecordedComm' : 'ixNewLeads')}
         value={d.deals.commission ? `${num(d.deals.commission)} ${t(lang, 'egp')}` : num(d.leads)}
-        subtitle={[d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${num(d.deals.expected)} ${t(lang, 'egp')}` : '', d.deals.n ? `${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')}` : '', d.deals.commission && d.leads ? `${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}` : ''].filter(Boolean).join(' · ')}
+        subtitle={[d.deals.expected ? `${t(lang, 'cmOwedNow')} ${num(d.deals.expected)} ${t(lang, 'egp')}` : '', d.deals.n ? `${ltr(num(d.deals.n))} ${t(lang, 'ixSDeals')}` : '', d.deals.commission && d.leads ? `${ltr(num(d.leads))} ${t(lang, 'ixSLeads')}` : ''].filter(Boolean).join(' · ')}
         chartLabel={t(lang, 'ixWeekly')}
         values={d.deals.commission ? (d.trends?.commission ? [...d.trends.commission].reverse() : []) : [...d.weekly].reverse()}
         onPress={d.deals.commission ? openDeals : () => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: leadsPeriod })}
@@ -261,7 +269,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         <View style={styles.kpiGrid}>
           <KpiTile testID="kpi-leads" icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} change={change(d.leads, d.previous?.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: leadsPeriod })} />
           <KpiTile testID="kpi-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} change={change(d.deals.n, d.previous?.deals)} fullValue={num(d.deals.n)} hint={`${shortNum(d.deals.value, lang)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={openDeals} />
-          <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} change={change(d.deals.commission, d.previous?.commission)} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
+          <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} change={change(d.deals.commission, d.previous?.commission)} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'cmOwedNow')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
         </View>
         {d.reports?.sources !== false && d.sources.length ? (() => {
           const top = Math.max(1, ...d.sources.map((x) => x.n));
@@ -337,23 +345,29 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
       ) : null}
       </> : null}
       {shown === 'money' ? <>
-      <SectionCard testID="dash-money" title={t(lang, personal ? 'dashTabMyEarnings' : 'dashTabMoney')}>
-        <View style={styles.kpiGrid}>
-          <KpiTile testID="money-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} tone={d.deals.n ? 'ok' : 'neutral'} onPress={openDeals} />
-          <KpiTile testID="money-commission" icon="chart" label={t(lang, 'ixRecordedComm')} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'dlExpectedComm')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
-        </View>
+      <SectionCard testID="dash-money" title={t(lang, personal ? 'dashTabMyEarnings' : 'dashTabMoney')} subtitle={d.commission ? t(lang, 'cmPeriodHint') : undefined}>
+        {d.commission ? <>
+          <CommissionNumbers data={d.commission} lang={lang} solo={personal} onPick={openMoney} />
+          {noRateText(d.commission, lang) ? <StatusBanner testID="cm-no-rate" tone="warn" message={noRateText(d.commission, lang)} /> : null}
+          {openDeals ? <Button testID="money-counted" size="sm" variant="quiet" label={t(lang, 'cmCounted').replace('{n}', num(d.deals.n))} onPress={openDeals} /> : null}
+        </> : null}
         {d.personalCommission?.original?.length ? (
           <Text variant="bodySm" style={{ color: colors.muted }}>
             {t(lang, 'ixMyCommShare')}{d.personalCommission.display}
           </Text>
         ) : null}
         <FinanceHighlights lang={lang} cash={d.cash} developer={d.developer} booked={d.booked} />
-        {d.targetProgress ? <MonthlyTargetCard lang={lang} target={d.targetProgress} open={(kind) => {
+        {d.targetProgress ? <MonthlyTargetCard lang={lang} target={d.targetProgress} open={(metricKind) => {
           const target = d.targetProgress;
-          if (target) nav.navigate('Deals', { from: target.from, to: target.to, closedOnly: true, brokerRole: kind === 'commission' ? 'participant' : 'closer' });
+          if (target) nav.navigate('Deals', { from: target.from, to: target.to, closedOnly: true, brokerRole: metricKind === 'commission' ? 'participant' : 'closer' });
         }} /> : null}
       </SectionCard>
+      {d.commission ? <MonthsCard months={d.commission.months} lang={lang}
+        onMonth={kind === 'team' ? undefined : (range) => nav.navigate('Deals', { ...range, closedOnly: true, ...(kind === 'broker' ? { brokerId: id, brokerRole: 'closer' } : {}) })} /> : null}
+      {d.commission?.ads ? <AdsCard ads={d.commission.ads} lang={lang} onCampaign={(campaign) => nav.navigate('CampaignDetail', { id: campaign })} onAll={() => nav.navigate('Campaigns')} /> : null}
       </> : null}
+      {shown === 'team' && d.commission ? <TeamsCard teams={d.commission.teams} lang={lang} minutes={(m) => formatMinutes(m, lang)}
+        onTeam={(team) => setScope(`team:${team}`)} onLate={(team) => openMoney('late', { team })} /> : null}
       {shown === 'team' && d.disciplineSummary ? (
         <SectionCard testID="dash-discipline-summary" title={t(lang, 'ixDiscipline')}>
           <View style={styles.kpiGrid}>
@@ -414,6 +428,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
                 { label: t(lang, 'ixSOpen'), value: b.open != null ? num(b.open) : '—' },
                 { label: t(lang, 'ixSResp'), value: b.responseMin != null ? formatMinutes(b.responseMin, lang) : '—' },
               ]} />
+              {b.late ? <Button testID={`board-late-${b.id}`} size="sm" variant="critical" label={`${t(lang, 'cmLateCollections')}: ${num(b.late)} ${t(lang, 'egp')}`} onPress={() => openMoney('late', { broker: b.id })} /> : null}
             </View>
           );
         }) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoActivity')}</Text>}
