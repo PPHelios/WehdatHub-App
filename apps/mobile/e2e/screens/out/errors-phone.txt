@@ -1,28 +1,80 @@
+== broker-ar failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
 == broker-ar skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: lead-card-L-.*${LEAD} is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+== broker-en failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
 == broker-en skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+== empty failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
 == empty skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+== team-lead failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
 == team-lead skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+== manager failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
 == manager skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+== owner failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
 == owner skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+== data-entry failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
 == data-entry skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: starter-dismiss... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+== sample-owner failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+== sample-owner skipped steps
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+== sample-solo failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+== sample-solo skipped steps
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+== sample-data-entry failed
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
+Element not found: Id matching regex: send-code
+Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+== sample-data-entry skipped steps
+  Tap on id: send-code... FAILED
+Run login.yaml... FAILED
