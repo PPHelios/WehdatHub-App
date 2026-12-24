@@ -3,7 +3,7 @@ import { PressableScale } from '../components/PressableScale';
 import { ActionDock } from '../components/ActionDock';
 import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import React, { useState } from 'react';
-import { timed, usage } from '../usage';
+import { timed, usage, useScreenLoad } from '../usage';
 import { UnitLifecycle } from '../components/UnitLifecycle';
 import { UnitPrivateForms } from '../components/UnitPrivateForms';
 import { Image, Linking, Modal, ScrollView, Share, StyleSheet, View } from 'react-native';
@@ -169,6 +169,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const routeCode = routeParams?.code;
   const unitCode = code ?? routeCode ?? '';
   const unit = useQuery({ queryKey: ['unit', unitCode], queryFn: () => api.unit(unitCode) });
+  useScreenLoad('unit', Boolean(unit.data));
   // The owner's number comes only when the agency's privacy rules let this broker see it; otherwise the buttons stay hidden.
   const contact = useQuery({ queryKey: ['unit', unitCode, 'contact'], queryFn: () => api.unitContact(unitCode), retry: false, enabled: unit.isSuccess });
   const [flyer, setFlyer] = useState<string | null>(null);

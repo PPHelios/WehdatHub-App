@@ -25,7 +25,7 @@ export function CommissionMoney({ onOpenDeal }: { onOpenDeal?: (ref: string) => 
   const [period, setPeriod] = useState<'week' | 'month' | 'all'>('month');
   const q = useQuery({ queryKey: ['commission-money', period], queryFn: () => api.commissionMoney(period) });
   if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
-  if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const d = q.data;
   /** The EGP estimate under a total kept in more than one currency. */
   const hint = (key: keyof MoneyTotals) => Object.keys(d.totals[key]).length > 1 && d.estimates[key] ? `≈ ${formatMinor(d.estimates[key] as string, 'EGP')}` : undefined;

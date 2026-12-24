@@ -5,6 +5,7 @@ import { AppText as Text } from './AppText';
 import { BusySwitch } from './BusySwitch';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { errorText } from '../errors';
 import { t } from '../i18n';
 import { radius, spacing, useTheme } from '../theme';
 import { toast } from './Toast';
@@ -20,8 +21,8 @@ export function PortalAlertsBox() {
     qc.setQueryData(['portal-alerts'], { on });
     try {
       qc.setQueryData(['portal-alerts'], await api.savePortalAlerts(on));
-    } catch {
-      toast(t(lang, 'notifSaveFail'), true);
+    } catch (e) {
+      toast(errorText(e, lang), true);
       qc.invalidateQueries({ queryKey: ['portal-alerts'] });
     }
   };

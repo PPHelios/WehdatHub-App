@@ -13,7 +13,7 @@ import { isEmptyDraft, loadDraft } from '../draft';
 import { useAuth } from '../auth';
 import { t } from '../i18n';
 import { toast } from './Toast';
-import { usage } from '../usage';
+import { usage, useScreenLoad } from '../usage';
 import type { RootStackParams } from '../navigation';
 import { useRightsState } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
@@ -131,6 +131,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
     // Avoid background reordering while reading lower sections or using an action sheet.
     enabled: focused && Boolean(broker?.id), refetchInterval: (stuck && passed && passed !== 'today') || tileSheet || breakdown ? false : 60_000, staleTime: 15_000,
   });
+  useScreenLoad('home', Boolean(home.data));
   const overdue = useInfiniteQuery({
     queryKey: ['today', 'overdue-units', broker?.id, lang], queryFn: ({ pageParam }) => api.overdueUnits(pageParam),
     enabled: all && focused, initialPageParam: 0, staleTime: 0,
