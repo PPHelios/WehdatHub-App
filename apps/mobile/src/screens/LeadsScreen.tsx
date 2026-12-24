@@ -75,14 +75,15 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   // A queue tile (unassigned, waiting, ...) is its own filter: no tab is selected while it is on, and its pill clears it.
   const [queue, setQueue] = useState<LeadQueue | undefined>(params.queue);
   const queueLabel = params.label ?? (queue ? queueName(lang, queue) : '');
-  const brokerFilter = params.broker;
+  // 'none' is the unassigned chip, so it can be turned off again.
+  const brokerFilter = params.broker === 'none' ? undefined : params.broker;
   const teamFilter = params.team;
   const queueFilter = queue;
   const [text, setText] = useState('');
   const rights = useRights();
   // Managers and team leads both distribute leads (the website allows the same).
   const manager = rights.manager || rights.teamLead;
-  const [unassigned, setUnassigned] = useState(false);
+  const [unassigned, setUnassigned] = useState(params.broker === 'none');
   const [sourceFilter, setSourceFilter] = useState(params.source ?? '');
   const [creatorFilter, setCreatorFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
