@@ -30,7 +30,7 @@ import { waNumber } from '../components/ContactRow';
 import { ClientLinkModal } from '../components/ClientLinkModal';
 import { ShareMessageModal } from '../components/ShareMessageModal';
 import { PhotoGallery, useGalleryHeight } from '../components/PhotoGallery';
-import { takeUnitPhoto } from '../components/SharedPhoto';
+import { takePhoto } from '../components/SharedPhoto';
 import { SmartImage } from '../components/SmartImage';
 import { Chevron, Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
@@ -174,7 +174,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const unit = useQuery({ queryKey: ['unit', unitCode], queryFn: () => api.unit(unitCode) });
   useScreenLoad('unit', Boolean(unit.data));
   // Not beside a list (a wide screen passes `code`): the card stays on screen, so there is nothing to fly.
-  const [opening] = useState(() => (code ? undefined : takeUnitPhoto(unitCode)));
+  const [opening] = useState(() => (code ? undefined : takePhoto(`unit:${unitCode}`)));
   const galleryHeight = useGalleryHeight(true);
   const screenWidth = useWindowDimensions().width;
   // The owner's number comes only when the agency's privacy rules let this broker see it; otherwise the buttons stay hidden.

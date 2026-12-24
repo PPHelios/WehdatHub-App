@@ -6,7 +6,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { formatUnitPrice, parseMoney, type MapFilters, type MapUnit } from '@wehdathub/shared';
+import { formatUnitPrice, parseMoney, type Lang, type MapFilters, type MapUnit } from '@wehdathub/shared';
 import { api } from '../api';
 import { API_BASE_URL } from '../config';
 import { currentLang } from '../auth';
@@ -16,6 +16,7 @@ import { Button } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { SearchBar } from '../components/SearchBar';
 import { Pill } from '../components/Pill';
+import { usePhotoGlide } from '../components/SharedPhoto';
 import { SmartImage } from '../components/SmartImage';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
@@ -32,6 +33,39 @@ type Deal = 'sale' | 'rent';
 
 const MAP_GUTTER = 6;
 const MAP_INSET = 10;
+
+/** A map unit's price as shown on the map. */
+const unitPrice = (item: MapUnit, lang: Lang) => formatUnitPrice(item.price, {
+  currency: item.currency,
+  lang,
+  dealType: item.listingType,
+  rentPeriod: item.rentPeriod,
+  fallbackText: item.priceText,
+});
+
+/** One unit in a compound's list on the map. */
+function MapUnitRow({ item, lang, onOpen }: { item: MapUnit; lang: Lang; onOpen: (code: string) => void }) {
+  const { colors } = useTheme();
+  const type = labelOf(ALL_TYPES, item.propertyType, lang);
+  const price = unitPrice(item, lang);
+  const photo = item.thumb || item.photo;
+  const glide = usePhotoGlide(`unit:${item.code}`, photo);
+  return (
+    <PressableScale soft accessibilityRole="button" onPress={() => { glide.remember(); onOpen(item.code); }} style={[styles.row, { borderColor: colors.border }]}>
+      {photo ? <SmartImage testID="map-thumb" uri={photo} style={styles.thumb} sharedTag={glide.tag} /> : <View style={[styles.thumb, styles.placeholder, { backgroundColor: colors.cardSubtle }]}><Icon name="units" color={colors.muted} size={23} /></View>}
+      <View style={styles.rowText}>
+        {item.title ? <Text variant="bodySm" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{item.title}</Text> : null}
+        <View style={styles.chips}>
+          {type ? <Pill testID={`pin-type-${item.code}`} tone="primary" label={type} /> : null}
+          <Pill testID={`pin-code-${item.code}`} tone="primary" label={item.code} />
+          {item.listingType === 'sale' || item.listingType === 'rent' ? <Pill testID={`pin-deal-${item.code}`} tone={item.listingType === 'rent' ? 'accent' : 'primary'} label={t(lang, item.listingType)} /> : null}
+        </View>
+        <Text variant="caption" style={{ color: colors.muted }}>{[item.bedrooms !== null ? `${item.bedrooms} ${t(lang, 'roomsN')}` : null, item.area !== null ? `${item.area} m²` : null].filter(Boolean).join(' · ')}</Text>
+        {price ? <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{price}</Text> : null}
+      </View>
+    </PressableScale>
+  );
+}
 
 /** `embedded`: inside the Units screen (owners and managers' Map view), which already has its own title. */
 export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
@@ -120,13 +154,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const count = selectedPin?.n ?? units.data?.items.length;
   const preview = units.data?.items[0];
   const previewPhoto = preview?.thumb || preview?.photo;
-  const priceOf = (item: MapUnit) => formatUnitPrice(item.price, {
-    currency: item.currency,
-    lang,
-    dealType: item.listingType,
-    rentPeriod: item.rentPeriod,
-    fallbackText: item.priceText,
-  });
+  const priceOf = (item: MapUnit) => unitPrice(item, lang);
   const previewPrice = !expanded && preview ? priceOf(preview) : null;
   const submitPlace = () => { if (suggestions[0]) goTo(suggestions[0]); };
   const closePreview = () => { setPicked(null); setExpanded(false); };
@@ -234,26 +262,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
                     <Button size="sm" variant="secondary" label={t(lang, 'openUnits')} onPress={() => nav.navigate('UnitsList')} />
                   </View>
                 ) : undefined}
-                renderItem={({ item }) => {
-                  const type = labelOf(ALL_TYPES, item.propertyType, lang);
-                  const price = priceOf(item);
-                  const photo = item.thumb || item.photo;
-                  return (
-                    <PressableScale soft accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: item.code })} style={[styles.row, { borderColor: colors.border }]}>
-                      {photo ? <SmartImage testID="map-thumb" uri={photo} style={styles.thumb} /> : <View style={[styles.thumb, styles.placeholder, { backgroundColor: colors.cardSubtle }]}><Icon name="units" color={colors.muted} size={23} /></View>}
-                      <View style={styles.rowText}>
-                        {item.title ? <Text variant="bodySm" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{item.title}</Text> : null}
-                        <View style={styles.chips}>
-                          {type ? <Pill testID={`pin-type-${item.code}`} tone="primary" label={type} /> : null}
-                          <Pill testID={`pin-code-${item.code}`} tone="primary" label={item.code} />
-                          {item.listingType === 'sale' || item.listingType === 'rent' ? <Pill testID={`pin-deal-${item.code}`} tone={item.listingType === 'rent' ? 'accent' : 'primary'} label={t(lang, item.listingType)} /> : null}
-                        </View>
-                        <Text variant="caption" style={{ color: colors.muted }}>{[item.bedrooms !== null ? `${item.bedrooms} ${t(lang, 'roomsN')}` : null, item.area !== null ? `${item.area} m²` : null].filter(Boolean).join(' · ')}</Text>
-                        {price ? <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{price}</Text> : null}
-                      </View>
-                    </PressableScale>
-                  );
-                }}
+                renderItem={({ item }) => <MapUnitRow item={item} lang={lang} onOpen={(code) => nav.navigate('Unit', { code })} />}
               />
             ) : null}
           </View>
