@@ -61,6 +61,8 @@
 	<string>Used to unlock the app with Face ID.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Used only when you tap the mic to speak a search.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

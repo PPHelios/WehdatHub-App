@@ -19,18 +19,31 @@ record() {
 roles="role:empty:01000000009: role:team-lead:01000000021: role:manager:01000000014: role:owner:01000000015: role:data-entry:01000000022:"
 [ "$device" = tablet ] && roles="lists:lists-en:01000000002: lists:lists-owner:01000000015:"
 [ "$device" = small ] && roles=""
+[ "$device" = fold ] && roles="pair:pair:01000000001:"
 # flow : picture name : phone : the client opened (sample-server.js)
 for p in broker:broker-ar:01000000001:1 broker:broker-en:01000000002:5 $roles; do
   IFS=: read -r flow name phone lead <<< "$p"
   maestro test -e NAME="$device-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$name" "../$flow.yaml" > "/tmp/$name.log" 2>&1 || { echo "== $name failed"; grep -iE "fail|error|not found" "/tmp/$name.log" | tail -5; } >> "errors-$device.txt"
   { echo "== $name skipped steps"; grep -E "WARNED|FAILED" "/tmp/$name.log" | head -12; } >> "errors-$device.txt"
-  [ "$flow" = broker ] && record "$device-splash-${name#broker-}"
+  [ "$flow" = broker ] || continue
+  # The next showing, outside the app: the countdown in the notification shade.
+  adb shell monkey -p com.wehdathub -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 8; adb shell input keyevent KEYCODE_HOME
+  adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p > "$out/$device-31-live-${name#broker-}.png"; adb shell cmd statusbar collapse
+  record "$device-splash-${name#broker-}"
 done
+# An unfolded phone: a lead beside the list, then the same phone folded, unfolded, and with another text density (some phones change it when they fold).
+shot() { sleep 4; adb exec-out screencap -p > "$out/$device-$1.png"; }
+if [ "$device" = fold ]; then
+  adb emu fold 2>&1 | head -2 >> errors-fold.txt; shot 42-folded-with-lead-open
+  adb emu unfold 2>&1 | head -2 >> errors-fold.txt; shot 43-unfolded-again
+  adb shell wm size >> errors-fold.txt; adb shell wm density >> errors-fold.txt
+  adb shell wm density 360; shot 44-other-density; adb shell wm density reset; sleep 2
+fi
 adb shell cmd uimode night yes > /dev/null; record "$device-splash-dark"
 # Maestro decides where takeScreenshot lands, so collect from every place it uses.
 find "$HOME/.maestro" /tmp/shots .. -name '*-[0-9][0-9]-*.png' -not -path "$out/*" -exec cp -f {} "$out/" \;
 # Small enough to look at quickly.
-size=540x; [ "$device" = tablet ] && size=1280x
+size=540x; case "$device" in tablet|fold) size=1280x ;; esac
 command -v mogrify > /dev/null && mogrify -resize "$size" "$out"/*.png
 adb logcat -d '*:E' | grep -iE "ReactNativeJS|FATAL EXCEPTION" | cut -c1-200 | tail -20 >> "errors-$device.txt"
 exit 0

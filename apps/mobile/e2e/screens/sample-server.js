@@ -53,6 +53,8 @@ test("serve sample data", async () => {
     for (const [i, name] of clients[who].entries()) {
       const { lead } = await Leads.captureLead(h.pool, broker, { name, phones: `010123456${w}${i}`, kind: "buyer", source: "Facebook", lawfulBasis: "consent" });
       if (states[i]) await h.query(`UPDATE leads SET ${states[i]} WHERE id = $1`, [lead.id]);
+      // A showing soon, for the live info outside the app (Dynamic Island, Android countdown).
+      if (i === 2) await h.query("INSERT INTO viewings (agency_id, lead_id, broker_id, listing_id, starts_at, place, token_hash, status) SELECT $1, $2, $3, l.id, now() + interval '110 minutes', $4, $5, 'confirmed' FROM listings l WHERE l.code = 'NC-103' AND l.agency_id = $1", [H.AGENCY_A, lead.id, H.BROKERS[who].id, w ? "Hyde Park, gate 2" : "هايد بارك، بوابة 2", `sample-showing-${w}`]);
       if (i) continue;
       await Requests.saveRequest(h.pool, broker, lead.id, { listing_type: "sale", property_types: ["apartment"], property_type: "apartment", compound: "Hyde Park", price_max: 7000000, bedrooms: 3 });
       await Offers.add(h.pool, broker, lead.id, { amount: "6 مليون", unit: "NC-101", deposit: "200000" });
