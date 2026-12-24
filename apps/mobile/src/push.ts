@@ -39,6 +39,7 @@ export function screenFor(url: unknown): Screen | null {
     return { name: 'Calendar', params: /\?tomorrow=1(?:[&#]|$)/.test(s) ? { tomorrow: true } : {} };
   }
   if (/\/leads\?overdue=1(?:[&#]|$)/.test(s)) return { name: 'LeadsList', params: { tab: 'overdue' as LeadTab } };
+  if (/\/leads\?broker=none(?:[&#]|$)/.test(s)) return { name: 'LeadsList', params: { broker: 'none' } };
   // Grouped reminders (a lead list), cold call callbacks and deal alerts.
   const list = /\/leads(?:\?tab=([a-z_]{1,30}))?(?:[&#]|$)/.exec(s);
   if (list) return { name: 'LeadsList', params: list[1] ? { tab: list[1] as LeadTab } : {} };
