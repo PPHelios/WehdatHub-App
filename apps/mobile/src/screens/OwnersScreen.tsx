@@ -34,6 +34,7 @@ import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { useColumns } from '../layout';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { toast, toastError } from '../components/Toast';
+import { SearchBar } from '../components/SearchBar';
 
 /** Unit owners: the same list and rules as the website (the server decides who sees which owner and phone). */
 export function OwnersScreen() {
@@ -80,7 +81,7 @@ export function OwnersScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <View style={styles.pad}>
-        <Field label={ot(lang, 'search')} value={q} onChangeText={setQ} testID="owner-search" />
+        <SearchBar placeholder={ot(lang, 'search')} value={q} onChangeText={setQ} testID="owner-search" />
         <PressableScale soft
           testID="owners-cc-unitless-filter"
           accessibilityRole="button"

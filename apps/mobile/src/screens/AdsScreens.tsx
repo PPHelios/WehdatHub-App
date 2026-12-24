@@ -35,6 +35,7 @@ import type { RootStackParams } from '../navigation';
 import { useDebounced } from '../useDebounced';
 import { usage } from '../usage';
 import { radius, spacing, useTheme } from '../theme';
+import { SearchBar } from '../components/SearchBar';
 
 export type AdsTab = 'compounds' | 'style' | 'logo';
 type Nav = NativeStackNavigationProp<RootStackParams>;
@@ -114,7 +115,7 @@ function CompoundsTab() {
       ListHeaderComponent={(
         <View style={styles.head}>
           <Text variant="caption" style={{ color: colors.muted }}>{s.adsHint}</Text>
-          <Field testID="ads-search" label={s.search} value={q} onChangeText={setQ} maxLength={80} returnKeyType="search" />
+          <SearchBar testID="ads-search" placeholder={s.search} value={q} onChangeText={setQ} maxLength={80} returnKeyType="search" />
           <Chips<AdCompoundFilter> soft testID="ads-filter" value={filter} options={AD_FILTERS.map((f) => ({ value: f, label: adFilterName(f, lang) }))} onChange={setFilter} />
           {total !== undefined ? <Text testID="ads-total" variant="caption" style={{ color: colors.muted }}>{s.total(total)}</Text> : null}
         </View>
