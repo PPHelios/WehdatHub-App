@@ -1,28 +1,16 @@
-== broker-ar skipped steps
+== sample-owner skipped steps
   Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: lead-card-L-.*${LEAD} is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
-== broker-en skipped steps
+Tap on (Optional) id: price-.*, Index: 0... WARNED
+Tap on (Optional) id: call-owner... WARNED
+== sample-solo skipped steps
   Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-== empty skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
-== team-lead skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
-== manager skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
-== owner skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: coach-got-it... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
-== data-entry skipped steps
+== sample-data-entry failed
+  Tap on id: menu-button... FAILED
+Run flow when id: (tab|side)-More is not visible... FAILED
+Element not found: Id matching regex: menu-button
+Element with Id matching regex: menu-button not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+== sample-data-entry skipped steps
   Tap on (Optional) id: coach-got-it... WARNED
   Tap on (Optional) id: coach-got-it... WARNED
-Tap on (Optional) id: starter-dismiss... WARNED
-Scrolling DOWN until id: start-summary is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: menu-button... FAILED
+Run flow when id: (tab|side)-More is not visible... FAILED
