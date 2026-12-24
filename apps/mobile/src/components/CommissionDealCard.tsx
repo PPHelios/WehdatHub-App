@@ -12,6 +12,10 @@ import { SectionCard, StatusLine } from './SectionCard';
 
 const isOpen = (p: CommissionDeal['parties'][number]) => p.outstanding_minor !== '0' && !p.outstanding_minor.startsWith('-');
 
+/** What a broker already took is not the client's debt: held by the broker, and what is left beyond it. */
+const held = (p: CommissionDeal['parties'][number]) => BigInt(p.with_brokers_minor || '0');
+const free = (p: CommissionDeal['parties'][number]) => BigInt(p.outstanding_minor) - held(p);
+
 /** One deal of the money view: who pays and how much is left, then call, record a payment (all, or one side) and the due date. */
 export function CommissionDealCard({ deal, view, lang, solo, onMoney, onUnit, onDeveloper }: {
   deal: CommissionDeal; view: CommissionView; lang: Lang; solo: boolean;
@@ -24,8 +28,8 @@ export function CommissionDealCard({ deal, view, lang, solo, onMoney, onUnit, on
   const names = Object.fromEntries(payers((en, ar) => (lang === 'ar' ? ar : en)).map((p) => [p.value, p.label]));
   const open = deal.parties.filter(isOpen);
   const sides = open.filter((p) => p.balanceId && !p.commissionId);
-  const phone = open.some((p) => p.payer !== 'developer' && p.payer !== 'seller') ? deal.phone : null;
-  const unit = open.some((p) => p.payer === 'seller') ? deal.unit : null;
+  const phone = open.some((p) => p.payer !== 'developer' && p.payer !== 'seller' && free(p) > 0n) ? deal.phone : null;
+  const unit = open.some((p) => p.payer === 'seller' && free(p) > 0n) ? deal.unit : null;
   return (
     <SectionCard testID={`cm-deal-${deal.ref}`} title={deal.client || '—'} subtitle={[ref, deal.unit].filter(Boolean).join(' · ')}
       action={deal.daysLate ? <StatusLine tone="critical" icon="calendar" label={t(lang, 'cmDaysLate').replace('{n}', String(deal.daysLate))} /> : undefined}>
@@ -34,8 +38,11 @@ export function CommissionDealCard({ deal, view, lang, solo, onMoney, onUnit, on
         ? deal.payees.map((p, i) => <MoneyRow key={i} label={p.name || t(lang, 'cmOtherOffice')} value={formatMinor(p.minor, p.currency)} />)
         : deal.parties.map((p, i) => {
           const all = formatMinor(p.agreed_minor, p.currency), left = formatMinor(p.outstanding_minor, p.currency);
-          return <MoneyRow key={i} label={[names[p.payer] ?? p.payer, p.name, isOpen(p) ? '' : t(lang, 'cmAllIn')].filter(Boolean).join(' · ')} tone={isOpen(p) ? 'warn' : 'ok'}
-            value={!isOpen(p) || left === all ? all : `${left} / ${all}`} />;
+          return <React.Fragment key={i}>
+            <MoneyRow label={[names[p.payer] ?? p.payer, p.name, isOpen(p) ? '' : t(lang, 'cmAllIn')].filter(Boolean).join(' · ')} tone={isOpen(p) ? 'warn' : 'ok'}
+              value={!isOpen(p) || left === all ? all : `${left} / ${all}`} />
+            {isOpen(p) && held(p) > 0n ? <MoneyRow label={`${t(lang, 'cmWithBroker')} · ${names[p.payer] ?? p.payer}`} value={formatMinor(p.with_brokers_minor, p.currency)} tone="warn" /> : null}
+          </React.Fragment>;
         })}
       {open.length ? <MoneyRow label={t(lang, 'cmDue')} value={deal.dueOn || t(lang, 'cmNotSet')} tone={deal.daysLate ? 'warn' : 'plain'} /> : null}
       {!solo && deal.closer ? <MoneyRow label={t(lang, 'cmClosedBy')} value={deal.closer} /> : null}
@@ -49,11 +56,15 @@ export function CommissionDealCard({ deal, view, lang, solo, onMoney, onUnit, on
       {onMoney && deal.canReceive && view !== 'payout' ? (
         <View style={styles.row}>
           <Button testID={`cm-all-${deal.ref}`} size="sm" icon="check" label={t(lang, sides.length > 1 ? 'cmBothPaid' : 'cmAllReceived')} onPress={() => onMoney(ref, { action: 'receive_all' })} />
-          {sides.length > 1 ? sides.map((p) => (
+          {sides.length > 1 ? sides.filter((p) => free(p) > 0n).map((p) => (
             <Button key={p.balanceId} testID={`cm-only-${p.payer}-${deal.ref}`} size="sm" variant="secondary"
               label={t(lang, 'cmOnlyPaid').replace('{who}', (names[p.payer] ?? p.payer).toLowerCase())}
-              onPress={() => onMoney(ref, { action: 'collect', balanceId: p.balanceId!, amount: minorDecimal(p.outstanding_minor, p.currency) })} />
+              onPress={() => onMoney(ref, { action: 'collect', balanceId: p.balanceId!, amount: minorDecimal(free(p).toString(), p.currency) })} />
           )) : null}
+          {sides.filter((p) => free(p) <= 0n).map((p) => (
+            <Button key={p.balanceId} testID={`cm-handover-${p.payer}-${deal.ref}`} size="sm" variant="secondary"
+              label={`${t(lang, 'cmConfirmHandover')} · ${names[p.payer] ?? p.payer}`} onPress={() => onMoney(ref)} />
+          ))}
           <Button size="sm" variant="quiet" label={t(lang, 'cmPart')} onPress={() => onMoney(ref)} />
           <Button testID={`cm-due-${deal.ref}`} size="sm" variant="quiet" icon="calendar" label={t(lang, deal.dueOn ? 'cmChangeDue' : 'cmSetDue')} onPress={() => onMoney(ref, { action: 'set_due_date', dueOn: deal.dueOn ?? '' })} />
         </View>

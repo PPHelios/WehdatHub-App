@@ -51,6 +51,17 @@ test('an attention item opens late commission for its team; one card holds both 
   await waitFor(() => expect(command).toHaveBeenLastCalledWith('D-0007', { action: 'collect', balanceId: 'bal-seller', amount: '40000.00', idem: expect.any(String) }));
 });
 
+test('a side held by the broker shows it, offers the handover instead of "only paid", and no call for it', async () => {
+  money.mockImplementation(async () => ({ current: { ...reply('owed').current, deals: [{ ...deal, parties: [{ ...side('buyer', '6000000'), with_brokers_minor: '6000000' }, side('seller', '4000000')] }] } }) as never);
+  await open();
+  await screen.findByTestId('cm-deal-7');
+  expect(screen.getByText('With the broker · Buyer')).toBeTruthy();
+  expect(screen.queryByTestId('cm-only-buyer-7')).toBeNull();
+  expect(screen.getByTestId('cm-only-seller-7')).toBeTruthy();
+  expect(screen.getByTestId('cm-handover-buyer-7')).toBeTruthy();
+  expect(screen.queryByTestId('cm-call-7')).toBeNull();
+});
+
 test('money is the first tab for those who record it, and a number opens its own deals', async () => {
   await open();
   await fireEvent.press(await screen.findByTestId('cm-payout'));

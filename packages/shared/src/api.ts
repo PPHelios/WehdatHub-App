@@ -852,7 +852,7 @@ export interface CommissionNumbers {
 export interface CommissionDeal {
   dealId: string; ref: number; client: string | null; phone: string | null; unit: string | null; closer: string | null;
   total: MinorByCurrency; dueOn: string | null; daysLate: number; canReceive: boolean;
-  parties: { payer: string; name: string | null; currency: string; balanceId: string | null; commissionId: string | null; agreed_minor: string; collected_minor: string; outstanding_minor: string; due_on: string | null; daysLate: number }[];
+  parties: { payer: string; name: string | null; currency: string; balanceId: string | null; commissionId: string | null; agreed_minor: string; collected_minor: string; outstanding_minor: string; with_brokers_minor: string; due_on: string | null; daysLate: number }[];
   payees: { type: 'broker' | 'external'; brokerId?: string | null; name: string | null; minor: string; currency: string }[];
 }
 /** Which deals the money view shows; from and to are picked days, both included. */
