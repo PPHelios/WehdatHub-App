@@ -10,7 +10,7 @@ let mockParams: Record<string, unknown> | undefined;
 const mockNavigate = jest.fn();
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: mockParams }), useNavigation: () => ({ navigate: mockNavigate, setOptions: jest.fn() }) }));
-jest.mock('../src/auth', () => ({ currentLang: () => 'en', useAuth: () => ({ state: { status: 'in' } }) }));
+jest.mock('../src/auth', () => ({ currentLang: () => 'en', useAuth: Object.assign(() => ({ state: { status: 'in' } }), { getState: () => ({ own: null }) }) }));
 jest.mock('../src/rights', () => ({ useRights: () => ({ agencyOwner: true, manager: true, recordMoney: true }) }));
 jest.mock('../src/api', () => ({ api: { commissionMoney: jest.fn(), dealMoney: jest.fn(), dealMoneyCommand: jest.fn(), team: jest.fn(), dashboard: jest.fn() } }));
 
