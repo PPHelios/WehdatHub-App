@@ -28,6 +28,7 @@ appId: com.wehdathub
     commands:
       - tapOn:
           id: "menu-button"
+          optional: true # the menu may already be open as its own page
 - scrollUntilVisible:
     element:
       id: "tour-replay"

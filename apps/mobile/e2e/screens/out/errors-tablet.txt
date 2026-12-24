@@ -1,5 +1,0 @@
-== sample-owner skipped steps
-  Tap on (Optional) id: coach-got-it... WARNED
-Assert that (Optional) id: starter-card is visible... WARNED
-Tap on (Optional) id: price-.*, Index: 0... WARNED
-Tap on (Optional) id: call-owner... WARNED
