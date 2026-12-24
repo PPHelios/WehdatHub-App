@@ -38,6 +38,7 @@ export function SmartAttentionCard({ data, lang, onDashboardTab }: {
     }
     if (screen === 'LeadsList') nav.navigate('LeadsList', params as RootStackParams['LeadsList']);
     else if (screen === 'Deals') nav.navigate('Deals', params as RootStackParams['Deals']);
+    else if (screen === 'Commissions') nav.navigate('Commissions', params as RootStackParams['Commissions']);
     else if (screen === 'UnitsList') nav.navigate('UnitsList', (params ?? {}) as RootStackParams['UnitsList']);
     else if (screen === 'Leases') nav.navigate('Leases', params as RootStackParams['Leases']);
     else if (screen === 'Dashboard') nav.navigate('Dashboard', params as RootStackParams['Dashboard']);

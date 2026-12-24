@@ -129,7 +129,7 @@ export function MetricStrip({ items }: { items: { label: string; value: string }
 const isBlankFigure = (value: string) => !/[1-9١-٩%]/.test(value);
 
 /** Compact metric tile with icon badge, tabular numerals, status pill, and optional tap-through. */
-export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID, compact = false, keepZero = false, note, fullValue, spoken, change, footer }: {
+export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, testID, compact = false, keepZero = false, note, fullValue, spoken, change, footer, selected }: {
   label: string;
   value: string;
   hint?: string;
@@ -149,6 +149,8 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   spoken?: string;
   /** Change against the period just before, as on the website ("↑ 12% vs the previous 30 days" or "New activity"). */
   change?: { pct?: number | null; text: string } | null;
+  /** The open one of a row of tiles that switch the list under them. */
+  selected?: boolean;
 }) {
   const { colors } = useTheme();
   const rtl = currentLang() === 'ar';
@@ -192,7 +194,7 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
     {
       backgroundColor: compact ? colors.card : colors.cardSubtle,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: selected ? colors.primaryInk : colors.border,
     },
   ];
   if (footer) {
@@ -209,7 +211,7 @@ export function KpiTile({ label, value, hint, tone = 'neutral', icon, onPress, t
   }
   if (onPress) {
     return (
-      <PressableScale soft testID={testID} accessibilityRole="button" accessibilityLabel={spoken ?? (fullValue ? `${label}: ${fullValue}${hint ? ', ' + hint : ''}` : undefined)} onPress={onPress} style={[...tileStyle]}>
+      <PressableScale soft testID={testID} accessibilityRole="button" accessibilityState={selected === undefined ? undefined : { selected }} accessibilityLabel={spoken ?? (fullValue ? `${label}: ${fullValue}${hint ? ', ' + hint : ''}` : undefined)} onPress={onPress} style={[...tileStyle]}>
         {body}
       </PressableScale>
     );
