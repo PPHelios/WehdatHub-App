@@ -111,6 +111,14 @@ export function NotificationsScreen() {
         <View style={styles.row}><Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'phoneNotifLabel')}</Text><Text testID="phone-push-status" style={{ color: pushStatus === 'denied' || pushStatus === 'unavailable' || pushStatus === 'failed' ? colors.danger : colors.muted }}>{pushStatus === 'on' ? t(lang, 'statusOn') : pushStatus === null ? '—' : t(lang, 'statusOff')}</Text></View>
         {typeof draft.browserPushCount === 'number' ? <View style={styles.row}><Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'browserNotifLabel')}</Text><Text style={{ color: colors.muted }}>{draft.browserPushCount > 0 ? `${t(lang, 'statusOn')} (${draft.browserPushCount})` : t(lang, 'statusOff')}</Text></View> : null}
         <View style={styles.row}><Text style={[styles.flex, { color: colors.muted }]}>{t(lang, 'telegramAccountLabel')}</Text><Text style={{ color: draft.telegramLinked ? colors.muted : colors.warn }}>{t(lang, draft.telegramLinked ? 'statusConnected' : 'statusDisconnected')}</Text></View>
+        {pushStatus === 'on' ? <Button testID="push-test" size="sm" variant="secondary" label={lang === 'ar' ? 'ابعت إشعار تجربة' : 'Send a test notification'} onPress={async () => {
+          try {
+            const r = await api.notificationTest();
+            toast(r.ok ? (lang === 'ar' ? 'اتبعت إشعار تجربة لتليفوناتك.' : 'Test notification sent to your phones.')
+              : r.reason === 'no_device' ? (lang === 'ar' ? 'التليفون ده لسه مش متسجل. اقفل التطبيق وافتحه تاني.' : 'This phone is not registered yet. Close the app and open it again.')
+              : (lang === 'ar' ? 'الإرسال فشل. جرّب تاني بعد شوية.' : 'Sending failed. Try again in a little while.'), !r.ok);
+          } catch (e) { toast(errorText(e, lang), true); }
+        }} /> : null}
         {pushStatus === 'failed' ? <Button testID="push-retry" size="sm" variant="secondary" label={t(lang, 'retry')} onPress={() => { retryPushRegistration(); }} /> : null}
         {pushStatus === 'denied' ? <Button testID="push-open-settings" size="sm" variant="secondary" label={t(lang, 'openSettings')} onPress={() => { Linking.openSettings().catch(() => undefined); }} /> : null}
       </View>

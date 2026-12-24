@@ -193,6 +193,9 @@ export default function App() {
         startCrashReports();
         startAnalytics();
         if (status !== 'signedIn') return;
+        const markTapped = (nid: string) => openInRealAccount(() => {
+          api.notificationRead(nid).then(() => queries.invalidateQueries({ queryKey: ['inbox'] })).catch(() => undefined);
+        });
         const off = await startPush((s) => {
           openInRealAccount(() => openPlace(navigationRef.navigate as never, s));
         }, async (text, s) => {
@@ -205,11 +208,12 @@ export default function App() {
           if (s?.name === 'Unit') keys.push(['unit', s.params.code]);
           if (s && isOwnerPlace(s)) keys.push(['platform']);
           await Promise.all(keys.map((queryKey) => queries.invalidateQueries({ queryKey })));
-        });
+        }, (nid) => markTapped(nid));
         // A press on a new-lead alert: open the lead, and for Call also open the dialer with its number.
         const actOnAlert = async () => {
           const p = await takePendingLeadAlert();
           if (!p || gone) return;
+          if (p.nid) markTapped(p.nid);
           const s = screenFor(p.url) ?? { name: 'Lead' as const, params: { ref: p.ref } };
           openInRealAccount(() => openPlace(navigationRef.navigate as never, s));
           if (p.action === 'call') await callLead(p.ref).catch(() => undefined);
