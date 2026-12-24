@@ -28,6 +28,14 @@ target 'WehdatHub' do
       # :ccache_enabled => true
     )
 
+    # Xcode 27 builds nothing older than iOS 15, and some pods still ask for 9 or 13: none goes below the app itself.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        asked = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.5' if asked && asked.to_f < 15.5
+      end
+    end
+
     # With dynamic frameworks (needed by Firebase) a pod must link what it uses itself: the image picker uses the UTType functions.
     installer.pods_project.targets.each do |target|
       next unless target.name == 'react-native-image-picker'
