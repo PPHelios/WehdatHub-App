@@ -1,12 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from './auth';
 import type { UnitFields, UploadFile } from '@wehdathub/shared';
 
 const KEY = 'wehdathub.draft.unit.v1';
 export interface UnitDraft { fields: UnitFields; photos: UploadFile[]; describe: string }
 
+/** In the sample office the person's own saved unit is neither shown nor changed. */
+const inSample = () => useAuth.getState().own !== null;
+
 /** A half-filled unit survives a closed app or a dead connection. Plain storage is fine: no client phone numbers are kept except the owner's typed number, so it is cleared on save and on sign-out. */
 export async function saveDraft(d: UnitDraft): Promise<void> {
   try {
+    if (inSample()) return;
     await AsyncStorage.setItem(KEY, JSON.stringify(d));
   } catch {
     /* a full or unreadable disk must never block typing */
@@ -15,6 +20,7 @@ export async function saveDraft(d: UnitDraft): Promise<void> {
 
 export async function loadDraft(): Promise<UnitDraft | null> {
   try {
+    if (inSample()) return null;
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return null;
     const d = JSON.parse(raw) as UnitDraft;
@@ -24,8 +30,9 @@ export async function loadDraft(): Promise<UnitDraft | null> {
   }
 }
 
-export async function clearDraft(): Promise<void> {
+export async function clearDraft(signingOut = false): Promise<void> {
   try {
+    if (!signingOut && inSample()) return;
     await AsyncStorage.removeItem(KEY);
   } catch {
     /* nothing to clear */

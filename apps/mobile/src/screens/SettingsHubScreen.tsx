@@ -11,6 +11,8 @@ import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
 import { Button } from '../components/Button';
 import { AppSettings } from '../components/AppSettings';
+import { SampleCards } from '../components/SampleCards';
+import { sampleStop } from '../sample';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { DeleteAgencySheet } from '../components/DeleteAgencySheet';
@@ -58,6 +60,7 @@ export function SettingsHubScreen() {
   const setLang = useAuth((a) => a.setLang);
 
   const changeLang = async (l: 'ar' | 'en') => {
+    if (sampleStop()) return;
     await api.setLang(l).catch(() => undefined);
     await setLang(l);
     if (syncDirection(l)) toast(t(l, 'restartForLayout'));
@@ -145,6 +148,7 @@ export function SettingsHubScreen() {
   });
   // The server says what deleting means now: a one-person account closes at once, an agency with a team needs a code.
   const askDelete = async () => {
+    if (sampleStop()) return;
     setBusy(true);
     try {
       const info = await api.deletionInfo();
@@ -157,51 +161,57 @@ export function SettingsHubScreen() {
     }
   };
 
-  const askSignOutAll = () => setDeleteAsk({
-    title: t(lang, 'signOutAllTitle'),
-    body: t(lang, 'signOutAllBody'),
-    actions: [{
-      label: t(lang, 'signOutAll'),
-      variant: 'danger',
-      testID: 'sign-out-all-confirm',
-      onPress: async () => {
-        setBusy(true);
-        let ended = false;
-        try {
-          await api.logoutAll();
-          ended = true;
-        } catch (e) {
-          toast(e instanceof ApiClientError && e.status === 404 ? t(lang, 'updateServer') : t(lang, 'signOutAllFailed'));
-        } finally {
-          setBusy(false);
-        }
-        if (ended) await out();
-      },
-    }],
-  });
+  const askSignOutAll = () => {
+    if (sampleStop()) return;
+    setDeleteAsk({
+      title: t(lang, 'signOutAllTitle'),
+      body: t(lang, 'signOutAllBody'),
+      actions: [{
+        label: t(lang, 'signOutAll'),
+        variant: 'danger',
+        testID: 'sign-out-all-confirm',
+        onPress: async () => {
+          setBusy(true);
+          let ended = false;
+          try {
+            await api.logoutAll();
+            ended = true;
+          } catch (e) {
+            toast(e instanceof ApiClientError && e.status === 404 ? t(lang, 'updateServer') : t(lang, 'signOutAllFailed'));
+          } finally {
+            setBusy(false);
+          }
+          if (ended) await out();
+        },
+      }],
+    });
+  };
 
-  const askLeave = () => setDeleteAsk({
-    title: lang === 'ar' ? 'تسيب الفريق؟' : 'Leave the team?',
-    body: lang === 'ar' ? 'دخولك للفريق هينتهي فورًا، والليدز المفتوحة بتاعتك هترجع للمدير.' : 'Your access ends at once, and your open leads go back to the manager.',
-    actions: [{
-      label: lang === 'ar' ? 'أيوه، سيب الفريق' : 'Yes, leave the team',
-      variant: 'danger',
-      testID: 'leave-team-confirm',
-      onPress: async () => {
-        setBusy(true);
-        let left = false;
-        try {
-          await api.leaveTeam();
-          left = true;
-        } catch {
-          toast(t(lang, 'deleteAccountFailed'));
-        } finally {
-          setBusy(false);
-        }
-        if (left) await out();
-      },
-    }],
-  });
+  const askLeave = () => {
+    if (sampleStop()) return;
+    setDeleteAsk({
+      title: lang === 'ar' ? 'تسيب الفريق؟' : 'Leave the team?',
+      body: lang === 'ar' ? 'دخولك للفريق هينتهي فورًا، والليدز المفتوحة بتاعتك هترجع للمدير.' : 'Your access ends at once, and your open leads go back to the manager.',
+      actions: [{
+        label: lang === 'ar' ? 'أيوه، سيب الفريق' : 'Yes, leave the team',
+        variant: 'danger',
+        testID: 'leave-team-confirm',
+        onPress: async () => {
+          setBusy(true);
+          let left = false;
+          try {
+            await api.leaveTeam();
+            left = true;
+          } catch {
+            toast(t(lang, 'deleteAccountFailed'));
+          } finally {
+            setBusy(false);
+          }
+          if (left) await out();
+        },
+      }],
+    });
+  };
 
   const showPlanTab = nav ? (hasNavApp(nav, 'Plan') || hasNavApp(nav, 'Usage')) : (rights.manager || rights.agencyOwner);
   const tabs: readonly HubTabItem<SettingsHubTab>[] = [
@@ -331,6 +341,7 @@ export function SettingsHubScreen() {
                 <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'starterSettings')}</Text>
               </Card>
             ) : null}
+            <SampleCards />
             <ReportScreen />
             {ts ? (
               <View style={[styles.card, elev('md'), { borderColor: colors.border, backgroundColor: colors.card, marginTop: spacing.md }]} testID="test-switch">

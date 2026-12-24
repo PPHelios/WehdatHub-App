@@ -16,6 +16,7 @@ import { useRights } from '../rights';
 import { t } from '../i18n';
 import { radius, spacing, useTheme } from '../theme';
 import { clearTray } from '../tray';
+import { inSample } from '../sample';
 import { screenFor } from '../push';
 import { useNavigation } from '@react-navigation/native';
 
@@ -84,7 +85,8 @@ export function InboxScreen() {
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: ['inbox'] }), [qc]);
   const unread = list.data?.pages[0]?.unread;
   // Nothing unread: close what the phone still shows and clear the icon number.
-  useEffect(() => { if (unread === 0) clearTray(); }, [unread]);
+  // The sample office's empty inbox must not clear this phone's real alerts.
+  useEffect(() => { if (unread === 0 && !inSample()) clearTray(); }, [unread]);
   const nav = useNavigation();
   const fail = useCallback((e: unknown) => toast(errorText(e, lang), true), [lang]);
   const read = useCallback(async (id: string) => { try { await api.notificationRead(id); await refresh(); } catch (e) { fail(e); } }, [refresh, fail]);

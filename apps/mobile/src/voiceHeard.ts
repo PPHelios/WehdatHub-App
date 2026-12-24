@@ -8,4 +8,6 @@ export function rememberHeard(text: string, token: string | undefined) {
 export function forgetHeard(text: string) {
   heard.delete(text.trim());
 }
+/** Entering or leaving the sample office starts clean. */
+export const clearHeard = () => heard.clear();
 export const voiceTokenFor = (text: string) => heard.get(text.trim());

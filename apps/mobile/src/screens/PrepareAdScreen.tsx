@@ -8,6 +8,7 @@ import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-n
 import type { AdContact, AdLang, AdOptions, AdPlatform, AdPrice, AdWarning, UnitAd } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
+import { authHeaders } from '../sample';
 import { AD_CONTACTS, AD_LANGS, AD_PLATFORMS, AD_PRICES, adContactName, adLangName, adPlatformName, adPriceName, adt } from '../adText';
 import { AppText as Text } from '../components/AppText';
 import { AdWarnings } from '../components/AdWarnings';
@@ -91,7 +92,7 @@ export function PrepareAdScreen() {
   const pick = <K extends keyof AdOptions>(k: K, v: AdOptions[K]) =>
     setChoice(k === 'platform' ? { platform: v as AdPlatform, ...prefs[v as AdPlatform] } : { ...opts, [k]: v });
   const token = useAuth((a) => a.token);
-  const headers = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : undefined), [token]);
+  const headers = useMemo(() => (token ? authHeaders(token) : undefined), [token]);
   const photoUrl = (url: string) => `${API_BASE_URL}${url}`;
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
 

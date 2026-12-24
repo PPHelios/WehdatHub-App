@@ -11,6 +11,8 @@ import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { CoachMark } from '../components/CoachMark';
 import { AppSettings } from '../components/AppSettings';
+import { SampleCards } from '../components/SampleCards';
+import { sampleStop } from '../sample';
 import { Chevron, Icon, type IconName } from '../components/Icon';
 import { Avatar, hidesAvatar } from '../components/Avatar';
 import { listsStore } from '../lists';
@@ -101,6 +103,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const setLang = useAuth((a) => a.setLang);
 
   const changeLang = async (l: 'ar' | 'en') => {
+    if (sampleStop()) return;
     await api.setLang(l).catch(() => undefined);
     await setLang(l);
     if (syncDirection(l)) toast(t(l, 'restartForLayout'));
@@ -330,6 +333,8 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
           <Chips testID="test-act" value={ts.actingAs ?? 'me'} options={[{ value: 'me', label: t(lang, 'hb_testMe') }, ...(ts.people ?? []).map((p) => ({ value: p.id, label: p.name }))]} onChange={(u) => { switchAct(u); }} />
         </Card>
       ) : null}
+
+      {mode === 'menu' ? <SampleCards /> : null}
 
       <View style={styles.footer}>
         {mode === 'menu' ? <Button testID="more-guide" size="sm" variant="secondary" label={t(lang, 'guideFull')} onPress={() => { Linking.openURL(`${API_BASE_URL}/app/guide?lang=${lang}`).catch(() => undefined); }} /> : null}

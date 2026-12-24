@@ -15,8 +15,8 @@ import { radius, spacing, useTheme } from '../theme';
  * a result 4 s; a tap closes it. Pop-up alerts are kept for "are you sure?" questions only.
  */
 type ToastAction = { label: string; onPress: () => void };
-type ToastState = { text: string | null; bad: boolean; n: number; action?: ToastAction };
-export const useToastStore = create<ToastState>(() => ({ text: null, bad: false, n: 0 }));
+type ToastState = { text: string | null; bad: boolean; n: number; action?: ToastAction; /** Room taken by a card above the bottom bar, so the message stands above it. */ lift: number };
+export const useToastStore = create<ToastState>(() => ({ text: null, bad: false, n: 0, lift: 0 }));
 
 /** Shows `text` as the toast; `bad` for an error, `action` for one button beside it (Undo). Callable from anywhere. */
 export function toast(text: string, bad = false, action?: ToastAction): void {
@@ -37,7 +37,7 @@ export function toastError<T extends string | null | undefined>(text: T): T {
 export function ToastHost() {
   const { colors, elev } = useTheme();
   const insets = useSafeAreaInsets();
-  const { text, bad, n, action } = useToastStore();
+  const { text, bad, n, action, lift } = useToastStore();
   useEffect(() => {
     if (!text) return undefined;
     try { HapticFeedback.trigger('impactLight', { enableVibrateFallback: false }); } catch { /* haptics are optional */ }
@@ -50,7 +50,7 @@ export function ToastHost() {
       key={n}
       entering={FadeInDown.duration(DURATION.base).reduceMotion(ReduceMotion.System)}
       exiting={FadeOutDown.duration(DURATION.fast).reduceMotion(ReduceMotion.System)}
-      style={[styles.box, elev('lg'), { bottom: insets.bottom + 88, backgroundColor: bad ? colors.danger : colors.text }]}
+      style={[styles.box, elev('lg'), { bottom: insets.bottom + 88 + lift, backgroundColor: bad ? colors.danger : colors.text }]}
     >
       <PressableScale soft testID="toast" accessibilityRole="alert" accessibilityLabel={text.replace(/\s*✓\s*/g, ' ').trim()} accessibilityLiveRegion="polite" onPress={() => useToastStore.setState({ text: null })} style={styles.press}>
         <Text style={{ color: bad ? colors.onDanger : colors.bg, fontWeight: '600', textAlign: 'center' }}>{text}</Text>

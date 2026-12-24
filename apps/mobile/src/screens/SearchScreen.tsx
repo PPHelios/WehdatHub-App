@@ -54,7 +54,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const broker = useAuth((state) => state.broker);
   const recentKey = broker?.id ? `${RECENT_KEY}:${broker.id}` : null;
   const previousIdentity = useRef(recentKey);
-  const practiceKey = broker?.id ? `search-practice-v1:${broker.id}:${broker.role}` : null;
+  const inSampleOffice = useAuth((s) => s.own !== null);
+  const practiceKey = broker?.id && !inSampleOffice ? `search-practice-v1:${broker.id}:${broker.role}` : null;
   const [invitation, setInvitation] = useState<string | null>(null);
   const [practicing, setPracticing] = useState(false);
   const voiceFailedAt = useRef<number | null>(null);

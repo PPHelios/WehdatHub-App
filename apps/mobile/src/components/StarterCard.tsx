@@ -13,7 +13,9 @@ import { t } from '../i18n';
 import { enter, exit, layout } from '../motion';
 import type { RootStackParams } from '../navigation';
 import { meOptions } from '../queries';
-import { openAssistant } from '../searchLink';
+import { useInSample, useSampleAvailable } from '../sample';
+import { OPEN } from '../targets';
+import { useTour } from '../tour';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -24,22 +26,6 @@ import { toast } from './Toast';
 
 type Nav = NativeStackNavigationProp<RootStackParams>;
 
-/** The server's step targets on the app's screens. A step with a target that is not here is left out. */
-const OPEN: Record<string, (nav: Nav) => void> = {
-  unit_new: (nav) => nav.navigate('AddUnit'),
-  units: (nav) => nav.navigate('UnitsList'),
-  units_no_photos: (nav) => nav.navigate('UnitsList', { missingPhotos: true }),
-  units_missing: (nav) => nav.navigate('UnitsConfirm', { initialTab: 'details' }),
-  lead_new: (nav) => nav.navigate('NewLead'),
-  leads: (nav) => nav.navigate('LeadsList'),
-  leads_unassigned: (nav) => nav.navigate('LeadsList', { queue: 'unassigned' }),
-  leads_late: (nav) => nav.navigate('LeadsList', { tab: 'overdue_calls' }),
-  team: (nav) => nav.navigate('Team'),
-  team_invite: (nav) => nav.navigate('Invite'),
-  search: (nav) => openAssistant(nav),
-  telegram: (nav) => nav.navigate('ConnectTelegram'),
-};
-
 /** The first steps on Home: the server's list for this person (their role, ticked from their own work), until it is finished or hidden. */
 export function StarterCard() {
   const { colors } = useTheme();
@@ -47,6 +33,8 @@ export function StarterCard() {
   const qc = useQueryClient();
   const lang = useAuth((s) => s.broker?.lang) ?? 'ar';
   const list = useQuery(meOptions()).data?.checklist;
+  const inSample = useInSample();
+  const canTour = useSampleAvailable();
 
   // Back on Home after doing a step elsewhere: ask again, only while the list is open.
   const isOpen = Boolean(list?.open);
@@ -74,7 +62,8 @@ export function StarterCard() {
     doneBefore.current = now;
   }, [list]);
 
-  if (!list?.open || !list.steps) return null;
+  // The sample office has its own tour; these steps are for real work.
+  if (inSample || !list?.open || !list.steps) return null;
   const steps = list.steps.filter((s) => OPEN[s.target]);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['me'] });
@@ -113,6 +102,7 @@ export function StarterCard() {
             </PressableScale>
           );
         })}
+        {canTour ? <Button testID="starter-tour" variant="quiet" label={t(lang, 'sampleTake')} onPress={() => { void useTour.getState().start(); }} /> : null}
       </SectionCard>
     </Animated.View>
   );

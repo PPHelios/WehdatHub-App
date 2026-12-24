@@ -16,8 +16,8 @@ record() {
   adb pull /sdcard/splash.mp4 "$1.mp4" > /dev/null; motion 0
 }
 
-roles="role:empty:01000000009: role:team-lead:01000000021: role:manager:01000000014: role:owner:01000000015: role:data-entry:01000000022:"
-[ "$device" = tablet ] && roles="lists:lists-en:01000000002: lists:lists-owner:01000000015:"
+roles="role:empty:01000000009: role:team-lead:01000000021: role:manager:01000000014: role:owner:01000000015: role:data-entry:01000000022: sample:sample-owner:01000000015: sample:sample-solo:01000000009: sample:sample-data-entry:01000000022:"
+[ "$device" = tablet ] && roles="lists:lists-en:01000000002: lists:lists-owner:01000000015: sample:sample-owner:01000000015:"
 [ "$device" = small ] && roles=""
 # flow : picture name : phone : the client opened (sample-server.js)
 for p in broker:broker-ar:01000000001:1 broker:broker-en:01000000002:5 $roles; do

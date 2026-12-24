@@ -1,11 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { api } from '../src/api';
 import { useAuth } from '../src/auth';
 import { StarterCard } from '../src/components/StarterCard';
 import { useToastStore } from '../src/components/Toast';
 
+const mockStart = jest.fn();
+jest.mock('../src/tour', () => ({ useTour: { getState: () => ({ start: mockStart }) } }));
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: mockNavigate }), useIsFocused: () => true }));
 jest.mock('../src/api', () => ({ api: { me: jest.fn(), checklist: jest.fn() } }));
@@ -14,8 +16,8 @@ const step = (id: string, target: string, more = {}) => ({ id, label: `Do ${id}`
 const list = (more = {}) => ({ open: true, done: 1, total: 3, next: 'lead_open', finished: false, steps: [step('unit', 'unit_new', { done: true }), step('lead_open', 'leads', { seen: true }), step('new_one', 'some_new_page'), step('telegram', 'telegram', { optional: true })], ...more });
 
 let qc: QueryClient;
-const show = async (checklist: unknown) => {
-  (api.me as jest.Mock).mockResolvedValue({ checklist });
+const show = async (checklist: unknown, more: object = {}) => {
+  (api.me as jest.Mock).mockResolvedValue({ checklist, ...more });
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   await render(<QueryClientProvider client={qc}><StarterCard /></QueryClientProvider>);
   await waitFor(() => expect(api.me).toHaveBeenCalled());
@@ -63,4 +65,16 @@ test('finishing says so once and the card goes; an older server shows nothing', 
   expect(screen.queryByTestId('starter-card')).toBeNull();
   await show(undefined);
   expect(screen.queryByTestId('starter-card')).toBeNull();
+});
+
+test('the tour button shows only when the sample office is on offer, and the card hides inside it', async () => {
+  await show(list());
+  await screen.findByTestId('starter-card');
+  expect(screen.queryByTestId('starter-tour')).toBeNull();
+  await show(list(), { sample: { on: false, available: true } });
+  await fireEvent.press(await screen.findByTestId('starter-tour'));
+  expect(mockStart).toHaveBeenCalled();
+  await act(async () => { useAuth.setState({ own: { broker: useAuth.getState().broker!, agencyName: null } }); });
+  expect(screen.queryByTestId('starter-card')).toBeNull();
+  useAuth.setState({ own: null });
 });

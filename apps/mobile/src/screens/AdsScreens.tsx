@@ -10,6 +10,7 @@ import { ApiClientError } from '@wehdathub/shared';
 import type { AdCompoundFilter, AdCompoundRow, AdCompoundTexts, AdFieldWarnings, AdLogoPosition, AdLogoSize, AdSettings, AdTextKey, Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
+import { authHeaders } from '../sample';
 import {
   AD_COMPOUND_FIELDS, AD_COMPOUND_MAX, AD_FILTERS, AD_OPACITIES, AD_POSITIONS, AD_SIZES, AD_STYLE_TEXTS,
   adBlockName, adCompoundFieldName, adFilterName, adPositionName, adSizeName, adStyleTextName, adt,
@@ -355,7 +356,7 @@ function LogoTab() {
           <Text variant="caption" style={{ color: colors.muted }}>{s.opacity}</Text>
           <Chips<Opacity> testID="ads-logo-opacity" value={(AD_OPACITIES as readonly string[]).includes(logo.opacity) ? (logo.opacity as Opacity) : ''} options={AD_OPACITIES.map((o) => ({ value: o, label: `${o}%` }))} onChange={(opacity) => setLogo({ ...logo, opacity })} />
         </View>
-        <Image testID="ads-logo-preview" accessibilityLabel={s.preview} source={{ uri: preview, headers: token ? { Authorization: `Bearer ${token}` } : undefined }} style={[styles.preview, { backgroundColor: colors.cardSubtle }]} resizeMode="contain" />
+        <Image testID="ads-logo-preview" accessibilityLabel={s.preview} source={{ uri: preview, headers: token ? authHeaders(token) : undefined }} style={[styles.preview, { backgroundColor: colors.cardSubtle }]} resizeMode="contain" />
         <Button testID="ads-save-logo" label={s.saveBtn} onPress={save} />
       </View>
     </ScrollView>

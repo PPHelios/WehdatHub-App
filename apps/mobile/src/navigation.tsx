@@ -16,6 +16,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuth, currentLang } from './auth';
 import { BottomSafe } from './components/BottomSafe';
 import { PlanBanner } from './components/PlanBanner';
+import { SampleFrame } from './components/SampleBar';
 import { Icon } from './components/Icon';
 import { FAB_TEST_ID, FloatingTabBar } from './components/FloatingTabBar';
 import { SideNav } from './components/SideNav';
@@ -285,7 +286,8 @@ export function atRest(): boolean {
 
 export function RootNavigation() {
   const status = useAuth((s) => s.status);
-  const welcome = useWelcomeState(useAuth((s) => s.broker?.id));
+  // The sample person never sees the welcome.
+  const welcome = useWelcomeState(useAuth((s) => (s.own ? undefined : s.broker?.id)));
   const { colors, scheme } = useTheme();
   const { primary, bg, card, text, border, danger } = colors;
   const theme = useMemo(() => {
@@ -309,12 +311,19 @@ export function RootNavigation() {
       ) : (
         <Stack.Navigator initialRouteName={welcome === 'show' ? 'Welcome' : 'Tabs'} screenLayout={({ children, options, route }) => (
           <BottomSafe>
-            {route.name === 'Unit' ? (
+            {route.name === 'Welcome' ? children : route.name === 'Unit' ? (
               <SafeAreaView edges={['top']} style={[{ backgroundColor: colors.bg }, sx.flex1]}>
-                <PlanBanner onOpenPlan={() => navigationRef.navigate('Plan')} />
-                {children}
+                <SampleFrame topInset={false}>
+                  <PlanBanner onOpenPlan={() => navigationRef.navigate('Plan')} />
+                  {children}
+                </SampleFrame>
               </SafeAreaView>
-            ) : <><PlanBanner topInset={options.headerShown === false} onOpenPlan={() => navigationRef.navigate('Plan')} />{children}</>}
+            ) : (
+              <SampleFrame topInset={options.headerShown === false}>
+                <PlanBanner topInset={options.headerShown === false} onOpenPlan={() => navigationRef.navigate('Plan')} />
+                {children}
+              </SampleFrame>
+            )}
           </BottomSafe>
         )} screenOptions={{ animation: pageSlide(), headerTitleStyle: { fontFamily: FONT_BOLD }, headerTintColor: colors.text, headerStyle: { backgroundColor: colors.bg }, headerBackground: () => <HeaderWash rtl={currentLang() === 'ar'} />, headerShadowVisible: false, headerRight: () => <View style={sx.paddingHorizontal8}><Logo bar /></View> }}>
           <Stack.Screen name="Tabs" component={TabsScreen} options={{ headerShown: false }} />

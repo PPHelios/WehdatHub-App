@@ -1,5 +1,3 @@
-import { State } from 'react-native-gesture-handler';
-import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import React from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -14,14 +12,16 @@ import { meOptions } from '../src/queries';
 const mockReset = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ reset: mockReset }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { units: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { units: jest.fn(), me: jest.fn(() => new Promise(() => undefined)) } }));
+const mockStart = jest.fn();
+jest.mock('../src/tour', () => ({ useTour: { getState: () => ({ start: mockStart }) } }));
 jest.mock('../src/analytics', () => ({ track: jest.fn() }));
 const units = api.units as unknown as jest.Mock;
 
 const base: Rights = { addUnits: true, editUnits: true, leads: true, search: true, team: false, owners: false, manager: false, agencyOwner: false, dataEntry: false, teamLead: false };
-const open = (rights: Partial<Rights>, solo = false) => {
+const open = (rights: Partial<Rights>, solo = false, offered = true) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  qc.setQueryData(meOptions().queryKey, { rights: { ...base, ...rights }, workspace: { solo } } as never);
+  qc.setQueryData(meOptions().queryKey, { rights: { ...base, ...rights }, workspace: { solo }, sample: { on: false, available: offered } } as never);
   return render(<QueryClientProvider client={qc}><WelcomeScreen /></QueryClientProvider>);
 };
 const skip = async () => { await fireEvent.press(screen.getByTestId('welcome-skip')); };
@@ -32,37 +32,48 @@ beforeEach(async () => {
   useAuth.setState({ broker: { id: 'b1', name: 'N', role: 'broker', lang: 'en' } as never });
 });
 
-test('three slides: Next moves along and the last button says Start', async () => {
+test('one welcome page: the tour, or skip to their own account', async () => {
   await open({});
-  expect(screen.getByText('Ask by voice or text')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('welcome-next'));
-  expect(screen.getByText('See what matters today')).toBeTruthy();
-  expect(screen.getByTestId('welcome-row-2')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('welcome-next'));
-  expect(screen.getByText('Send a unit to a client')).toBeTruthy();
-  expect(screen.getByTestId('welcome-sent')).toBeTruthy();
-  expect(screen.getByText('Let’s start')).toBeTruthy();
+  expect(screen.getByText('Welcome to WehdatHub')).toBeTruthy();
+  expect(screen.getByText(/quick tour of a sample office/)).toBeTruthy();
+  expect(screen.getByText('Start the tour')).toBeTruthy();
+  expect(screen.getByText('Skip')).toBeTruthy();
 });
 
-test('a swipe goes the way the slides move: leftwards forward, rightwards back (English)', async () => {
+test('no sample office on offer: only Let’s start', async () => {
+  await open({}, false, false);
+  expect(screen.queryByTestId('welcome-tour')).toBeNull();
+  expect(screen.queryByTestId('welcome-skip')).toBeNull();
+  await fireEvent.press(screen.getByTestId('welcome-next'));
+  await waitFor(() => expect(mockReset).toHaveBeenCalledWith({ index: 0, routes: [{ name: 'Tabs' }] }));
+  expect(track).toHaveBeenCalledWith('welcome_completed', { skipped: 0 });
+});
+
+test('Start the tour keeps the welcome as seen and leaves the page to the sample office', async () => {
+  mockStart.mockResolvedValue(true);
+  await open({ dataEntry: true });
+  await fireEvent.press(screen.getByTestId('welcome-tour'));
+  await waitFor(() => expect(mockStart).toHaveBeenCalled());
+  expect(await AsyncStorage.getItem(welcomeKey('b1'))).toBe('1');
+  expect(mockReset).not.toHaveBeenCalled();
+});
+
+test('a tour that cannot open lands on their own account instead', async () => {
+  mockStart.mockResolvedValue(false);
   await open({});
-  const swipe = (translationX: number) => act(async () => {
-    fireGestureHandler(getByGestureTestId('welcome-pan'), [{ state: State.BEGAN }, { state: State.ACTIVE }, { translationX }, { state: State.END, translationX, velocityX: 0 }]);
-  });
-  await swipe(-600);
-  await waitFor(() => expect(screen.getByTestId('welcome-arrow-prev')).toBeTruthy());
-  await swipe(600);
-  await waitFor(() => expect(screen.queryByTestId('welcome-arrow-prev')).toBeNull());
+  await fireEvent.press(screen.getByTestId('welcome-tour'));
+  await waitFor(() => expect(mockReset).toHaveBeenCalled());
 });
 
 test('it is shown once: the flag is stored on finish, and read back as done', async () => {
-  const state = () => renderHook(() => useWelcomeState('b1'));
+  useAuth.setState({ broker: { id: 'b9', name: 'N', role: 'broker', lang: 'en' } as never });
+  const state = () => renderHook(() => useWelcomeState('b9'));
   const first = await state();
   await waitFor(() => expect(first.result.current).toBe('show'));
   await open({});
   await skip();
   await waitFor(() => expect(mockReset).toHaveBeenCalled());
-  expect(await AsyncStorage.getItem(welcomeKey('b1'))).toBe('1');
+  expect(await AsyncStorage.getItem(welcomeKey('b9'))).toBe('1');
   const again = await state();
   await waitFor(() => expect(again.result.current).toBe('done'));
 });

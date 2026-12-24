@@ -8,6 +8,7 @@ import { ClientLinkModal } from '../components/ClientLinkModal';
 import { toast } from '../components/Toast';
 import { t } from '../i18n';
 import { clientLang } from '../prefs';
+import { sampleStop } from '../sample';
 import { timed } from '../usage';
 
 /** "Send to client" from a unit card in the thread: the same link flow as UnitScreen (modal, share sheet, link_shared). */
@@ -36,5 +37,5 @@ export function useUnitShare() {
     }
   };
   const modal = <ClientLinkModal visible={code !== null} busy={busy} error={error} onSubmit={submit} onCancel={() => setCode(null)} />;
-  return { open: (c: string) => { setError(null); setCode(c); }, modal };
+  return { open: (c: string) => { if (sampleStop()) return; setError(null); setCode(c); }, modal };
 }
