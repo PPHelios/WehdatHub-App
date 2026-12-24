@@ -12,8 +12,10 @@ test('an alert opens the lead or the unit it names, and nothing else', () => {
   expect(screenFor('/app/leads?tab=overdue')).toEqual({ name: 'LeadsList', params: { tab: 'overdue' } });
   expect(screenFor('/app/cold-calls/abc-1')).toEqual({ name: 'ColdCallSheet', params: { id: 'abc-1' } });
   expect(screenFor('/app/review')).toEqual({ name: 'ReviewList', params: undefined });
-  expect(screenFor('/app/deals/D-0007')).toEqual({ name: 'Deals', params: {} });
-  expect(screenFor('/app/notifications')).toBeNull();
+  expect(screenFor('/app/deals/D-0007')).toEqual({ name: 'Deals', params: { moneyRef: 'D-0007' } });
+  expect(screenFor('/app/notifications')).toEqual({ name: 'Inbox', params: undefined });
+  expect(screenFor('/app/usage#plan')).toEqual({ name: 'Usage', params: undefined });
+  expect(screenFor('/app/dashboard?days=7')).toEqual({ name: 'Dashboard', params: undefined });
   expect(screenFor(undefined)).toBeNull();
 });
 
