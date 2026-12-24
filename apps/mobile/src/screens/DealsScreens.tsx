@@ -55,7 +55,7 @@ const useSafeRoute = typeof useRoute === 'function' ? useRoute : () => EMPTY_ROU
 function Gate<T>({ q, children }: { q: { isPending: boolean; isError: boolean; error: unknown; data?: T; refetch: () => Promise<unknown> }; children: (d: T) => React.ReactElement }) {
   const lang = currentLang();
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
-  if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   return children(q.data);
 }
 
@@ -163,7 +163,7 @@ export function DealsScreen() {
   };
   if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   const firstPage = q.data?.pages[0];
-  if (q.isError || !firstPage) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (!firstPage) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const items = q.data.pages.flatMap((p) => p.items);
   const dealSummary = firstPage.dealSummary;
   const commission = firstPage.commissionFigure;
@@ -474,7 +474,7 @@ export function CommissionsScreen() {
   );
   if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   const d = q.data?.pages[0];
-  if (q.isError || !d) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (!d) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const totals = d.totals;
   const devs = kind === 'developers' ? (d.byDeveloper ?? []) : [];
   const items = q.data.pages.flatMap((p) => p.items);

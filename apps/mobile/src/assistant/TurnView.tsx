@@ -223,7 +223,7 @@ function CommandConfirmation({ actionId, preview, lang, onOpenLead, onNext }: {
             {done === 'saved' ? `✓ ${preview.done ?? t(lang, 'rulesSaved')}` : (lang === 'ar' ? 'اتلغى التعديل.' : 'Change cancelled.')}
           </Text>
           {done === 'saved' && preview.next ? <Button testID="helper-next" label={preview.next.label} onPress={() => onNext(preview.next!.q)} /> : null}
-          {done === 'saved' && ref && onOpenLead ? <Button testID="helper-open" variant="secondary" label={lang === 'ar' ? 'افتح العميل' : 'Open client'} onPress={() => onOpenLead(ref)} /> : null}
+          {done === 'saved' && ref && onOpenLead ? <Button testID="helper-open" variant="secondary" label={lang === 'ar' ? 'افتح الليد' : 'Open client'} onPress={() => onOpenLead(ref)} /> : null}
         </>
       ) : (
         <>

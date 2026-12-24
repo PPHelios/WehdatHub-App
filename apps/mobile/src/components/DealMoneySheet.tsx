@@ -47,7 +47,7 @@ type Start = (action: string, fields?: Record<string, string>) => void;
 type Say = (en: string, ar: string) => string;
 
 const payers = (l: Say) => [
-  { value: 'client', label: l('Client', 'العميل') }, { value: 'buyer', label: l('Buyer', 'المشتري') },
+  { value: 'client', label: l('Client', 'الليد') }, { value: 'buyer', label: l('Buyer', 'المشتري') },
   { value: 'seller', label: l('Seller', 'البائع') }, { value: 'developer', label: l('Developer', 'المطور') },
   { value: 'other', label: l('Other', 'جهة تانية') },
 ];

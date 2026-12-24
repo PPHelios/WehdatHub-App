@@ -18,7 +18,7 @@ export async function sendUnitToClient(queries: QueryClient, ref: string, code: 
     if (state !== 'active') return;
     sub.remove();
     const lang = currentLang();
-    Alert.alert(lang === 'ar' ? 'بعتها للعميل؟' : 'Did you send it?', `${code} · ${ref}`, [
+    Alert.alert(lang === 'ar' ? 'بعتها لليد؟' : 'Did you send it?', `${code} · ${ref}`, [
       { text: lang === 'ar' ? 'لأ' : 'No', style: 'cancel' },
       {
         text: lang === 'ar' ? 'أيوه، اتبعتت' : 'Yes, sent',

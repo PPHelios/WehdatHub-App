@@ -43,7 +43,7 @@ export function LeadRulesScreen() {
   }, [q.data]);
 
   if (q.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
-  if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const d = q.data;
 
   // Small teams share leads and set away dates; the response rule belongs to the agency plan.

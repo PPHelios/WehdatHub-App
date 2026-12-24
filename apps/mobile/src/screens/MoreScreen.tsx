@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
@@ -24,7 +24,7 @@ import { familyRows, menuRows, moreSections, sectionIcon, sectionTarget } from '
 import { stopPush } from '../push';
 import { radius, spacing, useTheme } from '../theme';
 import { usePrefs } from '../prefs';
-import { APP_BUILD, APP_VERSION } from '../config';
+import { API_BASE_URL, APP_BUILD, APP_VERSION } from '../config';
 import { fixLabel } from '../hotUpdater';
 import { syncDirection } from '../direction';
 import { toast } from '../components/Toast';
@@ -332,6 +332,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
       ) : null}
 
       <View style={styles.footer}>
+        {mode === 'menu' ? <Button testID="more-guide" size="sm" variant="secondary" label={t(lang, 'guideFull')} onPress={() => { Linking.openURL(`${API_BASE_URL}/app/guide?lang=${lang}`).catch(() => undefined); }} /> : null}
         <Text variant="caption" testID="app-version" style={[styles.center, { color: colors.muted }]}>
           {t(lang, 'appVersionLabel')}: {[`${APP_VERSION} (${APP_BUILD})`, fixLabel()].filter(Boolean).join(' · ')}
         </Text>

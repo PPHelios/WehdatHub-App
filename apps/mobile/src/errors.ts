@@ -41,6 +41,8 @@ export function errorText(err: unknown, lang: Lang, kind?: 'voice' | 'unit' | 's
     if (kind === 'server' && err.status === 422) return t(lang, 'fxBad'); // a number the server refuses (too big, not allowed)
     if (err.status === 404 && kind === 'server') return t(lang, 'updateServer'); // an older server has no such route
     if (err.status === 404) return t(lang, kind === 'unit' ? 'unitMissing' : 'notFound');
+    // A refusal we have no words for is about this action, not a fault on our side.
+    if (err.status >= 400 && err.status < 500) return t(lang, 'refused');
   }
   return t(lang, 'serverError');
 }
