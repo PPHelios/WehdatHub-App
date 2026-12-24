@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { timed, usage, useScreenLoad } from '../usage';
 import { UnitLifecycle } from '../components/UnitLifecycle';
 import { UnitPrivateForms } from '../components/UnitPrivateForms';
-import { Image, Linking, Modal, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image, Linking, Modal, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -29,7 +29,9 @@ import type { ApiLead } from '@wehdathub/shared';
 import { waNumber } from '../components/ContactRow';
 import { ClientLinkModal } from '../components/ClientLinkModal';
 import { ShareMessageModal } from '../components/ShareMessageModal';
-import { PhotoGallery } from '../components/PhotoGallery';
+import { PhotoGallery, useGalleryHeight } from '../components/PhotoGallery';
+import { openingUnitPhoto, unitPhotoTag } from '../components/SharedPhoto';
+import { SmartImage } from '../components/SmartImage';
 import { Chevron, Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
 import { MAX_WIDTH } from '../layout';
@@ -171,6 +173,9 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const unitCode = code ?? routeCode ?? '';
   const unit = useQuery({ queryKey: ['unit', unitCode], queryFn: () => api.unit(unitCode) });
   useScreenLoad('unit', Boolean(unit.data));
+  const opening = openingUnitPhoto(unitCode);
+  const galleryHeight = useGalleryHeight(true);
+  const screenWidth = useWindowDimensions().width;
   // The owner's number comes only when the agency's privacy rules let this broker see it; otherwise the buttons stay hidden.
   const contact = useQuery({ queryKey: ['unit', unitCode, 'contact'], queryFn: () => api.unitContact(unitCode), retry: false, enabled: unit.isSuccess });
   const [flyer, setFlyer] = useState<string | null>(null);
@@ -281,6 +286,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     return (
       <View style={[styles.flex, { backgroundColor: colors.bg }]}>
         {back ? <View style={styles.loadingBack}>{back}</View> : null}
+        {unit.isPending && opening ? <SmartImage uri={opening} style={{ width: '100%', height: galleryHeight(Math.min(screenWidth, MAX_WIDTH)) }} sharedTag={unitPhotoTag(unitCode)} /> : null}
         {unit.isPending
           ? <Loading kind="cards" label={t(lang, 'loading')} />
           : <ErrorView message={errorText(unit.error, lang, 'unit')} retryLabel={t(lang, 'retry')} onRetry={() => unit.refetch()} />}
@@ -345,7 +351,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
     <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
       <View style={[styles.hero, { backgroundColor: colors.cardSubtle }]}>
-        {u.images.length ? <PhotoGallery photos={u.images} closeLabel={t(lang, 'closePanel')} hero /> : (
+        {u.images.length ? <PhotoGallery photos={u.images} closeLabel={t(lang, 'closePanel')} hero sharedTag={unitPhotoTag(unitCode)} /> : (
           <View testID="unit-no-photos" style={styles.noPhotos}>
             <Icon name="units" color={colors.muted} size={36} />
           </View>

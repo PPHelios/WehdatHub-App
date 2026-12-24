@@ -12,6 +12,7 @@ import { Chip } from './Chip';
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { Pill } from './Pill';
+import { rememberUnitPhoto, unitPhotoTag } from './SharedPhoto';
 import { SmartImage } from './SmartImage';
 
 /** Width of the full-height leading photo; the card's height follows its content. */
@@ -194,13 +195,13 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
     <PressableScale
       testID={`unit-card-${unit.code}`}
       accessibilityLabel={[name, ...placeParts].join(', ')}
-      onPress={() => onPress(unit.code)}
+      onPress={() => { if (unit.photo) rememberUnitPhoto(unit.code, unit.photo); onPress(unit.code); }}
       style={[styles.card, elev('sm'), { backgroundColor: colors.card, borderColor: colors.border }]}
     >
       <View style={styles.row}>
         <View testID={unit.photo ? undefined : `no-photo-${unit.code}`} style={[styles.photoWrap, { backgroundColor: unit.photo ? colors.cardSubtle : colors.primarySoft }]}>
           {unit.photo
-            ? <SmartImage key={unit.photo} uri={unit.photo} style={styles.photo} />
+            ? <SmartImage key={unit.photo} uri={unit.photo} style={styles.photo} sharedTag={unitPhotoTag(unit.code)} />
             : (
               <View style={styles.none}>
                 <Icon name="units" color={colors.primaryInk} size={28} />
