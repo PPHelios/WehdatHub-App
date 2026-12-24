@@ -9,13 +9,20 @@ record() {
   xcrun simctl io booted recordVideo --codec h264 --force "$1.mp4" > /dev/null 2>&1 & video=$!
   sleep 2; xcrun simctl launch booted com.wehdathub > /dev/null; sleep 9; kill -INT "$video"; wait "$video"
 }
-for p in ar:01000000001:1 en:01000000002:5; do
+mains="ar:01000000001:1 en:01000000002:5"; [ "$ONLY" = sample ] && mains=""
+for p in $mains; do
   IFS=: read -r name phone lead <<< "$p"
   # A fresh app for each person: the sign-in stays in the keychain after the app's data is cleared.
   xcrun simctl uninstall booted com.wehdathub; xcrun simctl keychain booted reset; xcrun simctl install booted "$app"; sleep 5
   maestro test -e NAME="$dev-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$dev-$name" ../iphone.yaml > "/tmp/$dev-$name.log" 2>&1 || { echo "== $name failed"; tail -8 "/tmp/$dev-$name.log" | cut -c1-300; } >> "errors-$dev.txt"
   { echo "== $name skipped steps"; grep -E "WARNED|FAILED" "/tmp/$dev-$name.log" | head -12; } >> "errors-$dev.txt"
   record "$dev-splash-$name"
+done
+samples="sample-owner:01000000015 sample-solo:01000000009"; [ "$dev" = duo ] && samples="sample-owner:01000000015"
+for p in $samples; do
+  IFS=: read -r name phone <<< "$p"
+  xcrun simctl uninstall booted com.wehdathub; xcrun simctl keychain booted reset; xcrun simctl install booted "$app"; sleep 5
+  maestro test -e NAME="$dev-$name" -e PHONE="$phone" --test-output-dir "/tmp/shots/$dev-$name" ../sample.yaml > "/tmp/$dev-$name.log" 2>&1 || { echo "== $name failed"; tail -8 "/tmp/$dev-$name.log" | cut -c1-300; } >> "errors-$dev.txt"
 done
 xcrun simctl ui booted appearance dark; record "$dev-splash-dark"
 xcrun simctl ui booted appearance light

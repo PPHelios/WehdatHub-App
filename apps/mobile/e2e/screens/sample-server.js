@@ -4,9 +4,15 @@
 "use strict";
 jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
 jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
-jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
+// The sample office's pictures are the site's own files, so their real address works here too.
+jest.mock("../../lib/supabase", () => {
+  const fake = require("../harness/fake-supabase");
+  return { ...fake, photoUrl: (v) => (String(v).startsWith("sample/") ? jest.requireActual("../../lib/supabase").photoUrl(v) : fake.photoUrl(v)) };
+});
 jest.mock("../../lib/telegram", () => require("../harness/fake-telegram"));
 
+process.env.TELEGRAM_BOT_USERNAME = "sample_bot"; // sign-in codes go to Telegram; without a bot the app offers no way in
+process.env.PUBLIC_BASE_URL = `http://${process.env.PHOTO_HOST || "10.0.2.2"}:3999`;
 const fs = require("fs");
 const H = require("../harness/app");
 
@@ -35,8 +41,11 @@ test("serve sample data", async () => {
     await h.seedBroker(role);
   }
   for (const who of ["owner", "manager"]) await h.seedBroker(who);
-  const names = { broker: "كريم عادل", colleague: "Karim Adel", owner: "حسام منير", manager: "ليلى شريف", rival: "يوسف نبيل" };
-  for (const [who, name] of Object.entries(names)) await h.query("UPDATE brokers SET name = $2, preferred_lang = $3 WHERE id = $1", [H.BROKERS[who].id, name, who === "colleague" ? "en" : "ar"]);
+  const names = { broker: "كريم عادل", colleague: "Karim Adel", owner: "حسام منير", manager: "ليلى شريف", rival: "Youssef Nabil" };
+  for (const [who, name] of Object.entries(names)) await h.query("UPDATE brokers SET name = $2, preferred_lang = $3 WHERE id = $1", [H.BROKERS[who].id, name, ["colleague", "rival"].includes(who) ? "en" : "ar"]);
+  // The other agency is a new solo account with nothing in it yet.
+  await h.query("UPDATE brokers SET role = 'owner' WHERE id = $1", [H.BROKERS.rival.id]);
+  await h.query("UPDATE agencies SET name = 'Youssef Nabil', pilot = false, plan = 'solo', paid_until = now() + interval '90 days' WHERE id = $1", [H.AGENCY_B]);
   await h.query("UPDATE agencies SET name = 'شركة النخبة' WHERE id = $1", [H.AGENCY_A]);
   await h.query("UPDATE brokers SET team_lead_id = $1 WHERE id = ANY($2)", [H.BROKERS.team_lead.id, [H.BROKERS.broker.id, H.BROKERS.colleague.id]]);
 
@@ -65,6 +74,7 @@ test("serve sample data", async () => {
     const [b] = await h.query("SELECT * FROM brokers WHERE id = $1", [H.BROKERS[who].id]);
     for (const [i, text] of REVIEW.entries()) await ReviewList.add(h.pool, b, { key: `sample-${who}-${i}`, text, photos: [], join: false });
   }
+  await require("../../services/sampleOffice").prepare(h.pool); // the office people look around in
   await new Promise((resolve) => require("../../server").createApp({ pool: h.pool }).app.listen(3999, "0.0.0.0", () => { fs.writeFileSync("/tmp/serve.ready", "1"); resolve(); }));
   await new Promise((r) => setTimeout(r, 40 * 60 * 1000)); // the job stops this process when the screenshots are done
 }, 45 * 60 * 1000);

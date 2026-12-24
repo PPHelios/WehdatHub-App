@@ -4,6 +4,7 @@ import { PALETTE } from '@wehdathub/shared';
 import { api } from './api';
 import { useAuth } from './auth';
 import { waNumber } from './components/ContactRow';
+import { leaveSample } from './sample';
 
 /**
  * A new lead for the person who holds it arrives as a quiet message the app shows itself, with two buttons: Call and
@@ -66,6 +67,8 @@ export async function onLeadAlertEvent({ type, detail }: Event): Promise<void> {
   if (type !== EventType.PRESS && type !== EventType.ACTION_PRESS) return;
   const ref = String(detail.notification?.data?.ref ?? '');
   if (!ref) return;
+  // A press on a real alert belongs to the real account.
+  leaveSample();
   const url = String(detail.notification?.data?.url ?? '');
   const id = detail.pressAction?.id;
   if (id === 'reached') {

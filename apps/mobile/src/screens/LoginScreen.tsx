@@ -24,6 +24,9 @@ import { sx } from '../sharedStyles';
 import { API_BASE_URL } from '../config';
 import { labelOf, odt } from '../ownerDashText';
 
+/** How long a person waits for a code before the screen says why it may be missing. */
+const NO_CODE_MS = 30000;
+
 /** Before sign-in there is no saved language: follow the phone (English phones get English, everything else Arabic). */
 export function deviceLang(): Lang {
   try { return /^en/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'en' : 'ar'; } catch { return 'ar'; }
@@ -81,6 +84,7 @@ export function LoginScreen() {
   const [waPollToken, setWaPollToken] = useState<string | null>(null);
   const [waPaused, setWaPaused] = useState(false);
   const [showSignInHint, setShowSignInHint] = useState(false);
+  const [late, setLate] = useState(false);
   // First visit: the choices (trial or sign in) before any form; returning visitors go straight to the sign-in form.
   const [intro, setIntro] = useState(false);
   const [fromIntro, setFromIntro] = useState(false);
@@ -165,6 +169,8 @@ export function LoginScreen() {
 
   const endWaAttempt = useCallback((status: string) => {
     setWaAttempt(null);
+    // WhatsApp may have gone off meanwhile: read again what works, so the buttons follow.
+    if (status === 'capped' || status === 'whatsapp_off') loadTrialOptions();
     // No account: back to the number. Everything else keeps the step with "start a new request".
     if (status === 'not_found') {
       setVerifyUrl(null);
@@ -172,7 +178,7 @@ export function LoginScreen() {
     }
     if (status === 'trial_used' || status === 'phone_taken') setShowSignInHint(true);
     setMessage({ text: (lang) => t(lang, WA_END[status]), bad: true });
-  }, [setWaAttempt]);
+  }, [setWaAttempt, loadTrialOptions]);
 
   const checkWaStatus = useCallback(async () => {
     const attempt = waAttempt.current;
@@ -227,7 +233,17 @@ export function LoginScreen() {
     return () => sub.remove();
   }, [step, activeChannel, checkWaStatus]);
 
-  const canSignup = Boolean(trialOpts?.enabled && (trialOpts.tiers.solo.enabled || trialOpts.tiers.team.enabled));
+  useEffect(() => {
+    setLate(false);
+    if (step !== 'code') return undefined;
+    const id = setTimeout(() => setLate(true), NO_CODE_MS);
+    return () => clearTimeout(id);
+  }, [step, activeChannel]);
+
+  // What works right now, from the server. Until it answers (or on an older server) Telegram is assumed.
+  const waOn = Boolean(trialOpts?.waAvailable);
+  const tgOn = trialOpts?.tgAvailable !== false;
+  const canSignup = Boolean((waOn || tgOn) && trialOpts?.enabled && (trialOpts.tiers.solo.enabled || trialOpts.tiers.team.enabled));
   const enabledTiers = trialOpts ? (['solo', 'team'] as const).filter((k) => trialOpts.tiers[k].enabled) : [];
   const activeTierOpt = trialOpts?.tiers[tier];
 
@@ -271,6 +287,7 @@ export function LoginScreen() {
       if (e instanceof ApiClientError && (e.code === 'trial_used' || e.code === 'phone_taken')) {
         setShowSignInHint(true);
       }
+      if (e instanceof ApiClientError && (e.code === 'whatsapp_off' || e.code === 'telegram_off')) loadTrialOptions();
       setMessage({ text: (lang) => signupError(e, lang), bad: true });
     } finally {
       setBusy(false);
@@ -291,6 +308,7 @@ export function LoginScreen() {
       setStep('code');
     } catch (e) {
       const off = e instanceof ApiClientError && e.code === 'whatsapp_off';
+      if (off) loadTrialOptions();
       setMessage({ text: (lang) => (off ? t(lang, 'waOff') : errorText(e, lang)), bad: true });
     } finally {
       setBusy(false);
@@ -362,6 +380,12 @@ export function LoginScreen() {
   const copyDirection = LANG === 'ar'
     ? { textAlign: (I18nManager.isRTL ? 'left' : 'right') as 'left' | 'right', writingDirection: 'rtl' as const }
     : { textAlign: (I18nManager.isRTL ? 'right' : 'left') as 'left' | 'right', writingDirection: 'ltr' as const };
+  const noCodeCard = (reason: StringKey) => (
+    <View testID="no-code-help" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
+      <Text style={[{ color: colors.text }, sx.fontWeight700, copyDirection]}>{t(LANG, 'noCodeTitle')}</Text>
+      <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, reason)}</Text>
+    </View>
+  );
   const input = [styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }];
   return (
     <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -406,9 +430,9 @@ export function LoginScreen() {
           <View style={styles.form}>
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
             <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
-            <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneHint')}</Text>
-            <Button testID="send-code" label={t(LANG, 'sendCode')} onPress={requestCode} loading={busy} />
-            {trialOpts?.waAvailable ? <Button testID="signin-whatsapp" label={t(LANG, 'waLoginLink')} onPress={startWaLogin} variant="secondary" disabled={busy} /> : null}
+            <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, waOn ? 'phoneHintWa' : tgOn ? 'phoneHint' : 'channelsOff')}</Text>
+            {waOn ? <Button testID="signin-whatsapp" label={t(LANG, 'waLoginLink')} onPress={startWaLogin} loading={busy} /> : null}
+            {tgOn ? <Button testID="send-code" label={t(LANG, 'sendCode')} onPress={requestCode} {...(waOn ? { variant: 'secondary' as const, disabled: busy } : { loading: busy })} /> : null}
             {canSignup ? <Button testID="mode-signup" label={t(LANG, 'startTrial')} onPress={() => { setMode('signup'); setMessage(null); track('signup_started'); }} variant="secondary" disabled={busy} /> : null}
             {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={busy} /> : null}
             {trialError ? (
@@ -474,7 +498,7 @@ export function LoginScreen() {
             <Chips<SignupSource> testID="signup-source" soft value={source} onChange={(v) => setSource(v === source ? '' : v)} disabled={busy} options={HEARD_FROM.map((v) => ({ value: v, label: labelOf(LANG, 'so', v) }))} />
             {tgMissing ? (
               <View testID="tg-install-hint" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
-                <Text style={[styles.hint, copyDirection, { color: colors.text }]}>{t(LANG, trialOpts?.waAvailable ? 'tgInstallHint' : 'tgInstallOnly')}</Text>
+                <Text style={[styles.hint, copyDirection, { color: colors.text }]}>{t(LANG, waOn ? 'tgInstallHint' : 'tgInstallOnly')}</Text>
                 <Button testID="tg-install" label={t(LANG, 'tgInstallBtn')} onPress={() => { Linking.openURL(TELEGRAM_STORE).catch(() => undefined); }} variant="secondary" />
               </View>
             ) : null}
@@ -484,9 +508,10 @@ export function LoginScreen() {
               {' '}{t(LANG, 'consentAnd')}{' '}
               <Text style={{ color: colors.primaryText }} onPress={() => { Linking.openURL(`${API_BASE_URL}/privacy?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'privacyLink')}</Text>
             </Text>
-            <Text style={[styles.label, copyDirection, { color: colors.text }, sx.fontWeight700]}>{t(LANG, 'verifyMethodLabel')}</Text>
-            <Button testID="signup-telegram" label={t(LANG, 'continueTelegram')} onPress={() => startSignup('telegram')} loading={busy} />
-            {trialOpts?.waAvailable ? <Button testID="signup-whatsapp" label={t(LANG, 'tryWhatsappInstead')} onPress={() => startSignup('whatsapp')} variant="secondary" disabled={busy} /> : null}
+            {waOn && tgOn ? <Text style={[styles.label, copyDirection, { color: colors.text }, sx.fontWeight700]}>{t(LANG, 'verifyMethodLabel')}</Text> : null}
+            {waOn ? <Button testID="signup-whatsapp" label={t(LANG, 'continueWhatsapp')} onPress={() => startSignup('whatsapp')} loading={busy} /> : null}
+            {tgOn ? <Button testID="signup-telegram" label={t(LANG, 'continueTelegram')} onPress={() => startSignup('telegram')} {...(waOn ? { variant: 'secondary' as const, disabled: busy } : { loading: busy })} /> : null}
+            {waOn || tgOn ? null : <Text testID="channels-off" style={[styles.hint, copyDirection, { color: colors.danger }]}>{t(LANG, 'channelsOff')}</Text>}
             <Button testID="mode-signin" label={t(LANG, 'haveAccount')} onPress={() => { setMode('signin'); setMessage(null); }} variant="secondary" disabled={busy} />
             {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={busy} /> : null}
           </View>
@@ -508,9 +533,13 @@ export function LoginScreen() {
                 <Button testID="verify" label={t(LANG, 'verify')} onPress={verifyWa} loading={busy} />
                 {verifyUrl ? <Button testID="reopen-wa" variant="secondary" disabled={busy} label={t(LANG, 'reopenWa')} onPress={() => { Linking.openURL(verifyUrl).catch(() => undefined); }} /> : null}
               </>
-            ) : (
+            ) : waOn ? (
               <Button testID="wa-retry" label={t(LANG, 'waNewRequest')} onPress={() => (mode === 'signup' ? startSignup('whatsapp') : startWaLogin())} loading={busy} />
-            )}
+            ) : null}
+            {late && waPollToken ? noCodeCard('noCodeWhatsapp') : null}
+            {tgOn && (late || !waPollToken) ? (
+              <Button testID="wa-to-telegram" label={t(LANG, 'keepTelegram')} onPress={() => { setWaAttempt(null); if (mode === 'signup') startSignup('telegram'); else requestCode(); }} variant={waOn ? 'secondary' : 'primary'} disabled={busy} />
+            ) : null}
             <Button testID="wa-change-number" label={t(LANG, 'changeNumber')} onPress={() => { setWaAttempt(null); setStep('phone'); setVerifyUrl(null); setActiveChannel('telegram'); setMessage(null); }} variant="secondary" disabled={busy} />
           </View>
         ) : (
@@ -526,6 +555,8 @@ export function LoginScreen() {
             ) : (
               <Button label={t(LANG, 'resend')} onPress={requestCode} variant="secondary" disabled={busy} />
             )}
+            {late && mode === 'signin' ? noCodeCard('noCodeTelegram') : null}
+            {late && waOn ? <Button testID="tg-to-whatsapp" label={t(LANG, mode === 'signup' ? 'continueWhatsapp' : 'waLoginLink')} onPress={() => (mode === 'signup' ? startSignup('whatsapp') : startWaLogin())} variant="secondary" disabled={busy} /> : null}
             <Button label={t(LANG, 'changeNumber')} onPress={() => { setStep('phone'); setCode(''); setVerifyUrl(null); setWaAttempt(null); setMessage(null); }} variant="secondary" disabled={busy} />
           </View>
         )}

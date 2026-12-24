@@ -23,6 +23,7 @@ import { useRights } from '../rights';
 import { SwipeRow } from '../components/SwipeRow';
 import { CoachMark } from '../components/CoachMark';
 import { tick } from '../haptics';
+import { enterSample, useSampleAvailable } from '../sample';
 import { EmptyView, ErrorView, Loading, PickHint } from '../components/StateViews';
 import { errorText } from '../errors';
 import { queueLabel as queueName, stageLabel, t, type StringKey } from '../i18n';
@@ -93,6 +94,8 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const columns = single ? 1 : wideColumns;
   const q = useDebounced(text.trim());
   // A picked lead that is no longer on screen must not ride along into "Assign".
+  const brandNew = tab === 'all' && !queue && !unassigned && !sourceFilter && !creatorFilter && !period && !q && !brokerFilter && !teamFilter && !params.performer;
+  const canSample = useSampleAvailable();
   useEffect(() => { setSel({}); }, [tab, queue, unassigned, sourceFilter, creatorFilter, period, q, brokerFilter, teamFilter, params.performer]);
   const changeViewMode = useCallback((mode: 'grid' | 'list') => {
     setViewMode(mode);
@@ -276,7 +279,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
             onEndReachedThreshold={0.6}
             refreshing={list.isRefetching && !list.isFetchingNextPage}
             onRefresh={() => list.refetch()}
-            ListEmptyComponent={<EmptyView icon="leads" title={t(lang, 'noLeads')} hint={t(lang, 'noLeadsHint')} actionLabel={t(lang, 'newLead')} onAction={onNewLead} />}
+            ListEmptyComponent={<EmptyView icon="leads" title={t(lang, brandNew ? 'noLeadsYet' : 'noLeads')} hint={t(lang, brandNew ? 'noLeadsYetHint' : 'noLeadsHint')} actionVariant={brandNew ? 'primary' : 'secondary'} secondaryAction={brandNew && canSample ? { label: t(lang, 'sampleOpen'), onPress: () => { void enterSample(); } } : undefined} actionLabel={t(lang, 'newLead')} onAction={onNewLead} />}
             ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : null}
           />
         )}

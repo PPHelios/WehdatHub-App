@@ -10,6 +10,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, focusManager } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { DAY, listsBuster, listsStore, shouldKeep } from './src/lists';
+import { inSample, leaveSample, realListsOnly, startSample } from './src/sample';
+import { TourCard } from './src/components/TourCard';
 import { OfflineFrame } from './src/offline';
 import { SideSafe } from './src/layout';
 import { NextShowing } from './src/components/NextShowing';
@@ -33,7 +35,7 @@ import notifee from '@notifee/react-native';
 import { isOwnerPlace, openPlace } from './src/ownerDash';
 import { screenFor, startCrashReports, startFirebase, startPush } from './src/push';
 import { callLead, onLeadAlertEvent, takePendingLeadAlert } from './src/leadAlert';
-import { watchShares } from './src/share';
+import { watchShares, type SharedItems } from './src/share';
 import { hasNavApp } from './src/rights';
 import { syncDirection } from './src/direction';
 import { usePrefs } from './src/prefs';
@@ -57,9 +59,18 @@ focusManager.setEventListener((handleFocus) => {
   return () => sub.remove();
 });
 
+/** What arrives from outside is for the real account: the sample office closes first, and the pages are drawn again before it opens. */
+function openInRealAccount(go: () => void) {
+  const wasInSample = inSample();
+  leaveSample();
+  if (!wasInSample && navigationRef.isReady()) go();
+  else setTimeout(go, 800);
+}
+
 export default function App() {
   useEffect(() => installErrorReporting(), []);
   useEffect(() => startUsage(), []);
+  useEffect(() => startSample(queries), []);
   const restore = useAuth((s) => s.restore);
   const status = useAuth((s) => s.status);
   const brokerId = useAuth((s) => s.broker?.id);
@@ -114,7 +125,7 @@ export default function App() {
   // Something shared in from another app: text or photos ask what to do with them (the review list), a voice note opens Add unit.
   useEffect(() => {
     if (status !== 'signedIn') return;
-    return watchShares((s) => {
+    const take = (s: SharedItems) => {
       // A WhatsApp chat export (a zip) opens the import screen. An old server without the review list still gets Add unit.
       if (s.zip) usage('wa_import_share', true);
       const go = () => (s.zip ? navigationRef.navigate('WhatsAppImport', { zip: s.zip }) : navigationRef.navigate('AddUnit', s));
@@ -134,6 +145,12 @@ export default function App() {
         return;
       }
       void keepOrOpen();
+    };
+    return watchShares((s) => {
+      if (!inSample()) return take(s);
+      // Out of the sample office first, then read who this really is before deciding where it goes.
+      leaveSample();
+      setTimeout(() => { void queries.fetchQuery(meOptions()).catch(() => undefined).then(() => take(s)); }, 800);
     });
   }, [status]);
 
@@ -177,12 +194,12 @@ export default function App() {
         startAnalytics();
         if (status !== 'signedIn') return;
         const off = await startPush((s) => {
-          const go = () => openPlace(navigationRef.navigate as never, s);
-          if (navigationRef.isReady()) go();
-          else setTimeout(go, 800);
+          openInRealAccount(() => openPlace(navigationRef.navigate as never, s));
         }, async (text, s) => {
           if (gone) return;
           toast(text);
+          // The sample office's pages hold made-up data; the real ones are read again on the way back.
+          if (inSample()) return;
           const keys = [['inbox'], ['leads'], ['units'], ['today']];
           if (s?.name === 'Lead') keys.push(['lead', s.params.ref]);
           if (s?.name === 'Unit') keys.push(['unit', s.params.code]);
@@ -194,9 +211,7 @@ export default function App() {
           const p = await takePendingLeadAlert();
           if (!p || gone) return;
           const s = screenFor(p.url) ?? { name: 'Lead' as const, params: { ref: p.ref } };
-          const go = () => openPlace(navigationRef.navigate as never, s);
-          if (navigationRef.isReady()) go();
-          else setTimeout(go, 800);
+          openInRealAccount(() => openPlace(navigationRef.navigate as never, s));
           if (p.action === 'call') await callLead(p.ref).catch(() => undefined);
         };
         void actOnAlert();
@@ -222,7 +237,7 @@ export default function App() {
       ) : status === 'loading' ? (
         <RootNavigation />
       ) : (
-        <PersistQueryClientProvider key={listsBuster(brokerId)} client={queries} persistOptions={{ persister: listsStore, maxAge: DAY, buster: listsBuster(brokerId), dehydrateOptions: { shouldDehydrateQuery: (q) => !!brokerId && q.state.status === 'success' && shouldKeep(q.queryKey) } }}>
+        <PersistQueryClientProvider key={listsBuster(brokerId)} client={queries} persistOptions={{ persister: realListsOnly, maxAge: DAY, buster: listsBuster(brokerId), dehydrateOptions: { shouldDehydrateQuery: (q) => !!brokerId && q.state.status === 'success' && shouldKeep(q.queryKey) } }}>
           <OfflineFrame>
             <SideSafe>
               <BusyProvider>
@@ -232,6 +247,7 @@ export default function App() {
               </BusyProvider>
             </SideSafe>
           </OfflineFrame>
+          <TourCard />
           {locked && status === 'signedIn' ? <LockScreen /> : null}
           <PlanBlockedGate />
           <NextShowing />

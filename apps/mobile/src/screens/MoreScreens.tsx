@@ -31,6 +31,7 @@ import { RecordAnswer } from '../components/RecordAnswer';
 import { useRightsState } from '../rights';
 import { clientLang } from '../prefs';
 import type { RootStackParams } from '../navigation';
+import { sampleStop } from '../sample';
 import { radius, spacing, useTheme } from '../theme';
 import { toast, toastError } from '../components/Toast';
 
@@ -113,7 +114,7 @@ export function CompareScreen() {
       {codes.map((c, i) => <Field key={i} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} autoCapitalize="characters" testID={`compare-code-${i}`} />)}
       {msg ? <Text testID="compare-msg" style={{ color: colors.danger }}>{msg}</Text> : null}
       {url ? <View style={styles.row}><Text testID="compare-url" selectable style={[styles.flex, { color: colors.text }]}>{url}</Text><CopyButton testID="compare-copy" text={url} kind="compare_link" /></View> : null}
-      {url ? <Button testID="compare-send" variant="secondary" label={t(lang, 'shareLink')} onPress={() => { Share.share({ message: url }).catch(() => {}); }} /> : null}
+      {url ? <Button testID="compare-send" variant="secondary" label={t(lang, 'shareLink')} onPress={() => { if (!sampleStop()) Share.share({ message: url }).catch(() => {}); }} /> : null}
       <Button testID="compare-make" label={t(lang, 'mrMakeLink')} loading={busy} disabled={busy} onPress={make} />
       <Gate q={recent}>
         {(d) => <Panel>

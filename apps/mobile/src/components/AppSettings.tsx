@@ -10,6 +10,7 @@ import { useAuth } from '../auth';
 import { compressPhoto } from '../compress';
 import { pickPhotos } from '../photos';
 import { useRights } from '../rights';
+import { sampleStop } from '../sample';
 import { t } from '../i18n';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Avatar, hidesAvatar } from './Avatar';
@@ -60,6 +61,7 @@ export function AppSettings({ section = 'all' }: { section?: AppSettingsSection 
   if (!q.data) return null;
   const saved = q.data;
   const changeAvatar = async () => {
+    if (sampleStop()) return;
     const [file] = await pickPhotos(1);
     if (!file) return;
     try {
@@ -71,6 +73,7 @@ export function AppSettings({ section = 'all' }: { section?: AppSettingsSection 
     }
   };
   const removeAvatar = async () => {
+    if (sampleStop()) return;
     try {
       await api.deleteAvatar();
       await setAvatar(null);

@@ -45,6 +45,13 @@ export interface AiUsage {
 export interface ApiBroker { id: string; name: string; role: string; lang: Lang; avatarUrl?: string | null }
 export interface ApiAgency { id: string; name: string; slug: string; logoUrl: string | null }
 /** Present only for the test number: its roles, its own role, and whether it may view NCH (read only). */
+/** One first step: what it says and where it opens (the app maps `target` to a screen). `seen`: opening it is what ticks it. */
+export interface ApiChecklistStep { id: string; label: string; why: string; target: string; done: boolean; optional?: boolean; seen?: boolean }
+/** The first steps for this person; the server ticks them from their work. Closed ones carry no steps, except the answer that says they were just finished. */
+export interface ApiChecklist { open: boolean; reopened?: boolean; steps?: ApiChecklistStep[]; done?: number; total?: number; next?: string | null; finished?: boolean }
+/** One stop of the sample office tour: what to say, and the page it opens. */
+export interface ApiTourStep { id: string; title: string; text: string; target: string; href: string }
+
 /** The kind of workspace (GET /me): tier by seats, mode for this person, team style. Menus and pages use it to hide what does not apply. */
 export interface ApiWorkspace { tier: 'solo' | 'team' | 'agency'; mode: 'solo' | 'team' | 'agency'; members: number; solo: boolean; teamStyle: 'shared' | 'structured'; analytics: boolean; teamWorkflowConfigured?: boolean }
 export interface ApiTestSwitch { roles: string[]; role: string; people?: { id: string; name: string; role: string }[]; actingAs?: string | null; canView: boolean; viewing: boolean }
@@ -1353,7 +1360,9 @@ export interface ApiClientOptions {
   /** Called when the plan guard refuses a call (402 plan_readonly / plan_blocked), just before the call rejects with a PlanLockedError. The app shows its pay / ask-your-manager sheet from here. */
   onPlanLocked?: (e: PlanLockedError) => void;
   /** Sent with every call (the app's platform and version), so the server's failure log can tell the phones apart. */
-  headers?: Record<string, string>;
+  headers?: Record<string, string> | (() => Record<string, string>);
+  /** The call was refused because someone is looking around the sample office, which changes nothing. */
+  onSampleView?: (path: string, message: string) => void;
   /** Called before a write (POST or PUT); the function it returns is called when the call ends. The app uses it to lock the screen while a write runs (busy rule). Return nothing to skip. */
   onWrite?: (method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string) => (() => void) | void;
   fetchImpl?: typeof fetch;
@@ -1380,7 +1389,7 @@ export function createApiClient(opts: ApiClientOptions) {
           .join('&')
       : '';
     const token = opts.getToken();
-    const headers: Record<string, string> = { Accept: 'application/json', ...(opts.headers ?? {}) };
+    const headers: Record<string, string> = { Accept: 'application/json', ...(typeof opts.headers === 'function' ? opts.headers() : opts.headers ?? {}) };
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -1420,6 +1429,7 @@ export function createApiClient(opts: ApiClientOptions) {
       if (opts.getToken() === token) opts.onPlanLocked?.(locked);
       throw locked;
     }
+    if (code === 'sample_view' && method !== 'GET') opts.onSampleView?.(path, String(extra.message ?? ''));
     const retry = Number(res.headers.get('retry-after'));
     throw new ApiClientError(res.status, code, Number.isFinite(retry) && retry > 0 ? retry : null, extra);
   }
@@ -1441,7 +1451,7 @@ export function createApiClient(opts: ApiClientOptions) {
     portalAlerts: () => request<{ on: boolean }>('GET', '/settings/portal-alerts'),
     savePortalAlerts: (on: boolean) => request<{ on: boolean }>('PUT', '/settings/portal-alerts', { on }),
     saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
-    trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options?waCode=1'),
+    trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; /** Missing on an older server: Telegram works. */ tgAvailable?: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options?waCode=1'),
     signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string; source?: SignupSource }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; pollToken?: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', { ...body, flow: 'code' }),
     /** Progress only: it never returns a session. */
     signupStatus: (pollToken: string) => request<{ status: WaStatus }>('POST', '/auth/signup/status', { pollToken }),
@@ -1467,7 +1477,9 @@ export function createApiClient(opts: ApiClientOptions) {
     /** The owner of an agency with a team: sends the code that confirms the deletion. */
     sendDeletionCode: () => request<{ ok: true; requestId: string; codeMinutes: number }>('POST', '/me/delete/code', {}),
     deleteAccount: (proof?: { code: string; requestId: string }) => request<{ ok: true; scope: 'account' | 'agency'; confirmed?: boolean }>('POST', '/me/delete', { confirm: 'DELETE', ...proof }),
-    me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
+    me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; checklist?: ApiChecklist; /** The sample office: `available` when it can be opened, `on` while its data is what the calls read. Missing on an older server. */ sample?: { on: boolean; available: boolean }; /** The tour of the sample office, sent only while it is on; the words are already in the person's language. */ tour?: ApiTourStep[]; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
+    /** The first steps list: hide it, bring it back on Home, or tick a step that opening its page completes. */
+    checklist: (action: 'close' | 'open' | 'seen', step?: string) => request<{ ok: true }>('POST', '/me/checklist', { action, step }),
     testRole: (role: string) => request<{ ok: true; role: string }>('POST', '/test-role', { role }),
     testAct: (user: string) => request<{ ok: true }>('POST', '/test-act', { user }),
     testView: (view: 'home' | 'other') => request<{ ok: true; viewing: boolean }>('POST', '/test-view', { view }),

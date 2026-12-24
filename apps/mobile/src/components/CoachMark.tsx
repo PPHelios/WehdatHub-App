@@ -23,7 +23,8 @@ export function CoachMark({ id, targetRef, text }: { id: string; targetRef: Reac
   const win = useWindowDimensions();
   // The overlay's own height: it covers the whole screen, but window dimensions can differ from it (system bars), and the tip is anchored to its bottom edge.
   const [room, setRoom] = useState(win.height);
-  useEffect(() => { useCoachMarks.getState().request(id, brokerId).catch(() => undefined); }, [id, brokerId]);
+  // No one-time tips in the sample office: the tour speaks there, and a tip seen here would be lost to the real account.
+  useEffect(() => { if (!useAuth.getState().own) useCoachMarks.getState().request(id, brokerId).catch(() => undefined); }, [id, brokerId]);
   useEffect(() => {
     if (!active) return undefined;
     // Wait for the screen transition to finish, then read where the target really is.

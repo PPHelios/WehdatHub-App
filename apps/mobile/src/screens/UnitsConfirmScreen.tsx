@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { UnitToConfirm, UnitToFix } from '@wehdathub/shared';
 import { api } from '../api';
@@ -27,7 +28,7 @@ export function UnitsConfirmScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const [tab, setTab] = useState<Tab>('confirm');
+  const [tab, setTab] = useState<Tab>(useRoute<RouteProp<RootStackParams, 'UnitsConfirm'>>().params?.initialTab ?? 'confirm');
   const [person, setPerson] = useState<string>();
   const q = useQuery({ queryKey: ['units-confirm', person], queryFn: () => api.unitsToConfirm(person), placeholderData: keepPreviousData });
   const confirm = async (code: string) => {

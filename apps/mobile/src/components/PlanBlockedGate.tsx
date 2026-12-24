@@ -29,7 +29,8 @@ async function signOutEverywhere() {
  */
 export function PlanBlockedGate() {
   const { colors } = useTheme();
-  const signedIn = useAuth((s) => s.status === 'signedIn');
+  // Never blocks the sample office.
+  const signedIn = useAuth((s) => s.status === 'signedIn' && !s.own);
   const { phase, manager } = usePlanState();
   const lang = currentLang();
   const lockedNow = usePlanLock((s) => s.error?.phase === 'blocked');
