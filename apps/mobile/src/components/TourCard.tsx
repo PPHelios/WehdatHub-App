@@ -13,7 +13,7 @@ import { navigationRef, type RootStackParams } from '../navigation';
 import { meOptions } from '../queries';
 import { leaveSample, useInSample } from '../sample';
 import { spacing, useTheme } from '../theme';
-import { useWide } from '../layout';
+import { sideEdges, usePair } from '../layout';
 import { OPEN } from '../targets';
 import { useTour } from '../tour';
 import { AppText as Text } from './AppText';
@@ -45,8 +45,9 @@ export function TourCard() {
   const steps = useMemo(() => (tour ?? []).filter((s) => OPEN[s.target]), [tour]);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const edges = sideEdges(insets);
   const keyboard = useKeyboardVisible();
-  const wide = useWide(); // on a tablet it stands at the far side, clear of the menu and the list
+  const pair = usePair(); // with two panes it stands at the far side, clear of the menu and the list
   const at = inSample && index !== null && steps.length ? Math.min(index, steps.length - 1) : null;
   const step = at === null ? null : steps[at];
   const stepId = step?.id;
@@ -76,7 +77,7 @@ export function TourCard() {
     if (leave) leaveSample();
   };
   return (
-    <Animated.View entering={enter()} exiting={exit} pointerEvents="box-none" accessibilityViewIsModal={false} style={[styles.wrap, { bottom: insets.bottom + 88 }, wide && styles.far]}
+    <Animated.View entering={enter()} exiting={exit} pointerEvents="box-none" accessibilityViewIsModal={false} style={[styles.wrap, { bottom: insets.bottom + 88, start: spacing.lg + edges.start, end: spacing.lg + edges.end }, pair && styles.far]}
       onLayout={(e) => useToastStore.setState({ lift: e.nativeEvent.layout.height + spacing.sm })}>
       <Card variant="elevated" testID="tour-card" style={styles.card}>
         <View style={styles.head} accessible accessibilityLabel={count}>
@@ -102,7 +103,7 @@ export function TourCard() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', start: spacing.lg, end: spacing.lg, alignItems: 'center' },
+  wrap: { position: 'absolute', alignItems: 'center' },
   far: { alignItems: 'flex-end' },
   card: { width: '100%', maxWidth: 520, gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

@@ -7,6 +7,7 @@ import type { DealMoneyData } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { errorText } from '../errors';
+import { t } from '../i18n';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -122,14 +123,15 @@ function SharePreview({ row, amount, allocations, l }: { row?: Balance; amount: 
   </>;
 }
 
-export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { dealRef: string; onClose: () => void; onDeveloperCollections?: () => void }) {
+/** `first` opens the sheet on one step (such as { action: 'set_due_date' }) and closes it once that is saved or cancelled. */
+export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections, first }: { dealRef: string; onClose: () => void; onDeveloperCollections?: () => void; first?: Record<string, string> }) {
   const lang = currentLang();
   const { colors } = useTheme();
   const l: Say = (en, ar) => lang === 'ar' ? ar : en;
   const qc = useQueryClient();
   const queryKey = ['deal-money', dealRef];
   const q = useQuery({ queryKey, queryFn: () => api.dealMoney(dealRef) });
-  const [form, setForm] = useState<Record<string, string> | null>(null);
+  const [form, setForm] = useState<Record<string, string> | null>(() => (first ? { idem: makeKey(), ...first } : null));
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const [error, setError] = useState('');
@@ -153,7 +155,7 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
     setError('');
     try {
       await api.dealMoneyCommand(dealRef, form);
-      setForm(null);
+      if (!first) setForm(null);
       await Promise.all([
         qc.invalidateQueries({ queryKey }),
         qc.invalidateQueries({ queryKey: ['today'] }),
@@ -162,7 +164,9 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
         qc.invalidateQueries({ queryKey: ['cashActivity'] }),
         qc.invalidateQueries({ queryKey: ['commissions'] }),
         qc.invalidateQueries({ queryKey: ['commission-money'] }),
+        qc.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
+      if (first) onClose();
     } catch (e) {
       setError(toastError(errorText(e, lang)));
     } finally {
@@ -229,11 +233,12 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
                   : form.action === 'set_due_date' ? date('dueOn', l('Due date', 'ميعاد التحصيل'))
                     : form.action === 'schedule_payout' ? date('scheduledOn', l('Payout date', 'ميعاد الصرف'))
                       : field('amount', l('Amount', 'المبلغ'), true)}
+            {form.action === 'set_due_date' && !form.balanceId ? <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'cmDueBoth')}</Text> : null}
             {form.action === 'collect'
               ? <SharePreview row={rows.find((r) => r.id === form.balanceId)} amount={form.amount ?? ''} allocations={q.data?.allocations ?? []} l={l} /> : null}
             {error ? <Text accessibilityRole="alert" style={{ color: colors.badInk }}>{error}</Text> : null}
             <Button label={l('Save', 'حفظ')} loading={busy} onPress={save} />
-            <Button label={l('Cancel', 'إلغاء')} variant="quiet" disabled={busy} onPress={() => setForm(null)} />
+            <Button label={l('Cancel', 'إلغاء')} variant="quiet" disabled={busy} onPress={() => (first ? onClose() : setForm(null))} />
           </SectionCard>
         ) : q.data ? rows.map((row) => (
           <BalanceCard key={row.id} row={row} data={q.data} start={start} onDeveloperCollections={onDeveloperCollections} l={l} />
@@ -262,4 +267,4 @@ const styles = StyleSheet.create({
   broker: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
 });
 
-export { money as formatMinor, payers };
+export { money as formatMinor, decimal as minorDecimal, payers };

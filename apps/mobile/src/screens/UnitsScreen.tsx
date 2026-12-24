@@ -33,7 +33,7 @@ import { t } from '../i18n';
 import { useScreenLoad } from '../usage';
 import { openAssistant } from '../searchLink';
 import type { RootStackParams } from '../navigation';
-import { Split, useColumns, useWide } from '../layout';
+import { Split, useColumns, usePicked } from '../layout';
 import { UnitScreen } from './UnitScreen';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
@@ -52,12 +52,11 @@ const BEDS = ['1', '2', '3', '4', '5'];
 export const money = (s: string): number => Math.round(parseMoney(s) ?? 0);
 
 export function UnitsScreen() {
-  const wide = useWide();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const [picked, setPicked] = useState<string | null>(null);
   const openUnit = useCallback((code: string) => nav.navigate('Unit', { code }), [nav]);
-  if (!wide) return <UnitsList onOpen={openUnit} />;
-  return <Split list={<UnitsList onOpen={setPicked} single />} detail={picked ? <UnitScreen code={picked} key={picked} /> : <PickHint icon="building" text={t(currentLang(), 'pickUnit')} />} />;
+  const { pair, picked, pick } = usePicked(openUnit);
+  if (!pair) return <UnitsList onOpen={pick} />;
+  return <Split list={<UnitsList onOpen={pick} single />} detail={picked ? <UnitScreen code={picked} key={picked} /> : <PickHint icon="building" text={t(currentLang(), 'pickUnit')} />} />;
 }
 
 function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void; single?: boolean }) {

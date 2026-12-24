@@ -1,6 +1,6 @@
 import React from 'react';
 import { PressableScale } from '../components/PressableScale';
-import { currencyLabel } from '@wehdathub/shared';
+import { AR_LOCALE, currencyLabel } from '@wehdathub/shared';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -28,7 +28,7 @@ export function CashActivityScreen() {
   });
   if (q.isPending) return <View style={[styles.screen, { backgroundColor: colors.bg }]}><Loading kind="rows" label={t(lang, 'loading')} /></View>;
   if (q.isError && !q.data) return <View style={[styles.screen, { backgroundColor: colors.bg }]}><ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /></View>;
-  const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
+  const format = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   return <FlatList
     testID="cash-activity-list"
     style={{ backgroundColor: colors.bg }}

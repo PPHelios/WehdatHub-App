@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePhoneInsets } from '../offline';
+import { sideEdges } from '../layout';
 import { scheduleOnRN } from 'react-native-worklets';
 import { AppText as Text } from './AppText';
 import { Icon } from './Icon';
@@ -37,7 +38,8 @@ export function PhotoViewer({ photos, open, onChange, onClose, closeLabel }: { p
 
 function Viewer({ photos, start, onChange, onClose, closeLabel }: { photos: Photo[]; start: number; onChange?: (index: number) => void; onClose: () => void; closeLabel: string }) {
   const { height, width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+  const insets = usePhoneInsets();
+  const edges = sideEdges(insets);
   const { colors } = useTheme();
   const [at, setAt] = useState(start);
   const [zoomed, setZoomed] = useState(false);
@@ -80,7 +82,7 @@ function Viewer({ photos, start, onChange, onClose, closeLabel }: { photos: Phot
           />
         </Animated.View>
       </GestureDetector>
-      <Animated.View pointerEvents="box-none" style={[styles.top, { top: insets.top + spacing.sm }, chrome]}>
+      <Animated.View pointerEvents="box-none" style={[styles.top, { top: insets.top + spacing.sm, start: spacing.lg + edges.start, end: spacing.lg + edges.end }, chrome]}>
         <Text variant="bodySm" weight="bold" style={[styles.count, badge, { color: colors.onMedia }]}>{at + 1} / {photos.length}</Text>
         <PressableScale soft accessibilityRole="button" accessibilityLabel={closeLabel} testID="photo-close" onPress={onClose} style={[styles.close, badge]}>
           <Icon name="cross" color={colors.onMedia} size={22} />
@@ -175,7 +177,7 @@ function ZoomPhoto({ url, width, height, active, onZoomChange }: { url: string; 
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: { position: 'absolute', start: spacing.lg, end: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  top: { position: 'absolute', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   count: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.lg, overflow: 'hidden', fontVariant: ['tabular-nums'] },
   close: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   thumbs: { position: 'absolute', start: 0, end: 0 },

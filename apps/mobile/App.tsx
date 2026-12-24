@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { startUsage, usage } from './src/usage';
 import { markIntroSeen } from './src/firstVisit';
-import { Alert, AppState, I18nManager, StatusBar, useColorScheme } from 'react-native';
+import { Alert, AppState, I18nManager, Linking, StatusBar, useColorScheme } from 'react-native';
 import { BusyProvider } from './src/busy';
 import { ToastHost, toast } from './src/components/Toast';
 import { KeyboardLift } from './src/components/KeyboardLift';
@@ -12,7 +12,9 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { DAY, listsBuster, listsStore, shouldKeep } from './src/lists';
 import { inSample, leaveSample, realListsOnly, startSample } from './src/sample';
 import { TourCard } from './src/components/TourCard';
-import { OfflineBanner } from './src/offline';
+import { OfflineFrame } from './src/offline';
+import { SideSafe } from './src/layout';
+import { NextShowing } from './src/components/NextShowing';
 import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
 import { isOutdated } from '@wehdathub/shared';
@@ -151,6 +153,21 @@ export default function App() {
     });
   }, [status]);
 
+  // The live info in the Dynamic Island opens its lead through an app link.
+  useEffect(() => {
+    if (status !== 'signedIn') return undefined;
+    const open = (url?: string | null) => {
+      const s = screenFor(url);
+      if (!s) return;
+      const go = () => navigationRef.navigate(s.name, s.params as never);
+      if (navigationRef.isReady()) go();
+      else setTimeout(go, 800);
+    };
+    Linking.getInitialURL().then(open).catch(() => undefined);
+    const sub = Linking.addEventListener('url', (e) => open(e.url));
+    return () => sub.remove();
+  }, [status]);
+
   // The place list is kept on the phone: checked on sign-in, when the app comes back, and cleared on sign-out.
   useEffect(() => {
     if (status === 'signedOut') {
@@ -219,16 +236,20 @@ export default function App() {
         <RootNavigation />
       ) : (
         <PersistQueryClientProvider key={listsBuster(brokerId)} client={queries} persistOptions={{ persister: realListsOnly, maxAge: DAY, buster: listsBuster(brokerId), dehydrateOptions: { shouldDehydrateQuery: (q) => !!brokerId && q.state.status === 'success' && shouldKeep(q.queryKey) } }}>
-          <BusyProvider>
-            <KeyboardLift>
-              <RootNavigation />
-            </KeyboardLift>
-          </BusyProvider>
+          <OfflineFrame>
+            <SideSafe>
+              <BusyProvider>
+                <KeyboardLift>
+                  <RootNavigation />
+                </KeyboardLift>
+              </BusyProvider>
+            </SideSafe>
+          </OfflineFrame>
           <TourCard />
           {locked && status === 'signedIn' ? <LockScreen /> : null}
           <PlanBlockedGate />
+          <NextShowing />
           <PlanLockSheet onOpenPlan={() => navigationRef.isReady() && navigationRef.navigate('Plan')} />
-          <OfflineBanner />
           <ToastHost />
         </PersistQueryClientProvider>
       )}

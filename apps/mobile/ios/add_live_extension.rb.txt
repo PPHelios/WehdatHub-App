@@ -1,0 +1,29 @@
+# How the LiveExt target (Dynamic Island and lock screen) was added. Run once from ios/ with the xcodeproj gem; kept for reference.
+require 'xcodeproj'
+proj = Xcodeproj::Project.open('WehdatHub.xcodeproj')
+app = proj.targets.find { |t| t.name == 'WehdatHub' }
+raise 'no app target' unless app
+raise 'already added' if proj.targets.any? { |t| t.name == 'LiveExt' }
+
+ext = proj.new_target(:app_extension, 'LiveExt', :ios, '16.2')
+group = proj.main_group.new_group('LiveExt', 'LiveExt')
+group.new_reference('Info.plist')
+shared = group.new_reference('NextShowingAttributes.swift')
+ext.source_build_phase.add_file_reference(shared)
+ext.source_build_phase.add_file_reference(group.new_reference('NextShowingLive.swift'))
+ext.build_configurations.each do |c|
+  c.build_settings.merge!(
+    'PRODUCT_BUNDLE_IDENTIFIER' => 'com.wehdathub.LiveExt', 'PRODUCT_NAME' => '$(TARGET_NAME)', 'INFOPLIST_FILE' => 'LiveExt/Info.plist',
+    'SWIFT_VERSION' => '5.0', 'IPHONEOS_DEPLOYMENT_TARGET' => '16.2', 'TARGETED_DEVICE_FAMILY' => '1,2', 'SKIP_INSTALL' => 'YES',
+    'MARKETING_VERSION' => '1.0', 'CURRENT_PROJECT_VERSION' => '1', 'GENERATE_INFOPLIST_FILE' => 'NO', 'CODE_SIGN_STYLE' => 'Automatic',
+    'LD_RUNPATH_SEARCH_PATHS' => ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks'])
+end
+
+main = proj.main_group['WehdatHub']
+app.source_build_phase.add_file_reference(main.new_reference('WehdatHub/NextShowing.m'))
+app.source_build_phase.add_file_reference(main.new_reference('WehdatHub/NextShowing.swift'))
+app.source_build_phase.add_file_reference(shared)
+app.add_dependency(ext)
+embed = app.copy_files_build_phases.find { |p| p.name == 'Embed Foundation Extensions' }
+embed.add_file_reference(ext.product_reference).settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
+proj.save
