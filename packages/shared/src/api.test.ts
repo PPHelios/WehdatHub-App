@@ -239,4 +239,40 @@ describe('ad studio calls', () => {
     const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch });
     await expect(api.saveAdCompound('p1', { long_ar: 'x' })).rejects.toMatchObject({ status: 422, code: 'too_long', extra: { field: 'long_ar' } });
   });
+
+  it("calls the platform owner's endpoints", async () => {
+    const f = vi.fn().mockImplementation(async () => reply(200, { ok: true }));
+    const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch });
+    await api.platformToday();
+    await api.platformAgencies('people_errors', 'دلتا & co');
+    await api.platformAgencyInsight('a1');
+    await api.platformMoney();
+    await api.platformGrowth();
+    await api.platformQuality();
+    await api.platformProblems('closed', 'report');
+    await api.platformProblemState('e:f1', 'ignored');
+    await api.platformSettings();
+    await api.platformTargets({ uptime: null, paying: 20 });
+    await api.platformAgencyTest('a1', true);
+    await api.platformAgencySource('a1', null);
+    await api.platformAgencyPlan('a1', { plan: 'team', until: '2027-02-10' });
+    await api.signup({ name: 'Ali', phone: '01001234567', source: 'google' });
+    const sent = f.mock.calls.map(([url, init]) => [`${(init as RequestInit).method} ${String(url).replace('https://x.test/api/v1', '')}`, (init as RequestInit).body ? JSON.parse(String((init as RequestInit).body)) : undefined]);
+    expect(sent).toEqual([
+      ['GET /platform/today', undefined],
+      [`GET /platform/agencies?filter=people_errors&q=${encodeURIComponent('دلتا & co')}`, undefined],
+      ['GET /platform/agencies/a1', undefined],
+      ['GET /platform/money', undefined],
+      ['GET /platform/growth', undefined],
+      ['GET /platform/quality', undefined],
+      ['GET /platform/problems?state=closed&kind=report', undefined],
+      ['POST /platform/problems/state', { key: 'e:f1', state: 'ignored' }],
+      ['GET /platform/settings', undefined],
+      ['POST /platform/targets', { uptime: null, paying: 20 }],
+      ['POST /platform/agencies/a1/test', { on: true }],
+      ['POST /platform/agencies/a1/source', { source: null }],
+      ['POST /platform/agencies/a1/plan', { plan: 'team', until: '2027-02-10' }],
+      ['POST /auth/signup', { name: 'Ali', phone: '01001234567', source: 'google', flow: 'code' }],
+    ]);
+  });
 });
