@@ -1,0 +1,45 @@
+== broker-ar failed
+ Warning: Element not found: Id matching regex: unit-more
+  Tap on id: menu-button... FAILED
+Run flow when id: (tab|side)-More is not visible... FAILED
+Element not found: Id matching regex: menu-button
+Element with Id matching regex: menu-button not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+== broker-ar skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Scrolling DOWN until id: match-reasons is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Scrolling DOWN until id: sec-offers is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Scrolling DOWN until id: offer-add is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Tap on (Optional) id: price-.*, Index: 1... WARNED
+Tap on (Optional) id: photo-0... WARNED
+Tap on (Optional) id: photo-close... WARNED
+Tap on (Optional) id: unit-more... WARNED
+  Tap on id: menu-button... FAILED
+Run flow when id: (tab|side)-More is not visible... FAILED
+== broker-en failed
+ Warning: Element not found: Id matching regex: unit-more
+  Tap on id: menu-button... FAILED
+Run flow when id: (tab|side)-More is not visible... FAILED
+Element not found: Id matching regex: menu-button
+Element with Id matching regex: menu-button not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+== broker-en skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Scrolling DOWN until id: match-reasons is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Scrolling DOWN until id: sec-offers is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Scrolling DOWN until id: offer-add is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Tap on (Optional) id: price-.*, Index: 1... WARNED
+Tap on (Optional) id: photo-0... WARNED
+Tap on (Optional) id: photo-close... WARNED
+Tap on (Optional) id: unit-more... WARNED
+  Tap on id: menu-button... FAILED
+Run flow when id: (tab|side)-More is not visible... FAILED
+== pair skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+OK
+OK
+Physical size: 2208x1840
+Physical density: 420
