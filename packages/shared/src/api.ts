@@ -1409,7 +1409,7 @@ export function createApiClient(opts: ApiClientOptions) {
     portalAlerts: () => request<{ on: boolean }>('GET', '/settings/portal-alerts'),
     savePortalAlerts: (on: boolean) => request<{ on: boolean }>('PUT', '/settings/portal-alerts', { on }),
     saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
-    trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options?waCode=1'),
+    trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; /** Missing on an older server: Telegram works. */ tgAvailable?: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options?waCode=1'),
     signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; pollToken?: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', { ...body, flow: 'code' }),
     /** Progress only: it never returns a session. */
     signupStatus: (pollToken: string) => request<{ status: WaStatus }>('POST', '/auth/signup/status', { pollToken }),

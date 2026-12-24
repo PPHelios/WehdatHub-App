@@ -105,14 +105,14 @@ test('without Telegram installed it shows the install hint and does not call sig
 test('the language pill updates the sign-in description and a code message already on screen', async () => {
   await render(<LoginScreen />);
   await fireEvent.press(screen.getByTestId('login-lang-en'));
-  expect(screen.getByText('You’ll get a code from the Telegram bot.')).toBeTruthy();
+  expect(await screen.findByText('You’ll confirm your number with a WhatsApp message.')).toBeTruthy();
 
   await fireEvent.changeText(screen.getByTestId('phone-input'), '01012345678');
   await fireEvent.press(screen.getByTestId('send-code'));
-  expect(await screen.findByText('If this number is registered, the code reaches you through the bot within a minute.')).toBeTruthy();
+  expect(await screen.findByText('If this number is registered, the code reaches you on Telegram within a minute.')).toBeTruthy();
 
   await fireEvent.press(screen.getByTestId('login-lang-ar'));
-  expect(screen.getByText('لو الرقم ده مسجل، الكود هيوصلك على البوت خلال دقيقة.')).toBeTruthy();
+  expect(screen.getByText('لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.')).toBeTruthy();
   expect(screen.getByTestId('login-lang-ar').props.accessibilityState.selected).toBe(true);
   expect(screen.getByTestId('code-input')).toBeTruthy();
 });
@@ -234,7 +234,7 @@ test('WhatsApp status waits out Retry-After, then the monthly limit ends the req
     expect(mockedApi.whatsappLoginStatus).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('login-message')).toBeNull();
     await tick();
-    expect(messageText()).toBe('الدخول بواتساب مش متاح دلوقتي. ادخل بتيليجرام.');
+    expect(messageText()).toBe('واتساب مش متاح دلوقتي.');
     expect(screen.queryByTestId('code-input')).toBeNull();
     expect(screen.getByTestId('wa-retry')).toBeTruthy();
   } finally {
@@ -289,5 +289,45 @@ describe('first visit', () => {
     get.mockImplementation(real);
     expect(await screen.findByTestId('phone-input')).toBeTruthy();
     expect(screen.queryByTestId('intro-choices')).toBeNull();
+  });
+});
+
+describe('channels that work right now', () => {
+  const tiers = { solo: { enabled: true, days: 14, credits: 80, seats: 1, units: 50 }, team: { enabled: true, days: 14, credits: 200, seats: 5, units: 50 } };
+  const options = (waAvailable: boolean, tgAvailable: boolean) => mockedApi.trialOptions.mockResolvedValue({ enabled: true, waAvailable, tgAvailable, tiers });
+
+  it.each([[true, true], [false, true], [true, false]])('WhatsApp %s, Telegram %s: sign-in and sign-up show only those', async (wa, tg) => {
+    options(wa, tg);
+    await render(<LoginScreen />);
+    const start = await screen.findByTestId('mode-signup');
+    expect(Boolean(screen.queryByTestId('signin-whatsapp'))).toBe(wa);
+    expect(Boolean(screen.queryByTestId('send-code'))).toBe(tg);
+    await fireEvent.press(start);
+    expect(Boolean(screen.queryByTestId('signup-whatsapp'))).toBe(wa);
+    expect(Boolean(screen.queryByTestId('signup-telegram'))).toBe(tg);
+  });
+
+  it('with neither, it says sign-in is paused and offers no dead button', async () => {
+    options(false, false);
+    await render(<LoginScreen />);
+    expect(await screen.findByText('الدخول والتسجيل واقفين مؤقتًا. جرّب كمان شوية.')).toBeTruthy();
+    for (const id of ['mode-signup', 'send-code', 'signin-whatsapp']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('WhatsApp going off mid sign-up moves on to Telegram with the same details', async () => {
+    options(true, true);
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    mockedApi.signup.mockRejectedValueOnce(new ApiClientError(503, 'whatsapp_off'));
+    await render(<LoginScreen />);
+    await fireEvent.press(await screen.findByTestId('mode-signup'));
+    await fireEvent.changeText(screen.getByTestId('signup-name'), 'Kareem');
+    await fireEvent.changeText(screen.getByTestId('phone-input'), '01012345678');
+    options(false, true);
+    await fireEvent.press(screen.getByTestId('signup-whatsapp'));
+    await waitFor(() => expect(screen.queryByTestId('signup-whatsapp')).toBeNull());
+    mockedApi.signup.mockResolvedValue({ ok: true, channel: 'telegram', verifyUrl: 'https://t.me/x?start=su_1', phone: '+201012345678', codeMinutes: 5 });
+    await fireEvent.press(screen.getByTestId('signup-telegram'));
+    await waitFor(() => expect(mockedApi.signup).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Kareem', phone: '01012345678', channel: 'telegram' })));
   });
 });
