@@ -65,14 +65,14 @@ export interface OwnerQuality {
   crashUrl: string | null;
 }
 
-export type OwnerProblemKind = 'error' | 'report';
+export type OwnerProblemKind = 'error' | 'report' | 'slow';
 export type OwnerProblemState = 'open' | 'fixed' | 'ignored';
 export interface OwnerProblem {
   key: string; kind: OwnerProblemKind; title: string; source: string | null; where: string | null; n: number; people: number;
   agencies: { id: string; name: string }[]; firstAt: string; lastAt: string; state: OwnerProblemState; cameBack: boolean; isTest: boolean;
   lastId: string; stack: string | null; versions: string[]; reporter: { name: string | null; agency: string | null } | null;
 }
-export interface OwnerProblems { items: OwnerProblem[]; counts: { errors: number; reports: number } }
+export interface OwnerProblems { items: OwnerProblem[]; counts: { errors: number; reports: number; slow?: number } }
 
 export type OwnerTargets = Partial<Record<OwnerKpiId, number | null>>;
 export interface OwnerSettings { signupOpen: boolean; paymentChannels: { sms: boolean; telegram: boolean } | null; targets: OwnerTargets }

@@ -215,7 +215,7 @@ export function ProblemCard({ p, lang, page, onAgency }: { p: OwnerProblem; lang
         {p.cameBack ? <StatusLine label={odt(lang, 'cameBack')} tone="critical" icon="refresh" /> : null}
         {p.state !== 'open' ? <Tag label={labelOf(lang, 'state', p.state)} /> : null}
         {p.isTest ? <Tag label={odt(lang, 'test')} tone="warn" /> : null}
-        {p.source ? <Tag label={p.source} /> : null}
+        {p.kind === 'slow' ? <Tag label={odt(lang, 'slowPages')} /> : p.source ? <Tag label={p.source} /> : null}
       </View>
       <Text variant="body" weight="bold" style={{ color: colors.text }}>{p.title}</Text>
       {who.length ? <Muted>{who.length === 2 ? odt(lang, 'byReporter', { a: who[0]!, b: who[1]! }) : who[0]}</Muted> : null}

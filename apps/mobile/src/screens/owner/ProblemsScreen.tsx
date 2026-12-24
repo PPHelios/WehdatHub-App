@@ -16,9 +16,9 @@ import { odt } from '../../ownerDashText';
 import { spacing, useTheme } from '../../theme';
 import { ProblemCard, ownerOnly, ownerStyles, useOwnerNav, usePull } from './parts';
 
-const kindOf = (f: string | undefined): OwnerProblemKind => (/^report/.test(f ?? '') ? 'report' : 'error');
+const kindOf = (f: string | undefined): OwnerProblemKind => (/^report/.test(f ?? '') ? 'report' : /^slow/.test(f ?? '') ? 'slow' : 'error');
 
-/** Errors people hit and reports they sent, those that touch most people first. */
+/** Errors people hit, reports they sent and slow pages, those that touch most people first. */
 export const OwnerProblemsScreen = ownerOnly(function OwnerProblems() {
   const { colors } = useTheme();
   const lang = currentLang();
@@ -45,6 +45,7 @@ export const OwnerProblemsScreen = ownerOnly(function OwnerProblems() {
           <HubTabs<OwnerProblemKind> active={kind} onSelect={setKind} tabs={[
             { id: 'error', label: odt(lang, 'errors'), count: q.data?.counts.errors },
             { id: 'report', label: odt(lang, 'reports'), count: q.data?.counts.reports },
+            { id: 'slow', label: odt(lang, 'slowPages'), count: q.data?.counts.slow },
           ]} />
           <Chips<'open' | 'closed'> soft value={state} onChange={setState} options={[{ value: 'open', label: odt(lang, 'openTab') }, { value: 'closed', label: odt(lang, 'closedTab') }]} />
           {q.isError && q.data ? <StatusBanner tone="warn" message={odt(lang, 'stale')} /> : null}
