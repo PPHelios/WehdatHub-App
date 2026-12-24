@@ -1,0 +1,15 @@
+== sample-owner skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Assert that (Optional) id: starter-card is visible... WARNED
+Tap on (Optional) id: price-.*, Index: 0... WARNED
+Tap on (Optional) id: call-owner... WARNED
+== sample-solo skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+== sample-data-entry failed
+Scrolling DOWN until id: tour-replay is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering enabled... FAILED
+== sample-data-entry skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+Assert that (Optional) id: starter-card is visible... WARNED
+  Tap on (Optional) id: menu-button... WARNED
+Scrolling DOWN until id: tour-replay is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering enabled... FAILED
