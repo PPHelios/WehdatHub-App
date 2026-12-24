@@ -97,6 +97,17 @@ test('iPhone: the showing goes to the Dynamic Island with the time it opens', as
   delete (NativeModules as Record<string, unknown>).NextShowing;
 });
 
+test('iPhone: asked too early, it is asked again at the next refresh', async () => {
+  Platform.OS = 'ios';
+  const show = jest.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  (NativeModules as Record<string, unknown>).NextShowing = { show, end: jest.fn().mockResolvedValue(undefined) };
+  await setNextShowing(pickNext([at(300)], 'en', NOW), NOW);
+  await setNextShowing(pickNext([at(300)], 'en', NOW), NOW);
+  await setNextShowing(pickNext([at(300)], 'en', NOW), NOW);
+  expect(show).toHaveBeenCalledTimes(2);
+  delete (NativeModules as Record<string, unknown>).NextShowing;
+});
+
 test('it follows the signed-in person\'s list and refreshes when a showing changes', async () => {
   useAuth.setState({ status: 'signedIn', broker: { id: 'b', name: 'Sara', role: 'broker', lang: 'en' } as ApiBroker });
   const soon = { ...at(0), startsAt: new Date(Date.now() + 60 * MIN).toISOString() };

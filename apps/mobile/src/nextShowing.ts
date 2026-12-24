@@ -79,7 +79,8 @@ async function putAndroid(s: LiveShowing, now: number): Promise<void> {
 
 const put = async (s: LiveShowing, now: number) => {
   if (Platform.OS === 'android') await putAndroid(s, now);
-  else await native()?.show({ ...s, opensAt: s.startsAt - LEAD_MS });
+  // false: iPhone cannot plan it this early, so fail and the next refresh asks again.
+  else if ((await native()?.show({ ...s, opensAt: s.startsAt - LEAD_MS })) === false) throw new Error('too early');
 };
 
 let last = '';
