@@ -46,7 +46,7 @@ export interface ApiAgency { id: string; name: string; slug: string; logoUrl: st
 /** Present only for the test number: its roles, its own role, and whether it may view NCH (read only). */
 /** The kind of workspace (GET /me): tier by seats, mode for this person, team style. Menus and pages use it to hide what does not apply. */
 export interface ApiWorkspace { tier: 'solo' | 'team' | 'agency'; mode: 'solo' | 'team' | 'agency'; members: number; solo: boolean; teamStyle: 'shared' | 'structured'; analytics: boolean; teamWorkflowConfigured?: boolean }
-export interface ApiTestSwitch { roles: string[]; role: string; people?: { id: string; name: string; role: string }[]; actingAs?: string | null; canView: boolean; viewing: boolean }
+export interface ApiTestSwitch { roles: string[]; role: string; people?: { id: string; name: string; role: string }[]; actingAs?: string | null; canView: boolean; viewing: boolean; staging?: boolean; refreshedAt?: string | null }
 export interface LoginResult { token: string; expiresAt: string; broker: ApiBroker; agency: ApiAgency }
 
 export interface ApiUnit {
@@ -1438,6 +1438,7 @@ export function createApiClient(opts: ApiClientOptions) {
     me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
     testRole: (role: string) => request<{ ok: true; role: string }>('POST', '/test-role', { role }),
     testAct: (user: string) => request<{ ok: true }>('POST', '/test-act', { user }),
+    testRefresh: (signal?: AbortSignal) => request<{ ok: true; refreshedAt: string | null }>('POST', '/test-refresh', undefined, undefined, signal),
     testView: (view: 'home' | 'other') => request<{ ok: true; viewing: boolean }>('POST', '/test-view', { view }),
     units: (q: UnitsQuery = {}) => request<UnitsPage>('GET', '/units', undefined, { ...q }),
     map: (f: MapFilters = {}) => request<MapData>('GET', '/map', undefined, { ...f }),

@@ -21,6 +21,8 @@ import { clearDraft } from '../draft';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { listsStore } from '../lists';
+import { isStaging } from '../config';
+import { switchServer } from '../switchServer';
 import { lockAvailable, useLock } from '../lock';
 import type { RootStackParams } from '../navigation';
 import { usePrefs } from '../prefs';
@@ -81,6 +83,21 @@ export function SettingsHubScreen() {
   const switchAct = async (user: string) => {
     await api.testAct(user).catch(() => {});
     await queries.invalidateQueries();
+  };
+
+  const [refreshAsk, setRefreshAsk] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshSample = async () => {
+    setRefreshAsk(false);
+    setRefreshing(true);
+    // The whole set is loaded again, which can pass the usual 30 s limit of a write.
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 180_000);
+    await api.testRefresh(ctl.signal).catch(() => toast(t(lang, 'refreshSampleFailed')));
+    clearTimeout(timer);
+    queries.clear();
+    await queries.invalidateQueries();
+    setRefreshing(false);
   };
 
   const toggleLock = async (on: boolean) => {
@@ -322,6 +339,14 @@ export function SettingsHubScreen() {
                   onChange={(r) => { switchRole(r); }}
                 />
                 <Chips testID="test-act" value={ts.actingAs ?? 'me'} options={[{ value: 'me', label: t(lang, 'hb_testMe') }, ...(ts.people ?? []).map((p) => ({ value: p.id, label: p.name }))]} onChange={(u) => { switchAct(u); }} />
+                <Chips testID="test-server" value={ts.staging ? 'staging' : 'main'} options={[{ value: 'main', label: t(lang, 'serverMain') }, { value: 'staging', label: t(lang, 'serverStaging') }]} onChange={(v) => { if ((v === 'staging') !== isStaging()) void switchServer(v === 'staging', () => queries.clear()); }} />
+                {ts.staging ? <Button testID="test-refresh" size="sm" variant="secondary" label={t(lang, 'refreshSample')} loading={refreshing} onPress={() => setRefreshAsk(true)} /> : null}
+                {refreshAsk ? (
+                  <>
+                    <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'refreshSampleAsk')}</Text>
+                    <Button testID="test-refresh-yes" size="sm" variant="danger" label={t(lang, 'refreshSample')} loading={refreshing} onPress={() => { void refreshSample(); }} />
+                  </>
+                ) : null}
               </View>
             ) : null}
             <Text testID="app-version" variant="caption" style={[styles.version, { color: colors.muted }]}>
