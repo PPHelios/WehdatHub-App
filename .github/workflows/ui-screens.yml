@@ -50,6 +50,7 @@ jobs:
           - { device: small, profile: Nexus 5 }
           - { device: phone, profile: pixel_6 }
           - { device: tablet, profile: pixel_tablet }
+          - { device: fold, profile: pixel_fold, api: 34 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@v4
@@ -81,7 +82,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env: { DEVICE: "${{ matrix.device }}", APK: .apk/app-debug.apk }
         with:
-          api-level: 33
+          api-level: ${{ matrix.api || 33 }}
           arch: x86_64
           target: google_apis
           profile: ${{ matrix.profile }}
@@ -92,7 +93,7 @@ jobs:
 
   # The iPhone app on a simulator (no Apple account needed).
   iphone:
-    runs-on: macos-26 # the Firebase packages need Xcode 26
+    runs-on: xcode-27 # iPhone Duo's inner screen needs the iOS 27.1 tools
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -111,7 +112,7 @@ jobs:
           xcodebuild -workspace WehdatHub.xcworkspace -scheme WehdatHub -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=NO ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > /tmp/xcode.log 2>&1 || {
             # errors only, as annotations
-            grep -A4 -E "error:" /tmp/xcode.log | grep -v "^--" | sort -u | head -20 | while read -r l; do echo "::error::$l"; done; exit 1; }
+            { grep -E "error:" /tmp/xcode.log | sort -u | head -9; } | while read -r l; do echo "::error::$l"; done; exit 1; }
       - id: server
         env: { WANT: "${{ inputs.server_ref || github.ref_name }}", ASKED: "${{ inputs.server_ref }}" }
         run: |
@@ -130,11 +131,16 @@ jobs:
           grep -A8 "●" /tmp/serve.log | head -20; exit 1
       - name: Install Maestro
         run: curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
-      - name: Start an iPhone
+      - name: The same screens on an iPhone, then on iPhone Duo
         run: |
-          id=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] \(" | head -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
-      - run: bash apps/mobile/e2e/screens/run-iphone.sh /tmp/dd/Build/Products/Release-iphonesimulator/WehdatHub.app
+          for d in "iphone:iPhone 1[78] Pro" "duo:iPhone Duo"; do
+            id=$(xcrun simctl list devices available | grep -E "${d#*:} \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+            [ -n "$id" ] || { echo "::error::no simulator for $d"; continue; }
+            xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
+            (bash apps/mobile/e2e/screens/run-iphone.sh /tmp/dd/Build/Products/Release-iphonesimulator/WehdatHub.app "${d%%:*}")
+            if [ "${d%%:*}" = duo ]; then { xcrun simctl help; xcrun simctl help ui; xcrun simctl io "$id" enumerate | head -60; } 2>&1 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::notice title=duo::/'; echo; fi
+            xcrun simctl shutdown "$id"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: ui-screens-iphone, path: apps/mobile/e2e/screens/out, retention-days: 14 }
@@ -158,5 +164,6 @@ jobs:
           find /tmp/all -type f \( -name '*.png' -o -name '*.mp4' -o -name 'errors*.txt' \) -exec cp -f {} "$out/" \;
           for v in "$out"/*.mp4; do [ -f "$v" ] && ffmpeg -loglevel error -y -i "$v" -vf "fps=5,scale=180:-1,tile=10x5" -frames:v 1 "${v%.mp4}-frames.png"; done
           git add -f "$out"
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "UI screenshots from run ${{ github.run_id }}" || exit 0
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git commit -qm "UI screenshots from run ${{ github.run_id }}" || exit 0
           git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH"

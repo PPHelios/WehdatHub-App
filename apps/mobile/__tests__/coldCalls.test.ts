@@ -20,6 +20,8 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('../src/layout', () => ({
+  ...jest.requireActual('../src/layout'),
+  usePicked: (open: (id: string) => void) => ({ pair: false, picked: null, pick: open }),
   useWide: () => false,
   useColumns: () => 1,
   Split: () => null,

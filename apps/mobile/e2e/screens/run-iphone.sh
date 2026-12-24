@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# CI only: the same on an iPhone simulator that is already started. $1 is the built app.
+# CI only: the same on an iPhone simulator that is already started. $1 is the built app, $2 the name of the pictures (iphone, duo).
 out="$PWD/apps/mobile/e2e/screens/out"; mkdir -p "$out"
 export PATH="$HOME/.maestro/bin:$PATH"
-xcrun simctl install booted "$1" || exit 1
+app="$1"; dev="${2:-iphone}";  xcrun simctl install booted "$app" || exit 1
 cd "$out" || exit 1
 record() {
   xcrun simctl terminate booted com.wehdathub > /dev/null 2>&1; sleep 2
@@ -11,11 +11,14 @@ record() {
 }
 for p in ar:01000000001:1 en:01000000002:5; do
   IFS=: read -r name phone lead <<< "$p"
-  maestro test -e NAME="iphone-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$name" ../iphone.yaml > "/tmp/$name.log" 2>&1 || { echo "== $name failed"; grep -iE "fail|error|not found" "/tmp/$name.log" | tail -5; } >> errors-iphone.txt
-  { echo "== $name skipped steps"; grep -E "WARNED|FAILED" "/tmp/$name.log" | head -12; } >> errors-iphone.txt
-  record "iphone-splash-$name"
+  # A fresh app for each person: the sign-in stays in the keychain after the app's data is cleared.
+  xcrun simctl uninstall booted com.wehdathub; xcrun simctl keychain booted reset; xcrun simctl install booted "$app"; sleep 5
+  maestro test -e NAME="$dev-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$dev-$name" ../iphone.yaml > "/tmp/$dev-$name.log" 2>&1 || { echo "== $name failed"; tail -8 "/tmp/$dev-$name.log" | cut -c1-300; } >> "errors-$dev.txt"
+  { echo "== $name skipped steps"; grep -E "WARNED|FAILED" "/tmp/$dev-$name.log" | head -12; } >> "errors-$dev.txt"
+  record "$dev-splash-$name"
 done
-xcrun simctl ui booted appearance dark; record iphone-splash-dark
+xcrun simctl ui booted appearance dark; record "$dev-splash-dark"
+xcrun simctl ui booted appearance light
 find "$HOME/.maestro" /tmp/shots .. -name '*-[0-9][0-9]-*.png' -not -path "$out/*" -exec cp -f {} "$out/" \;
-for f in "$out"/*.png; do [ -f "$f" ] && sips --resampleWidth 540 "$f" > /dev/null; done
+for f in "$out/$dev"-*.png; do [ -f "$f" ] && sips --resampleWidth 540 "$f" > /dev/null; done
 exit 0

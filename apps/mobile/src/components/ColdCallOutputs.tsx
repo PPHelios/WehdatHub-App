@@ -1,3 +1,4 @@
+import { AR_LOCALE } from '@wehdathub/shared';
 import React from 'react';
 import { PressableScale } from './PressableScale';
 import { FlatList, View } from 'react-native';
@@ -55,7 +56,7 @@ export function ColdCallOutputsScreen() {
   });
   if (q.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
-  const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
+  const format = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   return <FlatList
     contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
     ListHeaderComponent={<View style={{ gap: spacing.xs }}>

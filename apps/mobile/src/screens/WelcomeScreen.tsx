@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PressableScale } from '../components/PressableScale';
-import { I18nManager, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { I18nManager, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeInDown, ReduceMotion, ZoomIn, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -12,6 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Rights } from '@wehdathub/shared';
 import { api } from '../api';
 import { track } from '../analytics';
+import { useRoomWidth } from '../layout';
 import { currentLang, useAuth } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
@@ -131,7 +132,7 @@ export function WelcomeScreen() {
   const qc = useQueryClient();
   const brokerId = useAuth((s) => s.broker?.id);
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = useRoomWidth();
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const last = index === SLIDES.length - 1;

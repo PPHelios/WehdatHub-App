@@ -9,7 +9,7 @@ import { useAuth } from '../src/auth';
 const mockNavigate = jest.fn();
 jest.mock('../src/api', () => ({ api: { me: jest.fn(), units: jest.fn(), unitCompounds: jest.fn(), today: jest.fn(), unitReports: jest.fn(), resolveUnitReport: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }), useRoute: () => ({ params: { dashboard: 'review', broker: 'b1', old: true } }) }));
-jest.mock('../src/layout', () => ({ useWide: () => false, useColumns: () => 1, Split: () => null }));
+jest.mock('../src/layout', () => ({ ...jest.requireActual('../src/layout'), useColumns: () => 1, usePicked: (open: (id: string) => void) => ({ pair: false, picked: null, pick: open }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = (el: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{el}</QueryClientProvider>);
 const report = { id: 'r1', listing_id: 'u1', code: 'R-1', title: null, kind: 'sold', suggested_price: null, suggested_currency: null, note: null, report_count: 2, reported_by_name: 'Sara' };
