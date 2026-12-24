@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePhoneInsets } from '../offline';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
 import { useKeyboardLift } from './KeyboardLift';
 import { ToastHost } from './Toast';
 import { DURATION, SPRING } from '../motion';
-import { MAX_WIDTH } from '../layout';
+import { MAX_WIDTH, sideEdges } from '../layout';
 import { elevation, spacing, useTheme } from '../theme';
 
 const DISMISS_DISTANCE = 120;
@@ -23,7 +23,8 @@ export const sheetOpen = () => open > 0;
 
 export function Sheet({ visible, onClose, title, children, testID, locked = false }: { visible: boolean; onClose: () => void; title?: string; children?: React.ReactNode; testID?: string; /** Something is being saved: it cannot be dragged or tapped away until that ends. */ locked?: boolean }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = usePhoneInsets();
+  const edges = sideEdges(insets);
   const { height } = useWindowDimensions();
   const reduce = useReducedMotion();
   const kb = useKeyboardLift();
@@ -70,7 +71,7 @@ export function Sheet({ visible, onClose, title, children, testID, locked = fals
           <Pressable testID={testID ? `${testID}-backdrop` : 'sheet-backdrop'} accessibilityRole="button" accessibilityLabel={title ?? 'Close'} style={styles.fill} onPress={close} />
         </Animated.View>
         <View style={[styles.bottom, { paddingBottom: kb.lift }]} onLayout={kb.onLayout} pointerEvents="box-none">
-            <Animated.View testID={testID} style={[styles.panel, { backgroundColor: colors.bg, borderColor: colors.border, paddingBottom: insets.bottom + spacing.lg }, panelStyle]}>
+            <Animated.View testID={testID} style={[styles.panel, { paddingStart: spacing.lg + edges.start, paddingEnd: spacing.lg + edges.end }, { backgroundColor: colors.bg, borderColor: colors.border, paddingBottom: insets.bottom + spacing.lg }, panelStyle]}>
               <GestureDetector gesture={pan}>
                 <View collapsable={false} style={styles.header}>
                   <View style={[styles.handle, { backgroundColor: colors.border }]} />
@@ -125,6 +126,6 @@ const styles = StyleSheet.create({
   bottom: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   header: { gap: spacing.md },
   // A readable width in the middle on a tablet; the whole width on a phone.
-  panel: { maxHeight: '92%', width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: spacing.xl, borderTopRightRadius: spacing.xl, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md },
+  panel: { maxHeight: '92%', width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: spacing.xl, borderTopRightRadius: spacing.xl, paddingTop: spacing.sm, gap: spacing.md },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: spacing.xs },
 });

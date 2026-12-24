@@ -7,7 +7,7 @@ import { useAuth } from '../src/auth';
 
 jest.mock('../src/api', () => ({ api: { me: jest.fn(), units: jest.fn(), unitCompounds: jest.fn(), today: jest.fn() } }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useRoute: () => ({ params: undefined }) }));
-jest.mock('../src/layout', () => ({ useWide: () => false, useColumns: () => 1, Split: () => null }));
+jest.mock('../src/layout', () => ({ ...jest.requireActual('../src/layout'), useColumns: () => 1, usePicked: (open: (id: string) => void) => ({ pair: false, picked: null, pick: open }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UnitsScreen /></QueryClientProvider>);
 

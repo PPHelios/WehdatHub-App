@@ -1,3 +1,4 @@
+import { AR_LOCALE } from '@wehdathub/shared';
 import React from 'react';
 import { PressableScale } from './PressableScale';
 import { View } from 'react-native';
@@ -16,7 +17,7 @@ export function MonthlyTargetCard({ lang, target, open }: {
 }) {
   const { colors } = useTheme();
   const title = t(lang, 'hxMonthlyTarget');
-  const month = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en', { month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date(target.from));
+  const month = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en', { month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date(target.from));
   const metrics = [
     { key: 'deals', label: t(lang, 'hxDeals'), actual: target.deals, goal: target.target_deals },
     { key: 'commission', label: t(lang, 'hxCommissionEgp'), actual: target.commission, goal: target.target_commission },

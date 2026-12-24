@@ -422,9 +422,9 @@ export function CommissionsScreen() {
   const rights = useRights();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const params = useRoute<RouteProp<RootStackParams, 'Commissions'>>().params;
-  const [kind, setKind] = useState<'resale' | 'developers' | 'money'>(params?.kind ?? 'resale');
-  /** The money view is for the people who record money (the server checks again). */
+  /** The money view is for the people who record money (the server checks again); it is where the page opens for them, as on the website. */
   const operator = Boolean(rights.recordMoney ?? (rights.manager || rights.agencyOwner));
+  const [kind, setKind] = useState<'resale' | 'developers' | 'money'>(params?.kind ?? (operator ? 'money' : 'resale'));
   useEffect(() => {
     const title = operator ? t(lang, 'commissions') : rights.teamLead ? t(lang, 'teamCommissions') : t(lang, 'myCommissions');
     nav.setOptions?.({ title });
@@ -433,7 +433,7 @@ export function CommissionsScreen() {
   const [developerId, setDeveloperId] = useState<string | undefined>(params?.developerId);
   const [developerName, setDeveloperName] = useState<string | undefined>(params?.developerName);
   const [period, setPeriod] = useState<'week' | 'month' | 'all'>('month');
-  const [moneyRef, setMoneyRef] = useState<string | null>(null);
+  const [money, setMoney] = useState<{ ref: string; first?: Record<string, string> } | null>(null);
   const resaleOpts = period === 'month' ? undefined : { period };
 
   useEffect(() => {
@@ -467,9 +467,10 @@ export function CommissionsScreen() {
     <>
       <ScrollView testID="commission-money" style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.listPad, styles.head]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
         {kinds}
-        <CommissionMoney onOpenDeal={rights.dataEntry ? undefined : setMoneyRef} />
+        <CommissionMoney start={params} onMoney={rights.dataEntry ? undefined : (ref, first) => setMoney({ ref, first })}
+          onUnit={(code) => nav.navigate('Unit', { code })} onDeveloper={() => setKind('developers')} />
       </ScrollView>
-      {moneyRef ? <DealMoneySheet dealRef={moneyRef} onClose={() => setMoneyRef(null)} /> : null}
+      {money ? <DealMoneySheet dealRef={money.ref} first={money.first} onClose={() => setMoney(null)} /> : null}
     </>
   );
   if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
@@ -568,7 +569,7 @@ export function CommissionsScreen() {
         const ref = x.deal_ref ?? x.ref;
         return (
           <Animated.View style={styles.item} entering={enter(Math.min(i, 8))} layout={layout}>
-            <CommissionCard row={x} lang={lang} index={i} onOpen={ref && !rights.dataEntry ? () => setMoneyRef(`D-${String(ref).padStart(4, '0')}`) : undefined}>
+            <CommissionCard row={x} lang={lang} index={i} onOpen={ref && !rights.dataEntry ? () => setMoney({ ref: `D-${String(ref).padStart(4, '0')}` }) : undefined}>
               {kind === 'developers' && (rights.manager || rights.agencyOwner) && str(x.id) && x.version != null &&
                 ['expected', 'claimable', 'claimed', 'partly_paid', 'paid'].includes(str(x.status)) ? (
                   <DeveloperCommissionActions status={str(x.status)} id={str(x.id)} version={Number(x.version)} expected={Number(x.expected_amount)} paid={Number(x.paid_amount ?? 0)} />
@@ -579,7 +580,7 @@ export function CommissionsScreen() {
       }}
       ListFooterComponent={q.isFetchingNextPage ? <View style={styles.footer}><SkeletonRow /></View> : null}
     />
-    {moneyRef ? <DealMoneySheet dealRef={moneyRef} onClose={() => setMoneyRef(null)} /> : null}
+    {money ? <DealMoneySheet dealRef={money.ref} onClose={() => setMoney(null)} /> : null}
     </>
   );
 }

@@ -28,7 +28,7 @@ import { errorText } from '../errors';
 import { queueLabel as queueName, stageLabel, t, type StringKey } from '../i18n';
 import { useScreenLoad } from '../usage';
 import type { RootStackParams } from '../navigation';
-import { Split, useColumns, useWide } from '../layout';
+import { Split, useColumns, usePicked } from '../layout';
 import { LeadScreen } from './LeadScreen';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { SegmentedControl } from '../components/Charts';
@@ -48,12 +48,11 @@ const VIEW_MODE_KEY = 'wehdathub.leadsViewMode';
 const invalidateLeadWork = (queries: QueryClient) => Promise.all(['leads', 'today', 'inbox'].map((key) => queries.invalidateQueries({ queryKey: [key] })));
 
 export function LeadsScreen() {
-  const wide = useWide();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const [picked, setPicked] = useState<string | null>(null);
   const openLead = useCallback((r: string) => nav.navigate('Lead', { ref: r }), [nav]);
-  if (!wide) return <LeadsList onOpen={openLead} />;
-  return <Split list={<LeadsList onOpen={setPicked} single />} detail={picked ? <LeadScreen leadRef={picked} key={picked} /> : <PickHint icon="leads" text={t(currentLang(), 'pickLead')} />} />;
+  const { pair, picked, pick } = usePicked(openLead);
+  if (!pair) return <LeadsList onOpen={pick} />;
+  return <Split list={<LeadsList onOpen={pick} single />} detail={picked ? <LeadScreen leadRef={picked} key={picked} /> : <PickHint icon="leads" text={t(currentLang(), 'pickLead')} />} />;
 }
 
 function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; single?: boolean }) {

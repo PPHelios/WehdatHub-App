@@ -6,6 +6,7 @@ import HapticFeedback from 'react-native-haptic-feedback';
 import { AppText as Text } from './AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
+import { sideEdges } from '../layout';
 import { DURATION } from '../motion';
 import { radius, spacing, useTheme } from '../theme';
 
@@ -37,6 +38,7 @@ export function toastError<T extends string | null | undefined>(text: T): T {
 export function ToastHost() {
   const { colors, elev } = useTheme();
   const insets = useSafeAreaInsets();
+  const edges = sideEdges(insets);
   const { text, bad, n, action } = useToastStore();
   useEffect(() => {
     if (!text) return undefined;
@@ -50,7 +52,7 @@ export function ToastHost() {
       key={n}
       entering={FadeInDown.duration(DURATION.base).reduceMotion(ReduceMotion.System)}
       exiting={FadeOutDown.duration(DURATION.fast).reduceMotion(ReduceMotion.System)}
-      style={[styles.box, elev('lg'), { bottom: insets.bottom + 88, backgroundColor: bad ? colors.danger : colors.text }]}
+      style={[styles.box, elev('lg'), { bottom: insets.bottom + 88, start: spacing.lg + edges.start, end: spacing.lg + edges.end, backgroundColor: bad ? colors.danger : colors.text }]}
     >
       <PressableScale soft testID="toast" accessibilityRole="alert" accessibilityLabel={text.replace(/\s*✓\s*/g, ' ').trim()} accessibilityLiveRegion="polite" onPress={() => useToastStore.setState({ text: null })} style={styles.press}>
         <Text style={{ color: bad ? colors.onDanger : colors.bg, fontWeight: '600', textAlign: 'center' }}>{text}</Text>
@@ -65,6 +67,6 @@ export function ToastHost() {
 }
 
 const styles = StyleSheet.create({
-  box: { position: 'absolute', start: spacing.lg, end: spacing.lg, borderRadius: radius.md },
+  box: { position: 'absolute', borderRadius: radius.md },
   press: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
 });

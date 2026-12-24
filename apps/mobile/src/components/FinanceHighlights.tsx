@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { CommissionFigure, MoneyFigure, Lang, SearchHomeData } from '@wehdathub/shared';
-import { currencyLabel, ltr } from '@wehdathub/shared';
+import { AR_LOCALE, currencyLabel, ltr } from '@wehdathub/shared';
 import type { RootStackParams } from '../navigation';
 import { t } from '../i18n';
 import { toast } from './Toast';
@@ -23,7 +23,7 @@ export function fmtHomeMoney(raw: string): string {
 }
 
 export function currencyLines(figure: MoneyFigure, lang: Lang) {
-  const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
+  const format = new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   return figure.currencies?.map(({ amount, currency, rate, rateSavedAt, egp }) => {
     const original = fmtHomeMoney(`${amount} ${currency}`);
     if (currency === 'EGP') return original;

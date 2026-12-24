@@ -7,23 +7,37 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		07F40D6DD81DC251ECE93F8A /* ShareIntent.m in Sources */ = {isa = PBXBuildFile; fileRef = A656AE08A9AEE350D1435D3B /* ShareIntent.m */; };
+		0C80B921A6F3F58F76C31292 /* libPods-WehdatHub.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-WehdatHub.a */; };
+		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		1DDC775185EE854C68F1A520 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 86C13F1793A46FFCA1B12A57 /* Foundation.framework */; };
+		3DDD912C7551AD4B09C7B9F4 /* NextShowing.m in Sources */ = {isa = PBXBuildFile; fileRef = 459CEBB7A1BB9D519AFE0B03 /* NextShowing.m */; };
+		5B1903FDAF77774F93EC844E /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C73DD96C5543F2A26513A62 /* ShareViewController.swift */; };
+		61BB1D87191AE6A334A67B66 /* ShareExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5D8CDE5C5264F4A2FBF9C40A /* ShareExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
+		79C98BC5878C56C2D88CE576 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 86C13F1793A46FFCA1B12A57 /* Foundation.framework */; };
+		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		8C0F4D3AABD621797E437142 /* NextShowingAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5829A4A1CD1513B416A25819 /* NextShowingAttributes.swift */; };
+		956CAC7D79FEEAD893A16133 /* NextShowingAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5829A4A1CD1513B416A25819 /* NextShowingAttributes.swift */; };
 		CA1A0002A1B2C3D4E5F60002 /* ReadexPro-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = CA1A0001A1B2C3D4E5F60001 /* ReadexPro-Regular.ttf */; };
 		CA1A0004A1B2C3D4E5F60004 /* ReadexPro-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = CA1A0003A1B2C3D4E5F60003 /* ReadexPro-Bold.ttf */; };
 		CA1A0006A1B2C3D4E5F60006 /* ReadexPro-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = CA1A0005A1B2C3D4E5F60005 /* ReadexPro-Medium.ttf */; };
 		CA1A0008A1B2C3D4E5F60008 /* ReadexPro-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = CA1A0007A1B2C3D4E5F60007 /* ReadexPro-SemiBold.ttf */; };
 		CA1A000AA1B2C3D4E5F6000A /* ReadexPro-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = CA1A0009A1B2C3D4E5F60009 /* ReadexPro-OFL.txt */; };
-		07F40D6DD81DC251ECE93F8A /* ShareIntent.m in Sources */ = {isa = PBXBuildFile; fileRef = A656AE08A9AEE350D1435D3B /* ShareIntent.m */; };
-		0C80B921A6F3F58F76C31292 /* libPods-WehdatHub.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-WehdatHub.a */; };
-		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
-		1DDC775185EE854C68F1A520 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 86C13F1793A46FFCA1B12A57 /* Foundation.framework */; };
-		5B1903FDAF77774F93EC844E /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C73DD96C5543F2A26513A62 /* ShareViewController.swift */; };
-		61BB1D87191AE6A334A67B66 /* ShareExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5D8CDE5C5264F4A2FBF9C40A /* ShareExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
-		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
-		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		EA1F0F3781CD21D91ACF47DC /* NextShowingLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = E74A30EDB4D341B1F3375A2C /* NextShowingLive.swift */; };
+		EF6AACC361EBBE47E8D84A00 /* LiveExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 69E8A51D617415136DD0F345 /* LiveExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F32D4959173881ED2C7322DB /* NextShowing.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4ECA5B7FF3A674D86D3CDFE /* NextShowing.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		C7D6716F66C6ED2EE5FBF3AD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AE69D1E91CAE8F0435A0BE35;
+			remoteInfo = LiveExt;
+		};
 		C9DFF4A501D89751F2861404 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
@@ -41,6 +55,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				61BB1D87191AE6A334A67B66 /* ShareExt.appex in Embed Foundation Extensions */,
+				EF6AACC361EBBE47E8D84A00 /* LiveExt.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -48,26 +63,32 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		CA1A0001A1B2C3D4E5F60001 /* ReadexPro-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = ReadexPro-Regular.ttf; path = WehdatHub/Fonts/ReadexPro-Regular.ttf; sourceTree = "<group>"; };
-		CA1A0003A1B2C3D4E5F60003 /* ReadexPro-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = ReadexPro-Bold.ttf; path = WehdatHub/Fonts/ReadexPro-Bold.ttf; sourceTree = "<group>"; };
-		CA1A0005A1B2C3D4E5F60005 /* ReadexPro-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = ReadexPro-Medium.ttf; path = WehdatHub/Fonts/ReadexPro-Medium.ttf; sourceTree = "<group>"; };
-		CA1A0007A1B2C3D4E5F60007 /* ReadexPro-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = ReadexPro-SemiBold.ttf; path = WehdatHub/Fonts/ReadexPro-SemiBold.ttf; sourceTree = "<group>"; };
-		CA1A0009A1B2C3D4E5F60009 /* ReadexPro-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = file; name = ReadexPro-OFL.txt; path = WehdatHub/Fonts/ReadexPro-OFL.txt; sourceTree = "<group>"; };
+		01BC0762C9BC10814ED45721 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* WehdatHub.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WehdatHub.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = WehdatHub/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = WehdatHub/Info.plist; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = WehdatHub/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3B4392A12AC88292D35C810B /* Pods-WehdatHub.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-WehdatHub.debug.xcconfig"; path = "Target Support Files/Pods-WehdatHub/Pods-WehdatHub.debug.xcconfig"; sourceTree = "<group>"; };
+		459CEBB7A1BB9D519AFE0B03 /* NextShowing.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = NextShowing.m; path = WehdatHub/NextShowing.m; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-WehdatHub.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-WehdatHub.release.xcconfig"; path = "Target Support Files/Pods-WehdatHub/Pods-WehdatHub.release.xcconfig"; sourceTree = "<group>"; };
+		5829A4A1CD1513B416A25819 /* NextShowingAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NextShowingAttributes.swift; sourceTree = "<group>"; };
 		5C73DD96C5543F2A26513A62 /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		5D8CDE5C5264F4A2FBF9C40A /* ShareExt.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExt.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5DCACB8F33CDC322A6C60F78 /* libPods-WehdatHub.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-WehdatHub.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		69E8A51D617415136DD0F345 /* LiveExt.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LiveExt.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = WehdatHub/AppDelegate.swift; sourceTree = "<group>"; };
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = WehdatHub/SceneDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = WehdatHub/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		86C13F1793A46FFCA1B12A57 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		8AF0CF6BC478D620F192A3FA /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A656AE08A9AEE350D1435D3B /* ShareIntent.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = ShareIntent.m; path = WehdatHub/ShareIntent.m; sourceTree = "<group>"; };
+		CA1A0001A1B2C3D4E5F60001 /* ReadexPro-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "ReadexPro-Regular.ttf"; path = "WehdatHub/Fonts/ReadexPro-Regular.ttf"; sourceTree = "<group>"; };
+		CA1A0003A1B2C3D4E5F60003 /* ReadexPro-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "ReadexPro-Bold.ttf"; path = "WehdatHub/Fonts/ReadexPro-Bold.ttf"; sourceTree = "<group>"; };
+		CA1A0005A1B2C3D4E5F60005 /* ReadexPro-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "ReadexPro-Medium.ttf"; path = "WehdatHub/Fonts/ReadexPro-Medium.ttf"; sourceTree = "<group>"; };
+		CA1A0007A1B2C3D4E5F60007 /* ReadexPro-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "ReadexPro-SemiBold.ttf"; path = "WehdatHub/Fonts/ReadexPro-SemiBold.ttf"; sourceTree = "<group>"; };
+		CA1A0009A1B2C3D4E5F60009 /* ReadexPro-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = file; name = "ReadexPro-OFL.txt"; path = "WehdatHub/Fonts/ReadexPro-OFL.txt"; sourceTree = "<group>"; };
+		D4ECA5B7FF3A674D86D3CDFE /* NextShowing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NextShowing.swift; path = WehdatHub/NextShowing.swift; sourceTree = "<group>"; };
+		E74A30EDB4D341B1F3375A2C /* NextShowingLive.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NextShowingLive.swift; sourceTree = "<group>"; };
 		E7FD2555C00D7BA7B3E20A3A /* WehdatHub.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; name = WehdatHub.entitlements; path = WehdatHub/WehdatHub.entitlements; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		EE0387208575B7AA850FA841 /* ShareExt.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ShareExt.entitlements; sourceTree = "<group>"; };
@@ -90,6 +111,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F1D2666556F71E94539249BE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				79C98BC5878C56C2D88CE576 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -109,6 +138,8 @@
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
 				A656AE08A9AEE350D1435D3B /* ShareIntent.m */,
 				E7FD2555C00D7BA7B3E20A3A /* WehdatHub.entitlements */,
+				459CEBB7A1BB9D519AFE0B03 /* NextShowing.m */,
+				D4ECA5B7FF3A674D86D3CDFE /* NextShowing.swift */,
 			);
 			name = WehdatHub;
 			sourceTree = "<group>";
@@ -121,6 +152,17 @@
 				FE82A4C01326586A6DDE0B40 /* iOS */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		395F5A4B7A1BFB74DAA00C7D /* LiveExt */ = {
+			isa = PBXGroup;
+			children = (
+				01BC0762C9BC10814ED45721 /* Info.plist */,
+				5829A4A1CD1513B416A25819 /* NextShowingAttributes.swift */,
+				E74A30EDB4D341B1F3375A2C /* NextShowingLive.swift */,
+			);
+			name = LiveExt;
+			path = LiveExt;
 			sourceTree = "<group>";
 		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
@@ -139,6 +181,7 @@
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				BBD78D7AC51CEA395F1C20DB /* Pods */,
 				B1B2FB18AA9AF007F4FB7D6B /* ShareExt */,
+				395F5A4B7A1BFB74DAA00C7D /* LiveExt */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -150,6 +193,7 @@
 			children = (
 				13B07F961A680F5B00A75B9A /* WehdatHub.app */,
 				5D8CDE5C5264F4A2FBF9C40A /* ShareExt.appex */,
+				69E8A51D617415136DD0F345 /* LiveExt.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -202,6 +246,7 @@
 			);
 			dependencies = (
 				2920D5A964B52385BF4C6063 /* PBXTargetDependency */,
+				35B9A3205AE3791B5A32518E /* PBXTargetDependency */,
 			);
 			name = WehdatHub;
 			productName = WehdatHub;
@@ -223,6 +268,23 @@
 			name = ShareExt;
 			productName = ShareExt;
 			productReference = 5D8CDE5C5264F4A2FBF9C40A /* ShareExt.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AE69D1E91CAE8F0435A0BE35 /* LiveExt */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BA9C70B6C45534AC55B67294 /* Build configuration list for PBXNativeTarget "LiveExt" */;
+			buildPhases = (
+				7A448485714702356958F205 /* Sources */,
+				F1D2666556F71E94539249BE /* Frameworks */,
+				7F4DE6770733CEA337536A98 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LiveExt;
+			productName = LiveExt;
+			productReference = 69E8A51D617415136DD0F345 /* LiveExt.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -253,6 +315,7 @@
 			targets = (
 				13B07F861A680F5B00A75B9A /* WehdatHub */,
 				3A12818BCB178BCA6B38E465 /* ShareExt */,
+				AE69D1E91CAE8F0435A0BE35 /* LiveExt */,
 			);
 		};
 /* End PBXProject section */
@@ -276,6 +339,13 @@
 				CA1A0008A1B2C3D4E5F60008 /* ReadexPro-SemiBold.ttf in Resources */,
 				CA1A000AA1B2C3D4E5F6000A /* ReadexPro-OFL.txt in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7F4DE6770733CEA337536A98 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -364,6 +434,18 @@
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */,
 				07F40D6DD81DC251ECE93F8A /* ShareIntent.m in Sources */,
+				3DDD912C7551AD4B09C7B9F4 /* NextShowing.m in Sources */,
+				F32D4959173881ED2C7322DB /* NextShowing.swift in Sources */,
+				956CAC7D79FEEAD893A16133 /* NextShowingAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A448485714702356958F205 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8C0F4D3AABD621797E437142 /* NextShowingAttributes.swift in Sources */,
+				EA1F0F3781CD21D91ACF47DC /* NextShowingLive.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -384,9 +466,39 @@
 			target = 3A12818BCB178BCA6B38E465 /* ShareExt */;
 			targetProxy = C9DFF4A501D89751F2861404 /* PBXContainerItemProxy */;
 		};
+		35B9A3205AE3791B5A32518E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = LiveExt;
+			target = AE69D1E91CAE8F0435A0BE35 /* LiveExt */;
+			targetProxy = C7D6716F66C6ED2EE5FBF3AD /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0AAC8311A210F5CF6D023F51 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LiveExt/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wehdathub.LiveExt;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 3B4392A12AC88292D35C810B /* Pods-WehdatHub.debug.xcconfig */;
@@ -637,6 +749,31 @@
 			};
 			name = Release;
 		};
+		EC4DC9AD50482196DC48BF79 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LiveExt/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wehdathub.LiveExt;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -663,6 +800,15 @@
 			buildConfigurations = (
 				3B814EAF5BAEC8C250D84A0D /* Release */,
 				7DFD606C3CE8E018F8CCE8DE /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BA9C70B6C45534AC55B67294 /* Build configuration list for PBXNativeTarget "LiveExt" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EC4DC9AD50482196DC48BF79 /* Release */,
+				0AAC8311A210F5CF6D023F51 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

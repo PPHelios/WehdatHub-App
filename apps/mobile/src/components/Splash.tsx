@@ -116,7 +116,7 @@ function Playing({ blocked, onSpotScreen }: React.ComponentProps<typeof Splash>)
         {BARS.map((_, i) => <Bar key={i} i={i} still={still} on={began > 0} />)}
       </Animated.View>
       <Animated.View style={wordStyle}>
-        <Animated.View style={nameStyle}><View ref={word} collapsable={false}>{known ? <Word lang={currentLang()} fontSize={34} /> : null}</View></Animated.View>
+        <Animated.View style={nameStyle}><View ref={word} collapsable={false}>{known ? <Word lang={currentLang()} fontSize={34} onLight /> : null}</View></Animated.View>
       </Animated.View>
       <View style={styles.wait}>{slow && !to ? <ActivityIndicator color={COLORS.light.brand} /> : null}</View>
     </Animated.View>
