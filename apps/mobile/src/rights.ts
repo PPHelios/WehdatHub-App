@@ -24,6 +24,8 @@ export function useRightsState(): {
   nav: Nav | undefined;
   workspace: ApiWorkspace | null | undefined;
   inviteRoles: string[] | undefined;
+  /** The owner of the app itself (not of an agency), as the server says. */
+  platformOwner: boolean;
 } {
   const signedIn = useAuth((s) => s.status === 'signedIn');
   const q = useQuery(meOptions(signedIn));
@@ -34,6 +36,7 @@ export function useRightsState(): {
     nav: q.data?.nav,
     workspace: q.data?.workspace,
     inviteRoles: q.data?.inviteRoles,
+    platformOwner: signedIn && q.data?.platformOwner === true,
   };
 }
 
