@@ -12,11 +12,13 @@ interface Props extends Omit<PressableProps, 'style'> {
   haptic?: boolean;
   /** Also sinks 1pt while held, like the website's buttons (Button sets it for every kind but quiet). */
   sink?: boolean;
+  /** For rows, chips and icons: the same feel, smaller (0.98) and without the tick. */
+  soft?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-/** Pressable that shrinks to 0.97 while held (and sinks 1pt with `sink`) and ticks on press. Disabled: no scale, no haptic. */
-export function PressableScale({ haptic = true, sink = false, style, onPress, onPressIn, onPressOut, disabled, accessibilityRole = 'button', ...rest }: Props) {
+/** The one press feel of the app. Shrinks to 0.97 while held (and sinks 1pt with `sink`) and ticks on press. Disabled: no scale, no haptic. */
+export function PressableScale({ soft = false, haptic = !soft, sink = false, style, onPress, onPressIn, onPressOut, disabled, accessibilityRole = 'button', ...rest }: Props) {
   const scale = useSharedValue(1);
   const reduced = useReducedMotion();
   // The sink follows the shrink: 0 at rest, 1pt when fully pressed (scale 0.97).
@@ -28,7 +30,7 @@ export function PressableScale({ haptic = true, sink = false, style, onPress, on
       {...rest}
       style={[style, anim]}
       onPressIn={(e) => {
-        if (!disabled && !reduced) scale.value = withSpring(0.97, SPRING);
+        if (!disabled && !reduced) scale.value = withSpring(soft ? 0.98 : 0.97, SPRING);
         onPressIn?.(e);
       }}
       onPressOut={(e) => {

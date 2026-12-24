@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { getApps, initializeApp } from '@react-native-firebase/app';
-import { getCrashlytics, recordError, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
+import { getCrashlytics, recordError, setAttribute, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
+import { fixLabel } from './hotUpdater';
 import { getInitialNotification, getMessaging, getToken, onMessage, onNotificationOpenedApp, onTokenRefresh, requestPermission, setBackgroundMessageHandler } from '@react-native-firebase/messaging';
 import type { AppConfig, LeadTab } from '@wehdathub/shared';
 import { api } from './api';
+import { forgetPushToken, pushToken, pushTokenForgotten, setPushToken } from './pushToken';
 import { applyReadSync } from './tray';
 import { leadAlertOf, showLeadAlert } from './leadAlert';
 
@@ -37,8 +39,6 @@ export function screenFor(url: unknown): Screen | null {
   if (/\/app\/review(?:[?#]|$)/.test(s)) return { name: 'ReviewList', params: undefined };
   return null;
 }
-
-let current: string | null = null;
 
 /** 'on': alerts reach this phone. 'denied': the person said no. 'failed': permission granted but device registration failed. 'unavailable': this build cannot send them. null: not known yet, nothing to say. */
 export type PushStatus = 'on' | 'denied' | 'unavailable' | 'failed';
@@ -78,6 +78,7 @@ export async function startCrashReports() {
   try {
     const c = getCrashlytics();
     await setCrashlyticsCollectionEnabled(c, true);
+    await setAttribute(c, 'quick_fix', fixLabel() ?? 'none');
     const previous = (globalThis as { ErrorUtils?: { getGlobalHandler(): (e: Error, fatal?: boolean) => void; setGlobalHandler(h: (e: Error, fatal?: boolean) => void): void } }).ErrorUtils;
     if (previous) {
       const old = previous.getGlobalHandler();
@@ -106,7 +107,7 @@ async function allowed(): Promise<boolean> {
 
 async function registerToken(t: string): Promise<boolean> {
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
-  current = t;
+  setPushToken(t);
   try {
     await api.registerDevice(t, platform);
     setPushStatus('on');
@@ -120,7 +121,7 @@ async function registerToken(t: string): Promise<boolean> {
 /** Retries registering this phone's push token with the server after a failed registration. */
 export async function retryPushRegistration(): Promise<boolean> {
   try {
-    const token = current || await getToken(getMessaging());
+    const token = pushToken() || await getToken(getMessaging());
     if (!token) { setPushStatus('unavailable'); return false; }
     return await registerToken(token);
   } catch {
@@ -138,6 +139,7 @@ export async function startPush(open: (s: Screen) => void, received: (text: stri
       return () => undefined;
     }
     const m = getMessaging();
+    await pushTokenForgotten();
     await registerToken(await getToken(m));
     stops.push(onTokenRefresh(m, (t) => { registerToken(t).catch(() => undefined); }));
     // A read on the website or another phone: clear this phone's tray and icon number, show nothing.
@@ -166,7 +168,7 @@ export async function startPush(open: (s: Screen) => void, received: (text: stri
 
 /** On sign-out: this phone stops getting this broker's alerts. */
 export async function stopPush() {
-  const t = current;
-  current = null;
+  const t = pushToken();
+  void forgetPushToken();
   if (t) await api.removeDevice(t).catch(() => undefined);
 }

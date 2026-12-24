@@ -60,7 +60,7 @@ export function CatalogueUpdatesScreen() {
       {note ? <Text testID="cu-note" style={{ color: colors.primaryInk }}>{note}</Text> : null}
       {card ? show(card) : null}
       <Text variant="heading" weight="bold" style={{ color: colors.text }}>{t(lang, 'cuRecent')}</Text>
-      {list.isPending ? <Loading label={t(lang, 'loading')} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { list.refetch(); }} />
+      {list.isPending ? <Loading kind="rows" label={t(lang, 'loading')} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { list.refetch(); }} />
         : list.data.items.filter((u) => u.id !== card?.id).length ? list.data.items.filter((u) => u.id !== card?.id).map(show) : <Text style={{ color: colors.muted }}>{t(lang, 'cuEmpty')}</Text>}
     </ScrollView>
   );
@@ -92,7 +92,7 @@ export function PriceSheetScreen() {
   };
   const apply = useMutation({ mutationFn: () => api.applyPriceSheet(projectId, sheetId, sold), onSuccess: (r) => finish(t(lang, 'psApplied').replace('{c}', String(r.created)).replace('{u}', String(r.updated)).replace('{s}', String(r.sold))), onError: (e) => toast(errorText(e, lang), true) });
   const discard = useMutation({ mutationFn: () => api.discardPriceSheet(projectId, sheetId), onSuccess: () => finish(t(lang, 'psDiscarded')), onError: (e) => toast(errorText(e, lang), true) });
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => { q.refetch(); }} />;
   const sheet = q.data.sheet;
   const live = sheet.status === 'preview';

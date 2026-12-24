@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Expandable } from './Expandable';
 import { View } from 'react-native';
 import type { ApiLead, Lang, LeadRequestCriteria } from '@wehdathub/shared';
 import { api } from '../api';
@@ -90,7 +91,7 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
       {expanded
         ? <Text style={{ color: colors.text, fontWeight: '600' }}>{t(lang, 'leadRequestOptional')}</Text>
         : <Button variant="secondary" size="sm" onPress={() => setOpen(!open)} label={t(lang, 'leadRequestOptional')} />}
-      {(open || expanded) && <>
+      <Expandable open={open || expanded}><View style={{ gap: spacing.sm }}>
         <Field label={t(lang, 'requestPlace')} value={value.place ?? ''}
           onChangeText={(place) => { pickedRef.current = null; onChange({ ...value, place }); }} maxLength={120} />
         {placeSuggestions.length > 0 ? (
@@ -135,7 +136,7 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
           </View>
         ) : null}
         <Text style={{ color: colors.muted, fontSize: typeScale.caption.fontSize }}>{t(lang, 'requestAlertRule')}</Text>
-      </>}
+      </View></Expandable>
     </View>
   );
 }

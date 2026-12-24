@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -87,7 +88,7 @@ export function TeamScreen() {
     </View>
   ) : null;
   if (view === 'former' && canManage) return <FormerList header={switcher} />;
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="people" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const items = order === 'overdue' ? [...q.data.items].sort((a, b) => b.overdue - a.overdue)
     : order === 'available' ? q.data.items.filter((item) => !item.away).sort((a, b) => a.open - b.open)
@@ -105,8 +106,8 @@ export function TeamScreen() {
         {canManage ? <View>{switcher}<View style={styles.toolbar}>{styleSelector}<Button testID="team-policy" size="sm" variant="secondary" label={t(lang, 'teamPolicyTitle')} onPress={() => nav.navigate('TeamPolicy')} /><Button testID="team-add" size="sm" label={t(lang, 'invite')} onPress={() => nav.navigate('Invite')} /></View></View> : null}</View>}
       ListEmptyComponent={<EmptyView title={t(lang, 'teamEmpty')} icon="team" actionLabel={t(lang, canManage ? 'invite' : 'askAssistant')} onAction={() => (canManage ? nav.navigate('Invite') : openAssistant(nav))} />}
       renderItem={({ item }) => (
-        <Pressable testID={`member-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('TeamMember', { id: item.id, name: item.name, role: item.role, me: item.me, teamLeadId: item.teamLeadId ?? null, canManage: item.canManage })}
-          style={({ pressed }) => [styles.card, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.84 : 1 }]}>
+        <PressableScale soft testID={`member-${item.id}`} accessibilityRole="button" onPress={() => nav.navigate('TeamMember', { id: item.id, name: item.name, role: item.role, me: item.me, teamLeadId: item.teamLeadId ?? null, canManage: item.canManage })}
+          style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.identity}>
             <Avatar name={item.name} uri={item.avatarUrl} hidden={hidesAvatar(item.role)} />
             <View style={styles.person}>
@@ -123,7 +124,7 @@ export function TeamScreen() {
             {item.overdue ? <Text variant="caption" weight="bold" style={[styles.metric, { color: colors.danger }]}>{item.overdue} {t(lang, 'overdue')}</Text> : null}
             {item.soon ? <Text variant="caption" weight="bold" style={[styles.metric, { color: colors.muted }]}>{item.soon} {t(lang, 'dueSoon')}</Text> : null}
           </View> : null}
-        </Pressable>
+        </PressableScale>
       )}
     />
   );
@@ -167,7 +168,7 @@ function FormerList({ header }: { header: React.ReactNode }) {
   if (q.isPending || q.isError) return (
     <>
       {header}
-      {q.isPending ? <Loading label={t(lang, 'loading')} /> : <ErrorView message={memberError(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />}
+      {q.isPending ? <Loading kind="people" label={t(lang, 'loading')} /> : <ErrorView message={memberError(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />}
     </>
   );
   return (
@@ -285,7 +286,7 @@ function BrokerFinanceSettings({ id, onClose }: { id: string; onClose: () => voi
   return (
     <Sheet visible onClose={onClose} title={t(lang, 'brokerFinanceSettings')}>
       <View style={styles.financeFields}>
-        {q.isPending ? <Loading label={t(lang, 'loading')} /> : null}
+        {q.isPending ? <Loading kind="people" label={t(lang, 'loading')} /> : null}
         {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /> : null}
         {q.data ? <>
           <Field label={t(lang, 'brokerEarningsRate')} value={rate ?? q.data.rate ?? ''} onChangeText={setRate} keyboardType="decimal-pad" />
@@ -327,7 +328,7 @@ export function TeamMemberScreen() {
     queryFn: ({ pageParam }) => api.leads({ broker: id, offset: pageParam }),
     getNextPageParam: (last) => (last.more ? last.offset + last.items.length : undefined),
   });
-  if (list.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (list.isPending) return <Loading kind="people" label={t(lang, 'loading')} />;
   if (list.isError && !list.data) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
   const items: ApiLead[] = list.data.pages.flatMap((p) => p.items);
   return (

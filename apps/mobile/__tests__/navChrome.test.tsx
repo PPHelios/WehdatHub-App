@@ -1,6 +1,8 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Linking } from 'react-native';
+import { HelpButton } from '../src/components/HelpButton';
 import { NotificationBell } from '../src/components/NotificationBell';
 import { UnitCard } from '../src/components/UnitCard';
 import { api } from '../src/api';
@@ -16,6 +18,13 @@ test('the bell shows the unread number and opens the inbox', async () => {
   await waitFor(() => expect(screen.getByTestId('bell-badge')).toHaveTextContent('4'));
   await fireEvent.press(screen.getByTestId('bell'));
   expect(open).toHaveBeenCalled();
+});
+
+test('the "?" opens that screen\'s guide on the website, in the app\'s language', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+  await wrap(<HelpButton guide="to-review" />);
+  await fireEvent.press(screen.getByTestId('help-to-review'));
+  expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/app\/guide\?page=to-review&lang=(ar|en)$/));
 });
 
 test('no unread, no badge', async () => {

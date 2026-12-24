@@ -1,5 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Expandable } from './Expandable';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Chevron } from './Icon';
 import { BusySwitch } from './BusySwitch';
@@ -197,11 +199,11 @@ export function OwnerSection({ fields, set, field, lang, expanded, onDescribeAga
       {field('owner_phone', t(lang, 'iC_ownerPhone'), { phone: true, hint: [readPhone(str(fields.owner_phone)), found].filter(Boolean).join('  ') || undefined })}
       <SwitchRow label={t(lang, 'iC_noNamePhone')} value={fields.owner_name_from_phone === '1'} onChange={(v) => set('owner_name_from_phone', v ? '1' : '')} testID="f-owner_name_from_phone" />
       {field('owner_lead', x.ownerLead, { autoCapitalize: 'characters', autoCorrect: false, placeholder: 'L-0042' })}
-      <Pressable accessibilityRole="button" testID="more-details" accessibilityState={{ expanded: more }} onPress={() => setMore((m) => !m)} style={[styles.more, styles.moreDisclosure]}>
+      <PressableScale soft accessibilityRole="button" testID="more-details" accessibilityState={{ expanded: more }} onPress={() => setMore((m) => !m)} style={[styles.more, styles.moreDisclosure]}>
         <Chevron rtl={lang === 'ar'} color={colors.primaryInk} expanded={more} />
         <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{L.moreDetails}</Text>
-      </Pressable>
-      {more ? (
+      </PressableScale>
+      <Expandable open={more}>
         <View style={styles.stack}>
           {field('commission', x.commission)}
           {field('co_broker', x.coBroker)}
@@ -209,13 +211,13 @@ export function OwnerSection({ fields, set, field, lang, expanded, onDescribeAga
           {field('address', t(lang, 'iC_addressAgency'))}
           {field('pin', t(lang, 'iC_mapsLink'), { autoCapitalize: 'none', autoCorrect: false })}
         </View>
-      ) : null}
+      </Expandable>
       {field('notes', t(lang, 'iC_notes'), { multiline: true })}
       {/* Written from the unit's fields until the broker types in it; "write it again" takes the draft back. */}
       {field('clean_summary', L.description, { multiline: true, testID: 'clean-summary' })}
-      <Pressable accessibilityRole="button" testID="describe-again" onPress={onDescribeAgain} style={styles.more}>
+      <PressableScale soft accessibilityRole="button" testID="describe-again" onPress={onDescribeAgain} style={styles.more}>
         <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{L.describeAgain}</Text>
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

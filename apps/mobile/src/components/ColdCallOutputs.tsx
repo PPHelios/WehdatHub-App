@@ -1,5 +1,6 @@
 import React from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { FlatList, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -35,10 +36,10 @@ export function ColdCallOutputCards({ data, lang }: { data?: HomeColdOutputs | n
         <HomeRow icon="phone" title={label(lang, kind)} value={String(total)} onPress={() =>
           nav.navigate('ColdCallOutputs', { kind, scope: data.scope, from: data.from, to: data.to })} />
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t(lang, 'iA_ccoAbout').replace('{x}', label(lang, kind))}
+      <PressableScale soft accessibilityRole="button" accessibilityLabel={t(lang, 'iA_ccoAbout').replace('{x}', label(lang, kind))}
         hitSlop={10} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} onPress={() => toast(label(lang, kind) + '\n' + t(lang, 'hxColdOutputsExplain'))}>
         <Text style={{ color: colors.primaryText }}>ⓘ</Text>
-      </Pressable>
+      </PressableScale>
     </View>
   ))}</>;
 }
@@ -52,7 +53,7 @@ export function ColdCallOutputsScreen() {
     initialPageParam: 0,
     getNextPageParam: (page, pages) => page.more ? pages.length * 30 : undefined,
   });
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (q.isPending) return <Loading kind="lines" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
   const format = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' });
   return <FlatList

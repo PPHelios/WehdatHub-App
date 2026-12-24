@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { PressableScale } from '../components/PressableScale';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { errorText } from '../errors';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import type { AssistantFeedbackReason, AssistantQueryResponse, AssistantSuggestion, Lang, UnitStatus } from '@wehdathub/shared';
 import { AskResults } from '../components/AskResults';
@@ -154,10 +155,10 @@ function FeedbackButton({ turn, lang, onRate }: { turn: Turn; lang: Lang; onRate
   const pick = (reason: AssistantFeedbackReason) => () => { onRate(turn.id, reason); toast(t(lang, 'fbThanks')); };
   return (
     <>
-      <Pressable testID="answer-thumb-down" accessibilityRole="button" accessibilityLabel={t(lang, turn.rated ? 'fbDone' : 'fbLabel')} accessibilityState={{ disabled: Boolean(turn.rated), selected: Boolean(turn.rated) }}
+      <PressableScale soft testID="answer-thumb-down" accessibilityRole="button" accessibilityLabel={t(lang, turn.rated ? 'fbDone' : 'fbLabel')} accessibilityState={{ disabled: Boolean(turn.rated), selected: Boolean(turn.rated) }}
         disabled={turn.rated} hitSlop={spacing.sm} onPress={() => { setUsed(true); setOpen(true); }} style={styles.thumb}>
         <Icon name="thumb-down" size={18} color={turn.rated ? colors.primaryInk : colors.muted} fill={turn.rated ? colors.primaryInk : undefined} />
-      </Pressable>
+      </PressableScale>
       {used ? <ChoiceSheet testID="feedback-sheet" cancelLabel={t(lang, 'cancel')} onClose={() => setOpen(false)}
         ask={open ? { title: t(lang, 'fbTitle'), actions: [
           { label: t(lang, 'fbWrong'), onPress: pick('wrong'), testID: 'feedback-wrong' },
@@ -222,7 +223,7 @@ function CommandConfirmation({ actionId, preview, lang, onOpenLead, onNext }: {
             {done === 'saved' ? `✓ ${preview.done ?? t(lang, 'rulesSaved')}` : (lang === 'ar' ? 'اتلغى التعديل.' : 'Change cancelled.')}
           </Text>
           {done === 'saved' && preview.next ? <Button testID="helper-next" label={preview.next.label} onPress={() => onNext(preview.next!.q)} /> : null}
-          {done === 'saved' && ref && onOpenLead ? <Button testID="helper-open" variant="secondary" label={lang === 'ar' ? 'افتح العميل' : 'Open client'} onPress={() => onOpenLead(ref)} /> : null}
+          {done === 'saved' && ref && onOpenLead ? <Button testID="helper-open" variant="secondary" label={lang === 'ar' ? 'افتح الليد' : 'Open client'} onPress={() => onOpenLead(ref)} /> : null}
         </>
       ) : (
         <>

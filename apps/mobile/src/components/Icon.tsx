@@ -1,5 +1,6 @@
+import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { DURATION } from '../motion';
 import React from 'react';
-import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 type Part = { d: string } | { c: [number, number, number] } | { r: [number, number, number, number, number] };
@@ -102,10 +103,11 @@ export function Icon({ name, color, size = 24, fill }: { name: IconName; color: 
 
 /** Closed disclosures and navigation point forward. Open disclosures point down. */
 export function Chevron({ color, rtl, expanded }: { color: string; rtl: boolean; expanded?: boolean }) {
-  const rotation = expanded ? '90deg' : rtl ? '180deg' : '0deg';
+  const degrees = expanded ? 90 : rtl ? 180 : 0;
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: withTiming(`${degrees}deg`, { duration: DURATION.base, reduceMotion: ReduceMotion.System }) }] }));
   return (
-    <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ transform: [{ rotate: rotation }] }}>
+    <Animated.View accessible={false} importantForAccessibility="no-hide-descendants" style={turn}>
       <Icon name="back" size={18} color={color} />
-    </View>
+    </Animated.View>
   );
 }

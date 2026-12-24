@@ -23,7 +23,8 @@ import { UpdateScreen } from './src/components/UpdateScreen';
 import { APP_VERSION } from './src/config';
 import { LOCK_AFTER_MS, useLock } from './src/lock';
 import { clearPlaces, usePlaceSync } from './src/placeList';
-import { RootNavigation, navigationRef } from './src/navigation';
+import { RootNavigation, navigationRef, atRest, onFirstPage } from './src/navigation';
+import { startAppFixes } from './src/appFixes';
 import { startAnalytics } from './src/analytics';
 import { installErrorReporting } from './src/errorReport';
 import notifee from '@notifee/react-native';
@@ -35,10 +36,17 @@ import { syncDirection } from './src/direction';
 import { usePrefs } from './src/prefs';
 import { t } from './src/i18n';
 import { sx } from './src/sharedStyles';
+import { useSplash } from './src/splash';
+import { Splash } from './src/components/Splash';
 
 I18nManager.allowRTL(true);
+useSplash.setState({ playing: true });
 
-const queries = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000, gcTime: DAY } } });
+const queries = new QueryClient({ defaultOptions: {
+  // Offline, a call fails and says so (errors.ts) instead of waiting in silence; saved lists stay on screen.
+  queries: { retry: 1, staleTime: 30_000, gcTime: DAY, networkMode: 'always' },
+  mutations: { networkMode: 'always' },
+} });
 
 // Tell TanStack when the app is in the foreground (refetch on focus).
 focusManager.setEventListener((handleFocus) => {
@@ -56,6 +64,7 @@ export default function App() {
   const systemScheme = useColorScheme();
   const appearance = usePrefs((s) => s.appearance);
   const scheme = appearance === 'system' ? systemScheme : appearance;
+  const opening = useSplash((s) => s.playing);
   const [tooOld, setTooOld] = useState<AppConfig | null>(null);
 
   useEffect(() => {
@@ -73,6 +82,9 @@ export default function App() {
     // A restored or new session means this install has been used: the first-visit choices never show again.
     if (status === 'signedIn') markIntroSeen();
   }, [status, lang]);
+
+  // Quick fixes without a store update. Asked again after sign-in: a trial is open by phone number.
+  useEffect(() => (status === 'loading' ? undefined : startAppFixes(atRest)), [status]);
 
   // Lock after 30 seconds in the background.
   useEffect(() => {
@@ -185,7 +197,7 @@ export default function App() {
   return (
     <GestureHandlerRootView style={sx.flex1}>
     <SafeAreaProvider>
-      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle={scheme === 'dark' && !opening ? 'light-content' : 'dark-content'} />
       {tooOld ? (
         <UpdateScreen config={tooOld} />
       ) : status === 'loading' ? (
@@ -204,6 +216,7 @@ export default function App() {
           <ToastHost />
         </PersistQueryClientProvider>
       )}
+      <Splash blocked={Boolean(tooOld) || (locked && status === 'signedIn')} onSpotScreen={onFirstPage} />
     </SafeAreaProvider>
     </GestureHandlerRootView>
   );

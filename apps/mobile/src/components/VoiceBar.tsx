@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, I18nManager, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { ActivityIndicator, AppState, I18nManager, StyleSheet, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from './AppText';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -49,6 +50,8 @@ interface Props {
   onFile?: (file: VoiceFile) => void | Promise<unknown>;
   /** Called with a ready message when the mic is refused, or recording failed. */
   onError: (message: string) => void;
+  /** True while a voice note is open (recording, locked or stopped), so the screen can say what sending it costs. */
+  onNote?: (open: boolean) => void;
   disabled?: boolean;
   /** The screen is busy with the last request: the send button shows a spinner. */
   busy?: boolean;
@@ -79,7 +82,7 @@ const clamp = (n: number, lo: number, hi: number) => {
  * The button is a mic when the box is empty (hold to record, lift to send, slide left to cancel, slide up to lock)
  * and a send arrow when there is text. Without text input it is a mic-only bar.
  */
-export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = false, value, onChangeText, placeholder, onSubmit, accessory, leadingAccessory, hideLeadingWhenTyping = false, multiline = false, maxInputHeight = 88, actionDecoration, compact = false, micRef, inputRef }: Props) {
+export function VoiceBar({ id, label, onFile, onError, onNote, disabled = false, busy = false, value, onChangeText, placeholder, onSubmit, accessory, leadingAccessory, hideLeadingWhenTyping = false, multiline = false, maxInputHeight = 88, actionDecoration, compact = false, micRef, inputRef }: Props) {
   const { colors, fills } = useTheme();
   const lang = currentLang();
   const reduced = useReducedMotion();
@@ -132,6 +135,8 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
   };
 
   const inNote = phase === 'recording' || phase === 'locked';
+  const noteOpen = inNote || phase === 'stopped';
+  useEffect(() => { onNote?.(noteOpen); }, [noteOpen, onNote]);
   // Timer, blinking dot and shimmering hint run only while a note is being recorded.
   useEffect(() => {
     if (!inNote) {
@@ -502,9 +507,9 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
       ) : (
         <>
           {heldNote ? (
-            <Pressable testID={`${id}-bin`} accessibilityRole="button" accessibilityLabel={t(lang, 'voiceDiscard')} hitSlop={8} onPress={() => discard(true)} style={styles.binBtn}>
+            <PressableScale soft testID={`${id}-bin`} accessibilityRole="button" accessibilityLabel={t(lang, 'voiceDiscard')} hitSlop={8} onPress={() => discard(true)} style={styles.binBtn}>
               <Icon name="trash" color={colors.danger} size={22} />
-            </Pressable>
+            </PressableScale>
           ) : null}
           <Animated.View style={[styles.dot, { backgroundColor: colors.danger }, dotStyle]} />
           <Text testID={`${id}-timer`} style={[styles.timer, { color: colors.text }]}>{mm}</Text>
@@ -541,7 +546,7 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
         multiline={multiline}
       />
       {value && value.length > 0 ? (
-        <Pressable
+        <PressableScale soft
           testID={`${id}-clear`}
           accessibilityRole="button"
           accessibilityLabel={lang === 'ar' ? 'مسح النص' : 'Clear text'}
@@ -552,7 +557,7 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
           <View style={[styles.clearCircle, { backgroundColor: colors.border }]}>
             <Icon name="cross" size={12} color={colors.text} />
           </View>
-        </Pressable>
+        </PressableScale>
       ) : null}
     </View>
   ) : (
@@ -605,7 +610,7 @@ export function VoiceBar({ id, label, onFile, onError, disabled = false, busy = 
           </Animated.View>
         </GestureDetector> : null}
         {showSend ? (
-          <Pressable
+          <PressableScale soft
             testID={`${id}-go`}
             accessibilityRole="button"
             accessibilityLabel={t(lang, heldNote ? 'voiceSend' : 'sendBtn')}

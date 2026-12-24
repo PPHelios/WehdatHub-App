@@ -1,4 +1,6 @@
 import React, { useRef, useState } from 'react';
+import { currencyLabel } from '@wehdathub/shared';
+import { dayText } from '../dates';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DealMoneyData } from '@wehdathub/shared';
@@ -34,7 +36,7 @@ function decimal(minor: string, currency: string) {
 /** 5000000 (minor) → "50,000 EGP"; piastres only when there are some. */
 function money(minor: string, currency: string) {
   const [whole, part] = decimal(minor, currency).split('.');
-  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${part && /[1-9]/.test(part) ? `.${part}` : ''} ${currency}`;
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${part && /[1-9]/.test(part) ? `.${part}` : ''} ${currencyLabel(currency, currentLang())}`;
 }
 
 const makeKey = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -45,7 +47,7 @@ type Start = (action: string, fields?: Record<string, string>) => void;
 type Say = (en: string, ar: string) => string;
 
 const payers = (l: Say) => [
-  { value: 'client', label: l('Client', 'العميل') }, { value: 'buyer', label: l('Buyer', 'المشتري') },
+  { value: 'client', label: l('Client', 'الليد') }, { value: 'buyer', label: l('Buyer', 'المشتري') },
   { value: 'seller', label: l('Seller', 'البائع') }, { value: 'developer', label: l('Developer', 'المطور') },
   { value: 'other', label: l('Other', 'جهة تانية') },
 ];
@@ -183,7 +185,7 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
   return (
     <Sheet visible onClose={onClose} title={l('Commission money', 'تحصيل وصرف العمولة')}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        {q.isPending ? <Loading label={l('Loading', 'بنحمّل…')} /> : null}
+        {q.isPending ? <Loading kind="lines" label={l('Loading', 'بنحمّل…')} /> : null}
         {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={l('Retry', 'حاول تاني')} onRetry={() => q.refetch()} /> : null}
         {!form && q.data?.canConfigure ? <Text variant="bodySm" style={{ color: colors.muted }}>{l('The deal turns Collected by itself once every agreed amount reaches the office.', 'الصفقة بتبقى «اتحصّلت» لوحدها لما كل المبلغ المتفق عليه يوصل الشركة.')}</Text> : null}
         {!form && q.data?.canConfigure && owed ? <Button testID="money-receive-all" label={titles.receive_all} onPress={() => start('receive_all')} /> : null}
@@ -200,9 +202,9 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections }: { d
         {!form && q.data?.teamSummary ? (
           <SectionCard testID="team-deal-summary" title={l('Team deal summary (read-only)', 'ملخص صفقة الفريق (للقراءة فقط)')}
             action={<StatusLine tone={q.data.teamSummary.status === 'paid' ? 'ok' : 'warn'} label={q.data.teamSummary.status === 'paid' ? l('Collected', 'اتحصّلت') : q.data.teamSummary.status === 'signed' ? l('Signed', 'اتمضت') : q.data.teamSummary.status === 'cancelled' ? l('Cancelled', 'اتلغت') : l('Pending', 'لسه')} />}>
-            <MoneyRow label={l('Team share', 'نصيب الفريق')} value={`${Number(q.data.teamSummary.team_share || 0).toLocaleString('en-US')} EGP`} />
+            <MoneyRow label={l('Team share', 'نصيب الفريق')} value={`${Number(q.data.teamSummary.team_share || 0).toLocaleString('en-US')} ${currencyLabel('EGP', currentLang())}`} />
             {q.data.teamSummary.unit_code ? <MoneyRow label={l('Unit', 'الوحدة')} value={q.data.teamSummary.unit_code} /> : null}
-            {q.data.teamSummary.closed_at ? <MoneyRow label={l('Date', 'التاريخ')} value={q.data.teamSummary.closed_at.slice(0, 10)} /> : null}
+            {q.data.teamSummary.closed_at ? <MoneyRow label={l('Date', 'التاريخ')} value={dayText(currentLang(), q.data.teamSummary.closed_at)} /> : null}
             {q.data.teamSummary.closing_broker_name ? <PersonRow label={l('Closed by', 'اللي قفل الصفقة')} name={q.data.teamSummary.closing_broker_name} /> : null}
           </SectionCard>
         ) : null}

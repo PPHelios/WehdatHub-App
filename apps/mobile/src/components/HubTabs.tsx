@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { AppText as Text } from './AppText';
 import { spacing, typeScale, useTheme } from '../theme';
@@ -51,7 +52,7 @@ export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: Hu
         {tabs.map((tab) => {
           const selected = tab.id === active;
           return (
-            <Pressable
+            <PressableScale soft
               key={tab.id}
               testID={tab.testID ?? `hub-tab-${tab.id}`}
               accessibilityRole="tab"
@@ -68,7 +69,7 @@ export function HubTabs<T extends string>({ tabs, active, onSelect, testID }: Hu
                 </Text>
               ) : null}
               <View style={[styles.underline, selected && !highlight ? fills.action : null]} />
-            </Pressable>
+            </PressableScale>
           );
         })}
       </ScrollView>

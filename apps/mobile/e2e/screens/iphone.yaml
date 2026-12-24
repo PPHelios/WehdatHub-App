@@ -1,0 +1,44 @@
+# iPhone: the main screens. It opens the app again instead of going back, because an iPhone has no back button. ${NAME} names the pictures.
+appId: com.wehdathub
+---
+- runFlow: login.yaml
+- tapOn:
+    id: "(tab|side)-Search"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-01-home
+- stopApp
+- launchApp
+- tapOn:
+    id: "(tab|side)-Leads"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-07-leads
+- tapOn:
+    id: "lead-card-L-.*${LEAD}"
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-08-lead
+- stopApp
+- launchApp
+- tapOn:
+    id: "(tab|side)-Units"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-11-units
+- tapOn:
+    id: "price-.*"
+    index: 1
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-14-unit
+- tapOn:
+    id: "photo-0"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-15-photo

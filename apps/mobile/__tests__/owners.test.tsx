@@ -1,6 +1,6 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react-native';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OwnersScreen, OwnerScreen } from '../src/screens/OwnersScreen';
 import { ActivityLogScreen, RequestsScreen } from '../src/screens/RequestsScreen';
@@ -70,16 +70,15 @@ test('owner history is collapsed and shows the event details when opened', async
   });
   await wrap(<OwnerScreen />);
   const history = await screen.findByTestId('owner-history');
-  const arrow = () => within(history).getByTestId('icon-back', { includeHiddenElements: true }).parent;
-  expect(arrow()?.props.style.transform).toEqual([{ rotate: '180deg' }]);
+  expect(history).toBeCollapsed();
   expect(screen.queryByText('B-2')).toBeNull();
   await fireEvent.press(history);
-  expect(arrow()?.props.style.transform).toEqual([{ rotate: '90deg' }]);
+  expect(history).toBeExpanded();
   expect(screen.getByText('B-2')).toBeTruthy();
   expect(screen.getByText(/Sara/)).toBeTruthy();
   expect(screen.queryByText(/201000000002/)).toBeNull();
   await fireEvent.press(history);
-  expect(screen.queryByText('B-2')).toBeNull();
+  await waitFor(() => expect(screen.queryByText('B-2')).toBeNull());
 });
 
 test('activity log shows the event and who performed it', async () => {

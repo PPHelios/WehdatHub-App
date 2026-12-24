@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { AppText as Text } from './AppText';
@@ -22,7 +23,7 @@ export function SideNav({ state, descriptors, navigation }: BottomTabBarProps) {
   const role = broker?.role ? (ROLE_KEY[broker.role] ? t(lang, ROLE_KEY[broker.role]) : broker.role) : '';
   return (
     <SafeAreaView edges={['top', 'bottom']} testID="side-nav" style={[styles.nav, { backgroundColor: colors.card, borderEndColor: colors.border }]}>
-      <View style={styles.logo}><Logo compact size={0.6} /></View>
+      <View style={styles.logo}><Logo compact landing size={0.6} /></View>
       <ScrollView style={styles.flex} contentContainerStyle={styles.items}>
         {state.routes.map((route, i) => {
           const { options } = descriptors[route.key];
@@ -34,22 +35,22 @@ export function SideNav({ state, descriptors, navigation }: BottomTabBarProps) {
             if (!e.defaultPrevented && !focused) navigation.navigate(route.name, route.params);
           };
           return (
-            <Pressable key={route.key} testID={`side-${route.name}`} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} onPress={press}
-              style={({ pressed }) => [styles.item, { borderColor: focused ? colors.primaryText : 'transparent' }, focused && { backgroundColor: colors.primarySoft }, { opacity: pressed ? 0.6 : 1 }]}>
+            <PressableScale soft key={route.key} testID={`side-${route.name}`} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} onPress={press}
+              style={[styles.item, { borderColor: focused ? colors.primaryText : 'transparent' }, focused && { backgroundColor: colors.primarySoft }]}>
               {options.tabBarIcon?.({ focused, color, size: 22 })}
               <Text numberOfLines={1} style={[focused ? styles.labelOn : styles.labelOff, { color }]}>{label}</Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </ScrollView>
-      <Pressable testID="side-profile" accessibilityRole="button" accessibilityLabel={t(lang, 'sideSettings')} accessibilityValue={{ text: broker?.name ?? '' }} onPress={() => navigation.navigate('Settings' as never)}
-        style={({ pressed }) => [styles.profile, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
+      <PressableScale soft testID="side-profile" accessibilityRole="button" accessibilityLabel={t(lang, 'sideSettings')} accessibilityValue={{ text: broker?.name ?? '' }} onPress={() => navigation.navigate('Settings' as never)}
+        style={[styles.profile, { borderTopColor: colors.border }]}>
         <Avatar name={broker?.name ?? null} uri={broker?.avatarUrl} size={40} hidden={hidesAvatar(broker?.role)} />
         <View style={styles.flex}>
           <Text numberOfLines={1} weight="bold" style={{ color: colors.text }}>{broker?.name ?? ''}</Text>
           <Text numberOfLines={1} variant="caption" style={{ color: colors.muted }}>{role}</Text>
         </View>
-      </Pressable>
+      </PressableScale>
     </SafeAreaView>
   );
 }

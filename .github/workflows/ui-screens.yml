@@ -1,0 +1,162 @@
+# Screenshots of the main screens for UI review (and after UI fixes). Runs the server on sample data inside the job: no secrets, no live system.
+name: UI screenshots
+on:
+  workflow_dispatch: # run it from a work branch: the pictures are saved on that branch, never on the default one
+    inputs:
+      server_ref: { description: "Server branch (empty: the same name if it exists, else main)", required: false }
+  push: # only when the screenshot flows themselves change on this one branch
+    branches: [claude/project-thread-2un9gn, claude/project-thread-6j3d9e]
+    paths: [".github/workflows/ui-screens.yml", "apps/mobile/e2e/screens/*"]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: true }
+      - run: pnpm install --frozen-lockfile --reporter=silent
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.6" > /dev/null
+      - name: Point the app at the sample server and bundle the JS (in this job only)
+        run: |
+          sed -i "s#API_BASE_URL = '[^']*'#API_BASE_URL = 'http://10.0.2.2:3999'#" apps/mobile/src/config.ts
+          sed -i 's#^react {#react {\n    debuggableVariants = []#' apps/mobile/android/app/build.gradle
+          sed -i 's#\${usesCleartextTraffic}#true#' apps/mobile/android/app/src/main/AndroidManifest.xml
+      - name: Build APK
+        working-directory: apps/mobile/android
+        run: |
+          ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --quiet > /tmp/gradle.log 2>&1 || {
+            # errors only, as annotations
+            grep -E -A6 "What went wrong|^error|^e:|Error:" /tmp/gradle.log | head -9 | while read -r l; do echo "::error::$l"; done; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: ui-screens-apk, path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk, retention-days: 3 }
+
+  # The same screens on a small phone, a large phone and a tablet.
+  screens:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: small, profile: Nexus 5 }
+          - { device: phone, profile: pixel_6 }
+          - { device: tablet, profile: pixel_tablet }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@v4
+        with: { name: ui-screens-apk, path: .apk }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: 17 }
+      - id: server
+        env: { WANT: "${{ inputs.server_ref || github.ref_name }}", ASKED: "${{ inputs.server_ref }}" }
+        run: |
+          if [ -n "$ASKED" ] || git ls-remote --exit-code --heads https://github.com/PPHelios/WehdatHub-Server "$WANT" > /dev/null; then echo "ref=$WANT"; else echo "ref=main"; fi >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { repository: PPHelios/WehdatHub-Server, ref: "${{ steps.server.outputs.ref }}", path: .server }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 24 }
+      - name: Start the server on sample data
+        env: { PHOTO_HOST: "10.0.2.2" }
+        run: |
+          mkdir -p .server/tests/screens && cp apps/mobile/e2e/screens/sample-server.js .server/tests/screens/serve.test.js
+          cd .server && npm ci --silent --no-audit --no-fund
+          nohup node --experimental-vm-modules node_modules/jest/bin/jest.js tests/screens > /tmp/serve.log 2>&1 &
+          for i in $(seq 90); do [ -f /tmp/serve.ready ] && exit 0; sleep 2; done
+          grep -A8 "●" /tmp/serve.log | head -20; exit 1
+      - name: Install Maestro
+        run: curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env: { DEVICE: "${{ matrix.device }}", APK: .apk/app-debug.apk }
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          profile: ${{ matrix.profile }}
+          script: bash apps/mobile/e2e/screens/run.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: "ui-screens-${{ matrix.device }}", path: apps/mobile/e2e/screens/out, retention-days: 14 }
+
+  # The iPhone app on a simulator (no Apple account needed).
+  iphone:
+    runs-on: macos-26 # the Firebase packages need Xcode 26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile --reporter=silent
+      - name: Point the app at the sample server (in this job only)
+        run: sed -i '' "s#API_BASE_URL = '[^']*'#API_BASE_URL = 'http://localhost:3999'#" apps/mobile/src/config.ts
+      - name: Build for the simulator
+        working-directory: apps/mobile/ios
+        run: |
+          pod install > /tmp/pods.log 2>&1 || { grep -A6 -E "^\[!\]|rror" /tmp/pods.log | head -9 | while read -r l; do echo "::error::$l"; done; exit 1; }
+          xcodebuild -workspace WehdatHub.xcworkspace -scheme WehdatHub -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/dd ONLY_ACTIVE_ARCH=NO ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > /tmp/xcode.log 2>&1 || {
+            # errors only, as annotations
+            grep -A4 -E "error:" /tmp/xcode.log | grep -v "^--" | sort -u | head -20 | while read -r l; do echo "::error::$l"; done; exit 1; }
+      - id: server
+        env: { WANT: "${{ inputs.server_ref || github.ref_name }}", ASKED: "${{ inputs.server_ref }}" }
+        run: |
+          if [ -n "$ASKED" ] || git ls-remote --exit-code --heads https://github.com/PPHelios/WehdatHub-Server "$WANT" > /dev/null; then echo "ref=$WANT"; else echo "ref=main"; fi >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { repository: PPHelios/WehdatHub-Server, ref: "${{ steps.server.outputs.ref }}", path: .server }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 24 }
+      - name: Start the server on sample data
+        env: { PHOTO_HOST: "localhost" }
+        run: |
+          mkdir -p .server/tests/screens && cp apps/mobile/e2e/screens/sample-server.js .server/tests/screens/serve.test.js
+          cd .server && npm ci --silent --no-audit --no-fund
+          nohup node --experimental-vm-modules node_modules/jest/bin/jest.js tests/screens > /tmp/serve.log 2>&1 &
+          for i in $(seq 90); do [ -f /tmp/serve.ready ] && exit 0; sleep 2; done
+          grep -A8 "●" /tmp/serve.log | head -20; exit 1
+      - name: Install Maestro
+        run: curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
+      - name: Start an iPhone
+        run: |
+          id=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7] \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
+      - run: bash apps/mobile/e2e/screens/run-iphone.sh /tmp/dd/Build/Products/Release-iphonesimulator/WehdatHub.app
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: ui-screens-iphone, path: apps/mobile/e2e/screens/out, retention-days: 14 }
+
+  # So the pictures can be read back without downloading the artifacts. Remove the out/ folder before merging.
+  save:
+    permissions:
+      contents: write # the pictures are saved on the work branch
+    needs: [screens, iphone]
+    if: always() && github.ref_name != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "ui-screens-*", path: /tmp/all }
+      - name: Recordings as frame sheets too, then save on this branch
+        env: { BRANCH: "${{ github.ref_name }}" }
+        run: |
+          sudo apt-get install -qq -y ffmpeg > /dev/null 2>&1
+          out=apps/mobile/e2e/screens/out; mkdir -p "$out"
+          find /tmp/all -type f \( -name '*.png' -o -name '*.mp4' -o -name 'errors*.txt' \) -exec cp -f {} "$out/" \;
+          for v in "$out"/*.mp4; do [ -f "$v" ] && ffmpeg -loglevel error -y -i "$v" -vf "fps=5,scale=180:-1,tile=10x5" -frames:v 1 "${v%.mp4}-frames.png"; done
+          git add -f "$out"
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "UI screenshots from run ${{ github.run_id }}" || exit 0
+          git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH"

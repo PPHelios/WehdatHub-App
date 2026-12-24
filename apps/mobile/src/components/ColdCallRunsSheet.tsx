@@ -66,7 +66,7 @@ export function ColdCallRunsSheet({ sheetId, archived, lang, onClose }: {
   return (
     <Sheet visible title={t(lang, 'cc_campaigns')} onClose={onClose}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md }}>
-        {runs.isPending ? <Loading /> : runs.isError ? (
+        {runs.isPending ? <Loading kind="lines" /> : runs.isError ? (
           <ErrorView message={errorText(runs.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => runs.refetch()} />
         ) : (
           <>

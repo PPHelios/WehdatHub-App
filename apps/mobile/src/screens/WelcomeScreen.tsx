@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { I18nManager, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { I18nManager, StyleSheet, View, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeInDown, ReduceMotion, ZoomIn, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -212,17 +213,17 @@ export function WelcomeScreen() {
       {/* Row order flips with the layout, so "previous" is always on the start side. Arrows point the way the page moves. */}
       <View style={styles.nav}>
         {index > 0 ? (
-          <Pressable testID="welcome-arrow-prev"accessibilityRole="button" accessibilityLabel={t(lang, 'prevPage')} onPress={() => go(-1)} style={styles.arrow} hitSlop={8}>
+          <PressableScale soft testID="welcome-arrow-prev"accessibilityRole="button" accessibilityLabel={t(lang, 'prevPage')} onPress={() => go(-1)} style={styles.arrow} hitSlop={8}>
             <Chevron color={colors.primaryInk} rtl={lang !== 'ar'} />
-          </Pressable>
+          </PressableScale>
         ) : <View style={styles.arrow} />}
         <View style={styles.dots}>
           {SLIDES.map((s, i) => <View key={s.title} testID={`welcome-dot-${i}`} style={[styles.dot, i === index && styles.dotOn, { backgroundColor: i === index ? colors.primary : colors.border }]} />)}
         </View>
         {!last ? (
-          <Pressable testID="welcome-arrow-next"accessibilityRole="button" accessibilityLabel={t(lang, 'nextPage')} onPress={() => go(1)} style={styles.arrow} hitSlop={8}>
+          <PressableScale soft testID="welcome-arrow-next"accessibilityRole="button" accessibilityLabel={t(lang, 'nextPage')} onPress={() => go(1)} style={styles.arrow} hitSlop={8}>
             <Chevron color={colors.primaryInk} rtl={lang === 'ar'} />
-          </Pressable>
+          </PressableScale>
         ) : <View style={styles.arrow} />}
       </View>
       <View style={styles.cta}>

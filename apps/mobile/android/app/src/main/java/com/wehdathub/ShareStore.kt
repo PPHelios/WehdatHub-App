@@ -91,6 +91,16 @@ object ShareStore {
       false
     }
 
+  /**
+   * Only a content:// address of another app: a file:// address, or one of this app's own providers, could name this
+   * app's private files.
+   */
+  private fun fromOtherApp(context: Context, uri: Uri): Boolean {
+    if (uri.scheme != "content") return false
+    val authority = uri.authority?.substringAfterLast('@') ?: return false
+    return authority != context.packageName && !authority.startsWith("${context.packageName}.")
+  }
+
   fun handle(context: Context, intent: Intent?) {
     if (intent == null) return
     val action = intent.action
@@ -104,6 +114,7 @@ object ShareStore {
       if (clip != null) for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { if (it !in uris) uris.add(it) }
     }
     val appContext = context.applicationContext
+    uris.retainAll { fromOtherApp(appContext, it) }
     // This intent is handled: a later app resume must not process it again.
     intent.action = null
     val mimeHint = intent.type

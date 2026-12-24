@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { AppText as Text } from './AppText';
@@ -96,21 +97,21 @@ export function StarterCard({ onboarding, optionalTelegram, onAddUnit, onShareSa
     <Animated.View testID="starter-card" style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, pop]}>
       <View style={styles.head}>
         <Text style={[styles.title, { color: colors.text }]}>{t(lang, 'starterTitle')}</Text>
-        <Pressable testID="starter-dismiss" onPress={onDismiss} hitSlop={8}>
+        <PressableScale soft testID="starter-dismiss" onPress={onDismiss} hitSlop={8}>
           <Text style={[styles.dismiss, { color: colors.muted }]}>{t(lang, 'starterDismiss')}</Text>
-        </Pressable>
+        </PressableScale>
       </View>
       <View style={styles.list}>
         {ids.map((id, i) => {
           const done = doneOf(id);
           return (
-            <Pressable accessibilityRole="button" key={id} testID={`starter-step-${i + 1}`} onPress={press(id)} style={[styles.row, { borderColor: colors.border }]}>
+            <PressableScale soft accessibilityRole="button" key={id} testID={`starter-step-${i + 1}`} onPress={press(id)} style={[styles.row, { borderColor: colors.border }]}>
               <Text style={[styles.check, { color: done ? colors.primaryText : colors.muted }]}>{done ? '✓' : '○'}</Text>
               <Text style={[styles.stepText, { color: done ? colors.muted : colors.text, textDecorationLine: done ? 'line-through' : 'none' }]}>
                 {t(lang, LABEL[id])}
                 {optionalTelegram && id === 'telegram' ? (lang === 'ar' ? ' (اختياري)' : ' (optional)') : ''}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

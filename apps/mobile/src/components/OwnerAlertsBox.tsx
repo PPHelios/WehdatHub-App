@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OwnerAlertSeverity } from '@wehdathub/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { errorText } from '../errors';
 import { t } from '../i18n';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Chips } from './Chips';
@@ -21,8 +22,8 @@ export function OwnerAlertsBox() {
   const save = async (body: Parameters<typeof api.saveOwnerAlerts>[0]) => {
     try {
       qc.setQueryData(['owner-alerts'], await api.saveOwnerAlerts(body));
-    } catch {
-      toast(t(lang, 'notifSaveFail'), true);
+    } catch (e) {
+      toast(errorText(e, lang), true);
       qc.invalidateQueries({ queryKey: ['owner-alerts'] });
     }
   };

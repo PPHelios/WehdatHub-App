@@ -55,7 +55,7 @@ export function ReportInline({ report, lang, onOpenFull }: { report: ReportSpec;
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <Card testID="report-inline" style={styles.card}>
-      {active && q.isPending ? <Loading label={t(lang, 'loading')} /> : null}
+      {active && q.isPending ? <Loading kind="lines" label={t(lang, 'loading')} /> : null}
       {active && q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} /> : null}
       {report.kind === 'deals' && from ? <Text style={{ color: colors.muted }}>{`${t(lang, 'dealsClosedIn')} · ${month}`}</Text> : null}
       {report.kind === 'deals' && weeks.length ? <Text variant="display" style={{ color: colors.text }}>{number.format(weeks.reduce((a, b) => a + b, 0))}</Text> : null}

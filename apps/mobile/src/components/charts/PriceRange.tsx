@@ -1,4 +1,5 @@
 import React from 'react';
+import { PressableScale } from '../PressableScale';
 import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import type { AssistantCard, Lang } from '@wehdathub/shared';
@@ -123,13 +124,13 @@ export function PriceRange({ card, onNavigate }: { card: Card; onNavigate?: (s: 
         <View testID="price-range-note" style={[styles.noteBox, { backgroundColor: colors.warnSoft }]}>
           <Text style={[styles.noteText, { color: colors.warnInk }]}>{card.note}</Text>
           {card.noteLink && onNavigate ? (
-            <Pressable
+            <PressableScale soft
               testID="price-range-note-link"
               accessibilityRole="button"
               onPress={() => card.noteLink && onNavigate(card.noteLink.screen, card.noteLink.params)}
             >
               <Text style={[styles.noteLink, { color: colors.primaryInk }]}>{card.noteLink.label}</Text>
-            </Pressable>
+            </PressableScale>
           ) : null}
         </View>
       ) : null}

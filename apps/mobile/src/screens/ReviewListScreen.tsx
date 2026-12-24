@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -12,6 +13,7 @@ import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
+import { HubTabs } from '../components/HubTabs';
 import { ChoiceSheet, Sheet } from '../components/Sheet';
 import type { ChoiceAsk } from '../components/Sheet';
 import { SmartImage } from '../components/SmartImage';
@@ -30,6 +32,7 @@ import { useRights } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 
 const KEY = ['reviewList'];
+type Tab = 'all' | NonNullable<ReviewListItem['kind']>;
 const nameOf = (item: ReviewListItem, lang: Lang) => (item.text ? item.text.replace(/\s+/g, ' ').slice(0, 30) : fill(rl(lang).photosN, { n: String(item.photos.length) }));
 
 /** Pick photos and/or the message of an item and send them to a new item or another one, or send everything there (a merge). */
@@ -65,10 +68,10 @@ function MoveSheet({ item, others, onClose, onDone }: { item: ReviewListItem | n
               {item.photos.map((p, i) => {
                 const on = picked.includes(p.key);
                 return (
-                  <Pressable key={p.key} testID={`review-pick-${i}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={fill(x.photo, { n: String(i + 1) })}
+                  <PressableScale soft key={p.key} testID={`review-pick-${i}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={fill(x.photo, { n: String(i + 1) })}
                     onPress={() => setPicked((cur) => (on ? cur.filter((k) => k !== p.key) : [...cur, p.key]))} style={[styles.pick, { borderColor: on ? colors.primary : colors.border }]}>
                     <SmartImage uri={p.thumb ?? p.url} style={styles.pickPhoto} />
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
             </View>
@@ -99,6 +102,13 @@ export function ReviewListScreen() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: KEY, queryFn: ({ signal }) => api.reviewList(signal) });
   const items = list.data?.items ?? [];
+  const [tab, setTab] = useState<Tab>('all');
+  // Data entry has no leads, so a client's message is "not sure" for them. An older server sends no type: no tabs then.
+  const kindOf = (i: ReviewListItem) => (i.kind === 'lead' && rights.dataEntry ? 'unsure' : i.kind);
+  const typed = items.some((i) => i.kind);
+  const tabs = (['all', 'unit', 'lead', 'unsure'] as const).filter((k) => k !== 'lead' || !rights.dataEntry);
+  const shown = !typed || tab === 'all' ? items : items.filter((i) => kindOf(i) === tab);
+  const mayImport = rights.addUnits && (rights.manager || rights.dataEntry);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const [moving, setMoving] = useState<ReviewListItem | null>(null);
   const [job, setJob] = useState<{ job: ShareJob; done: number; failed?: string } | null>(null);
@@ -142,23 +152,26 @@ export function ReviewListScreen() {
     }
   }, [lang, refresh]);
 
-  const renderItem = ({ item }: { item: ReviewListItem }) => (
+  const renderItem = ({ item }: { item: ReviewListItem }) => {
+    const kind = kindOf(item);
+    return (
     <Card testID={`review-${item.id}`} style={styles.card}>
-      <Text variant="caption" style={{ color: colors.muted }}>{rowDate(lang, item.createdAt)}</Text>
+      <Text variant="caption" style={{ color: colors.muted }}>{[rowDate(lang, item.createdAt), tab === 'all' && kind ? { unit: x.looksUnit, lead: x.looksLead, unsure: x.unsure }[kind] : null].filter(Boolean).join(' · ')}</Text>
       {item.text ? <Text style={{ color: colors.text }} numberOfLines={8}>{item.text}</Text> : null}
       {item.photos.length ? <View style={styles.photos}>{item.photos.map((p) => <SmartImage key={p.key} uri={p.thumb ?? p.url} style={styles.photo} />)}</View> : null}
       <View style={styles.row}>
-        {rights.addUnits ? <View style={styles.flex}><Button testID={`review-unit-${item.id}`} size="sm" icon="units" label={x.asUnit} onPress={() => nav.navigate('AddUnit', {
+        {rights.addUnits ? <View style={styles.flex}><Button testID={`review-unit-${item.id}`} size="sm" icon="units" variant={kind === 'lead' ? 'secondary' : 'primary'} label={x.asUnit} onPress={() => nav.navigate('AddUnit', {
           fresh: true, reviewItem: item.id, text: item.text || undefined, photos: item.photos.map((p) => ({ uri: p.url, name: p.key, type: 'image/jpeg', key: p.key })),
         })} /></View> : null}
-        {!rights.dataEntry && item.text ? <View style={styles.flex}><Button testID={`review-lead-${item.id}`} size="sm" icon="leads" variant="secondary" label={x.asLead} onPress={() => nav.navigate('NewLead', { paste: item.text, reviewItem: item.id })} /></View> : null}
+        {!rights.dataEntry && item.text ? <View style={styles.flex}><Button testID={`review-lead-${item.id}`} size="sm" icon="leads" variant={kind === 'lead' ? 'primary' : 'secondary'} label={x.asLead} onPress={() => nav.navigate('NewLead', { paste: item.text, reviewItem: item.id })} /></View> : null}
       </View>
       <View style={styles.row}>
         {items.length > 1 || item.photos.length + (item.text ? 1 : 0) > 1 ? <View style={styles.flex}><Button testID={`review-split-${item.id}`} size="sm" variant="quiet" label={x.split} onPress={() => setMoving(item)} /></View> : null}
         <View style={styles.flex}><Button testID={`review-remove-${item.id}`} size="sm" variant="quiet" label={x.remove} onPress={() => remove(item.id)} /></View>
       </View>
     </Card>
-  );
+    );
+  };
 
   return (
     <>
@@ -166,14 +179,17 @@ export function ReviewListScreen() {
         testID="review-list"
         style={{ backgroundColor: colors.bg }}
         contentContainerStyle={styles.pad}
-        data={items}
+        data={shown}
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
         refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => { void list.refetch(); }} />}
         ListHeaderComponent={(
           <View style={styles.head}>
             <Text variant="bodySm" style={{ color: colors.muted }}>{x.hint}</Text>
-            {list.data?.forwardTo ? <StatusBanner testID="review-forward" message={fill(x.forward, { n: `\u2066${list.data.forwardTo}\u2069` })} /> : null}
+            {list.data?.forwardTo ? <>
+              <StatusBanner testID="review-forward" message={`${fill(x.forward, { n: `\u2066${list.data.forwardTo}\u2069`, max: String(list.data.forwardMax ?? 20) })} ${mayImport ? x.moreImport : x.moreLater}`} />
+              {mayImport ? <Button testID="review-import" size="sm" variant="secondary" icon="import" label={x.openImport} onPress={() => nav.navigate('WhatsAppImport')} /> : null}
+            </> : null}
             {job && !job.failed ? <StatusBanner testID="share-progress" message={job.job.total ? fill(x.keeping, { done: String(job.done), n: String(job.job.total) }) : x.keepingText} /> : null}
             {job?.failed ? (
               <>
@@ -184,11 +200,13 @@ export function ReviewListScreen() {
                 </View>
               </>
             ) : null}
+            {typed ? <HubTabs<Tab> testID="review-tabs" active={tab} onSelect={setTab} tabs={tabs.map((k) => ({ id: k, label: x[k], count: k === 'all' ? items.length : items.filter((i) => kindOf(i) === k).length, testID: `review-tab-${k}` }))} /> : null}
           </View>
         )}
-        ListEmptyComponent={list.isPending ? <Loading label={t(lang, 'loading')} />
+        ListEmptyComponent={list.isPending ? <Loading kind="people" label={t(lang, 'loading')} />
           : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />
-          : job ? null : <EmptyView icon="inbox" title={x.empty} hint={x.emptyHint} actionLabel={x.refresh} onAction={() => { void list.refetch(); }} />}
+          : job ? null : items.length ? <EmptyView icon="inbox" title={x.emptyTab} hint={x.emptyTabHint} actionLabel={x.all} onAction={() => setTab('all')} />
+          : <EmptyView icon="inbox" title={x.empty} hint={x.emptyHint} actionLabel={x.refresh} onAction={() => { void list.refetch(); }} />}
       />
       <MoveSheet item={moving} others={items.filter((i) => i.id !== moving?.id)} onClose={() => setMoving(null)} onDone={refresh} />
       <ChoiceSheet ask={ask} testID="share-ask" cancelLabel={t(lang, 'cancel')} onClose={() => {

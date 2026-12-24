@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { dayText } from '../dates';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -27,7 +29,7 @@ import { sourceLabel } from '../sourceLabel';
 import { spacing, useTheme } from '../theme';
 
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('en-US'));
-const money = (v: number | null | undefined, lang: Lang) => (v === null || v === undefined ? '—' : `${num(v)} ${lang === 'ar' ? 'ج.م' : 'EGP'}`);
+const money = (v: number | null | undefined, lang: Lang) => (v === null || v === undefined ? '—' : `${num(v)} ${t(lang, 'egp')}`);
 const cairoDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const shiftDay = (ymd: string, by: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + by * 86400000).toISOString().slice(0, 10);
 const isYmd = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
@@ -134,7 +136,7 @@ export function CampaignsScreen() {
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const periods: { value: Period; label: string }[] = [{ value: '7', label: t(lang, 'cp_7') }, { value: '30', label: t(lang, 'cp_30') }, { value: '90', label: t(lang, 'cp_90') }, { value: 'month', label: t(lang, 'cp_month') }, { value: 'custom', label: t(lang, 'cp_custom') }];
   if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
-  if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { if (platforms.length || campaignIds.length) { setPlatforms([]); setCampaignIds([]); } else await q.refetch(); }} />;
+  if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { if (platforms.length || campaignIds.length) { setPlatforms([]); setCampaignIds([]); } else await q.refetch(); }} />;
   const r = q.data;
   const tt = r.totals, pv = r.previous.totals;
   const empty = !r.campaigns.length && !tt.leads;
@@ -154,9 +156,9 @@ export function CampaignsScreen() {
       </View>
       {all.data?.items.length ? (
         <>
-          <Pressable testID="campaign-picks-toggle" accessibilityRole="button" onPress={() => setShowPicks((s) => !s)}>
+          <PressableScale soft testID="campaign-picks-toggle" accessibilityRole="button" onPress={() => setShowPicks((s) => !s)}>
             <Text weight="bold" style={{ color: colors.primaryInk }}>{showPicks ? '▾' : '▸'} {t(lang, 'cp_specific')}{campaignIds.length ? ` (${campaignIds.length})` : ''}</Text>
-          </Pressable>
+          </PressableScale>
           {showPicks ? <View style={styles.wrap}>{all.data.items.map((c) => <Chip key={c.id} testID={`pick-${c.id}`} label={c.name} selected={campaignIds.includes(c.id)} appearance="filter" onPress={() => setCampaignIds((l) => toggle(l, c.id))} />)}</View> : null}
         </>
       ) : null}
@@ -164,23 +166,29 @@ export function CampaignsScreen() {
         <KpiTile testID="kpi-spend" label={t(lang, 'cp_spend')} value={money(tt.spend, lang)} hint={hint(tt.spend, pv.spend)} />
         <KpiTile testID="kpi-leads" label={t(lang, 'cp_leads')} value={num(tt.leads)} hint={hint(tt.leads, pv.leads)} tone={tone(tt.leads, pv.leads, 'up')} keepZero />
         <KpiTile testID="kpi-cpl" label={t(lang, 'cp_perLead')} value={money(tt.perLead, lang)} hint={hint(tt.perLead, pv.perLead)} tone={tone(tt.perLead, pv.perLead, 'down')} />
+        {tt.showings !== undefined ? <>
+          <KpiTile testID="kpi-showings" label={t(lang, 'cp_showings')} value={num(tt.showings)} hint={hint(tt.showings, pv.showings ?? 0)} tone={tone(tt.showings, pv.showings ?? 0, 'up')} keepZero />
+          <KpiTile testID="kpi-cps" label={t(lang, 'cp_perShowing')} value={money(tt.perShowing ?? null, lang)} hint={hint(tt.perShowing ?? null, pv.perShowing ?? null)} tone={tone(tt.perShowing ?? null, pv.perShowing ?? null, 'down')} />
+        </> : null}
         <KpiTile testID="kpi-deals" label={t(lang, 'cp_deals')} value={num(tt.deals)} hint={hint(tt.deals, pv.deals)} tone={tone(tt.deals, pv.deals, 'up')} keepZero />
         <KpiTile testID="kpi-cpd" label={t(lang, 'cp_perDeal')} value={money(tt.perDeal, lang)} hint={hint(tt.perDeal, pv.perDeal)} tone={tone(tt.perDeal, pv.perDeal, 'down')} />
       </View>
       {empty ? <Text testID="campaign-empty" style={{ color: colors.muted }}>{t(lang, 'cp_empty')}</Text> : <Charts r={r} lang={lang} />}
       {r.noCampaign.leads ? <Text testID="campaign-nocampaign" style={{ color: colors.muted }}>{r.noCampaign.leads} {t(lang, 'cp_noCampaign')} ({r.noCampaignShare}%)</Text> : null}
+      {r.noCampaign.showings ? <Text testID="showings-nocampaign" style={{ color: colors.muted }}>{r.noCampaign.showings} {t(lang, 'cp_showingsNoCampaign')}</Text> : null}
       {r.campaigns.map((c) => (
-        <Pressable key={c.id} testID={`campaign-${c.id}`} accessibilityRole="button" onPress={() => nav.navigate('CampaignDetail', { id: c.id })}>
+        <PressableScale soft key={c.id} testID={`campaign-${c.id}`} accessibilityRole="button" onPress={() => nav.navigate('CampaignDetail', { id: c.id })}>
           <Card variant="elevated" style={styles.gap}>
             <View style={styles.between}>
               <Text weight="bold" style={[styles.grow, { color: colors.text }]}>{c.name}</Text>
               {verdictBadge(c.verdict, lang)}
             </View>
-            <Text style={{ color: colors.muted }}>{sourceLabel(c.platform, lang)} · {c.startDate} → {c.endDate ?? '…'}</Text>
+            <Text style={{ color: colors.muted }}>{sourceLabel(c.platform, lang)} · {dayText(lang, c.startDate)} → {c.endDate ? dayText(lang, c.endDate) : '…'}</Text>
             <Text style={{ color: colors.text }}>{money(c.spend, lang)} · {c.leads} {t(lang, 'cp_leads')} · {c.deals} {t(lang, 'cp_deals')}</Text>
             <Text style={{ color: colors.muted }}>{t(lang, 'cp_perLead')} {money(c.perLead, lang)} · {t(lang, 'cp_perDeal')} {money(c.perDeal, lang)}</Text>
+            {c.showings !== undefined ? <Text style={{ color: colors.muted }}>{c.showings} {t(lang, 'cp_showings')} · {t(lang, 'cp_perShowing')} {money(c.perShowing ?? null, lang)}</Text> : null}
           </Card>
-        </Pressable>
+        </PressableScale>
       ))}
       <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cp_note1')}</Text>
     </ScrollView>
@@ -208,7 +216,7 @@ export function CampaignDetailScreen() {
   const q = useQuery({ queryKey: ['campaigns', 'detail', id], queryFn: () => api.campaignDetail(id as string), enabled: Boolean(id) });
   const platforms = useQuery({ queryKey: ['campaigns', 'list'], queryFn: () => api.campaigns() });
   if (id && q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
-  if (id && (q.isError || !q.data)) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (id && (!q.data)) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   return <CampaignForm key={id ?? 'new'} id={id} d={q.data} platforms={platforms.data?.platforms ?? []} onDone={async () => { await qc.invalidateQueries({ queryKey: ['campaigns'] }); nav.goBack(); }} />;
 }
 
@@ -256,6 +264,10 @@ function CampaignForm({ id, d, platforms, onDone }: { id?: string; d?: CampaignD
             <KpiTile label={t(lang, 'cp_spend')} value={money(c.spend, lang)} />
             <KpiTile label={t(lang, 'cp_leads')} value={num(c.leads)} keepZero />
             <KpiTile label={t(lang, 'cp_perLead')} value={money(c.perLead, lang)} />
+            {c.showings !== undefined ? <>
+              <KpiTile label={t(lang, 'cp_showings')} value={num(c.showings)} keepZero />
+              <KpiTile label={t(lang, 'cp_perShowing')} value={money(c.perShowing ?? null, lang)} />
+            </> : null}
             <KpiTile label={t(lang, 'cp_deals')} value={num(c.deals)} keepZero />
             <KpiTile label={t(lang, 'cp_perDeal')} value={money(c.perDeal, lang)} />
           </View>
@@ -275,7 +287,7 @@ function CampaignForm({ id, d, platforms, onDone }: { id?: string; d?: CampaignD
           <Text weight="bold" style={{ color: colors.text }}>{t(lang, 'cp_latestLeads')}</Text>
           {d.leads.length ? d.leads.map((l) => {
             const ref = `L-${String(l.ref).padStart(4, '0')}`;
-            return <Pressable key={l.ref} testID={`campaign-lead-${ref}`} accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref })}><Text style={{ color: colors.primaryInk }}>{ref} · {l.stage} · {l.day}</Text></Pressable>;
+            return <PressableScale soft key={l.ref} testID={`campaign-lead-${ref}`} accessibilityRole="button" onPress={() => nav.navigate('Lead', { ref })}><Text style={{ color: colors.primaryInk }}>{ref} · {l.stage} · {l.day}</Text></PressableScale>;
           }) : <Text style={{ color: colors.muted }}>{t(lang, 'cp_noLeads')}</Text>}
           <Button testID="campaign-delete" variant="danger" label={t(lang, 'cp_delete')} onPress={remove} />
         </>

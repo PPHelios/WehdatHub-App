@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -45,7 +46,7 @@ export function RequestsScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <View style={styles.pad}><Chips<Status> animateFilter testID="request-status" value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s, label: ot(lang, s === 'all' ? 'all' : s) }))} /></View>
-      {list.isPending ? <Loading label={t(lang, 'loading')} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /> : (
+      {list.isPending ? <Loading kind="people" label={t(lang, 'loading')} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /> : (
         <FlashList
           data={items}
           keyExtractor={(r) => String(r.id)}
@@ -54,7 +55,7 @@ export function RequestsScreen() {
           extraData={busy}
           renderItem={({ item }) => (
             <View testID={`request-${item.id}`} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Pressable accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: item.code })}><Text variant="body" weight="bold" style={{ color: colors.primaryInk }}>{item.code}</Text></Pressable>
+              <PressableScale soft accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: item.code })}><Text variant="body" weight="bold" style={{ color: colors.primaryInk }}>{item.code}</Text></PressableScale>
               <Text style={{ color: colors.text }}>{item.broker_name} · {ot(lang, item.status)}{item.decided_by_name ? ` (${item.decided_by_name})` : ''}</Text>
               {item.status === 'pending' ? (
                 <View style={styles.row}>
@@ -98,7 +99,7 @@ export function ActivityLogScreen() {
     queryFn: ({ pageParam }) => api.activityLog(pageParam),
     getNextPageParam: (last, all) => (last.more ? all.length : undefined),
   });
-  if (list.isPending) return <Loading label={t(lang, 'loading')} />;
+  if (list.isPending) return <Loading kind="people" label={t(lang, 'loading')} />;
   if (list.isError && !list.data) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
   const items = list.data.pages.flatMap((p) => p.items);
   return (

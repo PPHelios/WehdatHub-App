@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -30,6 +31,7 @@ import { EMPTY_SEARCH, STATUS_TEXT, deliveryOf, isFiltered, moneyShort, numberOf
 import type { CatalogueSearch } from '../projectRules';
 import { pt } from '../projectText';
 import { plain, withCommas } from '../readback';
+import { Columns, useColumns } from '../layout';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { toast } from '../components/Toast';
@@ -47,13 +49,14 @@ function Card({ children, testID }: { children: React.ReactNode; testID?: string
 
 function Gate<T>({ q, children }: { q: { isPending: boolean; isError: boolean; error: unknown; data?: T; refetch: () => Promise<unknown> }; children: (d: T) => React.ReactElement }) {
   const lang = currentLang();
-  if (q.isPending) return <Loading label={t(lang, 'loading')} />;
-  if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
+  if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
+  if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   return children(q.data);
 }
 
 /** The developer catalogue: one search box with chips, a bedrooms and price filter, project cards, the count and pages. Managers add projects here. */
 export function ProjectsScreen() {
+  const columns = useColumns();
   const { colors } = useTheme();
   const lang = currentLang();
   const T = pt(lang);
@@ -89,9 +92,13 @@ export function ProjectsScreen() {
             {d.canEdit ? <Button testID="catalogue-archived" variant="secondary" label={t(lang, archived ? 'stActive' : 'stArchived')} onPress={() => { setArchived(!archived); setPage(1); }} /> : null}
             {d.canEdit && !archived ? <Button testID="new-project" label={T.newProject} onPress={() => nav.navigate('ProjectForm', {})} /> : null}
             <Count projects={d.projects.total} lang={lang} />
-            {d.projects.items.length ? d.projects.items.map((p, i) => (
-              <ProjectCardView key={p.id ?? i} p={p} lang={lang} onOpen={p.id ? () => nav.navigate('Project', { id: p.id as string, name: p.name }) : undefined} />
-            )) : <Card><Text style={{ color: colors.muted }}>{filtered ? T.noMatch : T.noProjects}</Text></Card>}
+            {d.projects.items.length ? (
+              <Columns columns={columns} gap={spacing.md}>
+                {d.projects.items.map((p, i) => (
+                  <ProjectCardView key={p.id ?? i} p={p} lang={lang} onOpen={p.id ? () => nav.navigate('Project', { id: p.id as string, name: p.name }) : undefined} />
+                ))}
+              </Columns>
+            ) : <Card><Text style={{ color: colors.muted }}>{filtered ? T.noMatch : T.noProjects}</Text></Card>}
             <Pager page={page} pages={d.projects.pages} onPage={setPage} lang={lang} />
             {d.canEdit ? <CatalogueForms /> : null}
           </View>
@@ -166,7 +173,7 @@ export function ProjectScreen() {
             {d.canEdit ? <PriceSheetsCard projectId={id} lang={lang} /> : null}
             {d.materials.length ? <Card><Text style={[styles.h, { color: colors.text }]}>{T.files}</Text><ProjectFiles materials={d.materials} projectName={lang === 'en' ? str(p.name_en) || str(p.name) : str(p.name)} lang={lang} /></Card> : null}
             <Card><Text style={[styles.h, { color: colors.text }]}>{T.projectUnits} ({d.units.length})</Text>{d.units.map((u) => (
-              <Pressable key={str(u.id)} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: str(u.code) })}><Text style={{ color: colors.primaryInk }}>{str(u.code)} · {num(u.price_value)} {currencyLabel((u.details as { currency?: string } | null)?.currency, lang)} · {unitStatusText(str(u.status), lang)}</Text></Pressable>
+              <PressableScale soft key={str(u.id)} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: str(u.code) })}><Text style={{ color: colors.primaryInk }}>{str(u.code)} · {num(u.price_value)} {currencyLabel((u.details as { currency?: string } | null)?.currency, lang)} · {unitStatusText(str(u.status), lang)}</Text></PressableScale>
             ))}</Card>
             {d.canEdit ? <Button testID="project-edit" label={T.editProject} onPress={() => nav.navigate('ProjectForm', { id })} /> : null}
             {d.canEdit && d.project.archived_at ? <Button testID="project-restore" variant="secondary" label={lang === 'ar' ? 'رجّعه من الأرشيف' : 'Restore'} onPress={() => { archive(false); }} /> : null}

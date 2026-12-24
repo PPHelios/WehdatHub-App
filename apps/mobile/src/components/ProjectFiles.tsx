@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { Linking, StyleSheet, View } from 'react-native';
 import { pt } from '../projectText';
 import { spacing, typeScale, useTheme } from '../theme';
 import type { Lang } from '@wehdathub/shared';
@@ -29,14 +30,14 @@ export function ProjectFiles({ materials, projectName, lang }: { materials: Row[
         return (
           <View key={id} style={styles.row}>
             {sendable(m) ? (
-              <Pressable testID={`file-tick-${id}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={String(m.label)} hitSlop={8} style={styles.tick}
+              <PressableScale soft testID={`file-tick-${id}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={String(m.label)} hitSlop={8} style={styles.tick}
                 onPress={() => setPicked(on ? picked.filter((x) => x !== id) : [...picked, id])}>
                 <Text style={[styles.box, { color: on ? colors.primaryInk : colors.muted }]}>{on ? '☑' : '☐'}</Text>
-              </Pressable>
+              </PressableScale>
             ) : <View style={styles.tick}><Text style={{ color: colors.muted }}>🔒</Text></View>}
-            <Pressable testID={`file-open-${id}`} accessibilityRole="link" style={styles.name} onPress={() => open(String(m.url))}>
+            <PressableScale soft testID={`file-open-${id}`} accessibilityRole="link" style={styles.name} onPress={() => open(String(m.url))}>
               <Text style={{ color: colors.primaryInk }}>{String(m.label)}</Text>
-            </Pressable>
+            </PressableScale>
           </View>
         );
       })}

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import type { Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { commandExamples } from '../leadCommand';
@@ -13,7 +14,7 @@ export function CommandExamples({ lang, onPick }: { lang: Lang; onPick?: (text: 
     <View testID="command-examples" style={styles.box}>
       <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'slaCommands')}</Text>
       {commandExamples(lang).map((example) => onPick
-        ? <Pressable key={example} accessibilityRole="button" onPress={() => onPick(example)} style={styles.tap}><Text style={{ color: colors.primaryInk }}>{example}</Text></Pressable>
+        ? <PressableScale soft key={example} accessibilityRole="button" onPress={() => onPick(example)} style={styles.tap}><Text style={{ color: colors.primaryInk }}>{example}</Text></PressableScale>
         : <Text key={example} style={{ color: colors.text }}>{example}</Text>)}
     </View>
   );

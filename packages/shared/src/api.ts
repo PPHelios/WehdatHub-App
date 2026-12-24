@@ -7,6 +7,12 @@ export type ShowingReaction = (typeof SHOWING_REASONS)[number];
 /** What an owner answered about a unit. */
 export type OwnerAnswer = 'available' | 'price' | 'sold' | 'rented' | 'paused';
 export interface UnitToConfirm { code: string; compound: string | null; property_type: string | null; answer: OwnerAnswer | null }
+/** A unit with no photos, or with no price, area or place. broker: whose it is (managers only). */
+export interface UnitToFix { code: string; compound: string | null; property_type: string | null; broker: string | null; missing: ('price' | 'area' | 'location')[] }
+export interface UnitFixes {
+  confirm: number; photos: { total: number; rows: UnitToFix[] }; details: { total: number; rows: UnitToFix[] };
+  /** Managers: how many of each per broker. */ brokers: { id: string; name: string; confirm: number; photos: number; details: number }[];
+}
 
 /** A client's answer on one unit of a shortlist. */
 export interface ShortlistAnswer { code: string; answer: 'like' | 'no' | 'viewing'; reason: 'price' | 'installment' | 'location' | 'size' | 'delivery' | 'other' | null }
@@ -19,7 +25,8 @@ export interface Rights { addUnits: boolean; editUnits: boolean; leads: boolean;
 /** The menu the server builds for this role (lib/navSpec.js on the server): the bottom tabs and the grouped More list. */
 export interface NavLabel { ar: string; en: string }
 export interface NavTab { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; fab?: boolean }
-export interface NavItem { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; onBar: boolean }
+/** family: the page this one is a tab of; inside: the row it is folded under (null: its own row); row: that row's own label. Older servers send none. */
+export interface NavItem { key: string; label: NavLabel; icon: string; web: string | null; app: string | null; onBar: boolean; family?: string; inside?: string | null; row?: NavLabel }
 export interface NavGroup { key: string; label: NavLabel; items: NavItem[] }
 /** hubExtras: extra in-page tabs a section's hub shows (by section key), after the section's own rows. */
 export interface Nav { role: string; tabs: NavTab[]; groups: NavGroup[]; hubExtras?: Record<string, NavItem[]> }
@@ -229,8 +236,32 @@ export interface LiveLeads {
   suggested?: { id: string; name: string; openLeads: number } | null; choices?: { id: string; name: string; openLeads: number }[];
 }
 
+/** Why a unit fits a client's request (server domain/matchReasons.js). "unknown": the unit does not say. */
+export interface MatchReason { key: string; state: 'yes' | 'unknown' | 'no'; text: string }
+
+/** One offer or counter-offer on a lead (server services/leadOffers.js). Only the amount is always there. */
+export interface LeadOffer {
+  id: string; unit: string | null; by: 'client' | 'owner'; amount: number; amountText: string; depositText: string | null; validUntil: string | null;
+  status: 'open' | 'expired' | 'countered' | 'accepted' | 'declined'; at: string; addedBy: string | null;
+}
+
+/** "Start here" on Home (server services/dailyList.js): who needs this person now, in order, one reason and one button each. */
+export interface StartItem {
+  id: string; kind: 'late_call' | 'late_showing' | 'new' | 'hot' | 'showing' | 'call' | 'matches' | 'broker' | 'review' | 'unit';
+  name: string; reason: string; tone: string; actionLabel: string;
+  action: 'call' | 'result' | 'matches' | 'open' | 'reassign' | 'review' | 'confirm';
+  /** What finishing the row records; null when it leaves the list by itself. */
+  done: 'contacted' | 'follow_up' | null;
+  /** What else is due for this client and the last contact, shown when the row opens. */
+  details?: string[];
+  ref?: string; version?: number; phone?: string | null; code?: string | null; at?: string | null; broker?: string; count?: number;
+}
+export interface StartList { kind: 'people' | 'brokers' | 'entry'; /** "2 late · 1 new" */ summary?: string | null; items: StartItem[]; more: number }
+
 export interface SearchHomeData {
   hour: number;
+  /** Missing on an older server: the app then keeps the agenda. */
+  start?: StartList | null;
   attention?: HomeAttention;
   liveLeads?: LiveLeads | null;
   units?: { total: number; items: TodayOldUnit[] } | null;
@@ -480,7 +511,8 @@ export interface PhaseInput { id?: string; name: string; status: 'launching' | '
 export interface PlanInput { id?: string; phase_id?: string; name: string; down_payment_pct: string; years: string; frequency: string; discount_pct?: string; maintenance_pct?: string; maintenance_due?: string; maintenance_splits?: string; milestone_pct?: string[]; milestone_months?: string[]; milestone_label?: string[]; fee_label?: string[]; fee_amount?: string[] }
 export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean }
 /** Something shared into the app that waits for the broker to save it as a unit or a lead (own items only). */
-export interface ReviewListItem { id: string; source: string; text: string; createdAt: string; photos: { key: string; url: string; thumb: string | null }[] }
+/** kind: what the item most likely is, a suggestion only (missing on an older server). */
+export interface ReviewListItem { id: string; source: string; text: string; kind?: 'unit' | 'lead' | 'unsure'; createdAt: string; photos: { key: string; url: string; thumb: string | null }[] }
 export interface ClientRequest { id: string; summary: string; summary_en?: string; broker_name?: string; lead: { ref: string; name: string | null } | null; matches: number; alerts: boolean; fulfilled_at: string | null; created_at: string }
 export interface ClientRequestsPage { items: ClientRequest[]; page: number; more?: boolean; pages?: number }
 /** scope: owner/manager items are 'mine' (about the viewer) or 'agency'; missing means mine. */
@@ -805,7 +837,7 @@ export type CampaignVerdict = 'scale' | 'keep' | 'watch' | 'stop' | 'new';
 export interface Campaign { id: string; name: string; platform: string; start_date: string; end_date: string | null; cost_egp: number; note: string | null }
 /** The form body for a campaign: cost is digits (EGP), dates are YYYY-MM-DD. */
 export interface CampaignInput { name: string; platform: string; startDate: string; endDate: string; cost: string; note?: string }
-export interface CampaignNumbers { spend: number; leads: number; deals: number; commission: number; perLead: number | null; perDeal: number | null }
+export interface CampaignNumbers { spend: number; leads: number; deals: number; commission: number; perLead: number | null; perDeal: number | null; /** Missing on an older server. */ showings?: number; perShowing?: number | null }
 export interface CampaignRow extends CampaignNumbers { id: string; name: string; platform: string; startDate: string; endDate: string | null; cost: number; verdict: CampaignVerdict }
 export type CampaignInsight =
   | { kind: 'no_leads'; name: string; spend: number }
@@ -820,7 +852,7 @@ export interface CampaignReport {
   previous: { range: { from: string; to: string }; totals: CampaignNumbers };
   series: { key: string; spend: number; leads: number; deals: number }[];
   insights: CampaignInsight[];
-  noCampaign: { leads: number; deals: number; commission: number };
+  noCampaign: { leads: number; deals: number; commission: number; showings?: number };
   noCampaignShare: number;
   platforms: string[];
   filters: { platforms: string[]; campaignIds: string[] };
@@ -1385,10 +1417,24 @@ export function createApiClient(opts: ApiClientOptions) {
     whatsappLoginStart: (phone: string) => request<{ ok: true; loginUrl: string; pollToken: string; expiresMinutes: number }>('POST', '/auth/whatsapp-login/start', { phone, flow: 'code' }),
     whatsappLoginStatus: (pollToken: string) => request<{ status: WaStatus }>('POST', '/auth/whatsapp-login/status', { pollToken }),
     whatsappLoginVerify: (pollToken: string, code: string) => request<{ status: 'verified' } & LoginResult>('POST', '/auth/whatsapp-login/verify', { pollToken, code }),
-    requestCode: (phone: string) => request<{ ok: true; codeMinutes: number }>('POST', '/auth/code/request', { phone }),
-    verifyCode: (phone: string, code: string) => request<LoginResult>('POST', '/auth/code/verify', { phone, code }),
+    requestCode: (phone: string) => request<{ ok: true; codeMinutes: number; requestId?: string }>('POST', '/auth/code/request', { phone }),
+    /** requestId: from requestCode (a newer server), so wrong tries count against this request only. */
+    verifyCode: (phone: string, code: string, requestId?: string) => request<LoginResult>('POST', '/auth/code/verify', { phone, code, ...(requestId ? { requestId } : {}) }),
     logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),
-    deleteAccount: () => request<{ ok: true; scope: 'account' | 'agency' }>('POST', '/me/delete', { confirm: 'DELETE' }),
+    /** Ends every session of this person, this one included. An older server answers 404. */
+    logoutAll: () => request<{ ok: true }>('POST', '/auth/logout-all', {}),
+    /** What deleting means for this person, or null on an older server that cannot say. */
+    deletionInfo: async (): Promise<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean } | null> => {
+      try {
+        return await request<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean }>('GET', '/me/delete');
+      } catch (e) {
+        if (e instanceof ApiClientError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    /** The owner of an agency with a team: sends the code that confirms the deletion. */
+    sendDeletionCode: () => request<{ ok: true; requestId: string; codeMinutes: number }>('POST', '/me/delete/code', {}),
+    deleteAccount: (proof?: { code: string; requestId: string }) => request<{ ok: true; scope: 'account' | 'agency'; confirmed?: boolean }>('POST', '/me/delete', { confirm: 'DELETE', ...proof }),
     me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
     testRole: (role: string) => request<{ ok: true; role: string }>('POST', '/test-role', { role }),
     testAct: (user: string) => request<{ ok: true }>('POST', '/test-act', { user }),
@@ -1406,6 +1452,8 @@ export function createApiClient(opts: ApiClientOptions) {
       if (actionId) form.append('actionId', actionId);
       return request<{ q: string; voiceToken?: string }>('POST', '/search/voice', form);
     },
+    /** Whether this phone may look for a quick fix (a switch the platform owner holds, off at first). An older server answers 404. */
+    appFixes: () => request<{ open: boolean }>('GET', '/app-fixes'),
     config: (signal?: AbortSignal) => request<AppConfig>('GET', '/config', undefined, undefined, signal),
     registerDevice: (token: string, platform: 'android' | 'ios') => request<{ ok: true }>('POST', '/devices', { token, platform }),
     removeDevice: (token: string) => request<{ ok: true }>('POST', '/devices/remove', { token }),
@@ -1465,7 +1513,7 @@ export function createApiClient(opts: ApiClientOptions) {
     askAction: (logId: string, action: AskAction, detail?: string) => request<void>('POST', '/ask/action', { log_id: logId, action, detail }),
     askReport: (logId: string, note: string) => request<{ ok: true }>('POST', '/ask/report', { log_id: logId, note }),
     /** forwardTo: the WhatsApp number to forward to, only while it is open for this broker. */
-    reviewList: (signal?: AbortSignal) => request<{ items: ReviewListItem[]; forwardTo?: string | null }>('GET', '/review-list', undefined, undefined, signal),
+    reviewList: (signal?: AbortSignal) => request<{ items: ReviewListItem[]; forwardTo?: string | null; forwardMax?: number }>('GET', '/review-list', undefined, undefined, signal),
     /** Keeps one share. The same shareKey twice is kept once; photos must already be in storage (photoUploadLinks). */
     reviewAdd: (b: { text?: string; photoKeys?: string[]; shareKey: string }) => request<{ id: string; joined?: boolean; repeat?: boolean }>('POST', '/review-list', { text: b.text, photo_keys: b.photoKeys ?? [], share_key: b.shareKey }),
     /** Moves photos and/or the message (or everything) to another item; no `to` makes a new one. */
@@ -1502,7 +1550,7 @@ export function createApiClient(opts: ApiClientOptions) {
     addLeadRequest: (ref: string, requestCriteria: LeadRequestCriteria, token?: string) => request<{ id: string; alertsEnabled?: boolean; alertsBlocked?: string[] }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests`, { requestCriteria, ...(token ? { token } : {}) }),
     previewLeadRequest: (body: { kind: ApiLead['kind']; requestCriteria: LeadRequestCriteria; token?: string }) =>
       request<{ ok: boolean; empty: boolean; total: number; summary: string; alertsEligible: boolean; alertsBlocked: string[]; usingDefaultFx: string[] }>('POST', '/leads/request-preview', body),
-    leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; alertsEnabled?: boolean; alertsBlocked?: string[]; items: { code: string; title: string | null; priceDisplay?: string | null; compound?: string | null; area?: string | null; updatedAt?: string | null; updatedDaysAgo?: number | null; isPrimary?: boolean; pendingReports?: number; matchStatus?: 'new' | 'alerted' | 'shortlisted' | 'sent_to_client' | 'dismissed' | null }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
+    leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; alertsEnabled?: boolean; alertsBlocked?: string[]; items: { code: string; title: string | null; priceDisplay?: string | null; compound?: string | null; area?: string | null; updatedAt?: string | null; updatedDaysAgo?: number | null; isPrimary?: boolean; pendingReports?: number; matchStatus?: 'new' | 'alerted' | 'shortlisted' | 'sent_to_client' | 'dismissed' | null; reasons?: MatchReason[] }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
     confirmUnitShare: (ref: string, code: string) => request<{ ok: boolean; refreshedAvailability: boolean }>('POST', `/leads/${encodeURIComponent(ref)}/send/confirm`, { code }),
     setLeadMatchStatus: (ref: string, body: { code: string; status: 'new' | 'shortlisted' | 'dismissed'; dismissReason?: string; searchId?: string }) =>
       request<{ ok: boolean; status: string; dismissReason?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/matches/status`, body),
@@ -1519,7 +1567,7 @@ export function createApiClient(opts: ApiClientOptions) {
     leadUpdate: (ref: string, change: LeadUpdateInput) =>
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/update`, { ...change, ...voice(change.text) }),
     leadStage: (ref: string, version: number, stage: LeadStage, lostReason?: string, yes?: Record<string, string>) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/stage`, { version, stage, lostReason, ...yes }),
-    completeLeadFollowUp: (ref: string, version: number, note?: string, showing?: boolean, came?: boolean, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version, ...(note ? { note } : {}), ...(showing ? { showing } : {}), ...(came === false ? { came } : {}), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
+    completeLeadFollowUp: (ref: string, version: number, note?: string, showing?: boolean, came?: boolean, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead; undoEventId?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version, ...(note ? { note } : {}), ...(showing ? { showing } : {}), ...(came === false ? { came } : {}), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
     /** Moves the open follow-up one Cairo day on (the website's Postpone a day). */
     postponeLeadFollowUp: (ref: string, version?: number, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead; moved?: { text: string; wa: string | null } }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/postpone`, { ...(version === undefined ? {} : { version }), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
     leadFollowUp: (ref: string, version: number, at: string, kind: 'call' | 'viewing', note?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up`, { version, at, kind, note }),
@@ -1570,7 +1618,8 @@ export function createApiClient(opts: ApiClientOptions) {
     decideOwnerAnswer: (code: string, id: number, approve: boolean) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/owner-answer/${id}`, { approve }),
     confirmOwnerByPhone: (code: string) => request<{ ok: true }>('POST', `/units/${encodeURIComponent(code)}/owner-phone-confirm`),
     recordShortlistAnswer: (id: string, code: string, answer: ShortlistAnswer['answer'], reason?: ShortlistAnswer['reason']) => request<{ ok: true }>('POST', `/compare/${id}/answer`, { code, answer, ...(reason ? { reason } : {}) }),
-    unitsToConfirm: () => request<{ answered: UnitToConfirm[]; waiting: UnitToConfirm[]; due: UnitToConfirm[] }>('GET', '/units/confirm'),
+    /** fixes is missing on an older server. broker: one broker's units (managers). */
+    unitsToConfirm: (broker?: string) => request<{ answered: UnitToConfirm[]; waiting: UnitToConfirm[]; due: UnitToConfirm[]; fixes?: UnitFixes }>('GET', `/units/confirm${broker ? `?broker=${encodeURIComponent(broker)}` : ''}`),
     showingReason: (ref: string) => request<{ ask: { eventId: number } | null }>('GET', `/leads/${encodeURIComponent(ref)}/showing-reason`),
     saveShowingReason: (ref: string, eventId: number, reaction: ShowingReaction) => request<{ ok: true; suggestStage: 'negotiation' | null }>('POST', `/leads/${encodeURIComponent(ref)}/showing-reason`, { eventId, reaction }),
     unitContact: (code: string) => request<{ name: string | null; phone: string | null }>('GET', `/units/${encodeURIComponent(code)}/contact`),
@@ -1741,7 +1790,11 @@ export function createApiClient(opts: ApiClientOptions) {
       const trimmed = note?.trim();
       return request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/assign`, { version, brokerId, ...(trimmed ? { note: trimmed } : {}) });
     },
-    leadContacted: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, outcome }),
+    leadContacted: (ref: string, version: number, outcome?: CallOutcome) => request<{ lead: ApiLead; undoEventId?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/contacted`, { version, outcome }),
+    leadOffers: (ref: string) => request<{ items: LeadOffer[]; suggestStage: LeadStage | null }>('GET', `/leads/${encodeURIComponent(ref)}/offers`),
+    addLeadOffer: (ref: string, body: { amount: string; by: LeadOffer['by']; validUntil?: string; deposit?: string; unit?: string; requestId: string }) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/offers`, body),
+    answerLeadOffer: (ref: string, id: string, status: 'accepted' | 'declined') => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/offers/${encodeURIComponent(id)}`, { status }),
+    undoLeadAction: (ref: string, eventId: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/undo`, { eventId }),
     claimLead: (ref: string, version: number) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/claim`, { version }),
     ask: (question: string) => request<AskAnswer>('POST', '/ask', { question, ...voice(question) }),
     unitStatus: (code: string, status: 'active' | 'sold' | 'archived') => request<{ ok: true; status: string }>('POST', `/units/${encodeURIComponent(code)}/status`, { status }),

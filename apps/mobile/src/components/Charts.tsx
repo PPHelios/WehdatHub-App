@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Pressable } from 'react-native';
+import { PressableScale } from './PressableScale';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop, Rect } from 'react-native-svg';
 import { useGrow } from './charts/motion';
@@ -44,7 +45,7 @@ export function SegmentedControl<T extends string>({
       {options.map((opt) => {
         const active = opt.value === value;
         return (
-          <Pressable
+          <PressableScale soft
             key={opt.value}
             testID={testID ? `${testID}-${opt.value}` : undefined}
             accessibilityRole="button"
@@ -73,7 +74,7 @@ export function SegmentedControl<T extends string>({
             >
               {opt.label}
             </Text>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>
@@ -261,9 +262,9 @@ export function HeroMetricCard({
   );
   if (onPress) {
     return (
-      <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ opacity: pressed ? 0.92 : 1 }]}>
+      <PressableScale soft accessibilityRole="button" onPress={onPress}>
         {content}
-      </Pressable>
+      </PressableScale>
     );
   }
   return content;
@@ -273,7 +274,7 @@ const styles = StyleSheet.create({
   spark: { width: '100%' },
   vGrow: { width: 14, height: '100%', transformOrigin: 'bottom' },
   segTrack: { flexDirection: 'row', borderRadius: 999, padding: 3, gap: 2 },
-  segPill: { minHeight: 44, minWidth: 72, paddingHorizontal: spacing.md, paddingVertical: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  segPill: { flexGrow: 1, minHeight: 44, minWidth: 72, paddingHorizontal: spacing.md, paddingVertical: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: 20, padding: spacing.lg, gap: spacing.sm, overflow: 'hidden' },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
   heroTitle: { color: 'rgba(255,255,255,0.88)' },

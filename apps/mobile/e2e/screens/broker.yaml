@@ -1,0 +1,209 @@
+# A broker with work waiting: Home with a row open, To review, a lead with matches and offers, Compare, and the "?" guide.
+appId: com.wehdathub
+---
+- runFlow: login.yaml
+- tapOn:
+    id: "(tab|side)-Search"
+    optional: true
+- tapOn:
+    id: "coach-got-it"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-01-home
+- tapOn:
+    id: "starter-dismiss"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "start-summary"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-02-start-here
+- tapOn:
+    id: "start-(?!here|summary|go-).*"
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- scroll
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-03-start-row-open
+- runFlow:
+    when:
+      visible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "(tab|side)-More"
+- runFlow:
+    when:
+      notVisible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "menu-button"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-04-menu
+- scrollUntilVisible:
+    element:
+      id: "more-.*review.*"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- tapOn:
+    id: "more-.*review.*"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "review-list"
+    timeout: 12000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-05-review
+- tapOn:
+    id: "review-tab-lead"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-06-review-leads
+- runFlow:
+    when:
+      notVisible:
+        id: "(tab|side)-Leads"
+    commands:
+      - back
+- tapOn:
+    id: "(tab|side)-Leads"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-07-leads
+- scrollUntilVisible:
+    element:
+      id: "lead-card-L-.*${LEAD}"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- tapOn:
+    id: "lead-card-L-.*${LEAD}"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-08-lead
+- tapOn:
+    id: "lead-log-call"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-13-log-call
+- back
+- tapOn:
+    id: "lead-tab-requests"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "match-reasons"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-09-lead-matches
+- scrollUntilVisible:
+    element:
+      id: "sec-offers"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "offer-add"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-10-lead-offers
+- runFlow:
+    when:
+      notVisible:
+        id: "(tab|side)-Leads"
+    commands:
+      - back
+- tapOn:
+    id: "(tab|side)-Units"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-11-units
+- tapOn:
+    id: "price-.*"
+    index: 1
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-14-unit
+- tapOn:
+    id: "photo-0"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-15-photo
+- tapOn:
+    id: "photo-close"
+    optional: true
+- swipe:
+    start: 50%, 75%
+    end: 50%, 25%
+- takeScreenshot: ${NAME}-16-unit-rows
+- tapOn:
+    id: "unit-more"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-17-unit-more
+- back
+- back
+- runFlow:
+    when:
+      visible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "(tab|side)-More"
+- runFlow:
+    when:
+      notVisible:
+        id: "(tab|side)-More"
+    commands:
+      - tapOn:
+          id: "menu-button"
+- scrollUntilVisible:
+    element:
+      id: "more-.*review.*"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- tapOn:
+    id: "more-.*review.*"
+    optional: true
+- tapOn:
+    id: "help-to-review"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: ${NAME}-12-guide

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
@@ -9,6 +9,7 @@ import { useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
+import { CoachMark } from '../components/CoachMark';
 import { AppSettings } from '../components/AppSettings';
 import { Chevron, Icon, type IconName } from '../components/Icon';
 import { Avatar, hidesAvatar } from '../components/Avatar';
@@ -19,11 +20,12 @@ import { lockAvailable, useLock } from '../lock';
 import { hasNavApp, useRightsState } from '../rights';
 import { meOptions } from '../queries';
 import type { MoreScreenName } from '../roleNav';
-import { moreSections, sectionIcon, sectionTarget } from '../navFromServer';
+import { familyRows, menuRows, moreSections, sectionIcon, sectionTarget } from '../navFromServer';
 import { stopPush } from '../push';
 import { radius, spacing, useTheme } from '../theme';
 import { usePrefs } from '../prefs';
-import { APP_BUILD, APP_VERSION } from '../config';
+import { API_BASE_URL, APP_BUILD, APP_VERSION } from '../config';
+import { fixLabel } from '../hotUpdater';
 import { syncDirection } from '../direction';
 import { toast } from '../components/Toast';
 import { enter, layout } from '../motion';
@@ -70,8 +72,8 @@ function HubCard({
   );
 }
 
-/** One row of a grouped settings list: 52px min height, chevron flips in RTL, separator drawn by the group. */
-function SettingsRow({ label, testID, rtl, last, onPress }: { label: string; testID: string; rtl: boolean; last?: boolean; onPress: () => void }) {
+/** One row of a grouped list: 52px min height, chevron flips in RTL, separator drawn by the group. `hint` names the pages inside it. */
+function SettingsRow({ label, testID, rtl, last, onPress, icon, hint }: { label: string; icon?: IconName; hint?: string; testID: string; rtl: boolean; last?: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -81,13 +83,17 @@ function SettingsRow({ label, testID, rtl, last, onPress }: { label: string; tes
       onPress={onPress}
       style={({ pressed }) => [styles.setRow, !last && styles.setRowSep, !last && { borderBottomColor: colors.border }, pressed && { backgroundColor: colors.primarySoft }]}
     >
-      <Text variant="body" style={[styles.flex, { color: colors.text }]}>{label}</Text>
+      {icon ? <Icon name={icon} color={colors.primaryInk} size={22} /> : null}
+      <View style={styles.hubCopy}>
+        <Text variant="body" style={{ color: colors.text }}>{label}</Text>
+        {hint ? <Text variant="caption" numberOfLines={1} style={{ color: colors.muted }}>{hint}</Text> : null}
+      </View>
       <Chevron rtl={rtl} color={colors.muted} />
     </Pressable>
   );
 }
 
-export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: (screen: MoreScreenName) => void; onOpenSection?: (key: string, title: string) => void; mode?: 'menu' | 'settings' } = {}) {
+export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: (screen: MoreScreenName) => void; onOpenSection?: (key: string, title: string, family?: string) => void; mode?: 'menu' | 'settings' } = {}) {
   const { colors } = useTheme();
   const { broker, agencyName, signOut } = useAuth();
   const queries = useQueryClient();
@@ -154,6 +160,9 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const isManagerOrOwner = Boolean(rights.manager || rights.agencyOwner);
   // The server's menu sections (the same as the website's sidebar), or null for an old server: then the hand-made hubs below.
   const sections = mode === 'menu' ? moreSections(nav, rights)?.filter((s) => s.rows.some((r) => r.id !== 'add')) ?? null : null;
+  // A server that folds related pages: one short list, the same rows as the website.
+  const rows = mode === 'menu' ? menuRows(nav, rights) : null;
+  const listRef = useRef<React.ComponentRef<typeof View>>(null);
   let hubIndex = 0;
   const hub = (testID: string, title: string, subtitle: string, icon: IconName, target: MoreScreenName) => (
     <HubCard key={testID} testID={testID} title={title} subtitle={subtitle} icon={icon} rtl={rtl} index={hubIndex++} onPress={() => onOpen?.(target)} />
@@ -189,7 +198,31 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
         </>
       )}
 
-      {mode === 'menu' && sections ? (
+      {rows ? (
+        <View ref={listRef} collapsable={false}>
+          <CoachMark id="shortMenu" targetRef={listRef} text={t(lang, 'coachShortMenu')} />
+          <Card variant="elevated" testID="more-rows" style={styles.group}>
+            {rows.map((r, i) => (
+              <SettingsRow
+                key={r.id}
+                testID={`more-${r.id}`}
+                icon={r.icon}
+                label={r.label[lang]}
+                hint={r.tabs.map((x) => x.label[lang]).join(' · ')}
+                rtl={rtl}
+                last={i === rows.length - 1}
+                onPress={() => {
+                  if (r.id === 'settings') onOpen?.('SettingsHub');
+                  else if (familyRows(nav, rights, r.family).length > 1) onOpenSection?.(r.id, r.label[lang], r.family);
+                  else onOpen?.(r.screen);
+                }}
+              />
+            ))}
+          </Card>
+        </View>
+      ) : null}
+
+      {mode === 'menu' && !rows && sections ? (
         <View style={styles.hubContainer}>
           {sections.map((section) => {
             const target = sectionTarget(section);
@@ -299,8 +332,9 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
       ) : null}
 
       <View style={styles.footer}>
+        {mode === 'menu' ? <Button testID="more-guide" size="sm" variant="secondary" label={t(lang, 'guideFull')} onPress={() => { Linking.openURL(`${API_BASE_URL}/app/guide?lang=${lang}`).catch(() => undefined); }} /> : null}
         <Text variant="caption" testID="app-version" style={[styles.center, { color: colors.muted }]}>
-          {t(lang, 'appVersionLabel')}: {APP_VERSION} ({APP_BUILD})
+          {t(lang, 'appVersionLabel')}: {[`${APP_VERSION} (${APP_BUILD})`, fixLabel()].filter(Boolean).join(' · ')}
         </Text>
         {mode === 'menu' ? signOutButton : null}
       </View>

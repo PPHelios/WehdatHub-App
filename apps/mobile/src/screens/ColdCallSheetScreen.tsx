@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -532,7 +533,7 @@ export function ColdCallSheetScreen() {
                     label={t(lang, STATUS_KEY[st])} disabled={statusMut.isPending || !dialPhone}
                     onPress={() => statusMut.mutate({ row: item, next: st })} />
                 ))}
-                <Pressable
+                <PressableScale soft
                   testID={`cc-status-call_back-${item.id}`}
                   accessibilityRole="button"
                   disabled={statusMut.isPending}
@@ -541,7 +542,7 @@ export function ColdCallSheetScreen() {
                 >
                   <Icon name="calendar" color={colors.primaryInk} size={14} />
                   <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'cc_call_back')}</Text>
-                </Pressable>
+                </PressableScale>
               </View>
             </View>
           ) : null}
@@ -655,7 +656,7 @@ export function ColdCallSheetScreen() {
             const label = s === 'all' ? t(lang, 'tabAll') : t(lang, STATUS_KEY[s]);
             const n = s === 'all' ? allRowsCount : (counts?.[s] ?? 0);
             return (
-              <Pressable
+              <PressableScale soft
                 key={s}
                 testID={`cc-tab-${s}`}
                 accessibilityRole="button"
@@ -666,7 +667,7 @@ export function ColdCallSheetScreen() {
                 <Text variant="caption" weight="bold" style={{ color: active ? colors.onPrimary : n ? colors.text : colors.muted }}>
                   {`${label} (${n})`}
                 </Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </ScrollView> : null}
@@ -676,7 +677,7 @@ export function ColdCallSheetScreen() {
 
       <View style={styles.flex}>
         {(calling ? queue.isPending : list.isPending) ? (
-          <Loading label={t(lang, 'loading')} />
+          <Loading kind="people" label={t(lang, 'loading')} />
         ) : (calling ? queue.isError : list.isError) && !rows.length ? (
           <ErrorView message={errorText(calling ? queue.error : list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await (calling ? queue.refetch() : list.refetch()); }} />
         ) : (
@@ -738,7 +739,7 @@ export function ColdCallSheetScreen() {
                   onPress={() => { setMoreRow(null); openCreateUnit(item); }}
                 />
               ) : null}
-        <Pressable
+        <PressableScale soft
           testID="cc-include-notes-toggle"
           accessibilityRole="checkbox"
           accessibilityState={{ checked: includeNotes }}
@@ -748,7 +749,7 @@ export function ColdCallSheetScreen() {
           <Text variant="caption" weight="bold" style={{ color: includeNotes ? colors.primaryInk : colors.muted }}>
             {includeNotes ? '☑' : '☐'} {t(lang, 'cc_includeNotes')}
           </Text>
-        </Pressable>
+        </PressableScale>
               {item.canWork ? (
                 <Button
                   testID={`cc-note-btn-${item.id}`}
@@ -914,7 +915,7 @@ export function ColdCallSheetScreen() {
             <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cc_rrHint')}</Text>
           ) : (
             <View style={styles.routeRow}>
-              <Pressable
+              <PressableScale soft
                 testID="cc-route-keep"
                 accessibilityRole="button"
                 accessibilityState={{ selected: convRoute === 'self' }}
@@ -922,9 +923,9 @@ export function ColdCallSheetScreen() {
                 style={[styles.routeBtn, { borderColor: convRoute === 'self' ? colors.primaryText : colors.muted, backgroundColor: convRoute === 'self' ? colors.primarySoft : colors.card }]}
               >
                 <Text variant="caption" weight="bold" style={{ color: convRoute === 'self' ? colors.primaryInk : colors.text }}>{t(lang, 'cc_keepForMe')}</Text>
-              </Pressable>
+              </PressableScale>
               {canRoundRobin ? (
-                <Pressable
+                <PressableScale soft
                   testID="cc-route-rr"
                   accessibilityRole="button"
                   accessibilityState={{ selected: convRoute === 'round_robin' }}
@@ -932,7 +933,7 @@ export function ColdCallSheetScreen() {
                   style={[styles.routeBtn, { borderColor: convRoute === 'round_robin' ? colors.primaryText : colors.muted, backgroundColor: convRoute === 'round_robin' ? colors.primarySoft : colors.card }]}
                 >
                   <Text variant="caption" weight="bold" style={{ color: convRoute === 'round_robin' ? colors.primaryInk : colors.text }}>{t(lang, 'cc_roundRobin')}</Text>
-                </Pressable>
+                </PressableScale>
               ) : null}
             </View>
           )}

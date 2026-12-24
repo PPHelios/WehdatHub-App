@@ -2,7 +2,7 @@ import type { Rights } from '@wehdathub/shared';
 import type { StringKey } from './i18n';
 import type { IconName } from './components/Icon';
 
-export type TabKey = 'Search' | 'Leads' | 'Map' | 'Units' | 'More' | 'Team' | 'Dashboard' | 'Owners' | 'AddUnit' | 'Plan' | 'Settings';
+export type TabKey = 'Search' | 'Leads' | 'Map' | 'Units' | 'Calendar' | 'More' | 'Team' | 'Dashboard' | 'Owners' | 'AddUnit' | 'Plan' | 'Settings';
 
 /** The tabs each role gets, left to right in English (the layout flips in Arabic), and the tab the app opens on. */
 export function navPlan(r: Rights): { tabs: TabKey[]; initial: TabKey } {
@@ -18,10 +18,10 @@ export function navPlan(r: Rights): { tabs: TabKey[]; initial: TabKey } {
   return { tabs: ['Leads', 'Units', 'Search', 'Map', 'More'], initial: 'Search' };
 }
 
-export const TAB_ICON: Record<TabKey, IconName> = { Search: 'search', Leads: 'leads', Map: 'map', Units: 'units', More: 'more', Team: 'team', Dashboard: 'dashboard', Owners: 'owners', AddUnit: 'add', Plan: 'plan', Settings: 'settings' };
-export const TAB_TITLE: Record<TabKey, StringKey> = { Search: 'searchTab', Leads: 'leadsTab', Map: 'mapTab', Units: 'units', More: 'more', Team: 'team', Dashboard: 'tabDashboard', Owners: 'owners', AddUnit: 'addUnit', Plan: 'plan', Settings: 'more' };
+export const TAB_ICON: Record<TabKey, IconName> = { Search: 'search', Leads: 'leads', Map: 'map', Units: 'units', Calendar: 'calendar', More: 'more', Team: 'team', Dashboard: 'dashboard', Owners: 'owners', AddUnit: 'add', Plan: 'plan', Settings: 'settings' };
+export const TAB_TITLE: Record<TabKey, StringKey> = { Search: 'searchTab', Leads: 'leadsTab', Map: 'mapTab', Units: 'units', Calendar: 'calendar', More: 'more', Team: 'team', Dashboard: 'tabDashboard', Owners: 'owners', AddUnit: 'addUnit', Plan: 'plan', Settings: 'more' };
 
-export type MoreScreenName = 'Calendar' | 'SentLinks' | 'Team' | 'Ask' | 'Notifications' | 'Inbox' | 'ClientRequests' | 'ReviewList' | 'Owners' | 'Requests' | 'ActivityLog' | 'Dashboard' | 'Deals' | 'Projects' | 'Library' | 'Compare' | 'Plan' | 'Usage' | 'Platform' | 'Commissions' | 'Sources' | 'Campaigns' | 'Portal' | 'Prices' | 'WinLoss' | 'Report' | 'UnitsList' | 'LeadsList' | 'MapList' | 'AddUnit' | 'WhatsAppImport' | 'LeadRules' | 'Pipeline' | 'ColdCalls' | 'Leases' | 'SavedSearches' | 'Settings' | 'ClientsHub' | 'ProjectsHub' | 'TrackingHub' | 'DealsHub' | 'AdminHub' | 'ReportsHub' | 'SettingsHub' | 'Ads';
+export type MoreScreenName = 'Calendar' | 'SentLinks' | 'Team' | 'Ask' | 'Notifications' | 'Inbox' | 'ClientRequests' | 'ReviewList' | 'Owners' | 'Requests' | 'ActivityLog' | 'Dashboard' | 'Deals' | 'Projects' | 'Library' | 'Compare' | 'Plan' | 'Usage' | 'Platform' | 'Commissions' | 'Sources' | 'Campaigns' | 'Portal' | 'Prices' | 'WinLoss' | 'Report' | 'UnitsList' | 'LeadsList' | 'MapList' | 'AddUnit' | 'WhatsAppImport' | 'LeadRules' | 'Pipeline' | 'ColdCalls' | 'Leases' | 'SavedSearches' | 'Settings' | 'ClientsHub' | 'ProjectsHub' | 'TrackingHub' | 'DealsHub' | 'AdminHub' | 'ReportsHub' | 'SettingsHub' | 'Ads' | 'UnitsConfirm';
 export interface MoreItem { id: string; icon: IconName; label: StringKey; screen: MoreScreenName }
 
 /**

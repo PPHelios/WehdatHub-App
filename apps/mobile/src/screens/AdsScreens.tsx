@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PressableScale } from '../components/PressableScale';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -282,12 +283,12 @@ function StyleTab() {
               <View key={b.key} testID={`ads-block-${b.key}`} style={styles.row}>
                 <Text style={[styles.flex, { color: colors.text }]}>{name}</Text>
                 <BusySwitch testID={`ads-block-on-${b.key}`} accessibilityLabel={name} value={isFixed || b.on} disabled={isFixed} onValueChange={(on) => setBlocks((x) => x && x.map((y) => (y.key === b.key ? { ...y, on } : y)))} />
-                <Pressable testID={`ads-block-up-${b.key}`} accessibilityRole="button" accessibilityLabel={s.up(name)} disabled={i === 0} onPress={() => move(i, -1)} style={[styles.arrow, { borderColor: colors.border }, i === 0 && styles.dim]}>
+                <PressableScale soft testID={`ads-block-up-${b.key}`} accessibilityRole="button" accessibilityLabel={s.up(name)} disabled={i === 0} onPress={() => move(i, -1)} style={[styles.arrow, { borderColor: colors.border }, i === 0 && styles.dim]}>
                   <Text style={{ color: colors.text }}>▲</Text>
-                </Pressable>
-                <Pressable testID={`ads-block-down-${b.key}`} accessibilityRole="button" accessibilityLabel={s.down(name)} disabled={i === blocks.length - 1} onPress={() => move(i, 1)} style={[styles.arrow, { borderColor: colors.border }, i === blocks.length - 1 && styles.dim]}>
+                </PressableScale>
+                <PressableScale soft testID={`ads-block-down-${b.key}`} accessibilityRole="button" accessibilityLabel={s.down(name)} disabled={i === blocks.length - 1} onPress={() => move(i, 1)} style={[styles.arrow, { borderColor: colors.border }, i === blocks.length - 1 && styles.dim]}>
                   <Text style={{ color: colors.text }}>▼</Text>
-                </Pressable>
+                </PressableScale>
               </View>
             );
           })}

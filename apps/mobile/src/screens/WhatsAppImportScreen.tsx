@@ -1,5 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Expandable } from '../components/Expandable';
+import { PressableScale } from '../components/PressableScale';
+import { dayText } from '../dates';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
 import type { FlashListRef } from '@shopify/flash-list';
@@ -692,7 +695,7 @@ export function WhatsAppImportScreen() {
     const r = resolveRange({ kind, sinceText, untilText }, lastImportAt);
     const inRange = r.ok ? countInRange(info.perDay, r.since, r.until) : null;
     const options: { k: SinceKind; label: string }[] = [
-      ...(lastImportAt ? [{ k: 'last' as SinceKind, label: fill(W.sinceLast, { d: lastImportAt.slice(0, 10) }) }] : []),
+      ...(lastImportAt ? [{ k: 'last' as SinceKind, label: fill(W.sinceLast, { d: dayText(lang, lastImportAt) }) }] : []),
       { k: '7', label: W.days7 }, { k: '30', label: W.days30 }, { k: '90', label: W.days90 }, { k: 'all', label: W.sinceAll }, { k: 'custom', label: W.sinceCustom },
     ];
     const err = rangeError === 'since' ? W.errSince : rangeError === 'until' ? W.errUntil : rangeError === 'order' ? W.errOrder : null;
@@ -705,10 +708,10 @@ export function WhatsAppImportScreen() {
         <View style={styles.chips}>
           {rangeSelection.highlight}
           {options.map((o) => (
-            <Pressable key={o.k} onLayout={rangeSelection.measure(o.k)} testID={`wa-range-${o.k}`} accessibilityRole="button" accessibilityState={{ selected: kind === o.k }} onPress={() => { setKind(o.k); setRangeError(null); }}
+            <PressableScale soft key={o.k} onLayout={rangeSelection.measure(o.k)} testID={`wa-range-${o.k}`} accessibilityRole="button" accessibilityState={{ selected: kind === o.k }} onPress={() => { setKind(o.k); setRangeError(null); }}
               style={[styles.chip, { borderColor: kind === o.k ? colors.primary : colors.border }, kind === o.k && !rangeSelection.highlight && fills.action]}>
               <Text weight={kind === o.k ? 'bold' : 'regular'} style={{ color: kind === o.k ? colors.onPrimary : colors.text }}>{o.label}</Text>
-            </Pressable>
+            </PressableScale>
           ))}
         </View>
         {kind === 'custom' ? (
@@ -748,13 +751,13 @@ export function WhatsAppImportScreen() {
           </Card>
         ) : null}
         {hasTools ? (
-          <Pressable testID="wa-tools-toggle" accessibilityRole="button" accessibilityState={{ expanded: toolsOpen }} onPress={() => setToolsOpen((v) => !v)} style={[styles.row, styles.toolsHead]}>
+          <PressableScale soft testID="wa-tools-toggle" accessibilityRole="button" accessibilityState={{ expanded: toolsOpen }} onPress={() => setToolsOpen((v) => !v)} style={[styles.row, styles.toolsHead]}>
             <Icon name="tools" size={16} color={colors.text} />
             <Text weight="bold" style={[styles.flex, { color: colors.text }]}>{W.tools}</Text>
             <Chevron color={colors.muted} rtl={lang !== 'en'} expanded={toolsOpen} />
-          </Pressable>
+          </PressableScale>
         ) : null}
-        {toolsOpen ? (
+        <Expandable open={toolsOpen}>
         <View testID="wa-tools" style={styles.gap}>
         {bulkCount.deal + bulkCount.owner > 0 ? (
           <Card testID="wa-bulk" style={styles.card}>
@@ -786,18 +789,18 @@ export function WhatsAppImportScreen() {
         {counts.errors + counts.unchanged > 0 ? <Button testID="wa-discard-errors" label={fill(W.discardErrors, { x: counts.errors, y: counts.unchanged })} variant="secondary" size="sm" disabled={adding} onPress={discardErrors} /> : null}
         {counts.remaining > 0 ? <Button testID="wa-select-valid" label={W.selectValid} variant="secondary" size="sm" disabled={adding} onPress={selectValid} /> : null}
         {viewCounts.unchanged > 0 ? (
-          <Pressable testID="wa-hide-unchanged" accessibilityRole="checkbox" accessibilityState={{ checked: hideUnchanged }} onPress={() => setHideUnchanged((v) => !v)} style={styles.row}>
+          <PressableScale soft testID="wa-hide-unchanged" accessibilityRole="checkbox" accessibilityState={{ checked: hideUnchanged }} onPress={() => setHideUnchanged((v) => !v)} style={styles.row}>
             <View style={[styles.box, { borderColor: colors.primaryText }, hideUnchanged && { backgroundColor: colors.primary }]}>
               {hideUnchanged ? <Icon name="check" size={16} color={colors.onPrimary} /> : null}
             </View>
             <Text style={[styles.flex, { color: colors.text }]}>{W.hideUnchanged}</Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
-        {memCount > 0 ? <Pressable testID="wa-forget" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={confirmForget}><Text style={[styles.underline, { color: colors.muted }]}>{W.forget}</Text></Pressable> : null}
+        {memCount > 0 ? <PressableScale soft testID="wa-forget" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={confirmForget}><Text style={[styles.underline, { color: colors.muted }]}>{W.forget}</Text></PressableScale> : null}
         {forgotNote === 'ok' ? <StatusBanner tone="success" testID="wa-forgot-note" message={W.forgotten} /> : null}
         {forgotNote === 'fail' ? <StatusBanner tone="danger" testID="wa-forgot-failed" message={W.forgetFailed} /> : null}
         </View>
-        ) : null}
+        </Expandable>
         {readFailed ? (
           <Card testID="wa-read-failed" accentColor={colors.danger} variant="accent" style={styles.card}>
             <Text weight="bold" style={{ color: colors.danger }}>{W.readFailed}</Text>
@@ -807,16 +810,16 @@ export function WhatsAppImportScreen() {
         {counts.discarded > 0 ? (
           <Card testID="wa-discarded-bar" style={styles.card}>
             <View style={styles.row}>
-              <Pressable testID="wa-discarded-toggle" accessibilityRole="button" style={styles.flex} onPress={() => { setShowDiscarded((v) => !v); }}>
+              <PressableScale soft testID="wa-discarded-toggle" accessibilityRole="button" style={styles.flex} onPress={() => { setShowDiscarded((v) => !v); }}>
                 <Text style={{ color: colors.text }}>{fill(W.discardedLine, { n: counts.discarded })}</Text>
                 {earlierN > 0 ? <Text testID="wa-earlier-line" variant="caption" style={{ color: colors.muted }}>{fill(W.earlierLine, { n: earlierN })}</Text> : null}
-              </Pressable>
-              <Pressable testID="wa-restore-all" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={restoreAll}><Text weight="bold" style={{ color: colors.primaryInk }}>{W.restoreAll}</Text></Pressable>
+              </PressableScale>
+              <PressableScale soft testID="wa-restore-all" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={restoreAll}><Text weight="bold" style={{ color: colors.primaryInk }}>{W.restoreAll}</Text></PressableScale>
             </View>
             {showDiscarded ? list.filter((p) => p.discarded && p.state !== 'saved').map((p) => (
               <View key={p.id} style={styles.row}>
                 <Text variant="caption" style={[styles.flex, { color: colors.muted }]} numberOfLines={1}>{p.post.code ? `${p.post.code} · ` : ''}{p.post.orig || p.post.text}</Text>
-                <Pressable testID={`wa-restore-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.restorePost, { c: p.post.code ?? p.id })} disabled={adding} style={styles.hit} onPress={() => restore(p.id)}><Text weight="bold" style={{ color: colors.primaryInk }}>{W.restore}</Text></Pressable>
+                <PressableScale soft testID={`wa-restore-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.restorePost, { c: p.post.code ?? p.id })} disabled={adding} style={styles.hit} onPress={() => restore(p.id)}><Text weight="bold" style={{ color: colors.primaryInk }}>{W.restore}</Text></PressableScale>
               </View>
             )) : null}
           </Card>
@@ -834,10 +837,10 @@ export function WhatsAppImportScreen() {
           <View style={styles.chips}>
             {filterSelection.highlight}
             {([['all', W.filterAll, viewCounts.new + viewCounts.updated + viewCounts.fix + (hideUnchanged ? 0 : viewCounts.unchanged)], ['new', W.filterNew, viewCounts.new], ['updated', W.filterUpdated, viewCounts.updated], ['fix', W.filterFix, viewCounts.fix]] as const).map(([k, label, n]) => (
-              <Pressable key={k} onLayout={filterSelection.measure(k)} testID={`wa-filter-${k}`} accessibilityRole="button" accessibilityState={{ selected: filter === k }} onPress={() => setFilter(k)}
+              <PressableScale soft key={k} onLayout={filterSelection.measure(k)} testID={`wa-filter-${k}`} accessibilityRole="button" accessibilityState={{ selected: filter === k }} onPress={() => setFilter(k)}
                 style={[styles.chip, { borderColor: filter === k ? colors.primary : colors.border }, filter === k && !filterSelection.highlight && fills.action]}>
                 <Text weight={filter === k ? 'bold' : 'regular'} style={{ color: filter === k ? colors.onPrimary : colors.text }}>{label} ({n})</Text>
-              </Pressable>
+              </PressableScale>
             ))}
           </View>
         ) : null}
@@ -851,12 +854,12 @@ export function WhatsAppImportScreen() {
           <Card testID="wa-prior-bar" style={styles.card}>
             <View style={styles.row}>
               <Text testID="wa-prior-line" style={[styles.flex, { color: colors.text }]}>{fill(W.priorLine, { n: priorSaved.length })}</Text>
-              <Pressable testID="wa-prior-toggle" accessibilityRole="button" style={styles.hit} onPress={() => setShowPrior((v) => !v)}><Text weight="bold" style={{ color: colors.primaryInk }}>{showPrior ? W.priorHide : W.priorShow}</Text></Pressable>
+              <PressableScale soft testID="wa-prior-toggle" accessibilityRole="button" style={styles.hit} onPress={() => setShowPrior((v) => !v)}><Text weight="bold" style={{ color: colors.primaryInk }}>{showPrior ? W.priorHide : W.priorShow}</Text></PressableScale>
             </View>
             {showPrior ? priorSaved.map((p) => (
               <View key={p.id} style={styles.row}>
                 <Text variant="caption" style={[styles.flex, { color: colors.muted }]} numberOfLines={1}>{p.post.code ? `${p.post.code} · ` : ''}{p.post.orig || p.post.text}</Text>
-                <Pressable testID={`wa-bring-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.restorePost, { c: p.post.code ?? p.id })} disabled={adding} style={styles.hit} onPress={() => bringBack(p.id)}><Text weight="bold" style={{ color: colors.primaryInk }}>{W.restore}</Text></Pressable>
+                <PressableScale soft testID={`wa-bring-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.restorePost, { c: p.post.code ?? p.id })} disabled={adding} style={styles.hit} onPress={() => bringBack(p.id)}><Text weight="bold" style={{ color: colors.primaryInk }}>{W.restore}</Text></PressableScale>
               </View>
             )) : null}
           </Card>
@@ -866,9 +869,9 @@ export function WhatsAppImportScreen() {
         renderItem={renderPost}
         ListEmptyComponent={counts.remaining > 0 ? <Text testID="wa-empty-filter" style={[styles.tc, { color: colors.muted }]}>{W.emptyFilter}</Text> : undefined}
         ListFooterComponent={hideUnchanged && filter === 'all' && viewCounts.unchanged > 0 ? (
-          <Pressable testID="wa-unchanged-hidden" accessibilityRole="button" style={styles.hit} onPress={() => setHideUnchanged(false)}>
+          <PressableScale soft testID="wa-unchanged-hidden" accessibilityRole="button" style={styles.hit} onPress={() => setHideUnchanged(false)}>
             <Text style={[styles.tc, { color: colors.primaryInk }]}>{fill(W.unchangedHidden, { n: viewCounts.unchanged })}</Text>
-          </Pressable>
+          </PressableScale>
         ) : undefined}
       />
       <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={[styles.bottom, { borderColor: colors.border, backgroundColor: colors.bg, paddingBottom: spacing.md + insets.bottom }]}>
@@ -960,11 +963,11 @@ const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, locked, 
   return (
     <Card testID={`wa-post-${p.id}`} variant="accent" accentColor={missingFor(p).length ? colors.danger : colors.border} style={styles.card}>
       <View style={styles.row}>
-        <Pressable testID={`wa-pick-${p.id}`} accessibilityRole="checkbox" accessibilityLabel={fill(W.selectPost, { c: label })} accessibilityState={{ checked: p.picked, disabled: kind === 'error' || locked }} disabled={kind === 'error' || locked} onPress={() => onPick(p.id)} style={styles.hit}>
+        <PressableScale soft testID={`wa-pick-${p.id}`} accessibilityRole="checkbox" accessibilityLabel={fill(W.selectPost, { c: label })} accessibilityState={{ checked: p.picked, disabled: kind === 'error' || locked }} disabled={kind === 'error' || locked} onPress={() => onPick(p.id)} style={styles.hit}>
           <View style={[styles.box, { borderColor: colors.primaryText }, p.picked && { backgroundColor: colors.primary }]}>
             {p.picked ? <Icon name="check" size={16} color={colors.onPrimary} /> : null}
           </View>
-        </Pressable>
+        </PressableScale>
         <View style={styles.flex}>
           <BadgeLine W={W} badge={badge} colors={colors} willChange={p.plan?.kind === 'update'} />
           {kind === 'unchanged' ? <Text testID={`wa-unchanged-${p.id}`} weight="bold" style={{ color: colors.muted }}>{W.unchangedBadge}</Text> : null}
@@ -977,30 +980,30 @@ const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, locked, 
       </View>
       <SummaryGrid W={W} lang={lang} J={J} post={p} colors={colors} changed={new Set((changes ?? []).map((c) => c.field.replace(/^details./, '')))} />
       {missingFor(p).length > 0 && badge.kind !== 'taken' ? (
-        <Pressable testID={`wa-fix-${p.id}`} accessibilityRole="button" disabled={locked} accessibilityState={{ disabled: locked }} onPress={() => onEdit(p.id)} style={[styles.hit, styles.selfStart]}>
+        <PressableScale soft testID={`wa-fix-${p.id}`} accessibilityRole="button" disabled={locked} accessibilityState={{ disabled: locked }} onPress={() => onEdit(p.id)} style={[styles.hit, styles.selfStart]}>
           <Text weight="bold" style={[styles.underline, { color: colors.primaryInk }]}>{W.fixNow}</Text>
-        </Pressable>
+        </PressableScale>
       ) : null}
-      <Pressable testID={`wa-desc-${p.id}`} accessibilityRole="button" accessibilityLabel={`${W.originalTitle}: ${open ? W.showLess : W.showMore}`} accessibilityState={{ expanded: open }} onPress={() => onToggleText(p.id)}>
+      <PressableScale soft testID={`wa-desc-${p.id}`} accessibilityRole="button" accessibilityLabel={`${W.originalTitle}: ${open ? W.showLess : W.showMore}`} accessibilityState={{ expanded: open }} onPress={() => onToggleText(p.id)}>
         <View style={styles.iconRow}><Icon name="chat" size={14} color={colors.muted} /><Text variant="caption" weight="bold" style={{ color: colors.muted }}>{W.originalTitle}</Text></View>
         <Text variant="caption" style={{ color: colors.muted }} numberOfLines={open ? undefined : 3}>{p.post.orig || p.post.text}</Text>
         <Text variant="caption" style={{ color: colors.primaryInk }}>{open ? W.showLess : W.showMore}</Text>
-      </Pressable>
+      </PressableScale>
       {p.photos.length ? (
         <View style={styles.photos}>
           <Text testID={`wa-count-${p.id}`} style={{ color: colors.muted }}>{fill(W.kept, { k: kept })}{p.post.videos ? `  ·  ${fill(W.videos, { n: p.post.videos })}` : ''}</Text>
           {p.photos.length > 15 ? <Text style={{ color: colors.accentText }}>{W.pickNote}</Text> : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
             {(moreOpen ? p.photos : p.photos.slice(0, THUMB_CAP)).map((f, n) => (
-              <Pressable key={f.uri} testID={`wa-photo-${p.id}-${n}`} accessibilityRole="checkbox" accessibilityLabel={`${fill(W.photoN, { n: n + 1 })}: ${f.notKept ? W.photoOut : W.photoKept}`} accessibilityState={{ checked: !f.notKept, disabled: locked }} disabled={locked} onPress={() => onTogglePhoto(p.id, f.uri)} style={f.notKept ? styles.dim : undefined}>
+              <PressableScale soft key={f.uri} testID={`wa-photo-${p.id}-${n}`} accessibilityRole="checkbox" accessibilityLabel={`${fill(W.photoN, { n: n + 1 })}: ${f.notKept ? W.photoOut : W.photoKept}`} accessibilityState={{ checked: !f.notKept, disabled: locked }} disabled={locked} onPress={() => onTogglePhoto(p.id, f.uri)} style={f.notKept ? styles.dim : undefined}>
                 <SmartImage uri={f.uri} style={styles.thumb} />
                 {f.notKept ? null : <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.tick, { backgroundColor: colors.primary }]}><Icon name="check" size={14} color={colors.onPrimary} /></View>}
-              </Pressable>
+              </PressableScale>
             ))}
             {!moreOpen && p.photos.length > THUMB_CAP ? (
-              <Pressable testID={`wa-more-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.morePhotos, { n: p.photos.length - THUMB_CAP })} onPress={() => onMore(p.id)} style={[styles.thumb, styles.moreChip, { borderColor: colors.border, backgroundColor: colors.card }]}>
+              <PressableScale soft testID={`wa-more-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.morePhotos, { n: p.photos.length - THUMB_CAP })} onPress={() => onMore(p.id)} style={[styles.thumb, styles.moreChip, { borderColor: colors.border, backgroundColor: colors.card }]}>
                 <Text weight="bold" style={{ color: colors.text }}>+{p.photos.length - THUMB_CAP}</Text>
-              </Pressable>
+              </PressableScale>
             ) : null}
           </ScrollView>
         </View>
@@ -1008,9 +1011,9 @@ const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, locked, 
       {p.note ? <Text style={{ color: colors.danger }}>{p.state === 'needs_edit' ? `${W.stateNeedsEdit}: ` : ''}{p.note}</Text> : null}
       {p.state === 'failed' && !p.note ? <Text style={{ color: colors.danger }}>{W.stateFailed}</Text> : null}
       <Button testID={`wa-edit-${p.id}`} label={badge.kind === 'update' ? W.editUpdate : W.edit} disabled={locked || badge.kind === 'taken'} onPress={() => onEdit(p.id)} />
-      <Pressable testID={`wa-discard-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.discardPost, { c: label })} accessibilityState={{ disabled: locked }} disabled={locked} onPress={() => onDiscard(p.id)} style={[styles.hit, styles.selfCenter]}>
+      <PressableScale soft testID={`wa-discard-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.discardPost, { c: label })} accessibilityState={{ disabled: locked }} disabled={locked} onPress={() => onDiscard(p.id)} style={[styles.hit, styles.selfCenter]}>
         <Text style={[styles.underline, { color: colors.muted }]}>{W.discard}</Text>
-      </Pressable>
+      </PressableScale>
     </Card>
   );
 }, (a, b) => {
