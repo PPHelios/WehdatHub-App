@@ -67,9 +67,9 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
 
   // One failure line on Home (the alerts part), never an empty section that reads as "nothing to do".
   if (part && part !== 'agenda' && q.isPending) return null;
-  if (part === 'rest' && (q.isError || !q.data)) return null;
+  if (part === 'rest' && (!q.data)) return null;
   if (q.isPending) return suppressLoading ? null : <Loading kind="lines" label={t(lang, 'loading')} />;
-  if (q.isError || !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} altLabel={t(lang, 'openUnits')} onAlt={() => stack.navigate('UnitsList')} />;
+  if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} altLabel={t(lang, 'openUnits')} onAlt={() => stack.navigate('UnitsList')} />;
   const { counts, tasks, moreTasks, coldCallCallbacks, coldCallDue, coldCallCampaigns } = q.data;
   const callbacks = coldCallCallbacks ?? [];
   const viewing = brief?.viewing;
@@ -208,7 +208,7 @@ export function TodayDetails({ brief, scope, entry = false, suppressLoading = fa
                   <View style={styles.grow}><TodayWhatsApp phone={task.phone} label={t(lang, 'ag_whatsapp')} /></View>
                   {task.kind !== 'viewing' ? <View style={styles.grow}><Button home testID={`agenda-noanswer-${task.ref}`} size="sm" variant="quiet" label={lang === 'ar' ? 'نتيجة الاتصال' : 'Call result'} onPress={() => setOutcome({
                     title: task.name || task.ref,
-                    body: lang === 'ar' ? 'سجّل إن العميل ما ردّش وحدّد ميعاد للمكالمة الجاية.' : 'Log no answer and schedule the next call.',
+                    body: lang === 'ar' ? 'سجّل إن الليد ما ردّش وحدّد ميعاد للمكالمة الجاية.' : 'Log no answer and schedule the next call.',
                     actions: [{ testID: 'agenda-confirm-noanswer', label: t(lang, 'll_noAnswer'), onPress: () => { void noAnswer(task.ref); } }],
                   })} /></View> : null}
                 </View>

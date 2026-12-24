@@ -14,6 +14,7 @@ import { ErrorView, Loading } from '../components/StateViews';
 import { NotificationLogBox } from '../components/NotificationLogBox';
 import { useRights } from '../rights';
 import { toast } from '../components/Toast';
+import { errorText } from '../errors';
 import { t } from '../i18n';
 import { retryPushRegistration, usePushStatus } from '../push';
 import { PortalAlertsBox } from '../components/PortalAlertsBox';
@@ -45,7 +46,7 @@ export function NotificationsScreen() {
   }, [q.data]);
 
   if (q.isLoading) return <Loading kind="lines" />;
-  if (q.isError || !draft) return <ErrorView message={t(lang, 'serverError')} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
+  if (!draft) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
 
   const channels: { value: NotifyChannel; label: string }[] = [
     { value: 'both', label: t(lang, 'chBoth') },
@@ -64,9 +65,9 @@ export function NotificationsScreen() {
   const persist = async (body: Partial<NotificationSettingsInput>, revert: () => void) => {
     try {
       await api.saveNotificationSettings({ ...base(), ...body });
-    } catch {
+    } catch (e) {
       revert();
-      toast(t(lang, 'notifSaveFail'), true);
+      toast(errorText(e, lang), true);
     }
   };
   const setKind = (k: string, patch: Partial<NotificationSettings['kinds'][string]>) => {
@@ -96,8 +97,8 @@ export function NotificationsScreen() {
       const saved = await api.saveNotificationSettings({ ...base(), quiet: draft.quiet });
       queries.setQueryData(['notification-settings'], saved);
       toast(t(lang, 'notifSaved'));
-    } catch {
-      toast(t(lang, 'notifSaveFail'), true);
+    } catch (e) {
+      toast(errorText(e, lang), true);
     } finally {
       setQuietBusy(false);
     }

@@ -29,6 +29,7 @@ import { rowDate } from '../dates';
 import { UnitCard } from '../components/UnitCard';
 import { errorText } from '../errors';
 import { t } from '../i18n';
+import { useScreenLoad } from '../usage';
 import { openAssistant } from '../searchLink';
 import type { RootStackParams } from '../navigation';
 import { Split, useColumns, useWide } from '../layout';
@@ -105,6 +106,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
       return nextOffset > last.offset && nextOffset < last.total ? nextOffset : undefined;
     },
   });
+  useScreenLoad('units', Boolean(list.data));
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const counts = list.data?.pages[0]?.counts;
   const rights = useRights();

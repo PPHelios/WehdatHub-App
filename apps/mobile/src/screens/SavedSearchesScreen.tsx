@@ -11,6 +11,7 @@ import { Button } from '../components/Button';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { UnitCard } from '../components/UnitCard';
 import { errorText } from '../errors';
+import { toast } from '../components/Toast';
 import { t } from '../i18n';
 import { openAssistant } from '../searchLink';
 import type { RootStackParams } from '../navigation';
@@ -25,7 +26,7 @@ export function SavedSearchesScreen() {
   const list = useQuery({ queryKey: ['saved-searches'], queryFn: () => api.savedSearches() });
   const one = useQuery({ queryKey: ['saved-search', open], queryFn: () => api.savedSearch(open as string), enabled: Boolean(open) });
   if (list.isPending) return <Loading kind="rows" label={t(lang, 'loading')} />;
-  if (list.isError || !list.data) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
+  if (!list.data) return <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} />;
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={async () => { await list.refetch(); }} />}>
       {list.data.items.length === 0 ? <EmptyView title={t(lang, 'savedSearchesEmpty')} icon="bookmark" actionLabel={t(lang, 'searchNow')} onAction={() => openAssistant(nav)} /> : null}
@@ -36,7 +37,7 @@ export function SavedSearchesScreen() {
             <Text style={{ color: colors.muted }}>{s.total} {t(lang, 'results')}{s.fresh ? ` · 🆕 ${s.fresh}` : ''}</Text>
           </PressableScale>
           {open === s.id && one.data ? one.data.items.map((u) => <UnitCard key={u.id} unit={u} lang={lang} onPress={() => nav.navigate('Unit', { code: u.code })} />) : null}
-          <Button testID={`saved-delete-${s.id}`} variant="secondary" label={t(lang, 'delete')} onPress={async () => { await api.deleteSavedSearch(s.id); setOpen(null); await list.refetch(); }} />
+          <Button testID={`saved-delete-${s.id}`} variant="secondary" label={t(lang, 'delete')} onPress={async () => { try { await api.deleteSavedSearch(s.id); setOpen(null); await list.refetch(); } catch (e) { toast(errorText(e, lang), true); } }} />
         </View>
       ))}
     </ScrollView>

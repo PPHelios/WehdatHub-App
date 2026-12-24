@@ -45,10 +45,10 @@ export function LeadOffers({ leadRef, canWork, lang, onStage }: { leadRef: strin
   if (q.isError) return <ErrorView message={errorText(q.error, lang)} retryLabel={l('جرب تاني', 'Try again')} onRetry={async () => { await q.refetch(); }} />;
   return (
     <View style={styles.box}>
-      {items.length ? null : <Text style={{ color: colors.muted }}>{l('سجّل عرض العميل أو رد المالك، وهنفكرك قبل ما يخلص بيوم.', "Record the client's offer or the owner's reply. You'll be reminded a day before it ends.")}</Text>}
+      {items.length ? null : <Text style={{ color: colors.muted }}>{l('سجّل عرض الليد أو رد المالك، وهنفكرك قبل ما يخلص بيوم.', "Record the client's offer or the owner's reply. You'll be reminded a day before it ends.")}</Text>}
       {items.map((o) => {
         const [ar, en, tone] = STATUS[o.status];
-        const more = [o.by === 'owner' ? l('المالك', 'Owner') : l('العميل', 'Client'), o.unit, o.depositText ? `${l('عربون', 'Deposit')} ${o.depositText}` : null, o.validUntil ? `${l('لحد', 'Until')} ${o.validUntil}` : null].filter(Boolean).join(' · ');
+        const more = [o.by === 'owner' ? l('المالك', 'Owner') : l('الليد', 'Client'), o.unit, o.depositText ? `${l('عربون', 'Deposit')} ${o.depositText}` : null, o.validUntil ? `${l('لحد', 'Until')} ${o.validUntil}` : null].filter(Boolean).join(' · ');
         return (
           <View key={o.id} testID={`offer-${o.status}`} style={[styles.row, { borderBottomColor: colors.border }]}>
             <View style={styles.head}><Text weight="bold" style={{ color: colors.text }}>{o.amountText}</Text><Pill tone={tone} label={l(ar, en)} /></View>
@@ -72,7 +72,7 @@ export function LeadOffers({ leadRef, canWork, lang, onStage }: { leadRef: strin
       <Expandable open={canWork && Boolean(form)}>
         <View style={styles.box}>
           <Field testID="offer-amount" label={l('المبلغ *', 'Amount *')} required value={form?.amount ?? ''} onChangeText={(amount) => set({ amount })} placeholder={l('مثلاً 5 مليون', 'e.g. 5 million')} />
-          <Chips<LeadOffer['by']> options={[{ value: 'client', label: l('عرض العميل', "Client's offer") }, { value: 'owner', label: l('عرض المالك', "Owner's offer") }]} value={form?.by ?? 'client'} onChange={(by) => set({ by })} />
+          <Chips<LeadOffer['by']> options={[{ value: 'client', label: l('عرض الليد', "Client's offer") }, { value: 'owner', label: l('عرض المالك', "Owner's offer") }]} value={form?.by ?? 'client'} onChange={(by) => set({ by })} />
           <DateField testID="offer-until" lang={lang} label={l('ساري لحد (اختياري)', 'Valid until (optional)')} value={form?.validUntil ?? ''} onChange={(validUntil) => set({ validUntil })} />
           <Field label={l('العربون (اختياري)', 'Deposit (optional)')} value={form?.deposit ?? ''} onChangeText={(deposit) => set({ deposit })} />
           <Field label={l('كود الوحدة (اختياري)', 'Unit code (optional)')} autoCapitalize="characters" value={form?.unit ?? ''} onChangeText={(unit) => set({ unit })} />

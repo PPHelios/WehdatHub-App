@@ -26,7 +26,7 @@ import { Section, SectionGroup } from '../components/Section';
 import { ActionDock } from '../components/ActionDock';
 import { HubTabs } from '../components/HubTabs';
 import { Sheet } from '../components/Sheet';
-import { usage } from '../usage';
+import { usage, useScreenLoad } from '../usage';
 import { LeadActions } from '../components/LeadActions';
 import { LeadRequestFields } from '../components/LeadRequestFields';
 import { ViewingForm } from '../components/ViewingForm';
@@ -211,6 +211,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const ref = leadRef ?? routeRef ?? '';
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['lead', ref], queryFn: () => api.lead(ref) });
+  useScreenLoad('lead', Boolean(q.data));
   const [note, setNote] = useState('');
   const [lostReason, setLostReason] = useState('');
   const [askLost, setAskLost] = useState(false);

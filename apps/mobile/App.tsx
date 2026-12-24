@@ -42,7 +42,11 @@ import { Splash } from './src/components/Splash';
 I18nManager.allowRTL(true);
 useSplash.setState({ playing: true });
 
-const queries = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000, gcTime: DAY } } });
+const queries = new QueryClient({ defaultOptions: {
+  // Offline, a call fails and says so (errors.ts) instead of waiting in silence; saved lists stay on screen.
+  queries: { retry: 1, staleTime: 30_000, gcTime: DAY, networkMode: 'always' },
+  mutations: { networkMode: 'always' },
+} });
 
 // Tell TanStack when the app is in the foreground (refetch on focus).
 focusManager.setEventListener((handleFocus) => {

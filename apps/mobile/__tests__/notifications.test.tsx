@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NotificationsScreen } from '../src/screens/NotificationsScreen';
 import { api } from '../src/api';
 import { t } from '../src/i18n';
+import { errorText } from '../src/errors';
 import { useToastStore } from '../src/components/Toast';
 import { usePushStatus } from '../src/push';
 
@@ -75,7 +76,7 @@ test('a failed save puts the switch back and says so', async () => {
   await waitFor(() => expect(screen.getByTestId('kind-follow_up')).toBeTruthy());
   await fireEvent(screen.getByTestId('on-follow_up'), 'valueChange', false);
   await waitFor(() => expect(screen.getByTestId('on-follow_up').props.value).toBe(true));
-  expect(useToastStore.getState()).toMatchObject({ text: t('ar', 'notifSaveFail'), bad: true });
+  expect(useToastStore.getState()).toMatchObject({ text: errorText(new Error('offline'), 'ar'), bad: true });
 });
 
 test('a failed reminder save takes the reminder back', async () => {

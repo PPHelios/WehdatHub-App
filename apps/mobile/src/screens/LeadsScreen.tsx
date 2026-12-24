@@ -26,6 +26,7 @@ import { tick } from '../haptics';
 import { EmptyView, ErrorView, Loading, PickHint } from '../components/StateViews';
 import { errorText } from '../errors';
 import { queueLabel as queueName, stageLabel, t, type StringKey } from '../i18n';
+import { useScreenLoad } from '../usage';
 import type { RootStackParams } from '../navigation';
 import { Split, useColumns, useWide } from '../layout';
 import { LeadScreen } from './LeadScreen';
@@ -122,6 +123,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       }),
     getNextPageParam: (last: LeadsPage) => (last.more ? last.offset + last.limit : undefined),
   });
+  useScreenLoad('leads', Boolean(list.data));
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const tabCounts = useQuery({
     queryKey: ['leads', 'counts', { q, unassigned, brokerFilter, teamFilter, queueFilter, sourceFilter, creatorFilter, period }],

@@ -30,8 +30,8 @@ export const UNIT_STATUS: Opt[] = [
 /** Viewing status (services/viewings.js; same words as the website's lead page). */
 export const VIEWING_STATUS: Opt[] = [
   { value: 'proposed', ar: 'متحدد', en: 'Scheduled' }, { value: 'confirmed', ar: 'مؤكّد', en: 'Confirmed' },
-  { value: 'reschedule', ar: 'محتاج ميعاد تاني', en: 'Reschedule requested' }, { value: 'attended', ar: 'العميل حضر', en: 'Attended' },
-  { value: 'no_show', ar: 'العميل ماحضرش', en: 'No-show' }, { value: 'cancelled', ar: 'اتلغت', en: 'Cancelled' },
+  { value: 'reschedule', ar: 'محتاج ميعاد تاني', en: 'Reschedule requested' }, { value: 'attended', ar: 'الليد حضر', en: 'Attended' },
+  { value: 'no_show', ar: 'الليد ماحضرش', en: 'No-show' }, { value: 'cancelled', ar: 'اتلغت', en: 'Cancelled' },
   // A viewing follow-up with no calendar booking (answer lists only).
   { value: 'planned', ar: 'متابعة من غير حجز', en: 'Follow-up only' },
 ];
