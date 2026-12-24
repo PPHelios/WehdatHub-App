@@ -1,131 +1,128 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { PressableScale } from './PressableScale';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { AppText as Text } from './AppText';
-import { toast } from './Toast';
+import Animated from 'react-native-reanimated';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ApiChecklist, ApiChecklistStep } from '@wehdathub/shared';
 import { track } from '../analytics';
+import { api } from '../api';
 import { useAuth } from '../auth';
-import { t, type StringKey } from '../i18n';
-import { radius, spacing, typeScale, useTheme } from '../theme';
+import { errorText } from '../errors';
+import { t } from '../i18n';
+import { enter, exit, layout } from '../motion';
+import type { RootStackParams } from '../navigation';
+import { meOptions } from '../queries';
+import { openAssistant } from '../searchLink';
+import { radius, spacing, useTheme } from '../theme';
+import { AppText as Text } from './AppText';
+import { Button } from './Button';
+import { Icon } from './Icon';
+import { PressableScale } from './PressableScale';
+import { SectionCard } from './SectionCard';
+import { toast } from './Toast';
 
-export type OnboardingStatus = {
-  hasUnit: boolean;
-  hasSharedLink: boolean;
-  telegramConnected: boolean;
-  hasAsked?: boolean;
-  hasPhotos?: boolean;
+type Nav = NativeStackNavigationProp<RootStackParams>;
+
+/** The server's step targets on the app's screens. A step with a target that is not here is left out. */
+const OPEN: Record<string, (nav: Nav) => void> = {
+  unit_new: (nav) => nav.navigate('AddUnit'),
+  units: (nav) => nav.navigate('UnitsList'),
+  units_no_photos: (nav) => nav.navigate('UnitsList', { missingPhotos: true }),
+  units_missing: (nav) => nav.navigate('UnitsConfirm', { initialTab: 'details' }),
+  lead_new: (nav) => nav.navigate('NewLead'),
+  leads: (nav) => nav.navigate('LeadsList'),
+  leads_unassigned: (nav) => nav.navigate('LeadsList', { queue: 'unassigned' }),
+  leads_late: (nav) => nav.navigate('LeadsList', { tab: 'overdue_calls' }),
+  team: (nav) => nav.navigate('Team'),
+  team_invite: (nav) => nav.navigate('Invite'),
+  search: (nav) => openAssistant(nav),
+  telegram: (nav) => nav.navigate('ConnectTelegram'),
 };
 
-type Props = {
-  onboarding: OnboardingStatus;
-  optionalTelegram?: boolean;
-  onAddUnit: () => void;
-  /** Opens the units list (used when the broker already has units). */
-  onShareSample: () => void;
-  onConnectTelegram: () => void;
-  onAsk?: () => void;
-  onAddPhotos?: () => void;
-  onDismiss: () => void;
-};
-
-type StepId = 'add' | 'share' | 'telegram' | 'ask' | 'photos';
-
-/** One dismiss flag per broker, so a second broker on the same phone still sees the card. */
-export const starterDismissKey = (brokerId?: string) => `wehdathub.starterDismissed:${brokerId ?? ''}`;
-
-/** The steps for a role, in order. */
-export function starterSteps(role?: string): StepId[] {
-  if (role === 'data_entry') return ['add', 'photos'];
-  if (role === 'owner' || role === 'manager' || role === 'admin') return ['add', 'share', 'telegram'];
-  return ['telegram', 'ask', 'share'];
-}
-
-const LABEL: Record<StepId, StringKey> = { add: 'starterStep1', share: 'starterStepShare', telegram: 'starterStep3', ask: 'starterStepAsk', photos: 'starterStepPhotos' };
-
-/** Hides the card for this broker once dismissed; reads the saved flag first (hidden until it is known). */
-export function useStarterDismissed(brokerId?: string): [boolean, () => void] {
-  const [dismissed, setDismissed] = useState(true);
-  useEffect(() => {
-    AsyncStorage.getItem(starterDismissKey(brokerId)).then((v) => setDismissed(v === '1')).catch(() => setDismissed(false));
-  }, [brokerId]);
-  return [dismissed, () => { setDismissed(true); AsyncStorage.setItem(starterDismissKey(brokerId), '1').catch(() => undefined); }];
-}
-
-export function StarterCard({ onboarding, optionalTelegram, onAddUnit, onShareSample, onConnectTelegram, onAsk, onAddPhotos, onDismiss }: Props) {
+/** The first steps on Home: the server's list for this person (their role, ticked from their own work), until it is finished or hidden. */
+export function StarterCard() {
   const { colors } = useTheme();
-  const broker = useAuth((s) => s.broker);
-  const lang = broker?.lang ?? 'ar';
-  const scale = useSharedValue(1);
-  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  const [finished, setFinished] = useState(false);
+  const nav = useNavigation<Nav>();
+  const qc = useQueryClient();
+  const lang = useAuth((s) => s.broker?.lang) ?? 'ar';
+  const list = useQuery(meOptions()).data?.checklist;
 
-  const doneOf = (id: StepId) => id === 'add' ? onboarding.hasUnit
-    : id === 'share' ? onboarding.hasSharedLink
-      : id === 'telegram' ? onboarding.telegramConnected
-        : id === 'ask' ? Boolean(onboarding.hasAsked)
-          : Boolean(onboarding.hasPhotos);
-  const press = (id: StepId) => id === 'add' ? onAddUnit
-    : id === 'share' ? (onboarding.hasUnit ? onShareSample : onAddUnit)
-      : id === 'telegram' ? onConnectTelegram
-        : id === 'ask' ? (onAsk ?? (() => undefined))
-          : (onAddPhotos ?? onShareSample);
-  const ids = starterSteps(broker?.role);
-  const allDone = ids.every((id) => (optionalTelegram && id === 'telegram') || doneOf(id));
-
-  const before = useRef<Set<StepId> | null>(null);
+  // Back on Home after doing a step elsewhere: ask again, only while the list is open.
+  const isOpen = Boolean(list?.open);
+  const focused = useIsFocused();
+  const wasAway = useRef(false);
   useEffect(() => {
-    const now = new Set(ids.filter(doneOf));
-    // The first render only records what was already done; later ticks are steps finished now.
-    if (before.current) now.forEach((id) => { if (!before.current!.has(id)) track('starter_step_done', { step: id }); });
-    before.current = now;
-  });
+    if (!focused) { wasAway.current = true; return; }
+    if (isOpen && wasAway.current) qc.invalidateQueries({ queryKey: ['me'] });
+    wasAway.current = false;
+  }, [focused, isOpen, qc]);
 
-  const openedDone = useRef(allDone);
+  // Finished while this screen was in use: said once. The server closes the list by itself.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!allDone || openedDone.current) return;
-    toast(t(lang, 'starterAllDone'));
-    scale.value = withSequence(withTiming(1.06, { duration: 160 }), withTiming(1, { duration: 160 }));
-    const h = setTimeout(() => setFinished(true), 900);
-    return () => clearTimeout(h);
-  }, [allDone, lang, scale]);
+    if (list?.open) wasOpen.current = true;
+    else if (list?.finished && wasOpen.current) { wasOpen.current = false; toast(t(lang, 'starterAllDone')); }
+  }, [lang, list]);
 
-  if (finished || openedDone.current) return null;
+  const doneBefore = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!list?.steps) return;
+    const now = new Set(list.steps.filter((s) => s.done).map((s) => s.id));
+    // The first answer only records what was already done; later ticks are steps finished now.
+    if (doneBefore.current) now.forEach((id) => { if (!doneBefore.current!.has(id)) track('starter_step_done', { step: id }); });
+    doneBefore.current = now;
+  }, [list]);
 
+  if (!list?.open || !list.steps) return null;
+  const steps = list.steps.filter((s) => OPEN[s.target]);
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ['me'] });
+  const open = (s: ApiChecklistStep) => {
+    if (s.seen && !s.done) api.checklist('seen', s.id).then(refresh).catch(() => undefined);
+    OPEN[s.target](nav);
+  };
+  const hide = () => {
+    qc.setQueryData<{ checklist?: ApiChecklist }>(['me'], (me) => (me ? { ...me, checklist: { open: false } } : me));
+    api.checklist('close').catch((e) => { toast(errorText(e, lang), true); refresh(); });
+  };
+
+  const count = t(lang, 'starterCount').replace('{done}', String(list.done)).replace('{total}', String(list.total));
   return (
-    <Animated.View testID="starter-card" style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, pop]}>
-      <View style={styles.head}>
-        <Text style={[styles.title, { color: colors.text }]}>{t(lang, 'starterTitle')}</Text>
-        <PressableScale soft testID="starter-dismiss" onPress={onDismiss} hitSlop={8}>
-          <Text style={[styles.dismiss, { color: colors.muted }]}>{t(lang, 'starterDismiss')}</Text>
-        </PressableScale>
-      </View>
-      <View style={styles.list}>
-        {ids.map((id, i) => {
-          const done = doneOf(id);
+    <Animated.View entering={enter()} exiting={exit} layout={layout}>
+      <SectionCard testID="starter-card" title={t(lang, 'starterTitle')} subtitle={list.finished ? t(lang, 'starterAllDone') : t(lang, 'starterBack')}
+        action={<Button testID="starter-dismiss" size="sm" variant="quiet" label={t(lang, 'starterDismiss')} onPress={hide} />}>
+        <View style={styles.progress} accessible accessibilityLabel={count}>
+          <View style={[styles.track, { backgroundColor: colors.border }]}>
+            <View style={[styles.fill, { backgroundColor: colors.primary, width: `${Math.round(((list.done ?? 0) / Math.max(1, list.total ?? 1)) * 100)}%` }]} />
+          </View>
+          <Text variant="caption" weight="bold" style={{ color: colors.text }}>{count}</Text>
+        </View>
+        {steps.map((s, i) => {
+          const next = s.id === list.next;
           return (
-            <PressableScale soft accessibilityRole="button" key={id} testID={`starter-step-${i + 1}`} onPress={press(id)} style={[styles.row, { borderColor: colors.border }]}>
-              <Text style={[styles.check, { color: done ? colors.primaryText : colors.muted }]}>{done ? '✓' : '○'}</Text>
-              <Text style={[styles.stepText, { color: done ? colors.muted : colors.text, textDecorationLine: done ? 'line-through' : 'none' }]}>
-                {t(lang, LABEL[id])}
-                {optionalTelegram && id === 'telegram' ? (lang === 'ar' ? ' (اختياري)' : ' (optional)') : ''}
-              </Text>
+            <PressableScale soft key={s.id} testID={`starter-step-${s.id}`} accessibilityRole="button" accessibilityState={{ checked: s.done }} onPress={() => open(s)}
+              style={[styles.row, next && { backgroundColor: colors.primarySoft }]}>
+              <View style={[styles.mark, { borderColor: next ? colors.primary : colors.border }, s.done && { borderColor: colors.okSoft, backgroundColor: colors.okSoft }]}>
+                {s.done ? <Icon name="check" size={16} color={colors.okInk} /> : <Text variant="caption" weight="bold" style={{ color: next ? colors.primaryInk : colors.muted }}>{i + 1}</Text>}
+              </View>
+              <View style={styles.copy}>
+                <Text variant="body" weight={s.done ? 'regular' : 'bold'} style={{ color: s.done ? colors.muted : colors.text }}>{s.optional ? `${s.label} ${t(lang, 'starterOptional')}` : s.label}</Text>
+                {next ? <Text variant="bodySm" style={{ color: colors.muted }}>{s.why}</Text> : null}
+              </View>
             </PressableScale>
           );
         })}
-      </View>
+      </SectionCard>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
-  dismiss: { fontSize: typeScale.bodySm.fontSize },
-  list: { gap: spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth },
-  check: { fontSize: typeScale.body.fontSize, fontWeight: '700', width: 20, textAlign: 'center' },
-  stepText: { flex: 1, fontSize: typeScale.bodySm.fontSize },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  track: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, paddingVertical: spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radius.md },
+  mark: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, gap: 2 },
 });

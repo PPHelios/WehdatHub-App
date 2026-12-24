@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { ApiClientError } from '@wehdathub/shared';
 import { api } from '../api';
@@ -10,6 +11,7 @@ import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
 import { Button } from '../components/Button';
 import { AppSettings } from '../components/AppSettings';
+import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { DeleteAgencySheet } from '../components/DeleteAgencySheet';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
@@ -26,6 +28,7 @@ import type { RootStackParams } from '../navigation';
 import { usePrefs } from '../prefs';
 import { stopPush } from '../push';
 import { meOptions } from '../queries';
+import { openAssistant } from '../searchLink';
 import { hasNavApp, useRightsState } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { NotificationsScreen } from './NotificationsScreen';
@@ -47,6 +50,7 @@ export function SettingsHubScreen() {
   const { broker, signOut } = useAuth();
   const lang = broker?.lang ?? 'ar';
   const route = useRoute<RouteProp<RootStackParams, 'SettingsHub'>>();
+  const stack = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const [tab, setTab] = useState<SettingsHubTab>(route.params?.initialTab ?? 'app');
 
   const queries = useQueryClient();
@@ -73,6 +77,16 @@ export function SettingsHubScreen() {
   const { rights, nav, workspace } = useRightsState();
   const isSolo = workspace?.mode ? workspace.mode === 'solo' : Boolean(workspace?.solo);
   const ts = me.data?.testSwitch ?? null;
+
+  const reopenSteps = async () => {
+    try {
+      await api.checklist('open');
+      await queries.invalidateQueries({ queryKey: ['me'] });
+      openAssistant(stack);
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    }
+  };
 
   const switchRole = async (role: string) => {
     await api.testRole(role).catch(() => {});
@@ -311,6 +325,12 @@ export function SettingsHubScreen() {
 
         {activeTab === 'support' ? (
           <ScrollView contentContainerStyle={styles.pad} style={{ backgroundColor: colors.bg }}>
+            {me.data?.checklist ? (
+              <Card testID="starter-reopen" onPress={() => { void reopenSteps(); }}>
+                <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'starterTitle')}</Text>
+                <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'starterSettings')}</Text>
+              </Card>
+            ) : null}
             <ReportScreen />
             {ts ? (
               <View style={[styles.card, elev('md'), { borderColor: colors.border, backgroundColor: colors.card, marginTop: spacing.md }]} testID="test-switch">

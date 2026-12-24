@@ -44,6 +44,11 @@ export interface AiUsage {
 export interface ApiBroker { id: string; name: string; role: string; lang: Lang; avatarUrl?: string | null }
 export interface ApiAgency { id: string; name: string; slug: string; logoUrl: string | null }
 /** Present only for the test number: its roles, its own role, and whether it may view NCH (read only). */
+/** One first step: what it says and where it opens (the app maps `target` to a screen). `seen`: opening it is what ticks it. */
+export interface ApiChecklistStep { id: string; label: string; why: string; target: string; done: boolean; optional?: boolean; seen?: boolean }
+/** The first steps for this person; the server ticks them from their work. Closed ones carry no steps, except the answer that says they were just finished. */
+export interface ApiChecklist { open: boolean; reopened?: boolean; steps?: ApiChecklistStep[]; done?: number; total?: number; next?: string | null; finished?: boolean }
+
 /** The kind of workspace (GET /me): tier by seats, mode for this person, team style. Menus and pages use it to hide what does not apply. */
 export interface ApiWorkspace { tier: 'solo' | 'team' | 'agency'; mode: 'solo' | 'team' | 'agency'; members: number; solo: boolean; teamStyle: 'shared' | 'structured'; analytics: boolean; teamWorkflowConfigured?: boolean }
 export interface ApiTestSwitch { roles: string[]; role: string; people?: { id: string; name: string; role: string }[]; actingAs?: string | null; canView: boolean; viewing: boolean }
@@ -1435,7 +1440,9 @@ export function createApiClient(opts: ApiClientOptions) {
     /** The owner of an agency with a team: sends the code that confirms the deletion. */
     sendDeletionCode: () => request<{ ok: true; requestId: string; codeMinutes: number }>('POST', '/me/delete/code', {}),
     deleteAccount: (proof?: { code: string; requestId: string }) => request<{ ok: true; scope: 'account' | 'agency'; confirmed?: boolean }>('POST', '/me/delete', { confirm: 'DELETE', ...proof }),
-    me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
+    me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; checklist?: ApiChecklist; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
+    /** The first steps list: hide it, bring it back on Home, or tick a step that opening its page completes. */
+    checklist: (action: 'close' | 'open' | 'seen', step?: string) => request<{ ok: true }>('POST', '/me/checklist', { action, step }),
     testRole: (role: string) => request<{ ok: true; role: string }>('POST', '/test-role', { role }),
     testAct: (user: string) => request<{ ok: true }>('POST', '/test-act', { user }),
     testView: (view: 'home' | 'other') => request<{ ok: true; viewing: boolean }>('POST', '/test-view', { view }),

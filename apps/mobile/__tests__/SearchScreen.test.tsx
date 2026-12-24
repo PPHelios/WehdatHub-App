@@ -510,7 +510,7 @@ test('Search home all-clear shows a next best action for the role', async () => 
   try {
     const result = await wrap();
     await screen.findByTestId('home-all-clear');
-    expect(screen.getByText('Nothing urgent. You are on top of it.')).toBeTruthy();
+    expect(screen.getByText('Nothing urgent. What needs you will show here.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('home-next-step'));
     expect(mockNavigate).toHaveBeenCalledWith('UnitsList', {});
     await result.unmount();
