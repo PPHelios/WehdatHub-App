@@ -10,29 +10,3 @@ Assertion 'id: intro-signin is visible' failed. Check the UI hierarchy in debug 
 == en skipped steps
   Assert that id: intro-signin is visible... FAILED
 Run login.yaml... FAILED
-== ar failed
-  Tap on id: send-code... FAILED
-Run login.yaml... FAILED
-Element not found: Id matching regex: send-code
-Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
-== ar skipped steps
-  Tap on id: send-code... FAILED
-Run login.yaml... FAILED
-== en failed
-  Tap on id: send-code... FAILED
-Run login.yaml... FAILED
-Element not found: Id matching regex: send-code
-Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
-== en skipped steps
-  Tap on id: send-code... FAILED
-Run login.yaml... FAILED
-== sample-owner failed
-  Tap on id: send-code... FAILED
-Run login.yaml... FAILED
-Element not found: Id matching regex: send-code
-Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
-== sample-solo failed
-  Tap on id: send-code... FAILED
-Run login.yaml... FAILED
-Element not found: Id matching regex: send-code
-Element with Id matching regex: send-code not found. Check the UI hierarchy in debug artifacts to verify if the element exists.

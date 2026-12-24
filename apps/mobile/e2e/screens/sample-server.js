@@ -11,6 +11,7 @@ jest.mock("../../lib/supabase", () => {
 });
 jest.mock("../../lib/telegram", () => require("../harness/fake-telegram"));
 
+process.env.TELEGRAM_BOT_USERNAME = "sample_bot"; // sign-in codes go to Telegram; without a bot the app offers no way in
 process.env.PUBLIC_BASE_URL = `http://${process.env.PHOTO_HOST || "10.0.2.2"}:3999`;
 const fs = require("fs");
 const H = require("../harness/app");
