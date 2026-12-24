@@ -50,7 +50,7 @@ jobs:
           - { device: small, profile: Nexus 5 }
           - { device: phone, profile: pixel_6 }
           - { device: tablet, profile: pixel_tablet }
-          - { device: fold, profile: pixel_fold }
+          - { device: fold, profile: pixel_fold, api: 34 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@v4
@@ -82,7 +82,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env: { DEVICE: "${{ matrix.device }}", APK: .apk/app-debug.apk }
         with:
-          api-level: 33
+          api-level: ${{ matrix.api || 33 }}
           arch: x86_64
           target: google_apis
           profile: ${{ matrix.profile }}
@@ -164,5 +164,6 @@ jobs:
           find /tmp/all -type f \( -name '*.png' -o -name '*.mp4' -o -name 'errors*.txt' \) -exec cp -f {} "$out/" \;
           for v in "$out"/*.mp4; do [ -f "$v" ] && ffmpeg -loglevel error -y -i "$v" -vf "fps=5,scale=180:-1,tile=10x5" -frames:v 1 "${v%.mp4}-frames.png"; done
           git add -f "$out"
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "UI screenshots from run ${{ github.run_id }}" || exit 0
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git commit -qm "UI screenshots from run ${{ github.run_id }}" || exit 0
           git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH"
