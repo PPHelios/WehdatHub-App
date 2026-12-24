@@ -1438,7 +1438,7 @@ export function createApiClient(opts: ApiClientOptions) {
     me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
     testRole: (role: string) => request<{ ok: true; role: string }>('POST', '/test-role', { role }),
     testAct: (user: string) => request<{ ok: true }>('POST', '/test-act', { user }),
-    testRefresh: () => request<{ ok: true; refreshedAt: string | null }>('POST', '/test-refresh'),
+    testRefresh: (signal?: AbortSignal) => request<{ ok: true; refreshedAt: string | null }>('POST', '/test-refresh', undefined, undefined, signal),
     testView: (view: 'home' | 'other') => request<{ ok: true; viewing: boolean }>('POST', '/test-view', { view }),
     units: (q: UnitsQuery = {}) => request<UnitsPage>('GET', '/units', undefined, { ...q }),
     map: (f: MapFilters = {}) => request<MapData>('GET', '/map', undefined, { ...f }),

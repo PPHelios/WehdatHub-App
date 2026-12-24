@@ -90,7 +90,11 @@ export function SettingsHubScreen() {
   const refreshSample = async () => {
     setRefreshAsk(false);
     setRefreshing(true);
-    await api.testRefresh().catch(() => toast(t(lang, 'refreshSampleFailed')));
+    // The whole set is loaded again, which can pass the usual 30 s limit of a write.
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 180_000);
+    await api.testRefresh(ctl.signal).catch(() => toast(t(lang, 'refreshSampleFailed')));
+    clearTimeout(timer);
     queries.clear();
     await queries.invalidateQueries();
     setRefreshing(false);
