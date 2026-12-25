@@ -36,14 +36,14 @@ export function Mark({ height, only }: { height: number; only?: number }) {
   );
 }
 
-/** The name in one language: "Wehdat" + "Hub" (one word) or "وحدات" + "هب", with Hub/هب in the logo green and the rest in navy; in dark mode, light mint and light ink. `onLight`: the ground is light in both themes (the opening animation). */
+/** The name in one language: "Wehdat" + "Hub" or "وحدات" + "هب", with Hub/هب in the logo green and the rest in navy; in dark mode, light mint and light ink. `onLight`: the ground is light in both themes (the opening animation). */
 export function Word({ lang, fontSize, onLight = false }: { lang: Lang; fontSize: number; onLight?: boolean }) {
   const { colors, scheme } = useTheme();
   const light = onLight || scheme === 'light';
   const text = [styles.word, { fontSize }];
   // The English word always reads left to right, so "Wehdat" comes before "Hub" even in an RTL layout.
   return (
-    <View style={[styles.wordRow, lang === 'en' && styles.ltr]}>
+    <View style={[styles.wordRow, lang === 'en' && [styles.ltr, { gap: fontSize * 0.25 }]]}>
       <Text style={[...text, { color: light ? COLORS.light.ink : colors.text }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
       <Text style={[...text, { color: light ? PALETTE.light['action-1'] : colors.primaryInk }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
     </View>
@@ -54,7 +54,7 @@ export function Word({ lang, fontSize, onLight = false }: { lang: Lang; fontSize
 export const BAR_WIDTH = 64;
 
 /**
- * The WehdatHub logo from the brand guide: the mark with the name. English reads "WehdatHub" with the mark first;
+ * The WehdatHub logo from the brand guide: the mark with the name. English reads "Wehdat Hub" with the mark first;
  * Arabic reads "وحدات هب" with the mark on the right. The row flips with the layout direction, so one order serves both.
  *  - default and compact: the name in the app language.
  *  - bar: for a screen header. A small mark with the name under it, at most BAR_WIDTH wide, so a long centred title never runs into it.
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   stacked: { gap: 12 },
   splash: { gap: spacing.lg },
-  ltr: { direction: 'ltr', gap: 0 },
+  ltr: { direction: 'ltr' },
   compact: { flexDirection: 'row', gap: 8 },
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   word: { fontWeight: '800', textAlign: 'center' },
