@@ -4,7 +4,7 @@ on:
   workflow_dispatch: # run it from a work branch: the pictures are saved on that branch, never on the default one
     inputs:
       server_ref: { description: "Server branch (empty: the same name if it exists, else main)", required: false }
-      only: { description: "sample: only the sample office and its tour", required: false }
+      only: { description: "sample: only the sample office and its tour. payment: only the payment screens (phone, small phone, iPhone)", required: false }
   push: # only when the screenshot flows themselves change on this one branch
     branches: [claude/project-thread-2un9gn, claude/project-thread-6j3d9e]
     paths: [".github/workflows/ui-screens.yml", "apps/mobile/e2e/screens/*"]
@@ -27,7 +27,8 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.6" > /dev/null
       - name: Point the app at the sample server and bundle the JS (in this job only)
         run: |
-          sed -i "s#API_BASE_URL = '[^']*'#API_BASE_URL = 'http://10.0.2.2:3999'#" apps/mobile/src/config.ts
+          sed -i "s#MAIN_URL = '[^']*'#MAIN_URL = 'http://10.0.2.2:3999'#" apps/mobile/src/config.ts
+          grep -q "MAIN_URL = 'http://10.0.2.2:3999'" apps/mobile/src/config.ts # never the live server
           sed -i 's#^react {#react {\n    debuggableVariants = []#' apps/mobile/android/app/build.gradle
           sed -i 's#\${usesCleartextTraffic}#true#' apps/mobile/android/app/src/main/AndroidManifest.xml
       - name: Build APK
@@ -52,22 +53,30 @@ jobs:
           - { device: phone, profile: pixel_6 }
           - { device: tablet, profile: pixel_tablet }
           - { device: fold, profile: pixel_fold, api: 34 }
+    env: { SKIP: "${{ inputs.only == 'payment' && (matrix.device == 'tablet' || matrix.device == 'fold') }}" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.SKIP != 'true'
       - uses: actions/download-artifact@v4
+        if: env.SKIP != 'true'
         with: { name: ui-screens-apk, path: .apk }
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        if: env.SKIP != 'true'
         with: { distribution: temurin, java-version: 17 }
       - id: server
+        if: env.SKIP != 'true'
         env: { WANT: "${{ inputs.server_ref || github.ref_name }}", ASKED: "${{ inputs.server_ref }}" }
         run: |
           if [ -n "$ASKED" ] || git ls-remote --exit-code --heads https://github.com/PPHelios/WehdatHub-Server "$WANT" > /dev/null; then echo "ref=$WANT"; else echo "ref=main"; fi >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.SKIP != 'true'
         with: { repository: PPHelios/WehdatHub-Server, ref: "${{ steps.server.outputs.ref }}", path: .server }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: env.SKIP != 'true'
         with: { node-version: 24 }
       - name: Start the server on sample data
-        env: { PHOTO_HOST: "10.0.2.2" }
+        if: env.SKIP != 'true'
+        env: { PHOTO_HOST: "10.0.2.2", ONLY: "${{ inputs.only }}" }
         run: |
           mkdir -p .server/tests/screens && cp apps/mobile/e2e/screens/sample-server.js .server/tests/screens/serve.test.js
           cd .server && npm ci --silent --no-audit --no-fund
@@ -75,12 +84,15 @@ jobs:
           for i in $(seq 90); do [ -f /tmp/serve.ready ] && exit 0; sleep 2; done
           grep -A8 "●" /tmp/serve.log | head -20; exit 1
       - name: Install Maestro
+        if: env.SKIP != 'true'
         run: curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
       - name: Enable KVM
+        if: env.SKIP != 'true'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        if: env.SKIP != 'true'
         env: { ONLY: "${{ inputs.only }}", DEVICE: "${{ matrix.device }}", APK: .apk/app-debug.apk }
         with:
           api-level: ${{ matrix.api || 33 }}
@@ -89,7 +101,7 @@ jobs:
           profile: ${{ matrix.profile }}
           script: bash apps/mobile/e2e/screens/run.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+        if: always() && env.SKIP != 'true'
         with: { name: "ui-screens-${{ matrix.device }}", path: apps/mobile/e2e/screens/out, retention-days: 14 }
 
   # The iPhone app on a simulator (no Apple account needed).
@@ -105,7 +117,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: pnpm install --frozen-lockfile --reporter=silent
       - name: Point the app at the sample server (in this job only)
-        run: sed -i '' "s#API_BASE_URL = '[^']*'#API_BASE_URL = 'http://localhost:3999'#" apps/mobile/src/config.ts
+        run: |
+          sed -i '' "s#MAIN_URL = '[^']*'#MAIN_URL = 'http://localhost:3999'#" apps/mobile/src/config.ts
+          grep -q "MAIN_URL = 'http://localhost:3999'" apps/mobile/src/config.ts # never the live server
       - name: Build for the simulator
         working-directory: apps/mobile/ios
         run: |
@@ -123,7 +137,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 24 }
       - name: Start the server on sample data
-        env: { PHOTO_HOST: "localhost" }
+        env: { PHOTO_HOST: "localhost", ONLY: "${{ inputs.only }}" }
         run: |
           mkdir -p .server/tests/screens && cp apps/mobile/e2e/screens/sample-server.js .server/tests/screens/serve.test.js
           cd .server && npm ci --silent --no-audit --no-fund
@@ -154,7 +168,7 @@ jobs:
     needs: [screens, iphone]
     if: always() && github.ref_name != github.event.repository.default_branch
     runs-on: ubuntu-latest
-    steps:
+    steps: &save
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@v4
         with: { pattern: "ui-screens-*", path: /tmp/all }
@@ -169,3 +183,12 @@ jobs:
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git commit -qm "UI screenshots from run ${{ github.run_id }}" || exit 0
           git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH"
+
+  # The Android pictures first: the iPhone build takes much longer.
+  save-android:
+    permissions:
+      contents: write
+    needs: screens
+    if: always() && github.ref_name != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps: *save

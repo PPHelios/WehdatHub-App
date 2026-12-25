@@ -26,6 +26,7 @@ import { Field } from '../components/Field';
 import { Section, SectionGroup } from '../components/Section';
 import { ActionDock } from '../components/ActionDock';
 import { HubTabs } from '../components/HubTabs';
+import { LeadPaymentCard } from '../components/LeadPaymentCard';
 import { Sheet } from '../components/Sheet';
 import { usage, useScreenLoad } from '../usage';
 import { LeadActions } from '../components/LeadActions';
@@ -540,6 +541,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         <Section testID="sec-offers" title={t(lang, 'leadOffers')} startOpen>
           <LeadOffers leadRef={lead.ref} canWork={canWork} lang={lang} onStage={(stage) => { void run((x) => api.leadStage(x.ref, x.version, stage), `stage-${stage}`); }} />
         </Section>
+        {hasRequests ? <LeadPaymentCard leadRef={lead.ref} canWork={canWork && !isClosed} lang={lang} /> : null}
       </>)}
       {pane('history', () => <View testID="lead-history" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         {timeline.length ? timeline.map((event, index) => (
