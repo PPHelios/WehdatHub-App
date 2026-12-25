@@ -169,13 +169,13 @@ describe('Logo tab', () => {
     await waitFor(() => expect(mocked.saveAdLogo).toHaveBeenCalledWith({ position: 'tl', size: 'm', opacity: 50 }));
   });
 
-  test('no logo yet: an empty view that opens Settings', async () => {
+  test('no logo yet: an empty view, never a Settings link', async () => {
     mocked.adSettings.mockResolvedValue(settings({ hasLogo: false }));
     await wrap(<AdsScreen />);
     await waitFor(() => expect(screen.getByText('لسه مفيش لوجو للشركة')).toBeTruthy());
     expect(screen.queryByTestId('ads-logo-preview')).toBeNull();
     await fireEvent.press(screen.getByTestId('empty-action'));
-    expect(mockNavigate).toHaveBeenCalledWith('Settings');
+    expect(mockNavigate).not.toHaveBeenCalledWith('Settings');
   });
 });
 

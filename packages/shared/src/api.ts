@@ -1247,6 +1247,10 @@ export interface AdSettings {
   /** `opacity` is 0..1 here; saving and the preview take 30–100 (percent). */
   logo: { position: AdLogoPosition; size: AdLogoSize; opacity: number };
   hasLogo: boolean;
+  /** Changes with the logo and its settings (newer servers): put on the preview address so no old picture is shown. */
+  logoVersion?: string;
+  /** The agency owner (newer servers). */
+  canUploadLogo?: boolean;
 }
 export type AdFieldWarnings = Record<string, AdWarning[]>;
 
