@@ -61,6 +61,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
   const shortlisted = [...new Set((q.data?.requests ?? []).flatMap((r) => r.items.filter((u) => u.matchStatus === 'shortlisted').map((u) => u.code)))].slice(0, 5);
   const [criteria, setCriteria] = useState<LeadRequestCriteria>({});
   const [adding, setAdding] = useState(initialAdding);
+  const [editing, setEditing] = useState<{ id: string; criteria: LeadRequestCriteria } | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const refresh = async () => {
     await Promise.all([qc.invalidateQueries({ queryKey: ['lead', lead.ref] }), qc.invalidateQueries({ queryKey: ['clientRequests'] })]);
@@ -73,6 +74,14 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
       await refresh();
     },
   });
+  const update = useMutation({
+    mutationFn: () => api.updateLeadRequest(lead.ref, editing!.id, editing!.criteria),
+    onSuccess: async () => {
+      setEditing(null);
+      await refresh();
+    },
+  });
+  const emptyCriteria = (c: LeadRequestCriteria) => !c.place?.trim() && !c.type && !c.types?.length && !c.budget?.trim();
   const runAction = async (id: string, fn: () => Promise<unknown>, okMsg?: string) => {
     if (busyKey) return;
     setBusyKey(id);
@@ -121,8 +130,18 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
               <Button size="sm" variant="secondary" label={t(lang, 'markFulfilled')}
                 loading={busyKey === `fulfil:${request.id}`} disabled={busy}
                 onPress={() => runAction(`fulfil:${request.id}`, () => api.fulfilLeadRequest(lead.ref, request.id))} />
+              {request.edit && editing?.id !== request.id ? (
+                <Button size="sm" variant="secondary" testID={`lead-request-edit-${request.id}`} label={t(lang, 'editRequest')} disabled={busy}
+                  onPress={() => { update.reset(); setEditing({ id: request.id, criteria: request.edit! }); }} />
+              ) : null}
             </View>
           ) : null}
+          {canWork && editing?.id === request.id ? <>
+            <LeadRequestFields lang={lang} tenant={lead.kind === 'tenant'} value={editing.criteria} onChange={(criteria) => setEditing({ id: request.id, criteria })} expanded />
+            {update.isError ? <Text style={{ color: colors.danger }}>{errorText(update.error, lang)}</Text> : null}
+            <Button testID="lead-request-save" label={t(lang, 'save')} loading={update.isPending} disabled={emptyCriteria(editing.criteria)} onPress={() => update.mutate()} />
+            <Button label={t(lang, 'cancel')} variant="secondary" disabled={update.isPending} onPress={() => setEditing(null)} />
+          </> : null}
           {request.items.map((unit) => {
             const age = unit.isPrimary
               ? (lang === 'ar' ? 'سعر مطور' : 'Developer catalogue')
@@ -316,6 +335,19 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       }
     },
   });
+  const cancelCall = () => confirm({
+    title: t(lang, 'cancelCallAsk'), body: lead.ref, label: t(lang, 'cancelCall'), danger: true, done: t(lang, 'callCancelled'),
+    run: async () => {
+      try {
+        const r = await api.cancelFollowUpCall(lead.ref, lead.version);
+        const event = r.undoEventId;
+        if (event) toast(t(lang, 'callCancelled'), false, { label: lang === 'ar' ? 'تراجع' : 'Undo', onPress: () => { void run((l) => api.undoLeadAction(l.ref, event), 'undo'); } });
+      } finally {
+        await Promise.all(['lead', 'leads', 'today', 'inbox', 'viewings'].map((key) => qc.invalidateQueries({ queryKey: key === 'lead' ? [key, ref] : [key] })));
+      }
+    },
+  });
+  const cancelCallButton = lead.followUpKind === 'call' ? <Button size="sm" variant="quiet" testID="lead-follow-up-cancel" label={t(lang, 'cancelCall')} disabled={act.isPending} onPress={cancelCall} /> : null;
   const completeShowing = (came: boolean, action: string) => run((l) => api.completeLeadFollowUp(l.ref, l.version, undefined, true, came), action);
   const showingButtons = (prefix: 'lead-next-showing' | 'lead-showing') => (
     <View style={styles.pair}>
@@ -458,6 +490,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
                 <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={postpone} /></View>
               </View>
             ) : null}
+            {cancelCallButton}
             {sendMoved}
             <ViewingForm key={scheduleKind} lead={lead} initialAt={viewingAt} initialKind={scheduleKind} canShow={canWork} onCall={followUp} onClose={() => setScheduling(false)} />
           </View>
@@ -468,6 +501,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'خلّصت المتابعة' : 'Complete follow-up'} loading={busyAction === 'fuDone'} disabled={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version), 'fuDone')} /></View>
               <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={postpone} /></View>
             </View>
+            {cancelCallButton}
             {sendMoved}
             <Button testID="fu-pick" variant="secondary" label={lang === 'ar' ? 'إدارة المتابعة' : 'Manage follow-up'} disabled={act.isPending} onPress={() => openSchedule('call')} />
           </View>
