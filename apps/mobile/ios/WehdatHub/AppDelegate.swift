@@ -1,3 +1,4 @@
+import FBSDKCoreKit
 import UIKit
 
 @main
@@ -13,6 +14,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
       defaults.set(true, forKey: "RCTI18nUtil_allowRTL")
       defaults.set(true, forKey: "RCTI18nUtil_forceRTL")
       defaults.set(true, forKey: "wehdathub.rtl_default_set")
+    }
+    // Meta app events (installs, app opens, sign-ups): only in a build that has the client token.
+    if let token = Bundle.main.object(forInfoDictionaryKey: "FacebookClientToken") as? String, !token.isEmpty {
+      ApplicationDelegate.shared.application(application, didFinishLaunchingWithOptions: launchOptions)
     }
     return true
   }

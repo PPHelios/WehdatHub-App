@@ -2,6 +2,8 @@ package com.wehdathub
 
 import android.app.Application
 import android.content.Context
+import com.facebook.FacebookSdk
+import com.facebook.appevents.AppEventsLogger
 import com.facebook.react.modules.i18nmanager.I18nUtil
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
@@ -36,5 +38,7 @@ class MainApplication : Application(), ReactApplication {
       prefs.edit().putBoolean("rtl_default_set", true).apply()
     }
     loadReactNative(this)
+    // Meta app events (installs, app opens): the SDK starts by itself only when the build has a client token.
+    if (FacebookSdk.isInitialized()) AppEventsLogger.activateApp(this)
   }
 }

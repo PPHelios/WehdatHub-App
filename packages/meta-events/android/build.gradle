@@ -1,0 +1,16 @@
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+
+android {
+    namespace "com.wehdathub.metaevents"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        minSdk rootProject.ext.minSdkVersion
+    }
+}
+
+dependencies {
+    implementation("com.facebook.react:react-android")
+    // api: MainApplication starts app-event logging itself.
+    api("com.facebook.android:facebook-core:18.1.3")
+}
