@@ -1897,7 +1897,7 @@ export function createApiClient(opts: ApiClientOptions) {
     platformDeletions: (signal?: AbortSignal) => request<{ items: OwnerDeletion[] }>('GET', '/platform/deletions', undefined, undefined, signal),
     platformDeletionDone: (id: string) => request<{ ok: true }>('POST', `/platform/deletions/${id}/done`, {}),
     platformPaymentChannels: (body: { sms: boolean; telegram: boolean }) => request<{ ok: true }>('POST', '/platform/payment-channels', body),
-    platformConfirmPayment: (id: string, received?: number) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/confirm`, { received }),
+    platformConfirmPayment: (id: string, received?: number, allowShort?: boolean) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/confirm`, { received, ...(allowShort ? { allowShort } : {}) }),
     platformRejectPayment: (id: string, reason: string) => request<{ ok: true }>('POST', `/platform/payments/${id}/reject`, { reason }),
     platformApprovals: (signal?: AbortSignal) => request<OwnerApprovals>('GET', '/platform/approvals', undefined, undefined, signal),
     platformDecide: (kind: 'signups' | 'credit-requests' | 'referrals', id: string | number, decision: 'approve' | 'reject') => request<{ ok: true; url?: string | null }>('POST', `/platform/${kind}/${id}/${decision}`, {}),

@@ -226,8 +226,9 @@ export function PendingPayments({ items, lang, page, onAgency }: { items: (Omit<
     const { id, kind, name } = asking;
     const after = () => refreshPlatform(qc, page);
     if (kind === 'received') {
-      confirm({ title: odt(lang, 'confirmPayAsk', { n: egp(lang, n), a: name }), body: odt(lang, 'confirmPayBody'), label: odt(lang, 'confirmPay'), identity: true, done: odt(lang, 'confirmPayDone'),
-        run: async () => { await api.platformConfirmPayment(id, n); await after(); } });
+      const short = n < asking.amount;
+      confirm({ title: odt(lang, 'confirmPayAsk', { n: egp(lang, n), a: name }), body: short ? odt(lang, 'shortBy', { n: egp(lang, asking.amount - n) }) : odt(lang, 'confirmPayBody'), label: odt(lang, 'confirmPay'), identity: true, done: odt(lang, 'confirmPayDone'),
+        run: async () => { await api.platformConfirmPayment(id, n, short); await after(); } });
     } else {
       confirm({ title: odt(lang, 'askReject', { a: name }), body: value, label: odt(lang, 'rejectPay'), danger: true, done: odt(lang, 'rejectPayDone'),
         run: async () => { await api.platformRejectPayment(id, value); await after(); } });
@@ -241,7 +242,7 @@ export function PendingPayments({ items, lang, page, onAgency }: { items: (Omit<
         const after = () => refreshPlatform(qc, page);
         return (
           <View key={p.id} testID={`pending-${p.id}`} style={[ownerStyles.gap, i > 0 && ownerStyles.sep, { borderTopColor: colors.border }]}>
-            <LinkRow first title={p.agencyName} value={n} detail={[paymentWhat(lang, p), p.reference ? odt(lang, 'reference', { r: p.reference }) : null, rowDate(lang, p.at)].filter(Boolean).join(' · ')}
+            <LinkRow first title={p.agencyName} value={n} detail={[paymentWhat(lang, p), p.reference ? odt(lang, 'reference', { r: p.reference }) : null, p.reported ? [odt(lang, 'reported'), p.proofRef].filter(Boolean).join(' ') : null, rowDate(lang, p.at)].filter(Boolean).join(' · ')}
               onPress={onAgency ? () => onAgency(p.agencyId, p.agencyName) : undefined} />
             <View style={ownerStyles.buttons}>
               <View style={ownerStyles.button}>

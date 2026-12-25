@@ -21,7 +21,7 @@ export interface OwnerReason { id: string; [param: string]: string | number | nu
 export interface OwnerAgencyRow {
   id: string; name: string; plan: string; source: 'paid' | 'trial' | 'pilot' | 'free'; until: string | null; monthlyEgp: number;
   brokers: number; activeWeek: number; units: number; leads30: number; lastSeen: string | null;
-  health: OwnerHealth; reasons: OwnerReason[]; isTest: boolean; suspended: boolean; signupSource: string | null;
+  health: OwnerHealth; reasons: OwnerReason[]; nextPlan?: string | null; nextPlanFrom?: string | null; isTest: boolean; suspended: boolean; signupSource: string | null;
 }
 export interface OwnerAgencies { items: OwnerAgencyRow[]; counts: Partial<Record<OwnerAgencyFilter, number>> }
 
@@ -36,7 +36,7 @@ export interface OwnerAgencyInsight extends OwnerAgencyRow {
   contact: { name: string; phone: string } | null;
 }
 
-export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string }
+export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string; proofRef?: string | null; reported?: boolean }
 export interface OwnerMove { egp: number; items: { id: string; name: string; egp: number }[] }
 export interface OwnerMoney {
   month: string; collected: number; monthly: number;

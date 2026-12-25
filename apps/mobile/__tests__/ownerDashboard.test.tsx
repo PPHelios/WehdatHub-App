@@ -266,7 +266,7 @@ describe('Money', () => {
     await waitFor(() => expect(screen.getByTestId('confirm-action-go')).toBeTruthy());
     expect(m.platformConfirmPayment).not.toHaveBeenCalled();
     await press('confirm-action-go');
-    await waitFor(() => expect(m.platformConfirmPayment).toHaveBeenCalledWith('31', expect.any(Number)));
+    await waitFor(() => expect(m.platformConfirmPayment).toHaveBeenCalledWith('31', expect.any(Number), false));
     expect(identity).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(m.platformMoney).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(useToastStore.getState().text).toBe('Payment confirmed.'));

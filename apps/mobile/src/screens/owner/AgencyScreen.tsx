@@ -202,10 +202,11 @@ export const OwnerAgencyScreen = ownerOnly(function OwnerAgency() {
             <Text variant="body" style={{ color: colors.text }}>{odt(lang, 'source')}</Text>
             <Chips<SignupSource> soft value={(a.signupSource as SignupSource | null) ?? ''} onChange={(s) => save(() => api.platformAgencySource(id, s === a.signupSource ? null : s))}
               options={SIGNUP_SOURCES.map((s) => ({ value: s, label: labelOf(lang, 'so', s) }))} />
-            <Button testID="agency-extend" variant="secondary" label={odt(lang, 'extend')} onPress={() => setExtendOpen(true)} />
+            {a.nextPlan ? <Muted>{odt(lang, 'nextPlan', { p: planName(lang, a.nextPlan), d: a.nextPlanFrom ? dayText(lang, a.nextPlanFrom) : '' })}</Muted> : null}
+            {a.source === 'trial' ? null : <Button testID="agency-extend" variant="secondary" label={odt(lang, 'extend')} onPress={() => setExtendOpen(true)} />}
             <Button testID="agency-plan" variant="secondary" label={odt(lang, 'changePlan')} onPress={() => setPlanOpen(true)} />
             <Button testID="agency-credits" variant="secondary" label={odt(lang, 'giveCredits')} onPress={() => setAsking('credits')} />
-            <Button testID="agency-seats" variant="secondary" label={odt(lang, 'addSeats')} onPress={() => setAsking('seats')} />
+            {a.source !== 'trial' ? <Button testID="agency-seats" variant="secondary" label={odt(lang, 'addSeats')} onPress={() => setAsking('seats')} /> : null}
             {a.suspended
               ? <Button testID="agency-resume" variant="secondary" label={odt(lang, 'resume')} onPress={() => resume(a)} />
               : <Button testID="agency-suspend" variant="critical" label={odt(lang, 'suspend')} onPress={() => suspend(a)} />}
