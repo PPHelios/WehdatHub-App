@@ -1,4 +1,4 @@
-import React, { useRef, useState, useSyncExternalStore } from 'react';
+import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -75,6 +75,9 @@ function Calculator({ source, units, types, picked, onPick, lead, online }: {
   const frame = useRef<React.ComponentRef<typeof View>>(null);
   const [top, setTop] = useState(0);
 
+  const isResale = Boolean(source.unit?.resale);
+  useLayoutEffect(() => nav.setOptions({ title: isResale ? s.currentPlan : s.calculator }), [nav, isResale, s]);
+
   const results = options.map((o) => {
     const input = toInput(o, price, source);
     const out = input ? compute(input) : null;
@@ -82,7 +85,7 @@ function Calculator({ source, units, types, picked, onPick, lead, online }: {
   });
   const form = options[active] ?? options[0];
   const current = results[active] ?? results[0];
-  const problem = current.out && !current.out.ok ? errorLine(lang, current.out.error) : errorLine(lang, 'input');
+  const problem = current.out && !current.out.ok ? errorLine(lang, current.out.error) : errorLine(lang, isResale ? 'resale' : 'input');
 
   const target = source.unit ? { unit: source.unit.code } : { project: source.project?.id };
   const requests = options.map((o) => optionRequest(o, price, source));
