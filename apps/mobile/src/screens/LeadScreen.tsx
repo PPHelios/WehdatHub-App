@@ -18,6 +18,7 @@ import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ContactRow, waNumber } from '../components/ContactRow';
 import { looksLikePhone, PhoneText } from '../components/PhoneText';
+import { useConfirmAction } from '../components/ConfirmAction';
 import { TimelineEntry } from '../components/TimelineEntry';
 import { Pill } from '../components/Pill';
 import { stageTone } from '../components/LeadCard';
@@ -230,6 +231,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     }
   };
   const team = useQuery(teamOptions(rights.team));
+  const { confirm, sheet: confirmSheet } = useConfirmAction();
 
   /** Every quick action: send it with the version the screen shows; a 409 means it changed elsewhere, so show the latest. */
   const act = useMutation<unknown, Error, (lead: ApiLead) => Promise<{ lead: ApiLead }>>({
@@ -304,6 +306,16 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       setOutcomePrompt(outcome === 'no_answer' || outcome === 'busy' || outcome === 'call_later' ? 'retry' : outcome);
     } else setLogging(false);
   };
+  const cancelShowing = () => confirm({
+    title: t(lang, 'cancelShowingAsk'), body: lead.ref, label: t(lang, 'cancelShowing'), danger: true, done: t(lang, 'showingCancelled'),
+    run: async () => {
+      try {
+        await api.cancelShowing(lead.ref, lead.version);
+      } finally {
+        await Promise.all(['lead', 'leads', 'today', 'inbox', 'viewings'].map((key) => qc.invalidateQueries({ queryKey: key === 'lead' ? [key, ref] : [key] })));
+      }
+    },
+  });
   const completeShowing = (came: boolean, action: string) => run((l) => api.completeLeadFollowUp(l.ref, l.version, undefined, true, came), action);
   const showingButtons = (prefix: 'lead-next-showing' | 'lead-showing') => (
     <View style={styles.pair}>
@@ -422,6 +434,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'shShowingTime')}</Text>
         <Text style={{ color: colors.primaryInk }}>{new Date(q.data.showingAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text>
         {canCollaborate && !isClosed && Date.parse(q.data.showingAt) <= Date.now() ? showingButtons('lead-showing') : null}
+        {canWork && !isClosed ? <Button size="sm" variant="quiet" testID="lead-showing-cancel" label={t(lang, 'cancelShowing')} disabled={act.isPending} onPress={cancelShowing} /> : null}
       </View> : null}
 
       <ShowingReason leadRef={lead.ref} />
@@ -501,6 +514,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       </View>)}
       </View>
       {warningSheet}
+      {confirmSheet}
     </ScrollView>
     <ActionDock testID="lead-dock">
       {phone ? <Button testID="lead-dock-call" stacked icon="phone" label={t(lang, 'call')} onPress={() => { usage('call_tap', true, undefined, { kind: 'lead' }); dial(phone); }} /> : null}
