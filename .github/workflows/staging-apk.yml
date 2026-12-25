@@ -1,0 +1,36 @@
+# Test build for the Android emulator: the app of the staging branch, locked to the staging server. Built again after the help, calendar, request, photo switch, logo, name, logo-space, retest and payment changes.
+name: Staging emulator APK
+on:
+  push:
+    branches: [claude/project-thread-hmkago]
+    paths: [".github/workflows/staging-apk.yml"]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: staging }
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: true }
+      - run: pnpm install --frozen-lockfile --reporter=silent
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.6" > /dev/null
+      - name: Lock the app to staging and bundle the JS (in this job only)
+        run: |
+          sed -i "s#MAIN_URL = 'https://wehdathub.com'#MAIN_URL = 'https://staging.wehdathub.com'#" apps/mobile/src/config.ts
+          grep -q "MAIN_URL = 'https://staging.wehdathub.com'" apps/mobile/src/config.ts
+          sed -i 's#^react {#react {\n    debuggableVariants = []#' apps/mobile/android/app/build.gradle
+      - name: Build APK
+        working-directory: apps/mobile/android
+        run: |
+          ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --quiet > /tmp/gradle.log 2>&1 || {
+            grep -E -A6 "What went wrong|^error|^e:|Error:" /tmp/gradle.log | head -9 | while read -r l; do echo "::error::$l"; done; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: wehdathub-staging-apk, path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk, retention-days: 30 }
