@@ -6,7 +6,7 @@ const TEXT = {
     catalogue: 'كتالوج المطورين', newProject: 'مشروع جديد', editProject: 'تعديل المشروع',
     searchPlaceholder: 'ابحث: مكان، ميزة، مطور، اسم مشروع…', searchPlaces: 'الأماكن', searchFeatures: 'المميزات', searchDevelopers: 'المطورين', searchProjects: 'المشاريع',
     searchText: 'ابحث عن «{s}» في كل التفاصيل', bedrooms: 'الغرف', priceUpTo: 'السعر لحد (جنيه)', clear: 'مسح البحث', projectsTitle: 'المشاريع',
-    noMatch: 'مفيش مشروع بالبحث ده.', noProjects: 'لسه مفيش مشاريع.', removeChip: 'شيل {s}',
+    noMatch: 'مفيش مشروع بالبحث ده.', noProjects: 'لسه مفيش مشاريع.', noOffers: 'مفيش عروض وحدات لسه', removeChip: 'شيل {s}',
     units: 'وحدة', plans: 'نظام سداد', offersCount: 'عرض متاح', delivery: 'الاستلام', from: 'من', page: 'صفحة', prev: 'السابق', next: 'التالي',
     projectsCount: 'مشروع', optionsCount: 'خيار', moreOffers: 'و {n} خيارات تانية', whatsapp: 'ابعت واتساب',
     // The project page
@@ -46,7 +46,7 @@ const TEXT = {
     catalogue: 'Developer catalogue', newProject: 'New project', editProject: 'Edit project',
     searchPlaceholder: 'Search: a place, a feature, a developer, a project…', searchPlaces: 'Places', searchFeatures: 'Features', searchDevelopers: 'Developers', searchProjects: 'Projects',
     searchText: 'Search “{s}” in every detail', bedrooms: 'Bedrooms', priceUpTo: 'Price up to (EGP)', clear: 'Clear', projectsTitle: 'Projects',
-    noMatch: 'No project matches this search.', noProjects: 'No projects yet.', removeChip: 'Remove {s}',
+    noMatch: 'No project matches this search.', noProjects: 'No projects yet.', noOffers: 'No unit offers yet', removeChip: 'Remove {s}',
     units: 'units', plans: 'plans', offersCount: 'unit offers', delivery: 'Delivery', from: 'From', page: 'Page', prev: 'Previous', next: 'Next',
     projectsCount: 'projects', optionsCount: 'options', moreOffers: 'and {n} more options', whatsapp: 'Send on WhatsApp',
     facts: 'Project facts', priceFrom: 'Price from', size: 'Size', feddan: 'feddan', lowestDown: 'Lowest down payment', longestTerm: 'Longest term', years: 'years', discount: 'Discount',

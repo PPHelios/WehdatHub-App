@@ -29,6 +29,7 @@ import type { HomeAssistantContext, HomeScope, HomeWindow } from '@wehdathub/sha
 import { SearchHome, defaultHomeScope } from '../components/SearchHome';
 import { HomeRow } from '../components/HomeRow';
 import { Button } from '../components/Button';
+import { toast } from '../components/Toast';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { Split, useWide } from '../layout';
@@ -193,6 +194,8 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const submit = (q: string, source: TurnSource = 'text') => {
     const clean = q.trim();
     if (!clean) return;
+    // The server reads the first 500 characters only: hold the send and keep what was typed, instead of cutting it silently.
+    if (clean.length > 500) { toast(t(lang, 'queryTooLong').replace('{n}', String(clean.length - 500)), true); return; }
     if (source === 'text' && voiceFailedAt.current !== null) {
       usage('voice_transcript_outcome', true, Date.now() - voiceFailedAt.current, { stage: 'fallback', outcome: 'typed', mode });
       voiceFailedAt.current = null;
