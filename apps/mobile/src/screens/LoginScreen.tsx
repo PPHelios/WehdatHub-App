@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { metaSignedUp } from '@wehdathub/meta-events';
 import { PressableScale } from '../components/PressableScale';
 import { AppState, BackHandler, I18nManager, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -343,7 +344,7 @@ export function LoginScreen() {
     setMessage(null);
     try {
       const session = await api.verifyCode(p.data, c.data, codeRequest.current);
-      if (mode === 'signup') track('signup_verified');
+      if (mode === 'signup') { track('signup_verified'); metaSignedUp(); }
       await finishSignIn(session);
     } catch (e) {
       track('sign_in_failed', { stage: 'verify', status: e instanceof ApiClientError ? e.status : 0 });
@@ -362,7 +363,7 @@ export function LoginScreen() {
     setMessage(null);
     try {
       const session = mode === 'signup' ? await api.signupVerify(attempt.token, c.data) : await api.whatsappLoginVerify(attempt.token, c.data);
-      if (mode === 'signup') track('signup_verified');
+      if (mode === 'signup') { track('signup_verified'); metaSignedUp(); }
       setWaAttempt(null);
       await finishSignIn(session);
     } catch (e) {
