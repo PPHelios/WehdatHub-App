@@ -130,7 +130,7 @@ test("an offer is sent with the server's link", async () => {
   await fireEvent.changeText(await screen.findByTestId('offer-commission'), '2%');
   await fireEvent.press(await screen.findByTestId('offer-whatsapp'));
   await waitFor(() => expect(open).toHaveBeenCalledWith('https://wa.me/?text=hi'));
-  expect(m.sendPaymentOffer).toHaveBeenCalledWith('o1', '2%');
+  expect(m.sendPaymentOffer).toHaveBeenCalledWith('o1', '2%', 'EGP');
   expect(screen.queryByTestId('offer-approve')).toBeNull();
 });
 

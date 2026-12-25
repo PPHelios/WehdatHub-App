@@ -3,11 +3,12 @@ import { Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ApiClientError, type PaymentOffer } from '@wehdathub/shared';
+import { ApiClientError, currencyLabel, type PaymentOffer } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
+import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
 import { InfoRow } from '../components/InfoRow';
 import { OfferStatusPills } from '../components/PaymentOfferRow';
@@ -53,6 +54,7 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
   const [declining, setDeclining] = useState(false);
   const [note, setNote] = useState('');
   const [commission, setCommission] = useState(() => (o.commission?.pct ? `${o.commission.pct}%` : String(o.commission?.amount ?? '')));
+  const [currency, setCurrency] = useState(o.commission?.currency || o.currency);
 
   const refresh = () => Promise.all([['paymentOffer', o.id], ['paymentOffers'], ...(o.lead ? [['lead', o.lead.ref]] : [])].map((queryKey) => qc.invalidateQueries({ queryKey })));
   const act = async (run: () => Promise<unknown>) => {
@@ -68,7 +70,7 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
   const send = async (how: 'whatsapp' | 'share') => {
     if (sampleStop()) return;
     await act(async () => {
-      const r = await api.sendPaymentOffer(o.id, commission.trim()).catch((e) => {
+      const r = await api.sendPaymentOffer(o.id, commission.trim(), currency).catch((e) => {
         if (e instanceof ApiClientError && e.extra?.field === 'commission') throw new Error(s.err_commission);
         throw e;
       });
@@ -104,6 +106,7 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
       {o.can_send ? (
         <>
           <Field testID="offer-commission" label={s.commission} value={commission} onChangeText={setCommission} maxLength={20} keyboardType="numbers-and-punctuation" />
+          <Chips<string> testID="offer-commission-currency" value={currency} onChange={setCurrency} options={['EGP', 'USD', 'EUR'].map((c) => ({ value: c, label: currencyLabel(c, lang) }))} />
           <Text variant="caption" style={{ color: colors.muted }}>{s.commissionHint}</Text>
           <Button testID="offer-whatsapp" variant="whatsapp" label={s.whatsapp} onPress={() => send('whatsapp')} />
           <Button testID="offer-share" variant="secondary" icon="share" label={s.share} onPress={() => send('share')} />

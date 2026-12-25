@@ -1389,7 +1389,7 @@ export interface PaymentOffer {
   lang: Lang; price: number; currency: string; price_date: string | null;
   options: PaymentOfferOption[];
   /** Added when sending; lines are ready to show. */
-  commission?: { pct?: number; amount?: number } | null; commission_lines?: string[]; opens: number; pdfs: number; showings: number;
+  commission?: { pct?: number; amount?: number; currency?: string } | null; commission_lines?: string[]; opens: number; pdfs: number; showings: number;
   first_opened_at: string | null; last_opened_at: string | null; sent_at: string | null; created_at: string;
   by: string | null; mine: boolean; can_decide: boolean; can_send: boolean;
   price_changed: { now: number } | null; decline_note: string | null; disclaimer: string;
@@ -2022,7 +2022,7 @@ export function createApiClient(opts: ApiClientOptions) {
     declinePaymentOffer: (id: string, note: string) => request<unknown>('POST', `/payment/offers/${encodeURIComponent(id)}/decline`, { note }),
     revokePaymentOffer: (id: string) => request<unknown>('POST', `/payment/offers/${encodeURIComponent(id)}/revoke`, {}),
     /** The client's link and the WhatsApp text; the server refuses (403 needs_approval) an offer not yet approved. */
-    sendPaymentOffer: (id: string, commission?: string) => request<{ url: string; message: string; wa_url: string }>('POST', `/payment/offers/${encodeURIComponent(id)}/send`, commission === undefined ? {} : { commission }),
+    sendPaymentOffer: (id: string, commission?: string, currency?: string) => request<{ url: string; message: string; wa_url: string }>('POST', `/payment/offers/${encodeURIComponent(id)}/send`, commission === undefined ? {} : { commission, commission_currency: currency }),
     budgetFit: (q: BudgetFitQuery, signal?: AbortSignal) => request<BudgetFitResults>('GET', '/payment/fit', undefined, { ...q }, signal),
     unitAccessRequest: (code: string) => request<{ ok: true; already: boolean; access: 'granted' | 'pending' }>('POST', `/units/${encodeURIComponent(code)}/access-request`, {}),
   };
