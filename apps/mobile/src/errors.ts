@@ -31,6 +31,13 @@ export function errorText(err: unknown, lang: Lang, kind?: 'voice' | 'unit' | 's
         ? 'الوسيط السابق موقوف. الليد هيفضل مع الوسيط الحالي.'
         : 'The previous broker is suspended. The lead stays with its current broker.';
     }
+    // A plan smaller than the active team, with how many people have to go first.
+    if (err.code === 'seats_over' && typeof err.extra?.remove === 'number') {
+      const { used, limit, remove } = err.extra;
+      return lang === 'ar'
+        ? `الباقة أصغر من الفريق. المستخدمين الشغالين: ${used}، والباقة بتاخد: ${limit}. مالك الشركة لازم يوقف ${remove} من صفحة الفريق الأول.`
+        : `This plan is smaller than the team. Active users: ${used}, seats in the plan: ${limit}. The agency owner has to remove ${remove} on the Team page first.`;
+    }
     // The server's own sentence for the failure (it adds `message` to every error answer), before the generic lines below.
     const said = err.extra?.message;
     if (typeof said === 'string' && said.trim() && said.length <= 240) return said.trim();

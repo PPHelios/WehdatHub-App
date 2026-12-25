@@ -256,6 +256,11 @@ describe('ad studio calls', () => {
     await api.platformAgencyTest('a1', true);
     await api.platformAgencySource('a1', null);
     await api.platformAgencyPlan('a1', { plan: 'team', until: '2027-02-10' });
+    await api.platformAgencyExtend('a1', { months: 3, amount: 1797 });
+    await api.platformAgencyExtend('a1', { months: 1, gift: true });
+    await api.platformDeletions();
+    await api.platformDeletionDone('d1');
+    await api.platformNewAgency({ agency: 'Nile', ownerName: 'Ali', ownerPhone: '01001234567', plan: 'pilot14' });
     await api.signup({ name: 'Ali', phone: '01001234567', source: 'google' });
     const sent = f.mock.calls.map(([url, init]) => [`${(init as RequestInit).method} ${String(url).replace('https://x.test/api/v1', '')}`, (init as RequestInit).body ? JSON.parse(String((init as RequestInit).body)) : undefined]);
     expect(sent).toEqual([
@@ -272,6 +277,11 @@ describe('ad studio calls', () => {
       ['POST /platform/agencies/a1/test', { on: true }],
       ['POST /platform/agencies/a1/source', { source: null }],
       ['POST /platform/agencies/a1/plan', { plan: 'team', until: '2027-02-10' }],
+      ['POST /platform/agencies/a1/extend', { months: 3, amount: 1797 }],
+      ['POST /platform/agencies/a1/extend', { months: 1, gift: true }],
+      ['GET /platform/deletions', undefined],
+      ['POST /platform/deletions/d1/done', {}],
+      ['POST /platform/agencies', { agency: 'Nile', ownerName: 'Ali', ownerPhone: '01001234567', plan: 'pilot14' }],
       ['POST /auth/signup', { name: 'Ali', phone: '01001234567', source: 'google', flow: 'code' }],
     ]);
   });

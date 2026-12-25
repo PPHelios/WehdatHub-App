@@ -123,7 +123,8 @@ export type OwnerPlace =
   | { name: 'Tabs'; params: { screen: OwnerTabKey; params?: OwnerTabParams } }
   | { name: 'OwnerAgency'; params: { id: string; name?: string } }
   | { name: 'OwnerGrowth'; params: undefined }
-  | { name: 'OwnerQuality'; params: undefined };
+  | { name: 'OwnerQuality'; params: undefined }
+  | { name: 'OwnerDeletions'; params: undefined };
 
 const tab = (screen: OwnerTabKey, filter?: string): OwnerPlace => ({ name: 'Tabs', params: { screen, params: { filter, at: Date.now() } } });
 
@@ -136,7 +137,8 @@ export function placeOf(target: OwnerTarget): OwnerPlace | null {
     case 'problems': return tab('OwnerProblems', target.filter);
     case 'growth': return { name: 'OwnerGrowth', params: undefined };
     case 'quality': return { name: 'OwnerQuality', params: undefined };
-    default: return null;
+    // The server still points this need at the website; the app has its own list.
+    default: return target.path?.includes('section=deletions') ? { name: 'OwnerDeletions', params: undefined } : null;
   }
 }
 

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { SIGNUP_SOURCES, type Lang, type OwnerAgencyInsight, type OwnerPlanChange, type SignupSource } from '@wehdathub/shared';
+import { ApiClientError, SIGNUP_SOURCES, parseMoney, type Lang, type OwnerAgencyInsight, type OwnerExtend, type OwnerPlanChange, type SignupSource } from '@wehdathub/shared';
 import { api } from '../../api';
 import { currentLang } from '../../auth';
 import { AppText as Text } from '../../components/AppText';
@@ -11,6 +11,7 @@ import { Button } from '../../components/Button';
 import { Chips } from '../../components/Chips';
 import { useConfirmAction } from '../../components/ConfirmAction';
 import { waNumber } from '../../components/ContactRow';
+import { Field } from '../../components/Field';
 import { MoneyRow } from '../../components/MoneyParts';
 import { SectionCard, StatusLine } from '../../components/SectionCard';
 import { Sheet } from '../../components/Sheet';
@@ -61,6 +62,31 @@ function PlanSheet({ a, lang, visible, onClose, onReview }: { a: OwnerAgencyInsi
   );
 }
 
+/** How many months to add, and the money received or a gift. Nothing is sent here: the choice goes on to the confirmation. */
+function ExtendSheet({ lang, visible, onClose, onReview }: { lang: Lang; visible: boolean; onClose: () => void; onReview: (body: OwnerExtend) => void }) {
+  const [months, setMonths] = useState('');
+  const [kind, setKind] = useState<'paid' | 'gift'>('paid');
+  const [amount, setAmount] = useState('');
+  const review = () => {
+    const m = parseMoney(months);
+    const egpIn = parseMoney(amount);
+    if (m === null || !Number.isInteger(m) || m < 1 || m > 36) { toast(odt(lang, 'extendMonthsBad'), true); return; }
+    if (kind === 'gift') { onReview({ months: m, gift: true }); return; }
+    if (egpIn === null || !Number.isInteger(egpIn) || egpIn < 1) { toast(odt(lang, 'extendAmountBad'), true); return; }
+    onReview({ months: m, amount: egpIn });
+  };
+  return (
+    <Sheet visible={visible} onClose={onClose} title={odt(lang, 'extend')} testID="extend-sheet">
+      <Muted>{odt(lang, 'extendHint')}</Muted>
+      <Field testID="extend-months" label={odt(lang, 'extendMonths')} value={months} onChangeText={setMonths} keyboardType="numeric" required />
+      <Chips<'paid' | 'gift'> value={kind} onChange={setKind} options={[{ value: 'paid', label: odt(lang, 'extendPaid') }, { value: 'gift', label: odt(lang, 'extendGift') }]} />
+      {kind === 'paid' ? <Field testID="extend-amount" label={odt(lang, 'extendAmount')} value={amount} onChangeText={setAmount} keyboardType="numeric" required /> : null}
+      <Button testID="extend-review" label={odt(lang, 'extendReview')} onPress={review} />
+      <Button testID="extend-cancel" variant="quiet" label={t(lang, 'cancel')} onPress={onClose} />
+    </Sheet>
+  );
+}
+
 /** One agency for the owner of the app: is it well, why not, its money, its use, its people, and what can be done about it. */
 export const OwnerAgencyScreen = ownerOnly(function OwnerAgency() {
   const { colors } = useTheme();
@@ -69,6 +95,7 @@ export const OwnerAgencyScreen = ownerOnly(function OwnerAgency() {
   const { id } = useRoute<RouteProp<RootStackParams, 'OwnerAgency'>>().params;
   const { confirm, sheet } = useConfirmAction();
   const [planOpen, setPlanOpen] = useState(false);
+  const [extendOpen, setExtendOpen] = useState(false);
   const q = useQuery({ queryKey: ['platform', 'agency', id], queryFn: ({ signal }) => api.platformAgencyInsight(id, signal) });
   const after = () => refreshPlatform(qc, 'agency');
   /** A small change that can be undone on the spot: no questions, just the result. */
@@ -87,8 +114,30 @@ export const OwnerAgencyScreen = ownerOnly(function OwnerAgency() {
     setPlanOpen(false);
     // iPhone shows one sheet at a time: the question opens once the plan sheet is gone.
     setTimeout(() => confirm({
-      title: odt(lang, 'planAsk', { a: a.name }), body: odt(lang, 'planBody', { p: planName(lang, change.plan), d: words }), label: odt(lang, 'changePlan'), identity: true, done: odt(lang, 'planDone'),
-      run: async () => { await api.platformAgencyPlan(id, change); await after(); },
+      title: odt(lang, 'planAsk', { a: a.name }), body: odt(lang, 'planBody', { p: planName(lang, change.plan), d: words }), label: odt(lang, 'changePlan'), identity: true,
+      run: async () => {
+        try { await api.platformAgencyPlan(id, change); } catch (e) {
+          if (!(e instanceof ApiClientError) || e.code !== 'shortens_paid_time') throw e;
+          shortenPlan(a, change, words); // nothing was changed: ask again, in words that say time is lost
+          return undefined;
+        }
+        await after();
+        return odt(lang, 'planDone');
+      },
+    }), DURATION.base + 50);
+  };
+  const shortenPlan = (a: OwnerAgencyInsight, change: OwnerPlanChange, words: string) => {
+    setTimeout(() => confirm({
+      title: odt(lang, 'shortenAsk', { a: a.name }), body: odt(lang, 'shortenBody', { d: a.until ? dayText(lang, a.until) : '—', p: planName(lang, change.plan), t: words }), label: odt(lang, 'shorten'), danger: true, identity: true, done: odt(lang, 'planDone'),
+      run: async () => { await api.platformAgencyPlan(id, { ...change, shorten: true }); await after(); },
+    }), DURATION.base + 50);
+  };
+  const extend = (a: OwnerAgencyInsight, body: OwnerExtend) => {
+    setExtendOpen(false);
+    const m = counted(lang, body.months, 'month');
+    setTimeout(() => confirm({
+      title: odt(lang, 'extendAsk', { a: a.name }), body: 'amount' in body ? odt(lang, 'extendPaidBody', { m, n: egp(lang, body.amount) }) : odt(lang, 'extendGiftBody', { m }), label: odt(lang, 'extend'), identity: true,
+      run: async () => { const r = await api.platformAgencyExtend(id, body); await after(); return odt(lang, 'extendDone', { d: dayText(lang, r.paidUntil) }); },
     }), DURATION.base + 50);
   };
   return (
@@ -145,12 +194,14 @@ export const OwnerAgencyScreen = ownerOnly(function OwnerAgency() {
             <Text variant="body" style={{ color: colors.text }}>{odt(lang, 'source')}</Text>
             <Chips<SignupSource> soft value={(a.signupSource as SignupSource | null) ?? ''} onChange={(s) => save(() => api.platformAgencySource(id, s === a.signupSource ? null : s))}
               options={SIGNUP_SOURCES.map((s) => ({ value: s, label: labelOf(lang, 'so', s) }))} />
+            <Button testID="agency-extend" variant="secondary" label={odt(lang, 'extend')} onPress={() => setExtendOpen(true)} />
             <Button testID="agency-plan" variant="secondary" label={odt(lang, 'changePlan')} onPress={() => setPlanOpen(true)} />
             {a.suspended
               ? <Button testID="agency-resume" variant="secondary" label={odt(lang, 'resume')} onPress={() => resume(a)} />
               : <Button testID="agency-suspend" variant="critical" label={odt(lang, 'suspend')} onPress={() => suspend(a)} />}
           </SectionCard>
           <PlanSheet key={`${a.plan}-${a.until}-${a.source}`} a={a} lang={lang} visible={planOpen} onClose={() => setPlanOpen(false)} onReview={(change, words) => changePlan(a, change, words)} />
+          <ExtendSheet key={`extend-${a.until}`} lang={lang} visible={extendOpen} onClose={() => setExtendOpen(false)} onReview={(body) => extend(a, body)} />
           {sheet}
         </>
       )}
