@@ -181,7 +181,7 @@ function Calculator({ source, units, types, picked, onPick, lead, online }: {
           </SectionCard>}
           {results.map((r, i) => (r.result ? (
             <SectionCard key={i} testID={`pay-result-${i}`} title={options.length > 1 ? pf(lang, 'option', { n: i + 1 }) : undefined}>
-              <PaymentResultView result={resale ? { ...r.result, current: { paid: resale.paid ?? null, remaining: resale.remaining ?? 0, end: resale.end ?? null } } : r.result} lang={lang} testID={`result-${i}`} />
+              <PaymentResultView result={r.result} lang={lang} testID={`result-${i}`} />
             </SectionCard>
           ) : null))}
           <PaymentDisclaimer lang={lang} />
