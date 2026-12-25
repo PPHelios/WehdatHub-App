@@ -18,14 +18,7 @@ for p in $mains; do
   { echo "== $name skipped steps"; grep -E "WARNED|FAILED" "/tmp/$dev-$name.log" | head -12; } >> "errors-$dev.txt"
   record "$dev-splash-$name"
 done
-samples="sample-owner:01000000015 sample-solo:01000000009"; [ "$dev" = duo ] && samples="sample-owner:01000000015"
-for p in $samples; do
-  IFS=: read -r name phone <<< "$p"
-  xcrun simctl uninstall booted com.wehdathub; xcrun simctl keychain booted reset; xcrun simctl install booted "$app"; sleep 5
-  maestro test -e NAME="$dev-$name" -e PHONE="$phone" --test-output-dir "/tmp/shots/$dev-$name" ../sample.yaml > "/tmp/$dev-$name.log" 2>&1 || { echo "== $name failed"; tail -8 "/tmp/$dev-$name.log" | cut -c1-300; } >> "errors-$dev.txt"
-done
 xcrun simctl ui booted appearance dark; record "$dev-splash-dark"
 xcrun simctl ui booted appearance light
 find "$HOME/.maestro" /tmp/shots .. -name '*-[0-9][0-9]-*.png' -not -path "$out/*" -exec cp -f {} "$out/" \;
-for f in "$out/$dev"-*.png; do [ -f "$f" ] && sips --resampleWidth 540 "$f" > /dev/null; done
 exit 0

@@ -31,6 +31,29 @@ appId: com.wehdathub
     id: "coach-got-it"
     optional: true
 - takeScreenshot: ${NAME}-08-lead
+- tapOn:
+    id: "lead-tab-requests"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "match-reasons"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-09-lead-matches
+- tapOn:
+    id: "lead-log-call"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${NAME}-13-log-call
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 8000
 - stopApp
 - launchApp
 - tapOn:
