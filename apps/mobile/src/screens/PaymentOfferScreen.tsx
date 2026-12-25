@@ -85,9 +85,7 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
         <OfferStatusPills offer={o} lang={lang} />
         {who && o.lead ? <Button size="sm" variant="quiet" testID="offer-lead" label={who} onPress={() => nav.navigate('Lead', { ref: o.lead!.ref })} /> : who ? <Text style={{ color: colors.text }}>{who}</Text> : null}
         {o.price_date ? <Text variant="caption" style={{ color: colors.muted }}>{pf(lang, 'priceAt', { d: day(o.price_date) })}</Text> : null}
-        {o.valid_until ? <Text variant="caption" style={{ color: colors.muted }}>{pf(lang, 'validUntil', { d: day(o.valid_until) })}</Text> : null}
       </SectionCard>
-      {o.expired ? <StatusBanner tone="warn" message={s.expiredNote} /> : null}
       {o.price_changed ? <StatusBanner tone="warn" testID="offer-price-changed" message={pf(lang, 'priceChanged', { v: money(lang, o.price_changed.now, o.currency) })} /> : null}
       {o.status === 'needs_approval' && o.reasons.length ? <StatusBanner tone="warn" testID="offer-reasons" message={pf(lang, 'outside', { s: reasonsText(lang, o.reasons) })} /> : null}
       {o.status === 'declined' && o.decline_note ? <StatusBanner tone="danger" message={pf(lang, 'declinedBecause', { s: o.decline_note })} /> : null}

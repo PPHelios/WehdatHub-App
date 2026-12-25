@@ -30,7 +30,7 @@ const result = compute({ price: 4_000_000, start: '2026-01-15', deliveryMonths: 
 if (!result.ok) throw new Error('fixture');
 const offer: PaymentOffer = {
   id: 'o1', kind: 'unit', status: 'ready', reasons: [], title: 'Flat A', code: 'A-1', project_id: null, lead: { ref: 'L-0001', name: 'Mona' }, client_name: null, lang: 'ar', price: 4_000_000, currency: 'EGP',
-  price_date: '2026-01-01', valid_until: '2026-02-01', expired: false, options: [{ input: { price: 4_000_000, start: '2026-01-15', deliveryMonths: 36, plan: source.plans[0].plan }, result }], opens: 0, pdfs: 0, showings: 0,
+  price_date: '2026-01-01', options: [{ input: { price: 4_000_000, start: '2026-01-15', deliveryMonths: 36, plan: source.plans[0].plan }, result }], opens: 0, pdfs: 0, showings: 0,
   first_opened_at: null, last_opened_at: null, sent_at: null, created_at: '2026-01-01T10:00:00Z', by: 'Ali', mine: true, can_decide: false, can_send: true, price_changed: null, decline_note: null, disclaimer: '',
 };
 const clients: QueryClient[] = [];

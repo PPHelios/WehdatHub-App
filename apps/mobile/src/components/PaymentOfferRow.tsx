@@ -16,7 +16,6 @@ export function OfferStatusPills({ offer: o, lang }: { offer: PaymentOffer; lang
     <View style={styles.pills}>
       <Pill tone={tone} label={statusText(lang, o.status)} />
       {o.sent_at ? <Pill label={s.sent} /> : null}
-      {o.expired ? <Pill tone="bad" label={s.expired} /> : null}
     </View>
   );
 }

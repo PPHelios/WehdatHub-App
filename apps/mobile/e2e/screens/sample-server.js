@@ -52,7 +52,7 @@ async function seedPayment(h) {
   for (const who of ["broker", "colleague"]) {
     const b = await actor(who);
     const [first] = await h.query("SELECT ref FROM leads WHERE assigned_broker_id = $1 ORDER BY ref LIMIT 1", [b.id]);
-    const base = { lead: `L-${String(first.ref).padStart(4, "0")}`, lang: b.preferred_lang, valid_days: 14 };
+    const base = { lead: `L-${String(first.ref).padStart(4, "0")}`, lang: b.preferred_lang };
     const [approved] = ok(await Source.source(h.pool, b, { unit: "PV-201" })).plans;
     const { resale } = ok(await Source.source(h.pool, b, { unit: "RS-301" })).unit;
     const byPlan = { unit: "PV-201", options: [{ key: approved.key, title: approved.name, plan: approved.plan }] };

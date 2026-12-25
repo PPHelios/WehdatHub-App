@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { ApiLead, Lang } from '@wehdathub/shared';
 import { clientLang } from '../prefs';
-import { pf, py } from '../paymentText';
+import { py } from '../paymentText';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -12,9 +12,9 @@ import { LeadPicker } from './LeadPicker';
 import { PhoneField, phoneOk } from './PhoneField';
 import { Sheet } from './Sheet';
 
-export interface OfferFor { lead?: string; to?: string; client_name?: string; lang: Lang; valid_days: number }
+export interface OfferFor { lead?: string; to?: string; client_name?: string; lang: Lang }
 
-/** Who the offer is for, its language and how long it holds. A lead given by the screen is not asked again. */
+/** Who the offer is for and its language. A lead given by the screen is not asked again. */
 export function PaymentSendSheet({ visible, lead, label, onClose, onSubmit, lang }: {
   visible: boolean; lead?: string; label: string; onClose: () => void; onSubmit: (v: OfferFor) => Promise<void>; lang: Lang;
 }) {
@@ -25,13 +25,12 @@ export function PaymentSendSheet({ visible, lead, label, onClose, onSubmit, lang
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [messageLang, setMessageLang] = useState<Lang>(() => clientLang());
-  const [days, setDays] = useState('7');
   const [busy, setBusy] = useState(false);
   const ref = lead ?? picked?.ref;
   const submit = async () => {
     setBusy(true);
     try {
-      await onSubmit({ ...(ref ? { lead: ref } : { ...(phone.trim() ? { to: phone.trim() } : {}), ...(name.trim() ? { client_name: name.trim() } : {}) }), lang: messageLang, valid_days: Number(days) });
+      await onSubmit({ ...(ref ? { lead: ref } : { ...(phone.trim() ? { to: phone.trim() } : {}), ...(name.trim() ? { client_name: name.trim() } : {}) }), lang: messageLang });
     } finally {
       setBusy(false);
     }
@@ -56,8 +55,6 @@ export function PaymentSendSheet({ visible, lead, label, onClose, onSubmit, lang
             )}
             {heading(s.messageLang)}
             <Chips<Lang> value={messageLang} onChange={setMessageLang} options={[{ value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }]} />
-            {heading(s.validFor)}
-            <Chips<string> testID="offer-days" value={days} onChange={setDays} options={['7', '14', '30'].map((d) => ({ value: d, label: pf(lang, 'days', { n: d }) }))} />
           </>
         )}
       </ScrollView>

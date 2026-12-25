@@ -1374,13 +1374,13 @@ export interface PaymentSource {
 }
 /** key: the approved plan chosen, so the server dates it by that plan's delivery. */
 export interface PaymentOptionRequest { key?: string; title?: string; plan: PaymentPlanInput; fees: string[]; resale?: PaymentResale }
-export interface PaymentOfferRequest { unit?: string; project?: string; price?: number; options: PaymentOptionRequest[]; lead?: string; to?: string; client_name?: string; valid_days?: number; lang: Lang }
+export interface PaymentOfferRequest { unit?: string; project?: string; price?: number; options: PaymentOptionRequest[]; lead?: string; to?: string; client_name?: string; lang: Lang }
 export interface PaymentOfferOption { title?: string; input: PaymentInput; result: PaymentResult }
 export interface PaymentOffer {
   id: string; kind: 'unit' | 'project'; status: PaymentOfferStatus; reasons: PaymentOfferReason[];
   title: string | null; code: string | null; project_id: string | null;
   lead: { ref: string; name: string | null } | null; client_name: string | null;
-  lang: Lang; price: number; currency: string; price_date: string | null; valid_until: string | null; expired: boolean;
+  lang: Lang; price: number; currency: string; price_date: string | null;
   options: PaymentOfferOption[]; opens: number; pdfs: number; showings: number;
   first_opened_at: string | null; last_opened_at: string | null; sent_at: string | null; created_at: string;
   by: string | null; mine: boolean; can_decide: boolean; can_send: boolean;
