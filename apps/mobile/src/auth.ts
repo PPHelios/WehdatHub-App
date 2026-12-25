@@ -2,11 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Keychain from 'react-native-keychain';
 import { create } from 'zustand';
 import { track } from './analytics';
+import { isStaging } from './config';
 import { clearDraft } from './draft';
 import { usePlanLock } from './planLock';
 import type { ApiBroker, LoginResult } from '@wehdathub/shared';
 
-const SERVICE = 'wehdathub.session';
+// Staging keeps its own session, so switching server does not sign either one out.
+const service = () => (isStaging() ? 'wehdathub.session.staging' : 'wehdathub.session');
 export const SAVED_LANG_KEY = 'wehdathub.lang';
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -37,7 +39,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   own: null,
   async restore() {
     try {
-      const saved = await Keychain.getGenericPassword({ service: SERVICE });
+      const saved = await Keychain.getGenericPassword({ service: service() });
       if (saved) {
         const { token, broker, agencyName } = JSON.parse(saved.password);
         if (token && broker) return set({ status: 'signedIn', token, broker, agencyName: agencyName ?? null });
@@ -50,7 +52,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   async signIn(r) {
     const agencyName = r.agency.name;
     await Keychain.setGenericPassword('session', JSON.stringify({ token: r.token, broker: r.broker, agencyName }), {
-      service: SERVICE,
+      service: service(),
       accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
     set({ status: 'signedIn', token: r.token, broker: r.broker, agencyName, own: null });
@@ -64,27 +66,27 @@ export const useAuth = create<AuthState>((set, get) => ({
     if (!token || !broker) return;
     const next = { ...broker, lang };
     set({ broker: next });
-    await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: SERVICE, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
+    await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: service(), accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
   },
   async setAvatar(avatarUrl) {
     const { token, broker, agencyName, own } = get();
     if (!token || !broker || own) return;
     const next = { ...broker, avatarUrl };
     set({ broker: next });
-    await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: SERVICE, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
+    await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: service(), accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
   },
   async syncRole(fresh) {
     const { token, broker, agencyName, own } = get();
     if (!token || !broker || own || broker.id !== fresh.id || broker.role === fresh.role) return false;
     const next = { ...broker, role: fresh.role };
     set({ broker: next });
-    await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: SERVICE, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
+    await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: service(), accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
     return true;
   },
   async signOut() {
     const lang = (get().own ?? get()).broker?.lang;
     if (lang) await AsyncStorage.setItem(SAVED_LANG_KEY, lang).catch(() => undefined);
-    await Keychain.resetGenericPassword({ service: SERVICE }).catch(() => {});
+    await Keychain.resetGenericPassword({ service: service() }).catch(() => {});
     // Saved assistant threads belong to the signed-out broker.
     try { await AsyncStorage.removeMany((await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('wehdathub.thread.v1:'))); } catch { /* best effort */ }
     // The half-filled unit can hold the owner's phone; an expired session signs out here without the menu's clean-up.

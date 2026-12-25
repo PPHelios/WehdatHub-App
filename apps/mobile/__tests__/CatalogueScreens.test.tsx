@@ -193,3 +193,12 @@ test('project files: a tap opens the link, only client files can be ticked, tick
   await fireEvent.press(screen.getByTestId('files-send'));
   expect(open).toHaveBeenLastCalledWith(`https://wa.me/?text=${encodeURIComponent('Mivida\nBrochure: https://x.test/b.pdf')}`);
 });
+
+test('with AI photo sorting off the manager sees a hint instead of the sort button', async () => {
+  m.project.mockResolvedValue(detail({ photo_sort: false, images: [] }));
+  await wrap(<ProjectScreen />);
+  await screen.findByTestId('project-gallery');
+  expect(screen.queryByTestId('gallery-sort')).toBeNull();
+  expect(screen.getByTestId('gallery-add')).toBeTruthy();
+  expect(screen.getByTestId('gallery-hint')).toBeTruthy();
+});

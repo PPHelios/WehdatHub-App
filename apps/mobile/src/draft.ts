@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './auth';
 import type { UnitFields, UploadFile } from '@wehdathub/shared';
+import { isStaging } from './config';
 
-const KEY = 'wehdathub.draft.unit.v1';
+// Each server keeps its own half-filled unit (src/server.ts).
+const key = () => (isStaging() ? 'wehdathub.draft.unit.v1.staging' : 'wehdathub.draft.unit.v1');
 export interface UnitDraft { fields: UnitFields; photos: UploadFile[]; describe: string }
 
 /** In the sample office the person's own saved unit is neither shown nor changed. */
@@ -12,7 +14,7 @@ const inSample = () => useAuth.getState().own !== null;
 export async function saveDraft(d: UnitDraft): Promise<void> {
   try {
     if (inSample()) return;
-    await AsyncStorage.setItem(KEY, JSON.stringify(d));
+    await AsyncStorage.setItem(key(), JSON.stringify(d));
   } catch {
     /* a full or unreadable disk must never block typing */
   }
@@ -21,7 +23,7 @@ export async function saveDraft(d: UnitDraft): Promise<void> {
 export async function loadDraft(): Promise<UnitDraft | null> {
   try {
     if (inSample()) return null;
-    const raw = await AsyncStorage.getItem(KEY);
+    const raw = await AsyncStorage.getItem(key());
     if (!raw) return null;
     const d = JSON.parse(raw) as UnitDraft;
     return d && typeof d === 'object' && d.fields ? { fields: d.fields, photos: Array.isArray(d.photos) ? d.photos.map(({ pct: _pct, failed: _failed, ...p }) => p) : [], describe: d.describe || '' } : null;
@@ -33,7 +35,7 @@ export async function loadDraft(): Promise<UnitDraft | null> {
 export async function clearDraft(signingOut = false): Promise<void> {
   try {
     if (!signingOut && inSample()) return;
-    await AsyncStorage.removeItem(KEY);
+    await AsyncStorage.removeItem(key());
   } catch {
     /* nothing to clear */
   }

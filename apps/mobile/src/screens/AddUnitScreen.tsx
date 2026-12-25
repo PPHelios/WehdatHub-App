@@ -30,7 +30,8 @@ import { clearDraft, isEmptyDraft, loadDraft, saveDraft } from '../draft';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
-import { MAX_PHOTOS, MAX_POOL, addPicked, pickPhotos, takePhoto, toggleKeep } from '../photos';
+import { CameraDenied, MAX_PHOTOS, MAX_POOL, addPicked, pickPhotos, takePhoto, toggleKeep } from '../photos';
+import { toast } from '../components/Toast';
 import { compressPhotos } from '../compress';
 import { usePhotoUploads } from '../usePhotoUploads';
 import { SaveNotConfirmed, newSaveKey, withSaveCheck } from '../saveKey';
@@ -316,8 +317,9 @@ export function AddUnitScreen() {
     try {
       const got = await fn();
       setPhotos((p) => addPicked(p, got));
-    } catch {
-      setError(t(lang, 'serverError'));
+    } catch (e) {
+      if (e instanceof CameraDenied) toast(t(lang, 'cameraDenied'), true);
+      else setError(t(lang, 'serverError'));
     }
   };
 
@@ -356,7 +358,10 @@ export function AddUnitScreen() {
     if (saveBlocked) return goToFirst();
     // A look-alike unit asks before anything is uploaded; accepting it once (the switch or Save anyway) is never asked again.
     const accepted = force || dupAck;
-    if (!editCode && !accepted && review?.duplicate) return setDuplicate(review.duplicate);
+    if (!editCode && !accepted && review?.duplicate) {
+      scroll.current?.scrollTo({ y: 0, animated: true });
+      return setDuplicate(review.duplicate);
+    }
     if (accepted) setDupAck(true);
     dirty.current = false;
     track('unit_save_started', { edit: Number(Boolean(editCode)) });
@@ -471,6 +476,7 @@ export function AddUnitScreen() {
       }
       if (e.code === 'duplicate') {
         const rv = await api.reviewUnit(body, files.length).catch(() => null);
+        scroll.current?.scrollTo({ y: 0, animated: true });
         return setDuplicate(rv?.duplicate ?? '');
       }
       if (e.code === 'owner_name_required') return setError(t(lang, 'ownerNameNeeded'));
@@ -575,7 +581,7 @@ export function AddUnitScreen() {
             <View style={styles.flex}><Button testID="add-photos" size="sm" label={t(lang, 'addPhotos')} variant="secondary" onPress={() => addPhotos(() => pickPhotos(MAX_POOL - photos.length))} /></View>
             <View style={styles.flex}><Button testID="take-photo" size="sm" label={t(lang, 'takePhoto')} variant="secondary" onPress={() => addPhotos(takePhoto)} disabled={photos.length >= MAX_POOL} /></View>
           </View>
-          {photos.length > 1 ? <Text style={{ color: colors.muted }}>{t(lang, 'dragHint')}</Text> : null}
+          <Text testID="photo-order-hint" style={{ color: colors.muted }}>{t(lang, 'dragHint')}</Text>
           {photos.length > kept.length ? <Text testID="photos-picked" style={{ color: colors.muted }}>{t(lang, 'photosPicked').replace('{n}', String(photos.length)).replace('{k}', String(kept.length))}</Text> : null}
           <SortablePhotos
             photos={photos}

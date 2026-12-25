@@ -645,7 +645,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
             </View>)}
             <Text variant="bodySm" style={{ color: colors.muted }}>{tileSheet.d.p.id === 'intake-failed'
               ? (lang === 'ar' ? 'دي طلبات فشلت خلال آخر 24 ساعة. لو المشكلة مستمرة، تواصل مع الدعم.' : 'These submissions failed in the last 24 hours. Contact support if the issue continues.')
-              : (lang === 'ar' ? 'لو الربط لسه واقف، تواصل مع دعم WehdatHub عشان يوصّل الصفحة تاني.' : 'If the connection is still down, contact WehdatHub support to reconnect the Page.')}</Text>
+              : (lang === 'ar' ? 'لو الربط لسه واقف، تواصل مع دعم وحدات هب عشان يوصّل الصفحة تاني.' : 'If the connection is still down, contact Wehdat Hub support to reconnect the Page.')}</Text>
             <Button home label={lang === 'ar' ? 'تواصل مع الدعم' : 'Contact support'} onPress={() => {
               setTileSheet(null); nav.navigate('SettingsHub', { initialTab: 'support' });
             }} />

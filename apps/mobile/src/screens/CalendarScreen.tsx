@@ -53,8 +53,8 @@ export function CalendarScreen() {
     queryFn: ({ pageParam }) => (
       homeQueue ? api.viewings({ homeQueue, scope, broker })
         : from ? api.viewings({ all: true, from, to, broker })
-          : tomorrow ? api.viewings({ tomorrow: true, limit: PAGE_SIZE, offset: pageParam })
-            : api.viewings({ limit: PAGE_SIZE, offset: pageParam })
+          : tomorrow ? api.viewings({ tomorrow: true, calls: true, limit: PAGE_SIZE, offset: pageParam })
+            : api.viewings({ calls: true, limit: PAGE_SIZE, offset: pageParam })
     ),
     getNextPageParam: (last, pages) => (last.hasMore ? pages.reduce((n, p) => n + p.items.length, 0) : undefined),
   });
@@ -72,7 +72,7 @@ export function CalendarScreen() {
     return out;
   }, [q.data]);
   const showing = useShowingResult(lang);
-  const heading = label ?? (tomorrow ? (lang === 'ar' ? 'معاينات بكرة' : 'Tomorrow’s showings') : undefined);
+  const heading = label ?? (tomorrow ? (lang === 'ar' ? 'مواعيد بكرة' : 'Tomorrow’s showings and calls') : undefined);
   if (q.isPending) return <Loading kind="people" label={t(lang, 'loading')} />;
   if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   const sections = groupByDay(items, lang).map((day) => ({ ...day, data: inRows(day.data, columns) }));
@@ -105,7 +105,8 @@ export function CalendarScreen() {
             </View>
             {item.unitCode || item.place || item.brokerName ? <Text style={{ color: colors.muted }}>{[item.brokerName, item.unitCode, item.place].filter(Boolean).join(' · ')}</Text> : null}
             {/* Under the details, as on the web's narrow calendar, so a long status never squeezes the name. */}
-            {item.status ? <Pill testID={`viewing-status-${item.id}`} tone={SHOWING_TONE[item.status] ?? 'neutral'} label={labelOf(VIEWING_STATUS, item.status, lang) ?? item.status} /> : null}
+            {item.kind === 'call' ? <Pill testID={`viewing-status-${item.id}`} tone="neutral" label={lang === 'ar' ? 'مكالمة متابعة' : 'Follow-up call'} />
+              : item.status ? <Pill testID={`viewing-status-${item.id}`} tone={SHOWING_TONE[item.status] ?? 'neutral'} label={`${item.kind === 'showing' ? (lang === 'ar' ? 'معاينة · ' : 'Showing · ') : ''}${labelOf(VIEWING_STATUS, item.status, lang) ?? item.status}`} /> : null}
           </PressableScale>
           {homeQueue === 'overdue' ? showing.buttons(item) : null}
         </View>

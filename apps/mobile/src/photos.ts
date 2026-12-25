@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import type { Asset, ImagePickerResponse } from 'react-native-image-picker';
@@ -30,8 +30,15 @@ export async function pickPhotos(room: number): Promise<UploadFile[]> {
   return toFiles(await launchImageLibrary({ ...OPTIONS, selectionLimit: room }));
 }
 
+export class CameraDenied extends Error {}
+
 export async function takePhoto(): Promise<UploadFile[]> {
-  return toFiles(await launchCamera({ ...OPTIONS, saveToPhotos: false }));
+  // The manifest declares CAMERA, so Android refuses the camera until the app has asked; a refusal must be said, not ignored.
+  if (Platform.OS === 'android' && (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA)) !== PermissionsAndroid.RESULTS.GRANTED) throw new CameraDenied();
+  const got = await launchCamera({ ...OPTIONS, saveToPhotos: false });
+  if (got.errorCode === 'permission') throw new CameraDenied();
+  if (got.errorCode) throw new Error(got.errorCode);
+  return toFiles(got);
 }
 
 /** New photos join the list (up to 60). Those beyond the 15 kept start as "not kept": the broker chooses which to keep. */

@@ -107,5 +107,5 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1 },
   item: { gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  grow: { flexGrow: 1, flexBasis: 0, minWidth: 96 },
+  grow: { flexGrow: 1, flexBasis: 0, minWidth: 132 },
 });

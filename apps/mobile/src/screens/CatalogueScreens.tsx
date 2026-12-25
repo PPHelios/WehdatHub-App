@@ -14,9 +14,11 @@ import { CatalogueBox } from '../components/CatalogueBox';
 import { CatalogueForms } from '../components/CatalogueForms';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
-import { PhotoGallery } from '../components/PhotoGallery';
+import { PhotoGallery, useGalleryHeight } from '../components/PhotoGallery';
 import { ProjectFiles } from '../components/ProjectFiles';
 import { ProjectGallery } from '../components/ProjectGallery';
+import { takePhoto } from '../components/SharedPhoto';
+import { SmartImage } from '../components/SmartImage';
 import { ProjectPlansEditor } from '../components/ProjectPlansEditor';
 import { PriceSheetsCard } from '../components/PriceSheetsCard';
 import { ChoiceSheet } from '../components/Sheet';
@@ -31,7 +33,7 @@ import { EMPTY_SEARCH, STATUS_TEXT, deliveryOf, isFiltered, moneyShort, numberOf
 import type { CatalogueSearch } from '../projectRules';
 import { pt } from '../projectText';
 import { plain, withCommas } from '../readback';
-import { Columns, useColumns } from '../layout';
+import { MAX_WIDTH, Columns, useColumns, useRoomWidth } from '../layout';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { toast } from '../components/Toast';
@@ -47,9 +49,9 @@ function Card({ children, testID }: { children: React.ReactNode; testID?: string
   return <View testID={testID} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>{children}</View>;
 }
 
-function Gate<T>({ q, children }: { q: { isPending: boolean; isError: boolean; error: unknown; data?: T; refetch: () => Promise<unknown> }; children: (d: T) => React.ReactElement }) {
+function Gate<T>({ q, children, loading }: { loading?: React.ReactNode; q: { isPending: boolean; isError: boolean; error: unknown; data?: T; refetch: () => Promise<unknown> }; children: (d: T) => React.ReactElement }) {
   const lang = currentLang();
-  if (q.isPending) return <Loading kind="cards" label={t(lang, 'loading')} />;
+  if (q.isPending) return <>{loading ?? <Loading kind="cards" label={t(lang, 'loading')} />}</>;
   if (!q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} />;
   return children(q.data);
 }
@@ -122,12 +124,21 @@ export function ProjectScreen() {
   const qc = useQueryClient();
   const id = useRoute<RouteProp<RootStackParams, 'Project'>>().params.id;
   const query = useQuery({ queryKey: ['project', id], queryFn: () => api.project(id) });
+  // The card's cover, shown while the project loads so it can fly into place.
+  const [opening] = useState(() => takePhoto(`project:${id}`));
+  const coverHeight = useGalleryHeight(false);
+  const photoWidth = Math.min(useRoomWidth() - spacing.lg * 2, MAX_WIDTH);
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const archive = async (on: boolean) => {
     try { await api.archiveProject(id, on); await qc.invalidateQueries({ queryKey: ['catalogue'] }); nav.goBack(); } catch (e) { toast(errorText(e, lang), true); }
   };
   return (
-    <Gate q={query}>
+    <Gate q={query} loading={opening ? (
+      <View style={[styles.pad, { backgroundColor: colors.bg }]}>
+        <SmartImage uri={opening.uri} sharedTag={opening.tag} style={{ width: photoWidth, height: coverHeight(photoWidth) }} />
+        <Loading kind="cards" label={t(lang, 'loading')} />
+      </View>
+    ) : undefined}>
       {(d) => {
         const p = d.project;
         const shared = (d.images ?? []).filter((i) => (!i.role || i.role === 'shared') && (!i.mime || i.mime.startsWith('image/')));
@@ -140,8 +151,8 @@ export function ProjectScreen() {
         const facts = d.facts ?? [];
         return (
           <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
-            {photos.length ? <PhotoGallery photos={photos} closeLabel={t(lang, 'closePanel')} /> : <Text testID="project-no-photos" style={{ color: colors.muted }}>{T.noPhotos}</Text>}
-            {d.canEdit ? <ProjectGallery projectId={id} images={d.images ?? []} lang={lang} onChanged={() => { qc.invalidateQueries({ queryKey: ['project', id] }); }} /> : null}
+            {photos.length ? <PhotoGallery photos={photos} closeLabel={t(lang, 'closePanel')} sharedTag={opening?.tag} maxWidth={photoWidth} /> : <Text testID="project-no-photos" style={{ color: colors.muted }}>{T.noPhotos}</Text>}
+            {d.canEdit ? <ProjectGallery projectId={id} canSort={d.photo_sort !== false} images={d.images ?? []} lang={lang} onChanged={() => { qc.invalidateQueries({ queryKey: ['project', id] }); }} /> : null}
             <Card>
               <Text style={[styles.h, { color: colors.text }]}>{lang === 'en' ? str(p.name_en) || str(p.name) : str(p.name)}</Text>
               {p.status ? <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{STATUS_TEXT[str(p.status)]?.[lang] ?? str(p.status)}</Text> : null}

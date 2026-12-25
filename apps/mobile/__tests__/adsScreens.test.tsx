@@ -53,7 +53,7 @@ describe('Compounds tab', () => {
     await waitFor(() => expect(screen.getByTestId('ads-compound-p1')).toBeTruthy());
     expect(mocked.adCompounds).toHaveBeenCalledWith({ q: undefined, filter: 'ours', page: 1 });
     expect(screen.getByText('31 كمبوند')).toBeTruthy();
-    expect(screen.getByText('WehdatHub حدّث الوصف')).toBeTruthy();
+    expect(screen.getByText('وحدات هب حدّث الوصف')).toBeTruthy();
     expect(screen.getAllByText('نسختنا')).toHaveLength(2); // the filter chip and p2's badge
     expect(screen.getAllByText('مفيش وصف')).toHaveLength(2);
 
@@ -81,7 +81,7 @@ describe('Compounds tab', () => {
 describe('Compound detail', () => {
   beforeEach(() => { mockRoute.params = { placeId: 'pl1', name: 'ميفيدا' }; });
 
-  test('copies the WehdatHub text into ours, saves it and shows the warnings', async () => {
+  test('copies the Wehdat Hub text into ours, saves it and shows the warnings', async () => {
     mocked.adCompound.mockResolvedValue(detail());
     mocked.saveAdCompound.mockResolvedValue({ warnings: { short_ar: [{ kind: 'phone', start: 0, end: 4 }] } });
     await wrap(<AdsCompoundScreen />);
@@ -169,13 +169,13 @@ describe('Logo tab', () => {
     await waitFor(() => expect(mocked.saveAdLogo).toHaveBeenCalledWith({ position: 'tl', size: 'm', opacity: 50 }));
   });
 
-  test('no logo yet: an empty view that opens Settings', async () => {
+  test('no logo yet: an empty view, never a Settings link', async () => {
     mocked.adSettings.mockResolvedValue(settings({ hasLogo: false }));
     await wrap(<AdsScreen />);
     await waitFor(() => expect(screen.getByText('لسه مفيش لوجو للشركة')).toBeTruthy());
     expect(screen.queryByTestId('ads-logo-preview')).toBeNull();
     await fireEvent.press(screen.getByTestId('empty-action'));
-    expect(mockNavigate).toHaveBeenCalledWith('Settings');
+    expect(mockNavigate).not.toHaveBeenCalledWith('Settings');
   });
 });
 
