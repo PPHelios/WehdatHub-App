@@ -336,12 +336,13 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     },
   });
   const cancelCall = () => confirm({
-    title: t(lang, 'cancelCallAsk'), body: lead.ref, label: t(lang, 'cancelCall'), danger: true, done: t(lang, 'callCancelled'),
+    title: t(lang, 'cancelCallAsk'), body: lead.ref, label: t(lang, 'cancelCall'), danger: true,
     run: async () => {
       try {
         const r = await api.cancelFollowUpCall(lead.ref, lead.version);
         const event = r.undoEventId;
-        if (event) toast(t(lang, 'callCancelled'), false, { label: lang === 'ar' ? 'تراجع' : 'Undo', onPress: () => { void run((l) => api.undoLeadAction(l.ref, event), 'undo'); } });
+        // One toast only: a second "cancelled" message after it would take the Undo away.
+        toast(t(lang, 'callCancelled'), false, event ? { label: lang === 'ar' ? 'تراجع' : 'Undo', onPress: () => { void run((l) => api.undoLeadAction(l.ref, event), 'undo'); } } : undefined);
       } finally {
         await Promise.all(['lead', 'leads', 'today', 'inbox', 'viewings'].map((key) => qc.invalidateQueries({ queryKey: key === 'lead' ? [key, ref] : [key] })));
       }

@@ -25,6 +25,16 @@ beforeEach(() => {
   m.lead.mockResolvedValue({ lead, timeline: [] });
 });
 
+test('Undo stays on screen after a follow-up call is cancelled', async () => {
+  m.lead.mockResolvedValue({ lead: { ...lead, nextFollowUpAt: '2027-01-01T10:00:00Z', followUpKind: 'call' }, timeline: [] });
+  m.cancelFollowUpCall.mockResolvedValue({ undoEventId: 'e9' });
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LeadScreen /><ToastHost /></QueryClientProvider>);
+  await fireEvent.press(await screen.findByTestId('lead-follow-up-cancel'));
+  await fireEvent.press(await screen.findByTestId('confirm-action-go'));
+  await waitFor(() => expect(screen.queryByTestId('confirm-action-go')).toBeNull());
+  expect(screen.getByTestId('toast-action')).toBeTruthy();
+});
+
 test('a saved request opens filled in and saves to the same request', async () => {
   const lang = currentLang();
   m.leadMatches.mockResolvedValue({ requests: [{ id: 'a', summary: 'Mivida · 8M', total: 0, edit: { place: 'Mivida', type: 'villa', budget: '8000000', currency: 'EGP' }, items: [] }] });
