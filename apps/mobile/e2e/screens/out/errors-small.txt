@@ -2,7 +2,6 @@
   Tap on (Optional) id: coach-got-it... WARNED
   Tap on (Optional) id: coach-got-it... WARNED
   Tap on (Optional) id: coach-got-it... WARNED
-  Tap on (Optional) id: result-0-dates... WARNED
   Tap on (Optional) id: coach-got-it... WARNED
 == pay-en skipped steps
   Tap on (Optional) id: coach-got-it... WARNED
