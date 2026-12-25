@@ -89,3 +89,10 @@ export interface OwnerDeletion { id: string; scope: string; source: string | nul
 /** Where a new account heard about us. The server ignores a value it does not know. */
 export const SIGNUP_SOURCES = ['facebook', 'instagram', 'google', 'friend', 'referral', 'team', 'other'] as const;
 export type SignupSource = (typeof SIGNUP_SOURCES)[number];
+
+/** What waits for the platform owner: sign-ups, extra-credit requests and referral rewards. */
+export interface OwnerApprovals {
+  signups: { id: string; name: string; person: string | null; phone: string | null; at: string }[];
+  creditRequests: { id: number; agencyId: string; agencyName: string; person: string | null; credits: number; note: string | null; at: string }[];
+  referrals: { id: string; referrerName: string; name: string | null }[];
+}

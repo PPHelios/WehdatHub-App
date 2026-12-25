@@ -7,7 +7,7 @@ import { KpiTile, SectionCard } from '../../components/SectionCard';
 import { rowDate } from '../../dates';
 import { TONE, kpiText, num, openTarget, placeOf } from '../../ownerDash';
 import { labelOf, odt } from '../../ownerDashText';
-import { LinkRow, MonthTrend, Muted, OwnerPage, ownerOnly, ownerStyles, useOwnerNav } from './parts';
+import { Approvals, LinkRow, MonthTrend, Muted, OwnerPage, ownerOnly, ownerStyles, useOwnerNav } from './parts';
 
 /** The owner's first page: what waits for a decision, the eight numbers, and a year of money. */
 export const OwnerTodayScreen = ownerOnly(function OwnerToday() {
@@ -18,6 +18,7 @@ export const OwnerTodayScreen = ownerOnly(function OwnerToday() {
     <OwnerPage q={q} testID="owner-today">
       {(d) => (
         <>
+          <Approvals lang={lang} />
           <SectionCard testID="owner-needs" title={odt(lang, 'needsYou')}>
             {d.needs.length === 0 ? <Muted>{odt(lang, 'needsNone')}</Muted> : null}
             {d.needs.map((n, i) => (
