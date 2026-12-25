@@ -12,6 +12,7 @@ import { Chip } from './Chip';
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { Pill } from './Pill';
+import { usePhotoGlide } from './SharedPhoto';
 import { SmartImage } from './SmartImage';
 
 /** Width of the full-height leading photo; the card's height follows its content. */
@@ -170,6 +171,7 @@ function SideTag({ label, testID, check }: { label: string; testID: string; chec
  */
 export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons }: { unit: ApiUnitListItem & { features?: string[] }; lang: Lang; onPress: (code: string) => void; reasons?: string[] }) {
   const { colors, elev } = useTheme();
+  const glide = usePhotoGlide(`unit:${unit.code}`, unit.photo);
   const placeParts = [unit.district, unit.city].filter((p): p is string => Boolean(p));
   const place = placeParts.filter((p, i) => i === 0 || p.toLowerCase() !== placeParts[0].toLowerCase()).join(' · ');
   const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -194,13 +196,13 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
     <PressableScale
       testID={`unit-card-${unit.code}`}
       accessibilityLabel={[name, ...placeParts].join(', ')}
-      onPress={() => onPress(unit.code)}
+      onPress={() => { glide.remember(); onPress(unit.code); }}
       style={[styles.card, elev('sm'), { backgroundColor: colors.card, borderColor: colors.border }]}
     >
       <View style={styles.row}>
         <View testID={unit.photo ? undefined : `no-photo-${unit.code}`} style={[styles.photoWrap, { backgroundColor: unit.photo ? colors.cardSubtle : colors.primarySoft }]}>
           {unit.photo
-            ? <SmartImage key={unit.photo} uri={unit.photo} style={styles.photo} />
+            ? <SmartImage key={unit.photo} uri={unit.photo} style={styles.photo} sharedTag={glide.tag} />
             : (
               <View style={styles.none}>
                 <Icon name="units" color={colors.primaryInk} size={28} />
