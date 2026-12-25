@@ -1,4 +1,4 @@
-# Test build for the Android emulator: the app of the staging branch, locked to the staging server. Built again after the help, calendar, request, photo switch, logo and name changes.
+# Test build for the Android emulator: the app of the staging branch, locked to the staging server. Built again after the help, calendar, request, photo switch, logo, name and logo-space changes.
 name: Staging emulator APK
 on:
   push:
