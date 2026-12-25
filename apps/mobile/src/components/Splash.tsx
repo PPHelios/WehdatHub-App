@@ -110,7 +110,7 @@ function Playing({ blocked, onSpotScreen }: React.ComponentProps<typeof Splash>)
   const groundStyle = useAnimatedStyle(() => ({ opacity: ground.value }));
   const allStyle = useAnimatedStyle(() => ({ opacity: all.value }));
   return (
-    <Animated.View testID="splash" accessible accessibilityRole="image" accessibilityLabel="WehdatHub وحدات هب" style={[styles.fill, allStyle]}>
+    <Animated.View testID="splash" accessible accessibilityRole="image" accessibilityLabel="Wehdat Hub وحدات هب" style={[styles.fill, allStyle]}>
       <Animated.View style={[styles.fill, styles.ground, groundStyle]} />
       <Animated.View ref={mark} style={[styles.mark, markStyle]}>
         {BARS.map((_, i) => <Bar key={i} i={i} still={still} on={began > 0} />)}
