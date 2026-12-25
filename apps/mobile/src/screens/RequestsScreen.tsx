@@ -11,6 +11,7 @@ import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { TimelineEntry } from '../components/TimelineEntry';
 import { Chips } from '../components/Chips';
+import { PaymentWaitingLink } from '../components/PaymentWaitingLink';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import type { RootStackParams } from '../navigation';
@@ -45,7 +46,7 @@ export function RequestsScreen() {
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
-      <View style={styles.pad}><Chips<Status> animateFilter testID="request-status" value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s, label: ot(lang, s === 'all' ? 'all' : s) }))} /></View>
+      <View style={styles.pad}><PaymentWaitingLink /><Chips<Status> animateFilter testID="request-status" value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s, label: ot(lang, s === 'all' ? 'all' : s) }))} /></View>
       {list.isPending ? <Loading kind="people" label={t(lang, 'loading')} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await list.refetch(); }} /> : (
         <FlashList
           data={items}
@@ -120,7 +121,7 @@ export function ActivityLogScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pad: { padding: spacing.lg },
+  pad: { padding: spacing.lg, gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.md },
   card: { marginHorizontal: spacing.lg, marginTop: spacing.sm, borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.xs },
 });

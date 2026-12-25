@@ -28,6 +28,7 @@ import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { featureChip } from '../featureLabels';
 import { t } from '../i18n';
+import { py } from '../paymentText';
 import type { RootStackParams } from '../navigation';
 import { EMPTY_SEARCH, STATUS_TEXT, deliveryOf, isFiltered, moneyShort, numberOf } from '../projectRules';
 import type { CatalogueSearch } from '../projectRules';
@@ -186,6 +187,8 @@ export function ProjectScreen() {
             <Card><Text style={[styles.h, { color: colors.text }]}>{T.projectUnits} ({d.units.length})</Text>{d.units.map((u) => (
               <PressableScale soft key={str(u.id)} accessibilityRole="button" onPress={() => nav.navigate('Unit', { code: str(u.code) })}><Text style={{ color: colors.primaryInk }}>{str(u.code)} · {num(u.price_value)} {currencyLabel((u.details as { currency?: string } | null)?.currency, lang)} · {unitStatusText(str(u.status), lang)}</Text></PressableScale>
             ))}</Card>
+            <Button testID="project-calculator" label={py(lang).calculator} onPress={() => nav.navigate('PaymentCalculator', { project: id })} />
+            <Button testID="project-budget-fit" variant="secondary" label={py(lang).budgetFit} onPress={() => nav.navigate('BudgetFit', { project: id })} />
             {d.canEdit ? <Button testID="project-edit" label={T.editProject} onPress={() => nav.navigate('ProjectForm', { id })} /> : null}
             {d.canEdit && d.project.archived_at ? <Button testID="project-restore" variant="secondary" label={lang === 'ar' ? 'رجّعه من الأرشيف' : 'Restore'} onPress={() => { archive(false); }} /> : null}
             {d.canEdit && !d.project.archived_at ? <Button testID="project-archive" variant="secondary" label={T.archive} onPress={() => setAsk({ title: T.archiveAsk, actions: [{ label: T.archive, variant: 'danger', testID: 'project-archive-yes', onPress: () => { archive(true); } }] })} /> : null}

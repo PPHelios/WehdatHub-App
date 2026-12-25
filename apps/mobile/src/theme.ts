@@ -4,15 +4,15 @@ import { usePrefs } from './prefs';
 
 /** `xl2` (20) sits between lg and xl; `xxl` (32) is the largest step. */
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl2: 20, xl: 24, xxl: 32 } as const;
-/** Type scale: size + line height; `bold` is the variant's default weight. */
+/** Type scale: size + line height (at least 1.5: tighter lines cut the dots under a final Arabic ي on Android); `bold` is the variant's default weight. */
 export const typeScale = {
-  display: { fontSize: 28, lineHeight: 36, bold: true },
-  title: { fontSize: 22, lineHeight: 30, bold: true },
-  heading: { fontSize: 18, lineHeight: 26, bold: true },
+  display: { fontSize: 28, lineHeight: 42, bold: true },
+  title: { fontSize: 22, lineHeight: 33, bold: true },
+  heading: { fontSize: 18, lineHeight: 27, bold: true },
   body: { fontSize: 16, lineHeight: 24, bold: false },
-  bodySm: { fontSize: 14, lineHeight: 20, bold: false },
-  caption: { fontSize: 12, lineHeight: 16, bold: false },
-  micro: { fontSize: 11, lineHeight: 14, bold: false },
+  bodySm: { fontSize: 14, lineHeight: 21, bold: false },
+  caption: { fontSize: 12, lineHeight: 18, bold: false },
+  micro: { fontSize: 11, lineHeight: 17, bold: false },
 } as const;
 export type TypeVariant = keyof typeof typeScale;
 

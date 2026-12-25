@@ -25,6 +25,7 @@ import { OwnerConfirm } from '../components/OwnerConfirm';
 import { LeadPicker } from '../components/LeadPicker';
 import { useRights } from '../rights';
 import { priceNumber } from '../unitRules';
+import { py } from '../paymentText';
 import type { ApiLead } from '@wehdathub/shared';
 import { waNumber } from '../components/ContactRow';
 import { ClientLinkModal } from '../components/ClientLinkModal';
@@ -346,9 +347,12 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   // A sheet opens after the one before it has gone: iPhone cannot show both.
   const afterSheet = (open: () => void) => () => { setTimeout(open, DURATION.base + 50); };
   const active = u.status === 'active';
+  const canCalculate = active && u.dealType !== 'rent';
+  const openCalculator = () => nav.navigate('PaymentCalculator', { unit: u.code });
   const openMore = () => setMore({ title: t(lang, 'more'), actions: [
     ...(rights.leads && active ? [{ testID: 'unit-send-to-lead', label: t(lang, 'unitToLead'), onPress: afterSheet(() => { setRecipient(null); setPickLead(true); }) }] : []),
     { testID: 'more-share-unit', label: t(lang, 'shareUnit'), onPress: afterSheet(() => setMsgOpen(true)) },
+    ...(canCalculate ? [{ testID: 'more-calculator', label: py(lang).calculator, onPress: openCalculator }] : []),
     ...(!rights.dataEntry && active ? [{ testID: 'unit-prepare-ad', label: adt(lang).prepare, onPress: () => nav.navigate('PrepareAd', { code: u.code }) }] : []),
     ...(u.canEdit ? [{ testID: 'more-edit-unit', label: t(lang, 'editUnit'), onPress: editUnit }] : []),
   ] });
@@ -432,6 +436,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
                   <Text variant="bodySm" weight="bold" style={{ color: colors.text, fontVariant: ['tabular-nums'] }}>{value}</Text>
                 </View>
               ))}
+              {canCalculate ? <Button testID="unit-calculator" home icon="card" variant="secondary" label={py(lang).calculator} onPress={openCalculator} /> : null}
             </View>
           </Section> : null}
           {u.features.length ? <Section testID="sec-features" title={t(lang, 'features')} value={String(u.features.length)}>
