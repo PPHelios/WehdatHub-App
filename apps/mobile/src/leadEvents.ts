@@ -11,6 +11,7 @@ const WORDS: Record<string, [string, string]> = {
   follow_up_set: ['حدد متابعة', 'Set a follow-up'],
   follow_up: ['متابعة', 'Follow-up'],
   follow_up_done: ['خلّص المتابعة', 'Finished the follow-up'],
+  follow_up_cancelled: ['لغى مكالمة المتابعة', 'Cancelled the follow-up call'],
   match_sent: ['بعت وحدات مناسبة لليد', 'Sent matching units'],
   viewing: ['حدد معاينة', 'Set a viewing'],
   request_set: ['سجل طلب الليد', 'Saved the client request'],
