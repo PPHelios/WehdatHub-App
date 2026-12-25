@@ -17,7 +17,9 @@ import { useAuth } from '../src/auth';
 
 const mockNavigate = jest.fn();
 let mockParams: Record<string, unknown> = {};
-jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }), useRoute: () => ({ params: mockParams }) }));
+const mockSetOptions = jest.fn();
+const mockNav = { navigate: (...a: unknown[]) => mockNavigate(...a), goBack: jest.fn(), setOptions: (o: unknown) => mockSetOptions(o) };
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => mockNav, useRoute: () => ({ params: mockParams }) }));
 jest.mock('../src/api', () => ({ api: { me: jest.fn(), paymentSource: jest.fn(), paymentQuote: jest.fn(), createPaymentOffer: jest.fn(), paymentOffer: jest.fn(), sendPaymentOffer: jest.fn(), approvePaymentOffer: jest.fn(), budgetFit: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 
@@ -155,4 +157,14 @@ test('the budget search asks once both numbers are typed, and picks go to the co
   await fireEvent.press(screen.getByTestId('fit-compare'));
   expect(mockNavigate).toHaveBeenCalledWith('Compare', { codes: ['A-1'], lead: 'L-0001' });
   expect(m.budgetFit.mock.calls[0][0]).toMatchObject({ down: 500000, installment: 40000, frequency: 'monthly', lead: 'L-0001' });
+});
+
+test('a resale unit is its fixed plan by name; missing numbers stop the send and say what to do', async () => {
+  const unit = { ...source.unit!, resale: { to_owner: null as never, remaining: 0, installment: 250_000, frequency: 'quarterly' as const } };
+  m.paymentSource.mockResolvedValue({ ...source, plans: [], unit });
+  await show(<PaymentCalculatorScreen />);
+  expect(await screen.findByText(/أرقام السداد ناقصة|payment numbers are incomplete/)).toBeTruthy();
+  expect(mockSetOptions).toHaveBeenLastCalledWith({ title: expect.stringMatching(/خطة السداد الحالية|Current payment plan/) });
+  expect(screen.queryByTestId('pay-down-pct')).toBeNull();
+  expect(screen.getByTestId('pay-send')).toBeDisabled();
 });

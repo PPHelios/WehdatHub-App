@@ -1,5 +1,5 @@
 import React, { createContext, useContext } from 'react';
-import { Text, TextInput } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput } from 'react-native';
 import type { TextInputProps, TextProps } from 'react-native';
 import { withBrandFont } from '../fonts';
 import { typeScale, useTheme } from '../theme';
@@ -20,6 +20,11 @@ export function AppText({ style, variant, weight, maxFontSizeMultiplier = 1.5, r
     const { fontSize, lineHeight, bold } = typeScale[variant];
     s = [{ fontSize, lineHeight, fontWeight: (weight ? weight === 'bold' : bold) ? '700' : '400' }, style];
   } else if (weight) s = [{ fontWeight: weight === 'bold' ? '700' : '400' }, style];
+  // An iPhone cuts the dots under a final ي when a line has no height of its own.
+  if (Platform.OS === 'ios') {
+    const { fontSize, lineHeight } = StyleSheet.flatten(s) ?? {};
+    if (!lineHeight && (fontSize || !nested)) s = [s, { lineHeight: Math.ceil((fontSize ?? 14) * 1.5) }];
+  }
   // Without a colour of its own, Android draws black text, unreadable in dark mode.
   if (!nested) s = [{ color: colors.text }, s];
   return <InText.Provider value><Text ref={ref} {...rest} maxFontSizeMultiplier={maxFontSizeMultiplier} style={withBrandFont(s)} /></InText.Provider>;

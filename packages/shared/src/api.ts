@@ -96,7 +96,7 @@ export interface ApiUnitDetail extends ApiUnit {
   canEdit?: boolean;
   canEditColleague?: boolean;
   canDelete?: boolean;
-  isPrimary?: boolean;
+  isPrimary?: boolean; isResale?: boolean;
   priceComparison?: { place: string; perM2: number; median: number; units: number; diffPct: number | null } | null;
   canManagePrivate?: boolean;
   colleagueEdit?: { version: number; description: string | null };
