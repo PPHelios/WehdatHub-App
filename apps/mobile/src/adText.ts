@@ -65,7 +65,8 @@ export const adCompoundFieldName = (k: keyof AdCompoundTexts, lang: Lang) => pic
 const S = {
   ar: {
     prepare: 'جهّز إعلان', title: (code: string) => `إعلان ${code}`, where: 'هتنشر فين؟', lang: 'اللغة', price: 'السعر', contact: 'التواصل',
-    logo: 'لوجو الشركة على الصور', hooks: 'جملة جذب (من بيانات الوحدة)', noLogo: 'لسه مفيش لوجو للشركة: الصور هتطلع من غيره. صاحب الشركة يقدر يضيفه من الإعدادات.',
+    logo: 'لوجو الشركة على الصور', hooks: 'جملة جذب (من بيانات الوحدة)', noLogo: 'لسه مفيش لوجو للشركة: الصور هتطلع من غيره.',
+    logoSettings: 'لوجو الشركة: المكان والحجم', logoMissing: 'ما قدرناش نضيف لوجو الشركة على الصور.', textKept: 'النص اللي عدّلته محفوظ.', useNewText: 'استخدم النص الجديد', addLogo: 'رفع اللوجو', changeLogo: 'غيّر اللوجو', logoOwnerOnly: 'صاحب الشركة بس يقدر يرفع اللوجو. اطلب منه يضيفه.',
     adText: 'نص الإعلان (عدّل براحتك)', adTextShort: 'نص الإعلان', adTitle: 'العنوان', adDescription: 'الوصف (عدّل براحتك)', descShort: 'الوصف',
     copyTitle: '📋 انسخ العنوان', copyDescription: '📋 انسخ الوصف', copyText: '📋 انسخ النص',
     warnTitle: '⚠️ راجع الأجزاء المعلّمة قبل النشر (مجرد تنبيه):',
@@ -86,11 +87,12 @@ const S = {
     parts: 'أجزاء الإعلان وترتيبها', partsHint: 'الجزء اللي مفيهوش بيانات بيختفي لوحده.', up: (n: string) => `طلّع ${n} لفوق`, down: (n: string) => `نزّل ${n} لتحت`,
     extraTags: 'هاشتاجات إضافية (مسافة بين كل واحد)', saveBtn: 'احفظ',
     position: 'المكان', size: 'الحجم', opacity: 'الشفافية', preview: 'شكل اللوجو على صورة',
-    noLogoTitle: 'لسه مفيش لوجو للشركة', noLogoHint: 'ضيف لوجو الشركة من الإعدادات وبعدها اختار مكانه هنا.', settings: 'الإعدادات',
+    noLogoTitle: 'لسه مفيش لوجو للشركة', noLogoHint: 'ارفع لوجو الشركة وبعدها اختار مكانه هنا.',
   },
   en: {
     prepare: 'Prepare ad', title: (code: string) => `Ad for ${code}`, where: 'Where will you post?', lang: 'Language', price: 'Price', contact: 'Contact',
-    logo: 'Agency logo on photos', hooks: "Hook (from the unit's data)", noLogo: 'No agency logo yet: photos go without it. The agency owner can add it in Settings.',
+    logo: 'Agency logo on photos', hooks: "Hook (from the unit's data)", noLogo: 'No agency logo yet: photos go without it.',
+    logoSettings: 'Agency logo: place and size', logoMissing: 'The agency logo could not be added to the photos.', textKept: 'Your edited text is kept.', useNewText: 'Use the new text', addLogo: 'Upload logo', changeLogo: 'Change the logo', logoOwnerOnly: 'Only the agency owner can upload the logo. Ask them to add it.',
     adText: 'Ad text (edit freely)', adTextShort: 'Ad text', adTitle: 'Title', adDescription: 'Description (edit freely)', descShort: 'Description',
     copyTitle: '📋 Copy title', copyDescription: '📋 Copy description', copyText: '📋 Copy text',
     warnTitle: '⚠️ Check the marked parts before posting (a warning only):',
@@ -111,7 +113,7 @@ const S = {
     parts: 'Ad parts and their order', partsHint: 'A part with no data is left out on its own.', up: (n: string) => `Move ${n} up`, down: (n: string) => `Move ${n} down`,
     extraTags: 'Extra hashtags (space between each)', saveBtn: 'Save',
     position: 'Position', size: 'Size', opacity: 'Opacity', preview: 'The logo on a sample photo',
-    noLogoTitle: 'No agency logo yet', noLogoHint: 'Add it in Settings, then choose its place here.', settings: 'Settings',
+    noLogoTitle: 'No agency logo yet', noLogoHint: 'Upload it, then choose its place here.',
   },
 };
 
