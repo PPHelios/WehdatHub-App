@@ -202,7 +202,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
     {canWork && (adding ? <>
       <LeadRequestFields lang={lang} tenant={lead.kind === 'tenant'} value={criteria} onChange={setCriteria} expanded />
       {save.isError ? <Text style={{ color: colors.danger }}>{errorText(save.error, lang)}</Text> : null}
-      <Button label={t(lang, 'save')} loading={save.isPending} disabled={!criteria.place?.trim() && !criteria.type && !criteria.types?.length && !criteria.budget?.trim()} onPress={() => save.mutate()} />
+      <Button label={t(lang, 'save')} loading={save.isPending} disabled={emptyCriteria(criteria)} onPress={() => save.mutate()} />
       <Button label={t(lang, 'cancel')} variant="secondary" disabled={save.isPending} onPress={() => { setAdding(false); setCriteria({}); save.reset(); }} />
     </> : <Button label={t(lang, 'addRequest')} variant="secondary" onPress={() => setAdding(true)} />)}
   </>;
