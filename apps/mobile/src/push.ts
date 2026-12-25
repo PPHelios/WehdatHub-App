@@ -10,6 +10,7 @@ import { forgetPushToken, pushToken, pushTokenForgotten, setPushToken } from './
 import { applyReadSync } from './tray';
 import { leadAlertOf, showLeadAlert } from './leadAlert';
 import { ownerPlace, type OwnerPlace } from './ownerDash';
+import { paymentPlace, type PaymentPlace } from './navFromServer';
 
 export type Screen =
   | { name: 'Lead'; params: { ref: string } }
@@ -24,6 +25,7 @@ export type Screen =
   | { name: 'Leases'; params: undefined }
   | { name: 'Sources'; params: undefined }
   | { name: 'ReviewList'; params: undefined }
+  | PaymentPlace
   | OwnerPlace;
 
 /** The screen an alert opens, from the address the server puts in it (a lead ref or a unit code). */
@@ -31,6 +33,8 @@ export function screenFor(url: unknown): Screen | null {
   const s = typeof url === 'string' ? url : '';
   const owner = ownerPlace(s);
   if (owner) return owner;
+  const payment = paymentPlace(s);
+  if (payment) return payment;
   const lead = /\/leads?\/(L-\d{3,})/i.exec(s);
   if (lead) return { name: 'Lead', params: { ref: lead[1].toUpperCase() } };
   const unit = /\/units?\/([A-Za-z0-9][A-Za-z0-9-]{0,39})(?:[/?#]|$)/.exec(s);

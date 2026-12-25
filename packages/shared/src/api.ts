@@ -1,4 +1,5 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
+import type { FeeDue, MaintenanceDue, PaymentFrequency, PaymentInput, PaymentOutcome, PaymentPlanInput, PaymentResale, PaymentResult } from './paymentMath';
 import type { OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerGrowth, OwnerMoney, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
 
 /** What a client made of a showing. */
@@ -1044,7 +1045,8 @@ export interface LeadFiltersOptions {
   creators: { id: string; name: string; role: string }[];
 }
 /** assignTo: the broker id to give the lead to; null leaves it unassigned. Managers only; the server ignores it otherwise. */
-export type LeadRequestCriteria = { place?: string; type?: string; types?: string[]; budget?: string; currency?: string };
+/** bedrooms_min/max: rooms from 1 up (a studio is 1; there is no 0), as the website's request form. */
+export type LeadRequestCriteria = { place?: string; type?: string; types?: string[]; budget?: string; currency?: string; bedrooms_min?: string; bedrooms_max?: string };
 export interface NewLead { /** The review list item this lead was made from: saving takes it off the list. */ reviewItem?: string; requestCriteria?: LeadRequestCriteria; phone1: string; phone2?: string; phone3?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null; allowErased?: boolean; /** One of the running campaigns (GET /campaigns/pick); empty = the server picks by platform. */ campaignId?: string }
 /** The fields of the add-unit form use the website form's names (strings, features as an array). */
 /** One entry of the place suggestion list: a compound (or its other name), an area, or a sub-zone. area_id and subzone_id are what a unit stores when it is picked. */
@@ -1354,6 +1356,54 @@ export class PlanLockedError extends ApiClientError {
   }
 }
 export const isPlanLocked = (e: unknown): e is PlanLockedError => e instanceof PlanLockedError;
+
+// ---- Payment offers (server: services/paymentOffers.js) ----
+
+export type PaymentOfferStatus = 'needs_approval' | 'ready' | 'declined' | 'revoked';
+export type PaymentOfferReason = 'down_payment' | 'years' | 'discount' | 'frequency' | 'price' | 'maintenance' | 'terms';
+export interface PaymentFeeChoice { key: string; label: string; amount: number; due?: FeeDue; currency?: string }
+/** delivery_months: the plan's own (a later phase delivers later). fees: the keys of the plan's own extra fees. */
+export interface PaymentSourcePlan { key: string; name: string; phase?: string | null; approved: boolean; delivery_months?: number | null; fees?: string[]; plan: PaymentPlanInput }
+export interface PaymentRules { min_down_payment_pct?: number | null; max_years?: number | null; max_discount_pct?: number | null; frequencies?: string[] | null; maintenance_pct?: number | null; maintenance_due?: MaintenanceDue | null }
+export interface PaymentUnitRef { code: string; title: string | null; price: number | null; currency?: string | null }
+export interface PaymentUnitType { type: string; rooms: number | null; count: number; from: number | null; area_min: number | null; area_max: number | null }
+/** What the calculator needs for one unit or project: enough to work with no signal once loaded. */
+export interface PaymentSource {
+  kind: 'unit' | 'project';
+  /** resale: the unit's fixed plan. found: numbers written in its description that its fields lack. */
+  unit?: PaymentUnitRef & { property_type?: string | null; resale: (PaymentResale & { paid?: number | null }) | null; found?: PaymentResaleFound };
+  project?: { id: string; name: string };
+  delivery_months: number | null; start: string; price_date: string | null;
+  plans: PaymentSourcePlan[]; rules: PaymentRules; fees: PaymentFeeChoice[];
+  units?: PaymentUnitRef[]; types?: PaymentUnitType[];
+  currency?: string; can_approve: boolean; disclaimer: string; disclaimer_short: string;
+}
+export interface PaymentResaleFound { paid?: number; remaining?: number; installment?: number; frequency?: PaymentFrequency }
+/** key: the approved plan chosen, so the server dates it by that plan's delivery. */
+export interface PaymentOptionRequest { key?: string; title?: string; plan: PaymentPlanInput; fees: string[]; resale?: PaymentResale }
+export interface PaymentOfferRequest { unit?: string; project?: string; price?: number; options: PaymentOptionRequest[]; lead?: string; to?: string; client_name?: string; lang: Lang }
+export interface PaymentOfferOption { title?: string; input: PaymentInput; result: PaymentResult }
+export interface PaymentOffer {
+  id: string; kind: 'unit' | 'project'; status: PaymentOfferStatus; reasons: PaymentOfferReason[];
+  title: string | null; code: string | null; project_id: string | null;
+  lead: { ref: string; name: string | null } | null; client_name: string | null;
+  lang: Lang; price: number; currency: string; price_date: string | null;
+  options: PaymentOfferOption[];
+  /** Added when sending; lines are ready to show. */
+  commission?: { pct?: number; amount?: number; currency?: string } | null; commission_lines?: string[]; opens: number; pdfs: number; showings: number;
+  first_opened_at: string | null; last_opened_at: string | null; sent_at: string | null; created_at: string;
+  by: string | null; mine: boolean; can_decide: boolean; can_send: boolean;
+  price_changed: { now: number } | null; decline_note: string | null; disclaimer: string;
+}
+export interface PaymentOfferFilters { lead?: string; unit?: string; project?: string; status?: PaymentOfferStatus; page?: number }
+export interface BudgetFitQuery { down: number; installment: number; frequency?: PaymentFrequency; years?: number; project?: string; type?: string; lead?: string; page?: number }
+export interface BudgetFitCard {
+  code: string; title: string | null; price: number; currency: string; option: { title: string | null; plan?: PaymentPlanInput; resale?: PaymentResale };
+  result: { down: number; installment: number; monthly: number; installments: number; first12: PaymentResult['first12'] };
+  over: { down: number; monthly: number } | null;
+}
+/** total counts both lists; a page of 20 runs through fits, then near. */
+export interface BudgetFitResults { fits: BudgetFitCard[]; near: BudgetFitCard[]; total: number; page: number }
 
 export interface ApiClientOptions {
   baseUrl: string;
@@ -1962,6 +2012,19 @@ export function createApiClient(opts: ApiClientOptions) {
     placeBoxResolve: (text: string) => request<BoxResolve>('POST', '/places/box/resolve', { text }),
     placeList: (since?: string) => request<PlaceListReply>('GET', '/places/list', undefined, since ? { since } : undefined),
     unitCompounds: (q: string) => request<{ items: { name: string; n: number }[] }>('GET', '/units/compounds', undefined, { q }),
+    paymentSource: (q: { unit?: string; project?: string; lead?: string }, signal?: AbortSignal) => request<PaymentSource>('GET', '/payment/source', undefined, q, signal),
+    /** The server's numbers and which options fall outside the developer's limits (one list per option). */
+    paymentQuote: (b: { unit?: string; project?: string; price?: number; options: PaymentOptionRequest[] }, signal?: AbortSignal) => request<{ results: (PaymentOutcome | null)[]; exceptions: PaymentOfferReason[][] }>('POST', '/payment/quote', b, undefined, signal),
+    paymentResaleFill: (unit: string) => request<{ ok: true }>('POST', '/payment/resale-fill', { unit }),
+    createPaymentOffer: (b: PaymentOfferRequest) => request<{ offer: PaymentOffer }>('POST', '/payment/offers', b),
+    paymentOffers: (f: PaymentOfferFilters = {}, signal?: AbortSignal) => request<{ items: PaymentOffer[]; waiting: number; total: number; page: number }>('GET', '/payment/offers', undefined, { ...f }, signal),
+    paymentOffer: (id: string, signal?: AbortSignal) => request<{ offer: PaymentOffer }>('GET', `/payment/offers/${encodeURIComponent(id)}`, undefined, undefined, signal),
+    approvePaymentOffer: (id: string) => request<unknown>('POST', `/payment/offers/${encodeURIComponent(id)}/approve`, {}),
+    declinePaymentOffer: (id: string, note: string) => request<unknown>('POST', `/payment/offers/${encodeURIComponent(id)}/decline`, { note }),
+    revokePaymentOffer: (id: string) => request<unknown>('POST', `/payment/offers/${encodeURIComponent(id)}/revoke`, {}),
+    /** The client's link and the WhatsApp text; the server refuses (403 needs_approval) an offer not yet approved. */
+    sendPaymentOffer: (id: string, commission?: string, currency?: string) => request<{ url: string; message: string; wa_url: string }>('POST', `/payment/offers/${encodeURIComponent(id)}/send`, commission === undefined ? {} : { commission, commission_currency: currency }),
+    budgetFit: (q: BudgetFitQuery, signal?: AbortSignal) => request<BudgetFitResults>('GET', '/payment/fit', undefined, { ...q }, signal),
     unitAccessRequest: (code: string) => request<{ ok: true; already: boolean; access: 'granted' | 'pending' }>('POST', `/units/${encodeURIComponent(code)}/access-request`, {}),
   };
 }
