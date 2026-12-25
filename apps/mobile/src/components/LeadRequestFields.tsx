@@ -20,7 +20,7 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
   onChange: (criteria: LeadRequestCriteria) => void;
 }) {
   const { colors } = useTheme();
-  const hasCriteria = Boolean(value.place || value.type || value.types?.length || value.budget);
+  const hasCriteria = Boolean(value.place || value.type || value.types?.length || value.budget || value.bedrooms_min || value.bedrooms_max);
   const [open, setOpen] = useState(hasCriteria);
   const [preview, setPreview] = useState<{ total: number; summary: string; alertsEligible: boolean; usingDefaultFx: string[] } | null>(null);
   const [placeSuggestions, setPlaceSuggestions] = useState<{ id: string; kind: string; label: string }[]>([]);
@@ -119,6 +119,10 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
             );
           })}
         </View>
+        <Field testID="request-rooms-from" label={t(lang, 'requestRoomsFrom')} value={value.bedrooms_min ?? ''}
+          onChangeText={(bedrooms_min) => onChange({ ...value, bedrooms_min })} keyboardType="number-pad" maxLength={2} />
+        <Field testID="request-rooms-to" label={t(lang, 'requestRoomsTo')} value={value.bedrooms_max ?? ''}
+          onChangeText={(bedrooms_max) => onChange({ ...value, bedrooms_max })} keyboardType="number-pad" maxLength={2} />
         <Field label={t(lang, tenant ? 'requestMaxRent' : 'requestMaxPurchase')}
           value={value.budget ?? ''} onChangeText={(budget) => onChange({ ...value, budget })} keyboardType="number-pad" maxLength={12} />
         <Text>{t(lang, 'requestCurrency')}</Text>

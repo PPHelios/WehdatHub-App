@@ -1045,7 +1045,8 @@ export interface LeadFiltersOptions {
   creators: { id: string; name: string; role: string }[];
 }
 /** assignTo: the broker id to give the lead to; null leaves it unassigned. Managers only; the server ignores it otherwise. */
-export type LeadRequestCriteria = { place?: string; type?: string; types?: string[]; budget?: string; currency?: string };
+/** bedrooms_min/max: rooms from 1 up (a studio is 1; there is no 0), as the website's request form. */
+export type LeadRequestCriteria = { place?: string; type?: string; types?: string[]; budget?: string; currency?: string; bedrooms_min?: string; bedrooms_max?: string };
 export interface NewLead { /** The review list item this lead was made from: saving takes it off the list. */ reviewItem?: string; requestCriteria?: LeadRequestCriteria; phone1: string; phone2?: string; phone3?: string; name?: string; kind?: ApiLead['kind']; notes?: string; lawfulBasis?: 'client_request' | 'consent' | 'existing_client'; assignTo?: string | null; allowErased?: boolean; /** One of the running campaigns (GET /campaigns/pick); empty = the server picks by platform. */ campaignId?: string }
 /** The fields of the add-unit form use the website form's names (strings, features as an array). */
 /** One entry of the place suggestion list: a compound (or its other name), an area, or a sub-zone. area_id and subzone_id are what a unit stores when it is picked. */

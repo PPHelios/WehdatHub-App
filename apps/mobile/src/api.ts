@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { createApiClient } from '@wehdathub/shared';
 import { toast } from './components/Toast';
 import { API_BASE_URL, APP_VERSION } from './config';
-import { useAuth } from './auth';
+import { currentLang, useAuth } from './auth';
 import { BACKGROUND_WRITE, beginBusy } from './busy';
 import { forgetPushToken } from './pushToken';
 import { usePlanLock } from './planLock';
@@ -12,7 +12,7 @@ import { voiceTokenFor } from './voiceHeard';
 export const api = createApiClient({
   // Read on every call: the test account can change server while the app is open.
   get baseUrl() { return API_BASE_URL; },
-  headers: () => ({ 'X-App-Platform': Platform.OS, 'X-App-Version': APP_VERSION, ...(useAuth.getState().own ? { 'X-Sample-Office': '1' } : {}) }),
+  headers: () => ({ 'X-App-Platform': Platform.OS, 'X-App-Version': APP_VERSION, 'X-App-Lang': currentLang(), ...(useAuth.getState().own ? { 'X-Sample-Office': '1' } : {}) }),
   getToken: () => useAuth.getState().token,
   voiceTokenFor,
   // The busy rule: a write locks the screen until it ends (the app's own background writes do not).
