@@ -152,7 +152,7 @@ export function ProjectScreen() {
         return (
           <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
             {photos.length ? <PhotoGallery photos={photos} closeLabel={t(lang, 'closePanel')} sharedTag={opening?.tag} maxWidth={photoWidth} /> : <Text testID="project-no-photos" style={{ color: colors.muted }}>{T.noPhotos}</Text>}
-            {d.canEdit ? <ProjectGallery projectId={id} images={d.images ?? []} lang={lang} onChanged={() => { qc.invalidateQueries({ queryKey: ['project', id] }); }} /> : null}
+            {d.canEdit ? <ProjectGallery projectId={id} canSort={d.photo_sort !== false} images={d.images ?? []} lang={lang} onChanged={() => { qc.invalidateQueries({ queryKey: ['project', id] }); }} /> : null}
             <Card>
               <Text style={[styles.h, { color: colors.text }]}>{lang === 'en' ? str(p.name_en) || str(p.name) : str(p.name)}</Text>
               {p.status ? <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{STATUS_TEXT[str(p.status)]?.[lang] ?? str(p.status)}</Text> : null}
