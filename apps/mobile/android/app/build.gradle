@@ -100,6 +100,12 @@ android {
     }
 
     namespace "com.wehdathub"
+    // Extract native libraries to disk so SoLoader can find libreactnative.so on every device
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
     defaultConfig {
         applicationId "com.wehdathub"
         minSdkVersion rootProject.ext.minSdkVersion
