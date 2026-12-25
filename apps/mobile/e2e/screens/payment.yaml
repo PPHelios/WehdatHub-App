@@ -1,0 +1,283 @@
+# The payment screens. ${ROLE} is broker or manager; ${LEAD} is the broker's first client. Screens open by their app
+# links, so the same flow runs on Android and on an iPhone, which has no back button. ${NAME} names the pictures.
+appId: com.wehdathub
+---
+- runFlow: login.yaml
+# The manager: the offers waiting for a decision, then one of them with approve and decline.
+- runFlow:
+    when:
+      true: ${ROLE == 'manager'}
+    commands:
+      - openLink: "wehdathub://open/app/payment/offers?status=needs_approval"
+      - runFlow:
+          when:
+            visible: "Open in .*"
+          commands:
+            - tapOn: "Open"
+      - extendedWaitUntil:
+          visible:
+            id: "offer-row-.*"
+          timeout: 20000
+          optional: true
+      - tapOn:
+          id: "coach-got-it"
+          optional: true
+      - takeScreenshot: ${NAME}-63-offers-waiting
+      - tapOn:
+          id: "offer-row-.*"
+          index: 0
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: "offer-approve"
+          timeout: 20000
+          optional: true
+      - takeScreenshot: ${NAME}-64-offer-to-approve
+- runFlow:
+    when:
+      true: ${ROLE == 'broker'}
+    commands:
+      # The unit page with its calculator button, then the calculator.
+      - openLink: "wehdathub://open/units/PV-201"
+      - runFlow:
+          when:
+            visible: "Open in .*"
+          commands:
+            - tapOn: "Open"
+      - extendedWaitUntil:
+          visible:
+            id: "unit-dock"
+          timeout: 20000
+          optional: true
+      - tapOn:
+          id: "coach-got-it"
+          optional: true
+      - scrollUntilVisible:
+          element:
+            id: "sec-payment"
+          direction: DOWN
+          timeout: 12000
+          centerElement: true
+          optional: true
+      - tapOn:
+          id: "sec-payment"
+          optional: true
+      - scrollUntilVisible:
+          element:
+            id: "unit-calculator"
+          direction: DOWN
+          timeout: 12000
+          centerElement: true
+          optional: true
+      - takeScreenshot: ${NAME}-50-unit
+      - tapOn:
+          id: "unit-calculator"
+      - extendedWaitUntil:
+          visible:
+            id: "payment-bar"
+          timeout: 20000
+      - tapOn:
+          id: "coach-got-it"
+          optional: true
+      - takeScreenshot: ${NAME}-51-calculator
+      # With the keyboard open on a field.
+      - scrollUntilVisible:
+          element:
+            id: "pay-down-pct"
+          direction: DOWN
+          timeout: 12000
+          centerElement: true
+      - tapOn:
+          id: "pay-down-pct"
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - takeScreenshot: ${NAME}-52-keyboard
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - hideKeyboard
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - pressKey: Enter
+      # The result with its cost by year, then all the dates opened.
+      - scrollUntilVisible:
+          element:
+            id: "result-0-dates"
+          direction: DOWN
+          timeout: 20000
+          centerElement: true
+      - takeScreenshot: ${NAME}-53-result
+      - tapOn:
+          id: "result-0-dates"
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - swipe:
+          start: 50%, 60%
+          end: 50%, 25%
+      - takeScreenshot: ${NAME}-54-dates
+      - tapOn:
+          id: "result-0-dates"
+          optional: true
+      # Outside the developer's limits: a down payment below the minimum.
+      - scrollUntilVisible:
+          element:
+            id: "pay-down-pct"
+          direction: UP
+          timeout: 30000
+          centerElement: true
+      - tapOn:
+          id: "pay-down-pct"
+      - eraseText: 10
+      - inputText: "5"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - hideKeyboard
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - pressKey: Enter
+      - scrollUntilVisible:
+          element:
+            id: "payment-outside"
+          direction: UP
+          timeout: 20000
+          centerElement: true
+      - takeScreenshot: ${NAME}-55-outside
+      # Back to the approved plan, and a second option on another one.
+      - scrollUntilVisible:
+          element: "10/8"
+          direction: DOWN
+          timeout: 12000
+          centerElement: true
+      - tapOn: "10/8"
+      - scrollUntilVisible:
+          element:
+            id: "pay-add-option"
+          direction: DOWN
+          timeout: 20000
+          centerElement: true
+      - tapOn:
+          id: "pay-add-option"
+      - scrollUntilVisible:
+          element: "20/6"
+          direction: UP
+          timeout: 20000
+          centerElement: true
+      - tapOn: "20/6"
+      - scrollUntilVisible:
+          element:
+            id: "pay-options"
+          direction: UP
+          timeout: 12000
+          optional: true
+      - takeScreenshot: ${NAME}-56-two-options
+      # Send: who it is for, then the offer ready to go.
+      - tapOn:
+          id: "pay-send"
+      - extendedWaitUntil:
+          visible:
+            id: "offer-create"
+          timeout: 12000
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - takeScreenshot: ${NAME}-57-send
+      - tapOn:
+          id: "offer-client-name"
+      - inputText: "Omar Fathy"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - hideKeyboard
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - pressKey: Enter
+      - tapOn:
+          id: "offer-create"
+      - extendedWaitUntil:
+          visible:
+            id: "offer-whatsapp"
+          timeout: 30000
+          optional: true
+      - takeScreenshot: ${NAME}-58-offer-ready
+      - openLink: "wehdathub://open/app/payment/offers"
+      - extendedWaitUntil:
+          visible:
+            id: "offers-filter"
+          timeout: 20000
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - takeScreenshot: ${NAME}-59-offers
+      # The client's card, then the units that fit their budget.
+      - openLink: "wehdathub://open/leads/L-000${LEAD}"
+      - extendedWaitUntil:
+          visible:
+            id: "lead-tab-requests"
+          timeout: 20000
+      - tapOn:
+          id: "coach-got-it"
+          optional: true
+      - tapOn:
+          id: "lead-tab-requests"
+      - scrollUntilVisible:
+          element:
+            id: "lead-budget-fit"
+          direction: DOWN
+          timeout: 30000
+          centerElement: true
+      - takeScreenshot: ${NAME}-60-lead-offers
+      - tapOn:
+          id: "lead-budget-fit"
+      - tapOn:
+          id: "fit-down"
+      - inputText: "1600000"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - hideKeyboard
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - pressKey: Enter
+      - tapOn:
+          id: "fit-installment"
+      - inputText: "80000"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - hideKeyboard
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - pressKey: Enter
+      - scrollUntilVisible:
+          element:
+            id: "fit-PV-201"
+          direction: DOWN
+          timeout: 30000
+          centerElement: true
+          optional: true
+      - takeScreenshot: ${NAME}-61-budget-fit
+      # A resale unit: its own numbers.
+      - openLink: "wehdathub://open/app/payment?unit=RS-301"
+      - extendedWaitUntil:
+          visible:
+            id: "payment-bar"
+          timeout: 20000
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - takeScreenshot: ${NAME}-62-resale
