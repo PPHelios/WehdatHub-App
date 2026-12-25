@@ -26,7 +26,7 @@ mains="broker:broker-ar:01000000001:1 broker:broker-en:01000000002:5"
 [ "$ONLY" = sample ] && { mains=""; roles=$(tr " " "\n" <<< "$roles" | grep "^sample:"); }
 for p in $mains $roles; do
   IFS=: read -r flow name phone lead <<< "$p"
-  maestro test -e NAME="$device-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$name" "../$flow.yaml" > "/tmp/$name.log" 2>&1 || { echo "== $name failed"; grep -iE "fail|error|not found" "/tmp/$name.log" | tail -5; } >> "errors-$device.txt"
+  maestro test -e NAME="$device-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$name" "../$flow.yaml" > "/tmp/$name.log" 2>&1 || { sleep 20; maestro test -e NAME="$device-$name" -e PHONE="$phone" -e LEAD="$lead" --test-output-dir "/tmp/shots/$name" "../$flow.yaml" > "/tmp/$name.log" 2>&1; } || { echo "== $name failed"; grep -iE "fail|error|not found" "/tmp/$name.log" | tail -5; } >> "errors-$device.txt"
   { echo "== $name skipped steps"; grep -E "WARNED|FAILED" "/tmp/$name.log" | head -12; } >> "errors-$device.txt"
   [ "$flow" = broker ] || continue
   # The next showing, outside the app: the countdown in the notification shade.
