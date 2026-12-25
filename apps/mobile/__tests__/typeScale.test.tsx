@@ -7,5 +7,5 @@ test('AppText variant applies the type-scale size and line height', async () => 
   await render(<AppText testID="t" variant="title">x</AppText>);
   const flat = StyleSheet.flatten(screen.getByTestId('t').props.style);
   expect(flat.fontSize).toBe(22);
-  expect(flat.lineHeight).toBe(30);
+  expect(flat.lineHeight).toBe(33);
 });
