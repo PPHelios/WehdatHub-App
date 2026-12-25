@@ -27,7 +27,8 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.6" > /dev/null
       - name: Point the app at the sample server and bundle the JS (in this job only)
         run: |
-          sed -i "s#API_BASE_URL = '[^']*'#API_BASE_URL = 'http://10.0.2.2:3999'#" apps/mobile/src/config.ts
+          sed -i "s#MAIN_URL = '[^']*'#MAIN_URL = 'http://10.0.2.2:3999'#" apps/mobile/src/config.ts
+          grep -q "MAIN_URL = 'http://10.0.2.2:3999'" apps/mobile/src/config.ts # never the live server
           sed -i 's#^react {#react {\n    debuggableVariants = []#' apps/mobile/android/app/build.gradle
           sed -i 's#\${usesCleartextTraffic}#true#' apps/mobile/android/app/src/main/AndroidManifest.xml
       - name: Build APK
@@ -105,7 +106,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: pnpm install --frozen-lockfile --reporter=silent
       - name: Point the app at the sample server (in this job only)
-        run: sed -i '' "s#API_BASE_URL = '[^']*'#API_BASE_URL = 'http://localhost:3999'#" apps/mobile/src/config.ts
+        run: |
+          sed -i '' "s#MAIN_URL = '[^']*'#MAIN_URL = 'http://localhost:3999'#" apps/mobile/src/config.ts
+          grep -q "MAIN_URL = 'http://localhost:3999'" apps/mobile/src/config.ts # never the live server
       - name: Build for the simulator
         working-directory: apps/mobile/ios
         run: |
