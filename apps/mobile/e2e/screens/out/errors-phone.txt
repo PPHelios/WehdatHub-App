@@ -1,0 +1,43 @@
+== pay-ar failed
+  Tap on id: unit-calculator... FAILED
+Run flow when true is true... FAILED
+Element not found: Id matching regex: unit-calculator
+Element with Id matching regex: unit-calculator not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+== pay-ar skipped steps
+  Assert that (Optional) id: welcome-(skip|next) is visible... WARNED
+  Tap on (Optional) id: welcome-(skip|next)... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Assert that (Optional) id: unit-dock is visible... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Scrolling DOWN until id: sec-payment is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on (Optional) id: sec-payment... WARNED
+  Scrolling DOWN until id: unit-calculator is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: unit-calculator... FAILED
+Run flow when true is true... FAILED
+== pay-en failed
+  Tap on id: unit-calculator... FAILED
+Run flow when true is true... FAILED
+Element not found: Id matching regex: unit-calculator
+Element with Id matching regex: unit-calculator not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+== pay-en skipped steps
+  Assert that (Optional) id: welcome-(skip|next) is visible... WARNED
+  Tap on (Optional) id: welcome-(skip|next)... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Assert that (Optional) id: unit-dock is visible... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Scrolling DOWN until id: sec-payment is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on (Optional) id: sec-payment... WARNED
+  Scrolling DOWN until id: unit-calculator is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+  Tap on id: unit-calculator... FAILED
+Run flow when true is true... FAILED
+== pay-manager skipped steps
+  Assert that (Optional) id: welcome-(skip|next) is visible... WARNED
+  Tap on (Optional) id: welcome-(skip|next)... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Assert that (Optional) id: offer-row-.* is visible... WARNED
+  Tap on (Optional) id: coach-got-it... WARNED
+  Tap on (Optional) id: offer-row-.*, Index: 0... WARNED
+  Assert that (Optional) id: offer-approve is visible... WARNED
