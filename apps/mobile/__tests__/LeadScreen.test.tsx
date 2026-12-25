@@ -25,6 +25,18 @@ beforeEach(() => {
   m.lead.mockResolvedValue({ lead, timeline: [] });
 });
 
+test('a saved request opens filled in and saves to the same request', async () => {
+  const lang = currentLang();
+  m.leadMatches.mockResolvedValue({ requests: [{ id: 'a', summary: 'Mivida · 8M', total: 0, edit: { place: 'Mivida', type: 'villa', budget: '8000000', currency: 'EGP' }, items: [] }] });
+  m.updateLeadRequest.mockResolvedValue({ id: 'a' });
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('lead-tab-requests'));
+  await fireEvent.press(await screen.findByTestId('lead-request-edit-a'));
+  await fireEvent.changeText(screen.getByLabelText(t(lang, 'requestMaxPurchase')), '9000000');
+  await fireEvent.press(screen.getByTestId('lead-request-save'));
+  await waitFor(() => expect(m.updateLeadRequest).toHaveBeenCalledWith('L-0001', 'a', { place: 'Mivida', type: 'villa', budget: '9000000', currency: 'EGP' }));
+});
+
 test('I called sends the version the screen shows', async () => {
   m.leadCalled.mockResolvedValue({ lead: { ...lead, version: 4 } });
   await wrap();
@@ -264,19 +276,6 @@ test('the same unit in two requests spins once (5.10)', async () => {
   await openRequests();
   await fireEvent.press(screen.getAllByText(/^(Shortlist|تفضيل)$/)[0]);
   await waitFor(() => expect(screen.getAllByTestId('button-spinner')).toHaveLength(1));
-});
-
-test('a saved request opens filled in and saves to the same request', async () => {
-  const lang = currentLang();
-  m.leadMatches.mockResolvedValue({ requests: [{ id: 'a', summary: 'Mivida · 8M', total: 0, edit: { place: 'Mivida', type: 'villa', budget: '8000000', currency: 'EGP' }, items: [] }] });
-  m.updateLeadRequest.mockResolvedValue({ id: 'a' });
-  await wrap();
-  await fireEvent.press(await screen.findByTestId('lead-tab-requests'));
-  await fireEvent.press(await screen.findByTestId('lead-request-edit-a'));
-  await screen.findByTestId('lead-request-save');
-  await fireEvent.changeText(screen.getByLabelText(t(lang, 'requestMaxPurchase')), '9000000');
-  await fireEvent.press(screen.getByTestId('lead-request-save'));
-  await waitFor(() => expect(m.updateLeadRequest).toHaveBeenCalledWith('L-0001', 'a', { place: 'Mivida', type: 'villa', budget: '9000000', currency: 'EGP' }));
 });
 
 test('cancelling a follow-up call asks first', async () => {
