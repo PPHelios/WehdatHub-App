@@ -81,7 +81,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
       await refresh();
     },
   });
-  const emptyCriteria = (c: LeadRequestCriteria) => !c.place?.trim() && !c.type && !c.types?.length && !c.budget?.trim();
+  const emptyCriteria = (c: LeadRequestCriteria) => !c.place?.trim() && !c.type && !c.types?.length && !c.budget?.trim() && !c.bedrooms_min?.trim() && !c.bedrooms_max?.trim();
   const runAction = async (id: string, fn: () => Promise<unknown>, okMsg?: string) => {
     if (busyKey) return;
     setBusyKey(id);
@@ -342,7 +342,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         const r = await api.cancelFollowUpCall(lead.ref, lead.version);
         const event = r.undoEventId;
         // One toast only: a second "cancelled" message after it would take the Undo away.
-        toast(t(lang, 'callCancelled'), false, event ? { label: lang === 'ar' ? 'تراجع' : 'Undo', onPress: () => { void run((l) => api.undoLeadAction(l.ref, event), 'undo'); } } : undefined);
+        toast(t(lang, 'callCancelled'), false, event ? { label: lang === 'ar' ? 'تراجع' : 'Undo', onPress: () => { void run((l) => api.undoLeadAction(l.ref, event), 'undo').then((ok) => { if (ok) toast(t(lang, 'callRestored')); }); } } : undefined);
       } finally {
         await Promise.all(['lead', 'leads', 'today', 'inbox', 'viewings'].map((key) => qc.invalidateQueries({ queryKey: key === 'lead' ? [key, ref] : [key] })));
       }
