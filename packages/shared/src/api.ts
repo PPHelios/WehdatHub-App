@@ -1,6 +1,6 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
 import type { FeeDue, MaintenanceDue, PaymentFrequency, PaymentInput, PaymentOutcome, PaymentPlanInput, PaymentResale, PaymentResult } from './paymentMath';
-import type { OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerGrowth, OwnerMoney, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
+import type { NewAgencyPlan, OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerDeletion, OwnerExtend, OwnerGrowth, OwnerMoney, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
 
 /** What a client made of a showing. */
 export const SHOWING_REASONS = ['liked', 'price', 'location', 'size', 'payment', 'offer'] as const;
@@ -1893,13 +1893,16 @@ export function createApiClient(opts: ApiClientOptions) {
     platformAgencyTest: (id: string, on: boolean) => request<{ ok: true }>('POST', `/platform/agencies/${id}/test`, { on }),
     platformAgencySource: (id: string, source: SignupSource | null) => request<{ ok: true }>('POST', `/platform/agencies/${id}/source`, { source }),
     platformAgencyPlan: (id: string, body: OwnerPlanChange) => request<{ ok: true }>('POST', `/platform/agencies/${id}/plan`, body),
+    platformAgencyExtend: (id: string, body: OwnerExtend) => request<{ ok: true; paidUntil: string; payment: Row }>('POST', `/platform/agencies/${id}/extend`, body),
+    platformDeletions: (signal?: AbortSignal) => request<{ items: OwnerDeletion[] }>('GET', '/platform/deletions', undefined, undefined, signal),
+    platformDeletionDone: (id: string) => request<{ ok: true }>('POST', `/platform/deletions/${id}/done`, {}),
     platformPaymentChannels: (body: { sms: boolean; telegram: boolean }) => request<{ ok: true }>('POST', '/platform/payment-channels', body),
     platformConfirmPayment: (id: string) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/confirm`, {}),
     platformCancelPayment: (id: string) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/cancel`, {}),
     platformAgency: (id: string, action: 'suspend' | 'resume') => request<{ ok: boolean }>('POST', `/platform/agencies/${id}/${action}`, {}),
     platformSignup: (open: boolean) => request<{ ok: true }>('POST', '/platform/signup', { open }),
     platformAnnounce: (title: string, body: string) => request<{ ok: true; sent: number }>('POST', '/platform/announce', { title, body }),
-    platformNewAgency: (b: { agency: string; ownerName: string; ownerPhone: string; plan?: string }) => request<{ ok: true; url: string | null }>('POST', '/platform/agencies', b),
+    platformNewAgency: (b: { agency: string; ownerName: string; ownerPhone: string; plan: NewAgencyPlan }) => request<{ ok: true; url: string | null }>('POST', '/platform/agencies', b),
     activityLog: (page = 0) => request<{ items: ActivityRow[]; more: boolean }>('GET', '/activity-log', undefined, { page }),
     /** Moves a lead to a broker of the team, or back to the managers with null. */
     assignLead: (ref: string, version: number, brokerId: string | null, note?: string) => {

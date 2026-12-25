@@ -43,6 +43,11 @@ const ar = {
   signupAndPay: 'التسجيل والدفع', targets: 'الأهداف', targetsHint: 'لون كل رقم في «النهارده» بيتحدد من هدفه. سيبه فاضي لو مش عايز هدف.', targetMax: '{l} (الأقصى)', targetBad: 'اكتب رقم صحيح في: {l}', saveTargets: 'احفظ الأهداف',
   announceAsk: 'تبعت الإعلان لكل المديرين؟', announceBody: '«{t}» هيوصل على طول، ومينفعش يتسحب.', announceNeed: 'اكتب عنوان ونص.', announceDone: 'اتبعت لـ {n}.',
   heardAbout: 'عرفتنا منين؟ (اختياري)',
+
+  shortenAsk: 'تقصّر مدة «{a}»؟', shortenBody: 'لسه ليها وقت لحد {d}، والتغيير ده ({p}، {t}) هيضيّع جزء منه.', shorten: 'قصّر المدة',
+  extend: 'مدّد الاشتراك', extendHint: 'الشهور بتتضاف على النهاية الحالية، أو من النهارده لو الباقة خلصت.', extendMonths: 'عدد الشهور (1 لـ 36)', extendPaid: 'فلوس وصلت', extendGift: 'هدية', extendAmount: 'المبلغ اللي وصل (جنيه)', extendMonthsBad: 'اكتب عدد شهور من 1 لـ 36.', extendAmountBad: 'اكتب المبلغ اللي وصل، من غير كسور.', extendReview: 'راجع التمديد', extendAsk: 'تمدّد اشتراك «{a}»؟', extendPaidBody: 'هيتضاف {m}، ويتسجّل {n} كدفعة مؤكدة.', extendGiftBody: 'هيتضاف {m} هدية، ومش بيتحسب في الدخل.', extendDone: 'الاشتراك اتمدّد لحد {d}.',
+  startPlan: 'الباقة', np_pilot: 'تجريبي مجاني (مكتب، من غير نهاية)', np_pilot14: 'تجريبي موجّه 14 يوم (مكتب)', np_trial: 'تجربة 14 يوم',
+  need_deletions: 'طلبات حذف حساب', deletions: 'طلبات حذف الحساب', deletionsHint: 'امسح البيانات وابعت للشخص تأكيد قبل آخر ميعاد، وبعدين دوس «اتمسح».', deletionsNone: 'مفيش طلبات.', scope_agency: 'الشركة كلها', scope_account: 'حساب شخص واحد', scope_solo: 'حساب شخص واحد', deletionDue: 'آخر ميعاد {d}', deletionWaiting: 'مستني كود التأكيد: ماتمسحش حاجة', deletionDone: 'اتمسح', deletionClose: 'اقفل الطلب', deletionAsk: 'البيانات اتمسحت فعلاً؟', deletionCloseAsk: 'تقفل الطلب ده من غير مسح؟', deletionBody: 'طلب {w} هيخرج من القايمة.', deletionSaved: 'الطلب اتقفل.',
 };
 
 const en: Record<keyof typeof ar, string> = {
@@ -86,6 +91,11 @@ const en: Record<keyof typeof ar, string> = {
   signupAndPay: 'Sign-up and payment', targets: 'Targets', targetsHint: 'The colour of each number on Today comes from its target. Leave one empty for no target.', targetMax: '{l} (at most)', targetBad: 'Type a valid number in: {l}', saveTargets: 'Save targets',
   announceAsk: 'Send this to every manager?', announceBody: '"{t}" goes out right away and cannot be taken back.', announceNeed: 'Write a title and a text.', announceDone: 'Sent to {n}.',
   heardAbout: 'How did you hear about us? (optional)',
+
+  shortenAsk: 'Shorten the time of "{a}"?', shortenBody: 'It still has time until {d}, and this change ({p}, {t}) cuts part of it.', shorten: 'Shorten it',
+  extend: 'Extend subscription', extendHint: 'The months are added to the current end, or from today if the plan has ended.', extendMonths: 'Months (1 to 36)', extendPaid: 'Money received', extendGift: 'Gift', extendAmount: 'Amount received (EGP)', extendMonthsBad: 'Enter a number of months from 1 to 36.', extendAmountBad: 'Enter the amount received, in whole pounds.', extendReview: 'Review', extendAsk: 'Extend the subscription of "{a}"?', extendPaidBody: 'Adds {m} and records {n} as a confirmed payment.', extendGiftBody: 'Adds {m} as a gift, never counted as revenue.', extendDone: 'The subscription now runs until {d}.',
+  startPlan: 'Plan', np_pilot: 'Free pilot (Office, no end date)', np_pilot14: 'Guided 14-day pilot (Office)', np_trial: '14-day trial',
+  need_deletions: 'Account deletions', deletions: 'Account deletions', deletionsHint: 'Erase the data and confirm to the person before the due date, then press Erased.', deletionsNone: 'No requests.', scope_agency: 'The whole agency', scope_account: "One person's account", scope_solo: "One person's account", deletionDue: 'Due {d}', deletionWaiting: 'Waiting for its code: erase nothing', deletionDone: 'Erased', deletionClose: 'Close request', deletionAsk: 'Is the data really erased?', deletionCloseAsk: 'Close this request without erasing?', deletionBody: 'The request of {w} leaves the list.', deletionSaved: 'The request is closed.',
 };
 
 export type OwnerKey = keyof typeof ar;

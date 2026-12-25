@@ -77,7 +77,14 @@ export interface OwnerProblems { items: OwnerProblem[]; counts: { errors: number
 export type OwnerTargets = Partial<Record<OwnerKpiId, number | null>>;
 export interface OwnerSettings { signupOpen: boolean; paymentChannels: { sms: boolean; telegram: boolean } | null; targets: OwnerTargets }
 /** A paid plan until a day (YYYY-MM-DD) or for some months from today, or a free pilot. */
-export type OwnerPlanChange = { plan: string } & ({ until: string } | { months: number } | { pilot: true });
+export type OwnerPlanChange = { plan: string; /** Needed to cut time the agency already has; without it the server answers `shortens_paid_time`. */ shorten?: true } & ({ until: string } | { months: number } | { pilot: true });
+/** Months added to the paid time (1 to 36): with the whole EGP received, or as a gift that is never counted as revenue. */
+export type OwnerExtend = { months: number } & ({ amount: number } | { gift: true });
+/** What a new agency starts on: a free pilot with no end, a guided 14-day pilot, or the 14-day trial. */
+export const NEW_AGENCY_PLANS = ['pilot', 'pilot14', 'trial'] as const;
+export type NewAgencyPlan = (typeof NEW_AGENCY_PLANS)[number];
+/** An open account deletion. `dueAt` null: not confirmed with a code yet, so nothing is to be erased. */
+export interface OwnerDeletion { id: string; scope: string; source: string | null; agency: string | null; person: string | null; role: string | null; createdAt: string; confirmedAt: string | null; dueAt: string | null }
 
 /** Where a new account heard about us. The server ignores a value it does not know. */
 export const SIGNUP_SOURCES = ['facebook', 'instagram', 'google', 'friend', 'referral', 'team', 'other'] as const;

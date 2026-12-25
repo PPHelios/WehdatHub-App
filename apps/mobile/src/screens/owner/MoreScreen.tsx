@@ -14,6 +14,7 @@ const PAGES: { to: string; icon: IconName; title: OwnerKey; hint: OwnerKey }[] =
   { to: 'OwnerSettings', icon: 'tools', title: 'settings', hint: 'settingsHint' },
   { to: 'OwnerAnnounce', icon: 'megaphone', title: 'announce', hint: 'announceHint' },
   { to: 'OwnerNewAgency', icon: 'building', title: 'newAgency', hint: 'newAgencyHint' },
+  { to: 'OwnerDeletions', icon: 'trash', title: 'deletions', hint: 'deletionsHint' },
   { to: 'SettingsHub', icon: 'settings', title: 'accountSettings', hint: 'accountHint' },
 ];
 

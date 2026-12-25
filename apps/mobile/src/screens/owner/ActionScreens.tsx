@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import { NEW_AGENCY_PLANS, type NewAgencyPlan } from '@wehdathub/shared';
 import { api } from '../../api';
 import { currentLang } from '../../auth';
 import { AppText as Text } from '../../components/AppText';
 import { Button } from '../../components/Button';
+import { Chips } from '../../components/Chips';
 import { useConfirmAction } from '../../components/ConfirmAction';
 import { CopyButton } from '../../components/CopyButton';
 import { Field } from '../../components/Field';
@@ -14,9 +16,9 @@ import { toast } from '../../components/Toast';
 import { errorText } from '../../errors';
 import { t } from '../../i18n';
 import { counted } from '../../ownerDash';
-import { odt } from '../../ownerDashText';
+import { labelOf, odt } from '../../ownerDashText';
 import { useTheme } from '../../theme';
-import { ownerOnly, ownerStyles } from './parts';
+import { Muted, ownerOnly, ownerStyles } from './parts';
 
 /** A message to every agency manager. It cannot be taken back, so it asks first. */
 export const OwnerAnnounceScreen = ownerOnly(function OwnerAnnounce() {
@@ -57,11 +59,12 @@ export const OwnerNewAgencyScreen = ownerOnly(function OwnerNewAgency() {
   const [agency, setAgency] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [ownerPhone, setOwnerPhone] = useState('');
+  const [plan, setPlan] = useState<NewAgencyPlan>('pilot');
   const [link, setLink] = useState<string | null>(null);
   const create = async () => {
     setLink(null);
     try {
-      const r = await api.platformNewAgency({ agency, ownerName, ownerPhone });
+      const r = await api.platformNewAgency({ agency, ownerName, ownerPhone, plan });
       setLink(r.url);
       setAgency('');
       setOwnerName('');
@@ -76,6 +79,8 @@ export const OwnerNewAgencyScreen = ownerOnly(function OwnerNewAgency() {
         <Field testID="new-agency-name" label={t(lang, 'mrAgencyName')} value={agency} onChangeText={setAgency} required />
         <Field testID="new-agency-owner" label={t(lang, 'mrOwnerName')} value={ownerName} onChangeText={setOwnerName} required />
         <PhoneField testID="new-agency-phone" lang={lang} label={t(lang, 'mrOwnerMobile')} value={ownerPhone} onChangeText={setOwnerPhone} required />
+        <Muted>{odt(lang, 'startPlan')}</Muted>
+        <Chips<NewAgencyPlan> testID="new-agency-plan" value={plan} onChange={setPlan} options={NEW_AGENCY_PLANS.map((p) => ({ value: p, label: labelOf(lang, 'np', p) }))} />
         <Button testID="new-agency-create" label={t(lang, 'mrCreateAgency')} disabled={!agency.trim() || !ownerName.trim() || !ownerPhone.trim()} onPress={create} />
       </SectionCard>
       {link ? (

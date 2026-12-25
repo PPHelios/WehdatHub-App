@@ -5,12 +5,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiClientError, type OwnerAgencyInsight, type OwnerKpi, type OwnerProblem } from '@wehdathub/shared';
 import { api } from '../src/api';
 import { useAuth } from '../src/auth';
+import { errorText } from '../src/errors';
 import { confirmIdentity } from '../src/lock';
 import { kpiText, reasonText } from '../src/ownerDash';
 import { ownerStrings } from '../src/ownerDashText';
 import { OwnerAnnounceScreen, OwnerNewAgencyScreen } from '../src/screens/owner/ActionScreens';
 import { OwnerAgenciesScreen } from '../src/screens/owner/AgenciesScreen';
 import { OwnerAgencyScreen } from '../src/screens/owner/AgencyScreen';
+import { OwnerDeletionsScreen } from '../src/screens/owner/DeletionsScreen';
 import { OwnerGrowthScreen } from '../src/screens/owner/GrowthScreen';
 import { OwnerMoneyScreen } from '../src/screens/owner/MoneyScreen';
 import { OwnerProblemsScreen } from '../src/screens/owner/ProblemsScreen';
@@ -25,7 +27,7 @@ const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => { const nav = { navigate: (...a: unknown[]) => mockNavigate(...a) }; return { useNavigation: () => nav, useRoute: () => ({ params: mockParams }) }; });
 jest.mock('../src/rights', () => ({ useRightsState: () => ({ ready: true, platformOwner: mockOwner }) }));
 jest.mock('../src/lock', () => ({ confirmIdentity: jest.fn() }));
-jest.mock('../src/api', () => ({ api: Object.fromEntries(['platformToday', 'platformAgencies', 'platformAgencyInsight', 'platformMoney', 'platformGrowth', 'platformQuality', 'platformProblems', 'platformProblemState', 'platformSettings', 'platformTargets', 'platformAgencyTest', 'platformAgencySource', 'platformAgencyPlan', 'platformAgency', 'platformConfirmPayment', 'platformCancelPayment', 'platformSignup', 'platformPaymentChannels', 'platformAnnounce', 'platformNewAgency', 'ownerAlerts'].map((k) => [k, jest.fn()])) }));
+jest.mock('../src/api', () => ({ api: Object.fromEntries(['platformToday', 'platformAgencies', 'platformAgencyInsight', 'platformMoney', 'platformGrowth', 'platformQuality', 'platformProblems', 'platformProblemState', 'platformSettings', 'platformTargets', 'platformAgencyTest', 'platformAgencySource', 'platformAgencyPlan', 'platformAgencyExtend', 'platformDeletions', 'platformDeletionDone', 'platformAgency', 'platformConfirmPayment', 'platformCancelPayment', 'platformSignup', 'platformPaymentChannels', 'platformAnnounce', 'platformNewAgency', 'ownerAlerts'].map((k) => [k, jest.fn()])) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const identity = confirmIdentity as jest.Mock;
 
@@ -74,6 +76,14 @@ describe('Today', () => {
     await press('need-places');
     expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https?:\/\/[^/]+\/app\/places$/));
     expect(screen.getByText('brand new')).toBeTruthy();
+  });
+
+  test('account deletions open their own page', async () => {
+    m.platformToday.mockResolvedValue({ ...today, needs: [{ id: 'deletions', count: 1, target: { screen: 'web', path: '/app/owner?tab=more&section=deletions' } }] });
+    await wrap(<OwnerTodayScreen />);
+    expect(await screen.findByText('Account deletions')).toBeTruthy();
+    await press('need-deletions');
+    expect(mockNavigate).toHaveBeenLastCalledWith('OwnerDeletions', undefined);
   });
 
   test('an older server gives an error with a retry, which then loads', async () => {
@@ -185,6 +195,42 @@ describe('one agency', () => {
     await press('confirm-action-go');
     await waitFor(() => expect(m.platformAgencyPlan).toHaveBeenCalledWith('a1', { plan: 'office', until: '2027-02-10' }));
     expect(identity).toHaveBeenCalledTimes(1);
+  });
+
+  test('a change that cuts paid time asks again before it is sent with shorten', async () => {
+    m.platformAgencyPlan.mockRejectedValueOnce(new ApiClientError(422, 'shortens_paid_time')).mockResolvedValue({ ok: true });
+    await wrap(<OwnerAgencyScreen />);
+    await press('agency-plan');
+    await fireEvent.press(await screen.findByText('1 month from today'));
+    await press('plan-review');
+    await screen.findByText('It becomes Team, 1 month from today.');
+    await press('confirm-action-go');
+    expect(await screen.findByText('Shorten the time of "Delta"?')).toBeTruthy();
+    expect(m.platformAgencyPlan).toHaveBeenCalledTimes(1);
+    await press('confirm-action-go');
+    await waitFor(() => expect(m.platformAgencyPlan).toHaveBeenLastCalledWith('a1', { plan: 'team', months: 1, shorten: true }));
+    await waitFor(() => expect(useToastStore.getState().text).toBe('The plan is changed.'));
+  });
+
+  test('extend records the amount or a gift, and refuses an empty amount', async () => {
+    m.platformAgencyExtend.mockResolvedValue({ ok: true, paidUntil: '2027-05-10T10:00:00Z', payment: {} });
+    await wrap(<OwnerAgencyScreen />);
+    await press('agency-extend');
+    await fireEvent.changeText(await screen.findByTestId('extend-months'), '3');
+    await press('extend-review');
+    expect(useToastStore.getState()).toMatchObject({ text: 'Enter the amount received, in whole pounds.', bad: true });
+    await fireEvent.changeText(screen.getByTestId('extend-amount'), '1,797');
+    await press('extend-review');
+    expect(await screen.findByText('Adds 3 months and records 1,797 EGP as a confirmed payment.')).toBeTruthy();
+    await press('confirm-action-go');
+    await waitFor(() => expect(m.platformAgencyExtend).toHaveBeenLastCalledWith('a1', { months: 3, amount: 1797 }));
+    await waitFor(() => expect(useToastStore.getState().text).toBe('The subscription now runs until 10 May 2027.'));
+    await press('agency-extend');
+    await fireEvent.press(await screen.findByText('Gift'));
+    await press('extend-review');
+    await screen.findByText('Adds 3 months as a gift, never counted as revenue.');
+    await press('confirm-action-go');
+    await waitFor(() => expect(m.platformAgencyExtend).toHaveBeenLastCalledWith('a1', { months: 3, gift: true }));
   });
 
   test('test switch, source, and WhatsApp to the owner', async () => {
@@ -321,8 +367,30 @@ test('an announcement asks before it goes out; a new agency gives its owner link
   await fireEvent.changeText(screen.getByTestId('new-agency-name'), 'Nile');
   await fireEvent.changeText(screen.getByTestId('new-agency-owner'), 'Ali');
   await fireEvent.changeText(screen.getByTestId('new-agency-phone'), '01001234567');
+  await fireEvent.press(screen.getByText('14-day trial'));
   await press('new-agency-create');
+  await waitFor(() => expect(m.platformNewAgency).toHaveBeenCalledWith(expect.objectContaining({ agency: 'Nile', ownerName: 'Ali', plan: 'trial' })));
   expect(await screen.findByText('https://x/i/1')).toBeTruthy();
+});
+
+test('a deletion is marked done after a confirmation; one with no code yet says to erase nothing', async () => {
+  const row = { scope: 'account', source: 'app', role: 'broker', createdAt: '2026-12-20T08:00:00Z' };
+  m.platformDeletions.mockResolvedValueOnce({ items: [{ ...row, id: 'd1', agency: 'Delta', person: 'Mona', confirmedAt: '2026-12-20T08:00:00Z', dueAt: '2027-01-19T08:00:00Z' }, { ...row, id: 'd2', scope: 'agency', agency: 'Nile', person: null, confirmedAt: null, dueAt: null }] }).mockResolvedValue({ items: [] });
+  m.platformDeletionDone.mockResolvedValue({ ok: true });
+  await wrap(<OwnerDeletionsScreen />);
+  expect(await screen.findByText('Due 19 Jan 2027')).toBeTruthy();
+  expect(screen.getByText('Waiting for its code: erase nothing')).toBeTruthy();
+  await press('deletion-done-d1');
+  expect(m.platformDeletionDone).not.toHaveBeenCalled();
+  await press('confirm-action-go');
+  await waitFor(() => expect(m.platformDeletionDone).toHaveBeenCalledWith('d1'));
+  expect(await screen.findByText('No requests.')).toBeTruthy();
+});
+
+test('a plan smaller than the team says how many people have to go, in both languages', () => {
+  const e = new ApiClientError(409, 'seats_over', null, { used: 4, limit: 1, remove: 3, message: 'server words' });
+  expect(errorText(e, 'en')).toContain('Active users: 4, seats in the plan: 1');
+  expect(errorText(e, 'ar')).toContain('يوقف 3');
 });
 
 test('every owner word is there in both languages with the same slots', () => {
