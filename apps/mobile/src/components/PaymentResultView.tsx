@@ -47,7 +47,7 @@ export function PaymentResultView({ result: r, lang, testID }: { result: Payment
       ) : null}
       <Section testID={testID ? `${testID}-dates` : undefined} title={s.schedule} open={open} onToggle={setOpen}>
         {/* Built only once opened: a long monthly plan has over a hundred rows. */}
-        {open ? r.rows.map((row, i) => <InfoRow key={i} label={`${rowName(lang, row)} · ${when(lang, row)}`} value={money(lang, row.amount, r.currency)} />) : null}
+        {open ? r.rows.map((row, i) => <InfoRow key={i} tight label={`${rowName(lang, row)} · ${when(lang, row)}`} value={money(lang, row.amount, r.currency)} />) : null}
       </Section>
     </View>
   );
