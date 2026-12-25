@@ -518,7 +518,7 @@ export interface PriceSheetEntry { action: 'new' | 'changed' | 'removed' | 'same
 export interface PriceSheetDetail { id: string; fileName: string | null; status: 'preview' | 'applied' | 'discarded'; source: string; summary: PriceSheetSummary; createdAt: string; entries: PriceSheetEntry[] }
 export interface PhaseInput { id?: string; name: string; status: 'launching' | 'selling' | 'sold_out'; delivery_year?: string; delivery_quarter?: string }
 export interface PlanInput { id?: string; phase_id?: string; name: string; down_payment_pct: string; years: string; frequency: string; discount_pct?: string; maintenance_pct?: string; maintenance_due?: string; maintenance_splits?: string; milestone_pct?: string[]; milestone_months?: string[]; milestone_label?: string[]; fee_label?: string[]; fee_amount?: string[] }
-export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean }
+export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean; /** The AI photo sort is on for this agency (platform and agency switches). */ photo_sort?: boolean }
 /** Something shared into the app that waits for the broker to save it as a unit or a lead (own items only). */
 /** kind: what the item most likely is, a suggestion only (missing on an older server). */
 export interface ReviewListItem { id: string; source: string; text: string; kind?: 'unit' | 'lead' | 'unsure'; createdAt: string; photos: { key: string; url: string; thumb: string | null }[] }
@@ -1248,6 +1248,10 @@ export interface AdSettings {
   /** `opacity` is 0..1 here; saving and the preview take 30–100 (percent). */
   logo: { position: AdLogoPosition; size: AdLogoSize; opacity: number };
   hasLogo: boolean;
+  /** Changes with the logo and its settings (newer servers): put on the preview address so no old picture is shown. */
+  logoVersion?: string;
+  /** The agency owner (newer servers). */
+  canUploadLogo?: boolean;
 }
 export type AdFieldWarnings = Record<string, AdWarning[]>;
 
