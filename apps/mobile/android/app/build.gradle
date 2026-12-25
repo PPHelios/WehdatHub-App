@@ -101,6 +101,8 @@ android {
 
     namespace "com.wehdathub"
     defaultConfig {
+        // Meta client token (developers.facebook.com > app > Settings > Advanced). Without it the Meta SDK stays off.
+        resValue "string", "facebook_client_token", System.getenv("FACEBOOK_CLIENT_TOKEN") ?: ""
         applicationId "com.wehdathub"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion

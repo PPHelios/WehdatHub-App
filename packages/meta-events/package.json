@@ -1,0 +1,8 @@
+{
+  "name": "@wehdathub/meta-events",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Sends the sign-up completed event to Meta (installs and app opens are logged by the SDK itself). No personal data.",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}
