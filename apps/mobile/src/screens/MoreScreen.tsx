@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
@@ -9,7 +9,6 @@ import { useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
-import { CoachMark } from '../components/CoachMark';
 import { AppSettings } from '../components/AppSettings';
 import { SampleCards } from '../components/SampleCards';
 import { sampleStop } from '../sample';
@@ -166,7 +165,6 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const sections = mode === 'menu' ? moreSections(nav, rights)?.filter((s) => s.rows.some((r) => r.id !== 'add')) ?? null : null;
   // A server that folds related pages: one short list, the same rows as the website.
   const rows = mode === 'menu' ? menuRows(nav, rights) : null;
-  const listRef = useRef<React.ComponentRef<typeof View>>(null);
   let hubIndex = 0;
   const hub = (testID: string, title: string, subtitle: string, icon: IconName, target: MoreScreenName) => (
     <HubCard key={testID} testID={testID} title={title} subtitle={subtitle} icon={icon} rtl={rtl} index={hubIndex++} onPress={() => onOpen?.(target)} />
@@ -209,8 +207,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
       ) : null}
 
       {rows ? (
-        <View ref={listRef} collapsable={false}>
-          <CoachMark id="shortMenu" targetRef={listRef} text={t(lang, 'coachShortMenu')} />
+        <View>
           <Card variant="elevated" testID="more-rows" style={styles.group}>
             {rows.map((r, i) => (
               <SettingsRow
