@@ -1,4 +1,5 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PhotoTransitionPage } from './components/SharedPhoto';
 import { PressableScale } from './components/PressableScale';
 import { pageSlide } from './direction';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -345,7 +346,7 @@ export function RootNavigation() {
         </Stack.Navigator>
       ) : (
         <Stack.Navigator initialRouteName={welcome === 'show' ? 'Welcome' : 'Tabs'} screenLayout={({ children, options, route }) => (
-          <BottomSafe>
+          <PhotoTransitionPage><BottomSafe>
             {route.name === 'Welcome' ? children : route.name === 'Unit' ? (
               <SafeAreaView edges={['top']} style={[{ backgroundColor: colors.bg }, sx.flex1]}>
                 <SampleFrame topInset={false}>
@@ -359,7 +360,7 @@ export function RootNavigation() {
                 {children}
               </SampleFrame>
             )}
-          </BottomSafe>
+          </BottomSafe></PhotoTransitionPage>
         )} screenOptions={{ animation: pageSlide(), headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontFamily: FONT_BOLD }, headerTintColor: colors.text, headerStyle: { backgroundColor: colors.bg }, headerBackground: () => <HeaderWash rtl={currentLang() === 'ar'} />, headerShadowVisible: false, headerRight: () => <View style={sx.paddingHorizontal8}><Logo bar /></View> }}>
           <Stack.Screen name="Tabs" component={TabsScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false, gestureEnabled: false }} />

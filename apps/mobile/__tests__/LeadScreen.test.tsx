@@ -11,7 +11,7 @@ import { sendUnitToClient } from '../src/sendToClient';
 import { ToastHost, useToastStore } from '../src/components/Toast';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadMatches: jest.fn(), addLeadRequest: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn(), assignLead: jest.fn(), team: jest.fn(), postponeLeadFollowUp: jest.fn(), completeLeadFollowUp: jest.fn(), confirmUnitShare: jest.fn(), leadSend: jest.fn(), setLeadMatchStatus: jest.fn(), setLeadRequestAlerts: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { lead: jest.fn(), leadMatches: jest.fn(), addLeadRequest: jest.fn(), leadCalled: jest.fn(), leadStage: jest.fn(), leadFollowUp: jest.fn(), leadNote: jest.fn(), assignLead: jest.fn(), team: jest.fn(), postponeLeadFollowUp: jest.fn(), completeLeadFollowUp: jest.fn(), confirmUnitShare: jest.fn(), leadSend: jest.fn(), setLeadMatchStatus: jest.fn(), setLeadRequestAlerts: jest.fn(), updateLeadRequest: jest.fn(), cancelFollowUpCall: jest.fn(), undoLeadAction: jest.fn() } }));
 let mockParams: Record<string, unknown> = { ref: 'L-0001' };
 jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: mockParams }), useNavigation: () => ({ goBack: jest.fn() }) }));
 const m = api as unknown as Record<string, jest.Mock>;
@@ -23,6 +23,28 @@ beforeEach(() => {
   mockParams = { ref: 'L-0001' };
   useToastStore.setState({ text: null, action: undefined });
   m.lead.mockResolvedValue({ lead, timeline: [] });
+});
+
+test('Undo stays on screen after a follow-up call is cancelled', async () => {
+  m.lead.mockResolvedValue({ lead: { ...lead, nextFollowUpAt: '2027-01-01T10:00:00Z', followUpKind: 'call' }, timeline: [] });
+  m.cancelFollowUpCall.mockResolvedValue({ undoEventId: 'e9' });
+  await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LeadScreen /><ToastHost /></QueryClientProvider>);
+  await fireEvent.press(await screen.findByTestId('lead-follow-up-cancel'));
+  await fireEvent.press(await screen.findByTestId('confirm-action-go'));
+  await waitFor(() => expect(screen.queryByTestId('confirm-action-go')).toBeNull());
+  expect(screen.getByTestId('toast-action')).toBeTruthy();
+});
+
+test('a saved request opens filled in and saves to the same request', async () => {
+  const lang = currentLang();
+  m.leadMatches.mockResolvedValue({ requests: [{ id: 'a', summary: 'Mivida · 8M', total: 0, edit: { place: 'Mivida', type: 'villa', budget: '8000000', currency: 'EGP' }, items: [] }] });
+  m.updateLeadRequest.mockResolvedValue({ id: 'a' });
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('lead-tab-requests'));
+  await fireEvent.press(await screen.findByTestId('lead-request-edit-a'));
+  await fireEvent.changeText(screen.getByLabelText(t(lang, 'requestMaxPurchase')), '9000000');
+  await fireEvent.press(screen.getByTestId('lead-request-save'));
+  await waitFor(() => expect(m.updateLeadRequest).toHaveBeenCalledWith('L-0001', 'a', { place: 'Mivida', type: 'villa', budget: '9000000', currency: 'EGP' }));
 });
 
 test('I called sends the version the screen shows', async () => {
@@ -264,4 +286,13 @@ test('the same unit in two requests spins once (5.10)', async () => {
   await openRequests();
   await fireEvent.press(screen.getAllByText(/^(Shortlist|تفضيل)$/)[0]);
   await waitFor(() => expect(screen.getAllByTestId('button-spinner')).toHaveLength(1));
+});
+
+test('cancelling a follow-up call asks first', async () => {
+  const ask = jest.spyOn(Alert, 'alert');
+  m.lead.mockResolvedValue({ lead: { ...lead, nextFollowUpAt: '2027-01-01T10:00:00Z', followUpKind: 'call' }, timeline: [] });
+  await wrap();
+  await fireEvent.press(await screen.findByTestId('lead-follow-up-cancel'));
+  expect(m.cancelFollowUpCall).not.toHaveBeenCalled();
+  ask.mockRestore();
 });

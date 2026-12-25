@@ -17,9 +17,9 @@ record() {
 }
 
 roles="role:empty:01000000009: role:team-lead:01000000021: role:manager:01000000014: role:owner:01000000015: role:data-entry:01000000022: sample:sample-owner:01000000015: sample:sample-solo:01000000009: sample:sample-data-entry:01000000022:"
-[ "$device" = tablet ] && roles="lists:lists-en:01000000002: lists:lists-owner:01000000015: sample:sample-owner:01000000015:"
-[ "$device" = small ] && roles=""
-[ "$device" = fold ] && roles="pair:pair:01000000001: sample:sample-owner:01000000015:"
+roles=""  # store captures: the two brokers only
+[ "$device" = unused ] && roles="lists:lists-en:01000000002: lists:lists-owner:01000000015: sample:sample-owner:01000000015:"
+[ "$device" = unused ] && roles="pair:pair:01000000001: sample:sample-owner:01000000015:"
 # flow : picture name : phone : the client opened (sample-server.js)
 mains="broker:broker-ar:01000000001:1 broker:broker-en:01000000002:5"
 # Only the sample office and its tour, for a quicker run.
@@ -46,7 +46,5 @@ adb shell cmd uimode night yes > /dev/null; record "$device-splash-dark"
 # Maestro decides where takeScreenshot lands, so collect from every place it uses.
 find "$HOME/.maestro" /tmp/shots .. -name '*-[0-9][0-9]-*.png' -not -path "$out/*" -exec cp -f {} "$out/" \;
 # Small enough to look at quickly.
-size=540x; case "$device" in tablet|fold) size=1280x ;; esac
-command -v mogrify > /dev/null && mogrify -resize "$size" "$out"/*.png
 adb logcat -d '*:E' | grep -iE "ReactNativeJS|FATAL EXCEPTION" | cut -c1-200 | tail -20 >> "errors-$device.txt"
 exit 0

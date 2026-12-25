@@ -60,13 +60,23 @@ export function PrepareAdScreen() {
   const checked = useRef<Record<string, string>>({});
   const [picked, setPicked] = useState<string[] | null>(null);
   const opened = useRef(false);
+  // What the server wrote last, per text: a text that differs from it was edited, and is kept when the options change.
+  const written = useRef<Record<string, string>>({});
+  const current = useRef(texts);
+  current.current = texts;
+  const [kept, setKept] = useState(false);
   useEffect(() => {
     if (!ad) return;
     const next = textsOf(ad);
-    setTexts(next);
-    // A post's warnings come with the text; a listing's are checked per title and description below.
-    checked.current = ad.format === 'post' ? { text: ad.text } : {};
-    setWarnings(ad.format === 'post' ? { text: ad.warnings } : {});
+    const before = current.current;
+    const mine = Object.keys(next).filter((k) => before[k] !== undefined && before[k] !== written.current[k] && before[k] !== next[k]);
+    written.current = { ...written.current, ...next };
+    setTexts({ ...before, ...Object.fromEntries(Object.entries(next).filter(([k]) => !mine.includes(k))) });
+    setKept(mine.length > 0);
+    // A post's warnings come with the text; a listing's (and an edited text's) are checked per title and description below.
+    const fresh = ad.format === 'post' && !mine.includes('text');
+    checked.current = { ...Object.fromEntries(mine.map((k) => [k, checked.current[k]])), ...(fresh ? { text: ad.text } : {}) };
+    setWarnings((w) => ({ ...Object.fromEntries(mine.map((k) => [k, w[k] ?? []])), ...(fresh ? { text: ad.warnings } : {}) }));
     setPicked((p) => (p ?? ad.photos.map((x) => x.id)).filter((id) => ad.photos.some((x) => x.id === id)).slice(0, ad.maxPhotos));
     setAdPrefs(ad.options);
     if (!opened.current) {
@@ -137,15 +147,19 @@ export function PrepareAdScreen() {
     try {
       if (Platform.OS === 'ios') return await viaShare();
       const t0 = Date.now();
+      let noLogo = false;
       try {
         for (let i = 0; i < urls.length; i++) {
           const toFile = `${RNFS.PicturesDirectoryPath}/WehdatHub-${code}-${Date.now()}-${i + 1}.jpg`;
-          const r = await RNFS.downloadFile({ fromUrl: urls[i], toFile, headers }).promise;
+          const begin = (b: { headers?: Record<string, string> }) => {
+            if (Object.entries(b.headers ?? {}).some(([k, v]) => k.toLowerCase() === 'x-logo' && v === 'missing')) noLogo = true;
+          };
+          const r = await RNFS.downloadFile({ fromUrl: urls[i], toFile, headers, begin }).promise;
           if (r.statusCode !== 200) throw new Error(`photo ${r.statusCode}`);
           await RNFS.scanFile(toFile).catch(() => undefined);
         }
         usage('ad_save_photos', true, Date.now() - t0, { ...meta, photos: urls.length });
-        toast(s.saved);
+        toast(noLogo ? `${s.saved} ${s.logoMissing}` : s.saved, noLogo);
       } catch {
         await viaShare();
       }
@@ -165,6 +179,7 @@ export function PrepareAdScreen() {
     });
   const routes = nav.getState?.()?.routeNames ?? [];
   const canEditCompound = ad.canEditAgency && ad.compoundPlaceId && routes.includes('AdsCompound');
+  const canEditLogo = ad.canEditAgency && routes.includes('Ads');
   const canEditStyle = ad.canEditAgency && !ad.compoundPlaceId && routes.includes('Ads');
 
   return (
@@ -191,6 +206,7 @@ export function PrepareAdScreen() {
           <BusySwitch testID="ad-logo" accessibilityLabel={s.logo} value={Boolean(opts.logo)} onValueChange={(v) => pick('logo', v)} />
         </View>
         {opts.logo && !ad.hasLogo ? <Text testID="ad-no-logo" variant="caption" style={{ color: colors.muted }}>{s.noLogo}</Text> : null}
+        {canEditLogo ? <Button testID="ad-logo-settings" variant="secondary" size="sm" label={s.logoSettings} onPress={() => nav.navigate('Ads', { initialTab: 'logo' })} /> : null}
         {ad.hooks.length ? (
           <View style={styles.section}>
             <Text variant="caption" style={{ color: colors.muted }}>{s.hooks}</Text>
@@ -200,6 +216,13 @@ export function PrepareAdScreen() {
                 return <Chip key={h.key} testID={`ad-hook-${h.key}`} label={lang === 'en' ? h.en : h.ar} selected={on} onPress={() => pick('hooks', on ? (opts.hooks ?? []).filter((x) => x !== h.key) : [...(opts.hooks ?? []), h.key])} />;
               })}
             </View>
+          </View>
+        ) : null}
+
+        {kept && edited ? (
+          <View testID="ad-kept" style={styles.section}>
+            <Text variant="caption" style={{ color: colors.muted }}>{s.textKept}</Text>
+            <Button testID="ad-use-new" variant="quiet" size="sm" label={s.useNewText} onPress={() => { setTexts((x) => ({ ...x, ...textsOf(ad) })); setKept(false); }} />
           </View>
         ) : null}
 

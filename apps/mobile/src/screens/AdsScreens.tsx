@@ -10,7 +10,8 @@ import { ApiClientError } from '@wehdathub/shared';
 import type { AdCompoundFilter, AdCompoundRow, AdCompoundTexts, AdFieldWarnings, AdLogoPosition, AdLogoSize, AdSettings, AdTextKey, Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
-import { authHeaders } from '../sample';
+import { authHeaders, sampleStop } from '../sample';
+import { pickPhotos } from '../photos';
 import {
   AD_COMPOUND_FIELDS, AD_COMPOUND_MAX, AD_FILTERS, AD_OPACITIES, AD_POSITIONS, AD_SIZES, AD_STYLE_TEXTS,
   adBlockName, adCompoundFieldName, adFilterName, adPositionName, adSizeName, adStyleTextName, adt,
@@ -35,6 +36,7 @@ import type { RootStackParams } from '../navigation';
 import { useDebounced } from '../useDebounced';
 import { usage } from '../usage';
 import { radius, spacing, useTheme } from '../theme';
+import { SearchBar } from '../components/SearchBar';
 
 export type AdsTab = 'compounds' | 'style' | 'logo';
 type Nav = NativeStackNavigationProp<RootStackParams>;
@@ -72,7 +74,7 @@ function StatusBadge({ c, lang }: { c: AdCompoundRow; lang: Lang }) {
   const testID = `ads-status-${c.place_id}`;
   if (c.own && c.updated) return <UrgencyBadge testID={testID} tone="warn" label={s.stUpdated} />;
   if (c.own) return <UrgencyBadge testID={testID} tone="ok" label={s.stOurs} />;
-  if (c.ad_ready) return <UrgencyBadge testID={testID} tone="neutral" label="WehdatHub" />;
+  if (c.ad_ready) return <UrgencyBadge testID={testID} tone="neutral" label={lang === 'ar' ? 'وحدات هب' : 'Wehdat Hub'} />;
   return <UrgencyBadge testID={testID} tone="critical" label={s.stMissing} />;
 }
 
@@ -114,7 +116,7 @@ function CompoundsTab() {
       ListHeaderComponent={(
         <View style={styles.head}>
           <Text variant="caption" style={{ color: colors.muted }}>{s.adsHint}</Text>
-          <Field testID="ads-search" label={s.search} value={q} onChangeText={setQ} maxLength={80} returnKeyType="search" />
+          <SearchBar testID="ads-search" placeholder={s.search} value={q} onChangeText={setQ} maxLength={80} returnKeyType="search" />
           <Chips<AdCompoundFilter> soft testID="ads-filter" value={filter} options={AD_FILTERS.map((f) => ({ value: f, label: adFilterName(f, lang) }))} onChange={setFilter} />
           {total !== undefined ? <Text testID="ads-total" variant="caption" style={{ color: colors.muted }}>{s.total(total)}</Text> : null}
         </View>
@@ -328,13 +330,29 @@ function LogoTab() {
     if (q.isError && !q.data) return <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => q.refetch()} />;
     return <Loading kind="rows" label={t(lang, 'loading')} />;
   }
-  if (!q.data.hasLogo) return <EmptyView icon="settings" title={s.noLogoTitle} hint={s.noLogoHint} actionLabel={s.settings} onAction={() => nav.navigate('Settings')} />;
-  const preview = `${API_BASE_URL}/api/v1/ads/logo-preview?${new URLSearchParams(logo).toString()}`;
+  // The owner adds or changes the logo here; everyone else is told who can.
+  const owner = q.data.canUploadLogo === true;
+  const upload = async () => {
+    if (sampleStop()) return;
+    const [file] = await pickPhotos(1);
+    if (!file) return;
+    try {
+      await api.uploadLogo(file);
+      toast(t(lang, 'notifSaved'));
+      for (const key of ['adSettings', 'unitAd', 'app-settings', 'me']) qc.invalidateQueries({ queryKey: [key] });
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    }
+  };
+  if (!q.data.hasLogo) return <EmptyView icon="settings" title={s.noLogoTitle} hint={owner ? s.noLogoHint : s.logoOwnerOnly} actionLabel={owner ? s.addLogo : t(lang, 'awayBack')} onAction={owner ? upload : () => nav.goBack()} />;
+  const version = q.data.logoVersion;
+  const preview = `${API_BASE_URL}/api/v1/ads/logo-preview?${new URLSearchParams(version ? { ...logo, v: version } : logo).toString()}`;
   const save = async () => {
     try {
       await api.saveAdLogo({ position: logo.position, size: logo.size, opacity: Number(logo.opacity) });
       usage('ad_settings_save', true, undefined, { part: 'logo' });
       toast(s.savedOk);
+      qc.invalidateQueries({ queryKey: ['unitAd'] });
       await qc.invalidateQueries({ queryKey: ['adSettings'] });
     } catch (e) {
       usage('ad_settings_save', false, undefined, { part: 'logo' });
@@ -358,6 +376,7 @@ function LogoTab() {
         </View>
         <Image testID="ads-logo-preview" accessibilityLabel={s.preview} source={{ uri: preview, headers: token ? authHeaders(token) : undefined }} style={[styles.preview, { backgroundColor: colors.cardSubtle }]} resizeMode="contain" />
         <Button testID="ads-save-logo" label={s.saveBtn} onPress={save} />
+        {owner ? <Button testID="ads-upload-logo" variant="secondary" label={s.changeLogo} onPress={upload} /> : null}
       </View>
     </ScrollView>
   );

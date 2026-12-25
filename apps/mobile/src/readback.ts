@@ -28,15 +28,19 @@ export function readPhone(raw: string): string {
 
 /** Thousands separators as a number is typed: 9500000 shows as 9,500,000 (Arabic digits become Latin; the server reads commas). */
 export function withCommas(raw: string): string {
-  const d = digits(raw).replace(/[^\d.]/g, '');
-  if (!d) return '';
+  const all = plain(raw);
+  const sign = all.startsWith('-') ? '-' : '';
+  const d = all.slice(sign.length);
+  if (!d) return sign;
   const [whole, ...rest] = d.split('.');
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (rest.length ? `.${rest.join('')}` : '');
+  return sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (rest.length ? `.${rest.join('')}` : '');
 }
 
 /** What is stored and sent: digits only (commas are for display). Arabic digits become Latin. */
 export function plain(raw: string): string {
-  return digits(raw).replace(/[^\d.]/g, '');
+  const d = digits(raw);
+  // A minus sign is kept, so "-5" is refused by the server instead of being saved as 5.
+  return (/^\s*[-−]/.test(d) ? '-' : '') + d.replace(/[^\d.]/g, '');
 }
 
 const numberOf = (raw: string): number => {

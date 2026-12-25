@@ -18,6 +18,7 @@ import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ContactRow, waNumber } from '../components/ContactRow';
 import { looksLikePhone, PhoneText } from '../components/PhoneText';
+import { useConfirmAction } from '../components/ConfirmAction';
 import { TimelineEntry } from '../components/TimelineEntry';
 import { Pill } from '../components/Pill';
 import { stageTone } from '../components/LeadCard';
@@ -60,6 +61,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
   const shortlisted = [...new Set((q.data?.requests ?? []).flatMap((r) => r.items.filter((u) => u.matchStatus === 'shortlisted').map((u) => u.code)))].slice(0, 5);
   const [criteria, setCriteria] = useState<LeadRequestCriteria>({});
   const [adding, setAdding] = useState(initialAdding);
+  const [editing, setEditing] = useState<{ id: string; criteria: LeadRequestCriteria } | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const refresh = async () => {
     await Promise.all([qc.invalidateQueries({ queryKey: ['lead', lead.ref] }), qc.invalidateQueries({ queryKey: ['clientRequests'] })]);
@@ -72,6 +74,14 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
       await refresh();
     },
   });
+  const update = useMutation({
+    mutationFn: () => api.updateLeadRequest(lead.ref, editing!.id, editing!.criteria),
+    onSuccess: async () => {
+      setEditing(null);
+      await refresh();
+    },
+  });
+  const emptyCriteria = (c: LeadRequestCriteria) => !c.place?.trim() && !c.type && !c.types?.length && !c.budget?.trim();
   const runAction = async (id: string, fn: () => Promise<unknown>, okMsg?: string) => {
     if (busyKey) return;
     setBusyKey(id);
@@ -120,8 +130,18 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
               <Button size="sm" variant="secondary" label={t(lang, 'markFulfilled')}
                 loading={busyKey === `fulfil:${request.id}`} disabled={busy}
                 onPress={() => runAction(`fulfil:${request.id}`, () => api.fulfilLeadRequest(lead.ref, request.id))} />
+              {request.edit && editing?.id !== request.id ? (
+                <Button size="sm" variant="secondary" testID={`lead-request-edit-${request.id}`} label={t(lang, 'editRequest')} disabled={busy}
+                  onPress={() => { update.reset(); setEditing({ id: request.id, criteria: request.edit! }); }} />
+              ) : null}
             </View>
           ) : null}
+          {canWork && editing?.id === request.id ? <>
+            <LeadRequestFields lang={lang} tenant={lead.kind === 'tenant'} value={editing.criteria} onChange={(criteria) => setEditing({ id: request.id, criteria })} expanded />
+            {update.isError ? <Text style={{ color: colors.danger }}>{errorText(update.error, lang)}</Text> : null}
+            <Button testID="lead-request-save" label={t(lang, 'save')} loading={update.isPending} disabled={emptyCriteria(editing.criteria)} onPress={() => update.mutate()} />
+            <Button label={t(lang, 'cancel')} variant="secondary" disabled={update.isPending} onPress={() => setEditing(null)} />
+          </> : null}
           {request.items.map((unit) => {
             const age = unit.isPrimary
               ? (lang === 'ar' ? 'سعر مطور' : 'Developer catalogue')
@@ -230,6 +250,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
     }
   };
   const team = useQuery(teamOptions(rights.team));
+  const { confirm, sheet: confirmSheet } = useConfirmAction();
 
   /** Every quick action: send it with the version the screen shows; a 409 means it changed elsewhere, so show the latest. */
   const act = useMutation<unknown, Error, (lead: ApiLead) => Promise<{ lead: ApiLead }>>({
@@ -304,6 +325,30 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       setOutcomePrompt(outcome === 'no_answer' || outcome === 'busy' || outcome === 'call_later' ? 'retry' : outcome);
     } else setLogging(false);
   };
+  const cancelShowing = () => confirm({
+    title: t(lang, 'cancelShowingAsk'), body: lead.ref, label: t(lang, 'cancelShowing'), danger: true, done: t(lang, 'showingCancelled'),
+    run: async () => {
+      try {
+        await api.cancelShowing(lead.ref, lead.version);
+      } finally {
+        await Promise.all(['lead', 'leads', 'today', 'inbox', 'viewings'].map((key) => qc.invalidateQueries({ queryKey: key === 'lead' ? [key, ref] : [key] })));
+      }
+    },
+  });
+  const cancelCall = () => confirm({
+    title: t(lang, 'cancelCallAsk'), body: lead.ref, label: t(lang, 'cancelCall'), danger: true,
+    run: async () => {
+      try {
+        const r = await api.cancelFollowUpCall(lead.ref, lead.version);
+        const event = r.undoEventId;
+        // One toast only: a second "cancelled" message after it would take the Undo away.
+        toast(t(lang, 'callCancelled'), false, event ? { label: lang === 'ar' ? 'تراجع' : 'Undo', onPress: () => { void run((l) => api.undoLeadAction(l.ref, event), 'undo'); } } : undefined);
+      } finally {
+        await Promise.all(['lead', 'leads', 'today', 'inbox', 'viewings'].map((key) => qc.invalidateQueries({ queryKey: key === 'lead' ? [key, ref] : [key] })));
+      }
+    },
+  });
+  const cancelCallButton = lead.followUpKind === 'call' ? <Button size="sm" variant="quiet" testID="lead-follow-up-cancel" label={t(lang, 'cancelCall')} disabled={act.isPending} onPress={cancelCall} /> : null;
   const completeShowing = (came: boolean, action: string) => run((l) => api.completeLeadFollowUp(l.ref, l.version, undefined, true, came), action);
   const showingButtons = (prefix: 'lead-next-showing' | 'lead-showing') => (
     <View style={styles.pair}>
@@ -422,6 +467,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'shShowingTime')}</Text>
         <Text style={{ color: colors.primaryInk }}>{new Date(q.data.showingAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text>
         {canCollaborate && !isClosed && Date.parse(q.data.showingAt) <= Date.now() ? showingButtons('lead-showing') : null}
+        {canWork && !isClosed ? <Button size="sm" variant="quiet" testID="lead-showing-cancel" label={t(lang, 'cancelShowing')} disabled={act.isPending} onPress={cancelShowing} /> : null}
       </View> : null}
 
       <ShowingReason leadRef={lead.ref} />
@@ -445,6 +491,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
                 <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={postpone} /></View>
               </View>
             ) : null}
+            {cancelCallButton}
             {sendMoved}
             <ViewingForm key={scheduleKind} lead={lead} initialAt={viewingAt} initialKind={scheduleKind} canShow={canWork} onCall={followUp} onClose={() => setScheduling(false)} />
           </View>
@@ -455,6 +502,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-done" label={lang === 'ar' ? 'خلّصت المتابعة' : 'Complete follow-up'} loading={busyAction === 'fuDone'} disabled={act.isPending} onPress={() => run((l) => api.completeLeadFollowUp(l.ref, l.version), 'fuDone')} /></View>
               <View style={sx.flex1}><Button variant="secondary" testID="lead-follow-up-postpone" label={t(lang, 'fuPostpone')} loading={busyAction === 'fuPostpone'} disabled={act.isPending} onPress={postpone} /></View>
             </View>
+            {cancelCallButton}
             {sendMoved}
             <Button testID="fu-pick" variant="secondary" label={lang === 'ar' ? 'إدارة المتابعة' : 'Manage follow-up'} disabled={act.isPending} onPress={() => openSchedule('call')} />
           </View>
@@ -501,6 +549,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       </View>)}
       </View>
       {warningSheet}
+      {confirmSheet}
     </ScrollView>
     <ActionDock testID="lead-dock">
       {phone ? <Button testID="lead-dock-call" stacked icon="phone" label={t(lang, 'call')} onPress={() => { usage('call_tap', true, undefined, { kind: 'lead' }); dial(phone); }} /> : null}

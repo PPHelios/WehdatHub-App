@@ -27,7 +27,7 @@ import type { RootStackParams } from '../navigation';
 import { MAX_PROJECT_PHOTOS, PROJECT_TYPES, STATUSES, STATUS_TEXT, applyRead, BEDROOM_CHOICES, fieldsOfProject, foundLabels, projectBlockers, projectBody, stepsOf } from '../projectRules';
 import type { ProjectFields } from '../projectRules';
 import { fill, pt } from '../projectText';
-import { pickPhotos, takePhoto } from '../photos';
+import { CameraDenied, pickPhotos, takePhoto } from '../photos';
 import { plain, withCommas } from '../readback';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { ALL_TYPES, labelOf } from '../unitOptions';
@@ -139,8 +139,9 @@ export function ProjectFormScreen() {
     try {
       const got = await fn();
       setPhotos((p) => [...p, ...got].slice(0, MAX_PROJECT_PHOTOS));
-    } catch {
-      setError(t(lang, 'serverError'));
+    } catch (e) {
+      if (e instanceof CameraDenied) toast(t(lang, 'cameraDenied'), true);
+      else setError(t(lang, 'serverError'));
     }
   };
 

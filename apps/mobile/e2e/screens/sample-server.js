@@ -19,14 +19,14 @@ const H = require("../harness/app");
 const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const REVIEW = ["شقة للبيع في هايد بارك 150 متر 3 غرف السعر 8 مليون", "عميل عايز شقة في التجمع لحد 7 مليون\nأحمد 01012345679", "صور من امبارح"];
 
-// Drawn rooms, not real photos: enough to see the gallery, the zoom and the small pictures.
+// Store captures: the site's own sample photos.
 async function drawPhotos(h) {
   const sharp = require("sharp");
   const looks = [["#dfe9e6", "#8fb3a8", "#c9a36a"], ["#efe6da", "#b98f63", "#5f7f8c"], ["#e3e7ef", "#7f8fb0", "#d0a99a"], ["#eceadf", "#9aa37a", "#7a5c46"]];
-  const pictures = await Promise.all(looks.map(([wall, sofa, floor], i) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="${wall}"/><rect y="620" width="1200" height="280" fill="${floor}"/><rect x="${120 + i * 40}" y="130" width="330" height="300" fill="#fff"/><rect x="${140 + i * 40}" y="150" width="290" height="260" fill="#a9d3ea"/><rect x="520" y="470" width="520" height="190" rx="36" fill="${sofa}"/><rect x="490" y="560" width="580" height="130" rx="30" fill="${sofa}"/><circle cx="960" cy="230" r="70" fill="#f6d98a"/></svg>`)).jpeg().toBuffer()));
-  require("http").createServer((req, res) => { res.setHeader("Content-Type", "image/jpeg"); res.end(pictures[Number(/(\d)\.jpg/.exec(req.url)?.[1]) || 0]); }).listen(3998, "0.0.0.0");
+  const sets = [["living-1", "kitchen-1", "bedroom-1", "bath-1"], ["villa-1", "living-2", "kitchen-2", "bedroom-2"], ["building-1", "living-3", "bedroom-1", "bath-2"], ["villa-2", "living-1", "kitchen-1", "bedroom-2"]];
   for (const l of await h.query("SELECT id, agency_id, code FROM listings WHERE code LIKE 'NC-%' AND code <> 'NC-104'")) {
-    for (let i = 0; i < 4; i += 1) await h.query("INSERT INTO listing_images (listing_id, agency_id, position, url) VALUES ($1, $2, $3, $4)", [l.id, l.agency_id, i, `http://${process.env.PHOTO_HOST || "10.0.2.2"}:3998/${(i + Number(l.code.slice(-1))) % 4}.jpg`]);
+    const set = sets[Number(l.code.slice(-1)) % 4];
+    for (let i = 0; i < 4; i += 1) await h.query("INSERT INTO listing_images (listing_id, agency_id, position, url) VALUES ($1, $2, $3, $4)", [l.id, l.agency_id, i, `sample/units/${set[i]}.webp`]);
   }
 }
 
@@ -50,7 +50,8 @@ test("serve sample data", async () => {
   await h.query("UPDATE brokers SET team_lead_id = $1 WHERE id = ANY($2)", [H.BROKERS.team_lead.id, [H.BROKERS.broker.id, H.BROKERS.colleague.id]]);
 
   const units = [["NC-101", "apartment", "sale", 6500000, 145, 3], ["NC-102", "apartment", "sale", 7200000, 160, 3], ["NC-103", "duplex", "sale", 14750000, 240, 4], ["NC-104", "studio", "rent", 18000, 55, 1]];
-  for (const [code, property_type, listing_type, price_value, area_value, bedrooms] of units) await h.insertListing({ code, property_type, listing_type, price_value, area_value, bedrooms, market: "resale" });
+  const places = { "NC-101": ["شقة 145م في هايد بارك", "Hyde Park"], "NC-102": ["شقة 160م في ميفيدا", "Mivida"], "NC-103": ["دوبلكس 240م في ماونتن فيو", "Mountain View iCity"], "NC-104": ["استوديو للإيجار في إيستاون", "Eastown"] };
+  for (const [code, property_type, listing_type, price_value, area_value, bedrooms] of units) await h.insertListing({ code, property_type, listing_type, price_value, area_value, bedrooms, market: "resale", title: places[code][0], compound: places[code][1] });
   await drawPhotos(h);
 
   // The same four clients for the Arabic and the English broker: a late call (with a request and offers), a late showing, a new one, one who came back to an offer.

@@ -10,7 +10,8 @@ import { voiceTokenFor } from './voiceHeard';
 
 /** The one API client: sends the stored token and signs the phone out when the server ends the session. */
 export const api = createApiClient({
-  baseUrl: API_BASE_URL,
+  // Read on every call: the test account can change server while the app is open.
+  get baseUrl() { return API_BASE_URL; },
   headers: () => ({ 'X-App-Platform': Platform.OS, 'X-App-Version': APP_VERSION, ...(useAuth.getState().own ? { 'X-Sample-Office': '1' } : {}) }),
   getToken: () => useAuth.getState().token,
   voiceTokenFor,

@@ -1,0 +1,14 @@
+== ar skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Scrolling DOWN until id: match-reasons is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+== en skipped steps
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Scrolling DOWN until id: match-reasons is visible with speed 40, visibility percentage 100%, timeout 12000 ms, with centering enabled... WARNED
+Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: coach-got-it... WARNED

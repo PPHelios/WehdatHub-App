@@ -25,6 +25,8 @@ import { useAuth } from './src/auth';
 import { LockScreen } from './src/components/LockScreen';
 import { UpdateScreen } from './src/components/UpdateScreen';
 import { APP_VERSION } from './src/config';
+import { loadServer } from './src/server';
+import { StagingBar } from './src/components/StagingBar';
 import { LOCK_AFTER_MS, useLock } from './src/lock';
 import { clearPlaces, usePlaceSync } from './src/placeList';
 import { RootNavigation, navigationRef, atRest, onFirstPage } from './src/navigation';
@@ -82,11 +84,14 @@ export default function App() {
   const [tooOld, setTooOld] = useState<AppConfig | null>(null);
 
   useEffect(() => {
-    restore();
     useLock.getState().load();
     usePrefs.getState().load();
-    // The server says the lowest app version it supports. A failure to ask never blocks the app.
-    queries.fetchQuery(configOptions).then((c) => isOutdated(APP_VERSION, c.minAppVersion) && setTooOld(c)).catch(() => undefined);
+    // The chosen server first: the saved session and every call below belong to it.
+    void loadServer().then(() => {
+      restore();
+      // The server says the lowest app version it supports. A failure to ask never blocks the app.
+      queries.fetchQuery(configOptions).then((c) => isOutdated(APP_VERSION, c.minAppVersion) && setTooOld(c)).catch(() => undefined);
+    });
   }, [restore]);
 
   // The layout direction follows the app language; a change only shows after the app is reopened.
@@ -256,6 +261,7 @@ export default function App() {
           <PlanBlockedGate />
           <NextShowing />
           <PlanLockSheet onOpenPlan={() => navigationRef.isReady() && navigationRef.navigate('Plan')} />
+          <StagingBar onMain={() => queries.clear()} />
           <ToastHost />
         </PersistQueryClientProvider>
       )}

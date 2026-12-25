@@ -36,14 +36,14 @@ export function Mark({ height, only }: { height: number; only?: number }) {
   );
 }
 
-/** The name in one language: "Wehdat" + "Hub" (one word) or "وحدات" + "هب", with Hub/هب in the logo green and the rest in navy; in dark mode, light mint and light ink. `onLight`: the ground is light in both themes (the opening animation). */
+/** The name in one language: "Wehdat" + "Hub" or "وحدات" + "هب", with Hub/هب in the logo green and the rest in navy; in dark mode, light mint and light ink. `onLight`: the ground is light in both themes (the opening animation). */
 export function Word({ lang, fontSize, onLight = false }: { lang: Lang; fontSize: number; onLight?: boolean }) {
   const { colors, scheme } = useTheme();
   const light = onLight || scheme === 'light';
   const text = [styles.word, { fontSize }];
   // The English word always reads left to right, so "Wehdat" comes before "Hub" even in an RTL layout.
   return (
-    <View style={[styles.wordRow, lang === 'en' && styles.ltr]}>
+    <View style={[styles.wordRow, lang === 'en' && [styles.ltr, { gap: fontSize * 0.25 }]]}>
       <Text style={[...text, { color: light ? COLORS.light.ink : colors.text }]} numberOfLines={1}>{t(lang, 'brandWord')}</Text>
       <Text style={[...text, { color: light ? PALETTE.light['action-1'] : colors.primaryInk }]} numberOfLines={1}>{t(lang, 'brandPill')}</Text>
     </View>
@@ -54,7 +54,7 @@ export function Word({ lang, fontSize, onLight = false }: { lang: Lang; fontSize
 export const BAR_WIDTH = 64;
 
 /**
- * The WehdatHub logo from the brand guide: the mark with the name. English reads "WehdatHub" with the mark first;
+ * The WehdatHub logo from the brand guide: the mark with the name. English reads "Wehdat Hub" with the mark first;
  * Arabic reads "وحدات هب" with the mark on the right. The row flips with the layout direction, so one order serves both.
  *  - default and compact: the name in the app language.
  *  - bar: for a screen header. A small mark with the name under it, at most BAR_WIDTH wide, so a long centred title never runs into it.
@@ -70,7 +70,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
   useEffect(() => (landing ? addSpot({ mark, word }) : undefined), [landing]);
   if (bar) {
     return (
-      <View style={[styles.bar, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
+      <View style={[styles.bar, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="Wehdat Hub" testID="logo">
         <View ref={mark} collapsable={false}><Mark height={22 * size} /></View>
         <View ref={word} collapsable={false}><Word lang={lang} fontSize={10} /></View>
       </View>
@@ -78,7 +78,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
   }
   if (bilingual) {
     return (
-      <View style={[styles.wrap, styles.splash]} accessibilityRole="image" accessibilityLabel="WehdatHub وحدات هب" testID="logo">
+      <View style={[styles.wrap, styles.splash]} accessibilityRole="image" accessibilityLabel="Wehdat Hub وحدات هب" testID="logo">
         <Mark height={72 * size} />
         <View style={styles.names}>
           <Word lang="en" fontSize={fontSize} />
@@ -88,7 +88,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
     );
   }
   return (
-    <View style={[styles.wrap, compact ? styles.compact : styles.stacked, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
+    <View style={[styles.wrap, compact ? styles.compact : styles.stacked, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="Wehdat Hub" testID="logo">
       <View ref={mark} collapsable={false}><Mark height={72 * size} /></View>
       <View ref={word} collapsable={false}><Word lang={lang} fontSize={fontSize} /></View>
     </View>
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   stacked: { gap: 12 },
   splash: { gap: spacing.lg },
-  ltr: { direction: 'ltr', gap: 0 },
+  ltr: { direction: 'ltr' },
   compact: { flexDirection: 'row', gap: 8 },
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   word: { fontWeight: '800', textAlign: 'center' },

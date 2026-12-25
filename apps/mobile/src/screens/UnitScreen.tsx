@@ -29,10 +29,12 @@ import type { ApiLead } from '@wehdathub/shared';
 import { waNumber } from '../components/ContactRow';
 import { ClientLinkModal } from '../components/ClientLinkModal';
 import { ShareMessageModal } from '../components/ShareMessageModal';
-import { PhotoGallery } from '../components/PhotoGallery';
+import { PhotoGallery, useGalleryHeight } from '../components/PhotoGallery';
+import { takePhoto } from '../components/SharedPhoto';
+import { SmartImage } from '../components/SmartImage';
 import { Chevron, Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
-import { MAX_WIDTH } from '../layout';
+import { MAX_WIDTH, useRoomWidth } from '../layout';
 import { DURATION } from '../motion';
 import { PhoneText } from '../components/PhoneText';
 import { Pill } from '../components/Pill';
@@ -171,6 +173,10 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const unitCode = code ?? routeCode ?? '';
   const unit = useQuery({ queryKey: ['unit', unitCode], queryFn: () => api.unit(unitCode) });
   useScreenLoad('unit', Boolean(unit.data));
+  // Not beside a list (a wide screen passes `code`): the card stays on screen, so there is nothing to fly.
+  const [opening] = useState(() => (code ? undefined : takePhoto(`unit:${unitCode}`)));
+  const galleryHeight = useGalleryHeight(true);
+  const screenWidth = useRoomWidth();
   // The owner's number comes only when the agency's privacy rules let this broker see it; otherwise the buttons stay hidden.
   const contact = useQuery({ queryKey: ['unit', unitCode, 'contact'], queryFn: () => api.unitContact(unitCode), retry: false, enabled: unit.isSuccess });
   const [flyer, setFlyer] = useState<string | null>(null);
@@ -280,7 +286,13 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   if (unit.isPending || unit.isError) {
     return (
       <View style={[styles.flex, { backgroundColor: colors.bg }]}>
-        {back ? <View style={styles.loadingBack}>{back}</View> : null}
+        {unit.isPending && opening ? (
+          // Where the loaded page has it, with back on top, so nothing jumps when the unit arrives.
+          <View style={styles.hero}>
+            <SmartImage uri={opening.uri} style={{ width: '100%', height: galleryHeight(Math.min(screenWidth, MAX_WIDTH)) }} sharedTag={opening.tag} />
+            {back ? <View style={styles.heroActions}>{back}</View> : null}
+          </View>
+        ) : back ? <View style={styles.loadingBack}>{back}</View> : null}
         {unit.isPending
           ? <Loading kind="cards" label={t(lang, 'loading')} />
           : <ErrorView message={errorText(unit.error, lang, 'unit')} retryLabel={t(lang, 'retry')} onRetry={() => unit.refetch()} />}
@@ -345,7 +357,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
     <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
       <View style={[styles.hero, { backgroundColor: colors.cardSubtle }]}>
-        {u.images.length ? <PhotoGallery photos={u.images} closeLabel={t(lang, 'closePanel')} hero /> : (
+        {u.images.length ? <PhotoGallery photos={u.images} closeLabel={t(lang, 'closePanel')} hero sharedTag={opening?.tag} /> : (
           <View testID="unit-no-photos" style={styles.noPhotos}>
             <Icon name="units" color={colors.muted} size={36} />
           </View>

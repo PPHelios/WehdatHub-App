@@ -54,7 +54,7 @@ export interface ApiTourStep { id: string; title: string; text: string; target: 
 
 /** The kind of workspace (GET /me): tier by seats, mode for this person, team style. Menus and pages use it to hide what does not apply. */
 export interface ApiWorkspace { tier: 'solo' | 'team' | 'agency'; mode: 'solo' | 'team' | 'agency'; members: number; solo: boolean; teamStyle: 'shared' | 'structured'; analytics: boolean; teamWorkflowConfigured?: boolean }
-export interface ApiTestSwitch { roles: string[]; role: string; people?: { id: string; name: string; role: string }[]; actingAs?: string | null; canView: boolean; viewing: boolean }
+export interface ApiTestSwitch { roles: string[]; role: string; people?: { id: string; name: string; role: string }[]; actingAs?: string | null; canView: boolean; viewing: boolean; staging?: boolean; refreshedAt?: string | null }
 export interface LoginResult { token: string; expiresAt: string; broker: ApiBroker; agency: ApiAgency }
 
 export interface ApiUnit {
@@ -517,7 +517,7 @@ export interface PriceSheetEntry { action: 'new' | 'changed' | 'removed' | 'same
 export interface PriceSheetDetail { id: string; fileName: string | null; status: 'preview' | 'applied' | 'discarded'; source: string; summary: PriceSheetSummary; createdAt: string; entries: PriceSheetEntry[] }
 export interface PhaseInput { id?: string; name: string; status: 'launching' | 'selling' | 'sold_out'; delivery_year?: string; delivery_quarter?: string }
 export interface PlanInput { id?: string; phase_id?: string; name: string; down_payment_pct: string; years: string; frequency: string; discount_pct?: string; maintenance_pct?: string; maintenance_due?: string; maintenance_splits?: string; milestone_pct?: string[]; milestone_months?: string[]; milestone_label?: string[]; fee_label?: string[]; fee_amount?: string[] }
-export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean }
+export interface ProjectDetail { project: Row; developer: Row | null; phases: Row[]; plans: Row[]; materials: Row[]; units: Row[]; facts?: Row[]; images?: ProjectImage[]; cover_url?: string | null; canEdit: boolean; /** The AI photo sort is on for this agency (platform and agency switches). */ photo_sort?: boolean }
 /** Something shared into the app that waits for the broker to save it as a unit or a lead (own items only). */
 /** kind: what the item most likely is, a suggestion only (missing on an older server). */
 export interface ReviewListItem { id: string; source: string; text: string; kind?: 'unit' | 'lead' | 'unsure'; createdAt: string; photos: { key: string; url: string; thumb: string | null }[] }
@@ -900,7 +900,7 @@ export interface CampaignFilters { from?: string; to?: string; platforms?: strin
 export interface CampaignDetail { campaign: CampaignRow & { note: string | null }; leads: { ref: number; stage: string; day: string }[] }
 export interface AskAnswer { answer: string; found: boolean; lang: Lang; dataDates: string | null; /** "local": the AI was off, out of credit or failed, and the answer is the line written from the data. */ source?: 'ai' | 'local'; log_id?: string | null }
 export interface UnitImage { id: string; url: string; position: number }
-export interface ApiViewing { /** Who takes it (answer lists only). */ brokerName?: string | null; id: string; startsAt: string; place: string | null; status: string; proposedAt: string | null; clientNote: string | null; leadRef: string; leadName: string | null; unitCode: string | null }
+export interface ApiViewing { /** 'call' is a follow-up call, listed only when asked for (calls); absent means a showing. */ kind?: 'showing' | 'call'; /** Who takes it (answer lists only). */ brokerName?: string | null; id: string; startsAt: string; place: string | null; status: string; proposedAt: string | null; clientNote: string | null; leadRef: string; leadName: string | null; unitCode: string | null }
 /** A time the signed-in person already has: a booked showing or a call follow-up. */
 export interface ApiSlot { at: string; kind: 'showing' | 'call'; leadRef: string; leadName: string | null }
 /** One counted open of a client link: when, the device class, and which phone (1 = the first one seen). */
@@ -1247,6 +1247,10 @@ export interface AdSettings {
   /** `opacity` is 0..1 here; saving and the preview take 30–100 (percent). */
   logo: { position: AdLogoPosition; size: AdLogoSize; opacity: number };
   hasLogo: boolean;
+  /** Changes with the logo and its settings (newer servers): put on the preview address so no old picture is shown. */
+  logoVersion?: string;
+  /** The agency owner (newer servers). */
+  canUploadLogo?: boolean;
 }
 export type AdFieldWarnings = Record<string, AdWarning[]>;
 
@@ -1482,6 +1486,7 @@ export function createApiClient(opts: ApiClientOptions) {
     checklist: (action: 'close' | 'open' | 'seen', step?: string) => request<{ ok: true }>('POST', '/me/checklist', { action, step }),
     testRole: (role: string) => request<{ ok: true; role: string }>('POST', '/test-role', { role }),
     testAct: (user: string) => request<{ ok: true }>('POST', '/test-act', { user }),
+    testRefresh: (signal?: AbortSignal) => request<{ ok: true; refreshedAt: string | null }>('POST', '/test-refresh', undefined, undefined, signal),
     testView: (view: 'home' | 'other') => request<{ ok: true; viewing: boolean }>('POST', '/test-view', { view }),
     units: (q: UnitsQuery = {}) => request<UnitsPage>('GET', '/units', undefined, { ...q }),
     map: (f: MapFilters = {}) => request<MapData>('GET', '/map', undefined, { ...f }),
@@ -1546,7 +1551,7 @@ export function createApiClient(opts: ApiClientOptions) {
     lead: (ref: string) => request<LeadDetail>('GET', `/leads/${encodeURIComponent(ref)}`),
     /** Sets a viewing. Nothing is sent: the answer carries the client's message and link for the broker to send or not. */
     setViewing: (ref: string, o: { version: number; at: string; unitCode?: string; place?: string; lang: Lang; requestId?: string }) => request<ViewingSet>('POST', `/leads/${encodeURIComponent(ref)}/viewing`, o),
-    viewings: (o: { from?: string; to?: string; tomorrow?: boolean; all?: boolean; broker?: string; homeQueue?: 'today' | 'overdue'; scope?: HomeScope; limit?: number; offset?: number } = {}) => request<{ items: ApiViewing[]; offset?: number; hasMore?: boolean }>('GET', '/viewings', undefined, { from: o.from, to: o.to, tomorrow: o.tomorrow ? '1' : undefined, all: o.all ? '1' : undefined, broker: o.broker, homeQueue: o.homeQueue, scope: o.scope, limit: o.limit, offset: o.offset }),
+    viewings: (o: { from?: string; to?: string; tomorrow?: boolean; all?: boolean; broker?: string; homeQueue?: 'today' | 'overdue'; scope?: HomeScope; limit?: number; offset?: number; calls?: boolean } = {}) => request<{ items: ApiViewing[]; offset?: number; hasMore?: boolean }>('GET', '/viewings', undefined, { from: o.from, to: o.to, tomorrow: o.tomorrow ? '1' : undefined, all: o.all ? '1' : undefined, broker: o.broker, homeQueue: o.homeQueue, scope: o.scope, limit: o.limit, offset: o.offset, calls: o.calls ? '1' : undefined }),
     recordViewingOutcome: (id: string, outcome: 'attended' | 'no_show', note?: string, version?: number, requestId?: string) => request<{ ok: true; replay?: boolean; viewing: ApiViewing | null; lead: ApiLead }>('POST', `/viewings/${encodeURIComponent(id)}/outcome`, { outcome, ...(note ? { note } : {}), ...(version === undefined ? {} : { version }), ...(requestId ? { requestId } : {}) }),
     slots: (from: string, to: string) => request<{ items: ApiSlot[] }>('GET', '/slots', undefined, { from, to }),
     sentLinks: (offset = 0) => request<{ offset: number; hasMore: boolean; items: SentLink[] }>('GET', '/links', undefined, { offset: offset || undefined }),
@@ -1595,7 +1600,8 @@ export function createApiClient(opts: ApiClientOptions) {
     addLeadRequest: (ref: string, requestCriteria: LeadRequestCriteria, token?: string) => request<{ id: string; alertsEnabled?: boolean; alertsBlocked?: string[] }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests`, { requestCriteria, ...(token ? { token } : {}) }),
     previewLeadRequest: (body: { kind: ApiLead['kind']; requestCriteria: LeadRequestCriteria; token?: string }) =>
       request<{ ok: boolean; empty: boolean; total: number; summary: string; alertsEligible: boolean; alertsBlocked: string[]; usingDefaultFx: string[] }>('POST', '/leads/request-preview', body),
-    leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; total: number; alertsEnabled?: boolean; alertsBlocked?: string[]; items: { code: string; title: string | null; priceDisplay?: string | null; compound?: string | null; area?: string | null; updatedAt?: string | null; updatedDaysAgo?: number | null; isPrimary?: boolean; pendingReports?: number; matchStatus?: 'new' | 'alerted' | 'shortlisted' | 'sent_to_client' | 'dismissed' | null; reasons?: MatchReason[] }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
+    updateLeadRequest: (ref: string, requestId: string, requestCriteria: LeadRequestCriteria) => request<{ id: string; alertsEnabled?: boolean }>('POST', `/leads/${encodeURIComponent(ref)}/client-requests/${encodeURIComponent(requestId)}`, { requestCriteria }),
+    leadMatches: (ref: string, adjustments?: LeadMatchAdjustments) => request<{ requests: { id: string; summary: string; criteria: Record<LeadMatchField, number | null>; edit?: LeadRequestCriteria; total: number; alertsEnabled?: boolean; alertsBlocked?: string[]; items: { code: string; title: string | null; priceDisplay?: string | null; compound?: string | null; area?: string | null; updatedAt?: string | null; updatedDaysAgo?: number | null; isPrimary?: boolean; pendingReports?: number; matchStatus?: 'new' | 'alerted' | 'shortlisted' | 'sent_to_client' | 'dismissed' | null; reasons?: MatchReason[] }[] }[] }>('GET', `/leads/${encodeURIComponent(ref)}/matches`, undefined, adjustments),
     confirmUnitShare: (ref: string, code: string) => request<{ ok: boolean; refreshedAvailability: boolean }>('POST', `/leads/${encodeURIComponent(ref)}/send/confirm`, { code }),
     setLeadMatchStatus: (ref: string, body: { code: string; status: 'new' | 'shortlisted' | 'dismissed'; dismissReason?: string; searchId?: string }) =>
       request<{ ok: boolean; status: string; dismissReason?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/matches/status`, body),
@@ -1615,6 +1621,8 @@ export function createApiClient(opts: ApiClientOptions) {
     completeLeadFollowUp: (ref: string, version: number, note?: string, showing?: boolean, came?: boolean, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead; undoEventId?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/complete`, { version, ...(note ? { note } : {}), ...(showing ? { showing } : {}), ...(came === false ? { came } : {}), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
     /** Moves the open follow-up one Cairo day on (the website's Postpone a day). */
     postponeLeadFollowUp: (ref: string, version?: number, expected?: { at?: string | null; kind?: string | null; eventId?: string | null }) => request<{ lead: ApiLead; moved?: { text: string; wa: string | null } }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/postpone`, { ...(version === undefined ? {} : { version }), ...(expected?.at ? { expectedAt: expected.at } : {}), ...(expected?.kind ? { expectedKind: expected.kind } : {}), ...(expected?.eventId ? { expectedEventId: expected.eventId } : {}) }),
+    cancelFollowUpCall: (ref: string, version: number) => request<{ lead: ApiLead; undoEventId?: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up/cancel`, { version }),
+    cancelShowing: (ref: string, version: number, requestId?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/viewing/cancel`, { version, ...(requestId ? { requestId } : {}) }),
     leadFollowUp: (ref: string, version: number, at: string, kind: 'call' | 'viewing', note?: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/follow-up`, { version, at, kind, note }),
     leadDraft: (ref: string, lang: 'ar' | 'en') => request<{ text: string; wa: string | null }>('POST', `/leads/${encodeURIComponent(ref)}/draft`, { lang }),
     leadSend: (ref: string, code: string, lang: 'ar' | 'en') => request<{ url: string }>('POST', `/leads/${encodeURIComponent(ref)}/send`, { code, lang, confirm: true }),

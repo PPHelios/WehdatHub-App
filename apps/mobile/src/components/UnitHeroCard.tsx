@@ -7,6 +7,7 @@ import { AppText as Text } from './AppText';
 import { Icon } from './Icon';
 import { Pill } from './Pill';
 import { PressableScale } from './PressableScale';
+import { usePhotoGlide } from './SharedPhoto';
 import { SmartImage } from './SmartImage';
 import { PriceLine, UpdateLabel, updateInfo } from './UnitCard';
 
@@ -24,6 +25,7 @@ export function UnitHeroCard({ unit, lang, onPress, onShare, onSave, reasons, ph
   photoCount?: number;
 }) {
   const { colors, elev } = useTheme();
+  const glide = usePhotoGlide(`unit:${unit.code}`, unit.photo);
   const name = unit.compound ?? unit.code;
   const place = [unit.district, unit.city].filter((p, i, all) => p && all.findIndex((x) => x?.toLowerCase() === p.toLowerCase()) === i).join(' · ');
   // per m² is an EGP-sale figure: rentals and USD/EUR units would show a wrong number.
@@ -35,10 +37,10 @@ export function UnitHeroCard({ unit, lang, onPress, onShare, onSave, reasons, ph
   ].filter((x): x is NonNullable<typeof x> => x !== null);
 
   return (
-    <PressableScale testID={`unit-hero-${unit.code}`} onPress={() => onPress(unit.code)} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <PressableScale testID={`unit-hero-${unit.code}`} onPress={() => { glide.remember(); onPress(unit.code); }} style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
       <View style={styles.clip}>
         <View testID={unit.photo ? undefined : `no-photo-${unit.code}`} style={[styles.photoWrap, { backgroundColor: unit.photo ? colors.cardSubtle : colors.primarySoft }]}>
-          {unit.photo ? <SmartImage key={unit.photo} uri={unit.photo} style={styles.photo} /> : (
+          {unit.photo ? <SmartImage key={unit.photo} uri={unit.photo} style={styles.photo} sharedTag={glide.tag} /> : (
             <View style={styles.none}>
               <Icon name="units" color={colors.primaryInk} size={32} />
             </View>
