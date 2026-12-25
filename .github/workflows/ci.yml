@@ -19,9 +19,10 @@ on:
 permissions:
   contents: read
 
+# A run started by hand (or by full-in-background) has its own group and is not cancelled by a push.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'full' || 'push' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'workflow_dispatch' }}
 
 jobs:
   changes:
@@ -50,6 +51,19 @@ jobs:
           else
             echo "ios=false" >> "$GITHUB_OUTPUT"
           fi
+
+  # After a push to staging, a separate run that includes the iPhone build. It holds up nothing; a failure is fixed forward.
+  full-in-background:
+    name: Start the full run
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref staging --repo "$GITHUB_REPOSITORY"
 
   checks:
     name: Typecheck, lint, tests
