@@ -581,7 +581,7 @@ export function AddUnitScreen() {
             <View style={styles.flex}><Button testID="add-photos" size="sm" label={t(lang, 'addPhotos')} variant="secondary" onPress={() => addPhotos(() => pickPhotos(MAX_POOL - photos.length))} /></View>
             <View style={styles.flex}><Button testID="take-photo" size="sm" label={t(lang, 'takePhoto')} variant="secondary" onPress={() => addPhotos(takePhoto)} disabled={photos.length >= MAX_POOL} /></View>
           </View>
-          {photos.length > 1 ? <Text style={{ color: colors.muted }}>{t(lang, 'dragHint')}</Text> : null}
+          <Text testID="photo-order-hint" style={{ color: colors.muted }}>{t(lang, 'dragHint')}</Text>
           {photos.length > kept.length ? <Text testID="photos-picked" style={{ color: colors.muted }}>{t(lang, 'photosPicked').replace('{n}', String(photos.length)).replace('{k}', String(kept.length))}</Text> : null}
           <SortablePhotos
             photos={photos}

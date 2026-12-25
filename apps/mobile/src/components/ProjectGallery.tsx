@@ -30,7 +30,7 @@ export function galleryError(e: unknown, lang: Lang): string {
 }
 
 /** A project's photos for managers: add photos (all shared, no AI), the explicit "Sort with AI" (its cost shown first), a role per photo, delete. */
-export function ProjectGallery({ projectId, images, lang, onChanged }: { projectId: string; images: ProjectImage[]; lang: Lang; onChanged: () => void }) {
+export function ProjectGallery({ projectId, images, lang, onChanged, canSort = true }: { canSort?: boolean; projectId: string; images: ProjectImage[]; lang: Lang; onChanged: () => void }) {
   const { colors } = useTheme();
   const T = pt(lang);
   const [busy, setBusy] = useState(false);
@@ -71,9 +71,9 @@ export function ProjectGallery({ projectId, images, lang, onChanged }: { project
       ))}
       <View style={styles.row}>
         <View style={styles.flex}><Button testID="gallery-add" label={T.galleryAdd} variant="secondary" disabled={busy} onPress={add} /></View>
-        <View style={styles.flex}><Button testID="gallery-sort" label={T.gallerySort} variant="secondary" disabled={busy} onPress={sort} /></View>
+        {canSort ? <View style={styles.flex}><Button testID="gallery-sort" label={T.gallerySort} variant="secondary" disabled={busy} onPress={sort} /></View> : null}
       </View>
-      <Text variant="bodySm" style={{ color: colors.muted }}>{T.gallerySortCost}</Text>
+      <Text testID="gallery-hint" variant="bodySm" style={{ color: colors.muted }}>{canSort ? T.gallerySortCost : T.gallerySortOff}</Text>
       {msg ? <Text testID="gallery-msg" accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
       <Sheet visible={asking} onClose={() => setAsking(false)} title={T.galleryConfirm} testID="gallery-sort-sheet">
         <Text variant="bodySm" style={{ color: colors.muted }}>{T.gallerySortCost}</Text>

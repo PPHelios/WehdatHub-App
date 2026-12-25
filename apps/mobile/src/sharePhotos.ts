@@ -2,11 +2,14 @@ import Share from 'react-native-share';
 import { usage, UsageEvent } from './usage';
 import { reportError } from './errorReport';
 import { sampleStop } from './sample';
+import { toast } from './components/Toast';
+import { currentLang } from './auth';
+import { adt } from './adText';
 
 export type ShareOutcome = 'sent' | 'cancelled' | 'failed';
 
 /** A picture's address turned into inline data, with its image type (WhatsApp rejects a share that does not name the type). */
-async function toDataUri(url: string, headers?: Record<string, string>): Promise<{ data: string; type: string }> {
+async function toDataUri(url: string, headers?: Record<string, string>): Promise<{ data: string; type: string; noLogo: boolean }> {
   const res = await (headers ? fetch(url, { headers }) : fetch(url));
   if (res.ok === false) throw new Error(`photo download failed (${res.status})`); // an error page is not a photo
   const blob = await res.blob();
@@ -20,7 +23,8 @@ async function toDataUri(url: string, headers?: Record<string, string>): Promise
     r.onerror = () => reject(new Error('read failed'));
     r.readAsDataURL(blob);
   });
-  return { data: `data:${type};base64,${b64}`, type };
+  // The server says when a logo was asked for and is not on the photo.
+  return { data: `data:${type};base64,${b64}`, type, noLogo: res.headers?.get('x-logo') === 'missing' };
 }
 
 /**
@@ -39,12 +43,14 @@ export async function sharePhotos(
   const t0 = Date.now();
   let stage: 'download' | 'share' = 'download';
   let outcome: ShareOutcome;
+  let noLogo = false;
   try {
     const picked = urls.slice(0, 10);
     // Server-made photos go one by one (free-tier server); stored photos come from storage in parallel.
-    const files: { data: string; type: string }[] = [];
+    const files: { data: string; type: string; noLogo: boolean }[] = [];
     if (headers) for (const u of picked) files.push(await toDataUri(u, headers));
     else files.push(...(await Promise.all(picked.map((u) => toDataUri(u)))));
+    noLogo = files.some((f) => f.noLogo);
     stage = 'share';
     const res = await Share.open({
       urls: files.map((f) => f.data),
@@ -62,6 +68,7 @@ export async function sharePhotos(
     // Keep the real error (message and stack) on the server, next to the usage row that says where it failed.
     if (outcome === 'failed') reportError(e, `share_${event}_${stage}`);
   }
+  if (noLogo) toast(adt(currentLang()).logoMissing, true);
   const failedAt = outcome === 'failed' ? stage : undefined;
   usage(event, outcome !== 'failed', Date.now() - t0, { ...meta, pictures: urls.length, result: outcome, ...(failedAt ? { stage: failedAt } : {}) });
   return outcome;
