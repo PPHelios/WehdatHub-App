@@ -13,8 +13,32 @@ const SCREENS: ReadonlySet<string> = new Set<MoreScreenName>([
   'Calendar', 'SentLinks', 'Team', 'Ask', 'Notifications', 'Inbox', 'ClientRequests', 'ReviewList', 'Owners', 'Requests', 'ActivityLog', 'Dashboard', 'Deals', 'Projects', 'Library', 'Compare',
   'Plan', 'Usage', 'Commissions', 'Sources', 'Campaigns', 'Portal', 'Prices', 'WinLoss', 'Report', 'UnitsList', 'LeadsList', 'MapList', 'AddUnit', 'WhatsAppImport',
   'LeadRules', 'Pipeline', 'ColdCalls', 'Leases', 'SavedSearches', 'Settings',
-  'ClientsHub', 'ProjectsHub', 'TrackingHub', 'DealsHub', 'AdminHub', 'ReportsHub', 'SettingsHub', 'Ads', 'UnitsConfirm',
+  'ClientsHub', 'ProjectsHub', 'TrackingHub', 'DealsHub', 'AdminHub', 'ReportsHub', 'SettingsHub', 'Ads', 'UnitsConfirm', 'PaymentOffers', 'BudgetFit',
 ]);
+
+/** Where a website payment address (/app/payment...) opens in the app, or null when the address is something else. */
+export type PaymentPlace =
+  | { name: 'PaymentCalculator'; params: { unit?: string; project?: string; lead?: string } }
+  | { name: 'PaymentOffer'; params: { id: string } }
+  | { name: 'PaymentOffers'; params: { lead?: string; status?: 'needs_approval' } }
+  | { name: 'BudgetFit'; params: { lead?: string; project?: string } };
+
+export function paymentPlace(url: string): PaymentPlace | null {
+  const m = /\/app\/payment(\/offers(?:\/([A-Za-z0-9-]{1,60}))?|\/fit)?\/?(?:\?([^#]*))?(?:#.*)?$/.exec(url);
+  if (!m) return null;
+  const query = m[3] ?? '';
+  const of = (key: string) => {
+    const value = new RegExp(`(?:^|&)${key}=([A-Za-z0-9-]{1,60})(?:&|$)`).exec(query)?.[1];
+    return value ? { [key]: value } : {};
+  };
+  if (m[2]) return { name: 'PaymentOffer', params: { id: m[2] } };
+  if (m[1] === '/fit') return { name: 'BudgetFit', params: { ...of('lead'), ...of('project') } };
+  const waiting = /(?:^|&)(?:status=needs_approval|filter=waiting|waiting=1)(?:&|$)/.test(query);
+  if (m[1]) return { name: 'PaymentOffers', params: { ...of('lead'), ...(waiting ? { status: 'needs_approval' as const } : {}) } };
+  const target = { ...of('unit'), ...of('project') };
+  // With neither there is nothing to calculate on: the offers of that lead, or all of them.
+  return Object.keys(target).length ? { name: 'PaymentCalculator', params: { ...target, ...of('lead') } } : { name: 'PaymentOffers', params: of('lead') };
+}
 
 /** The website's icon names the app draws under another name. */
 const ICON_ALIAS: Record<string, IconName> = { home: 'today', plus: 'add' };

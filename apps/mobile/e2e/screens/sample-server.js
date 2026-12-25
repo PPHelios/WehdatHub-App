@@ -30,6 +30,39 @@ async function drawPhotos(h) {
   }
 }
 
+// Only for the payment screens: a developer's project with approved plans and rules, a priced unit in it, a resale unit with
+// its own numbers, and on each broker's first client two ready offers (one sent) and one waiting for the manager.
+async function seedPayment(h) {
+  const [Catalogue, PlanRules, Source, PaymentOffers] = ["catalogue", "planRules", "paymentOffersSource", "paymentOffers"].map((f) => require(`../../services/${f}`));
+  const ok = (r) => { if (r.error) throw new Error(`payment sample: ${r.error} ${r.field || ""}`); return r; };
+  const actor = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [H.BROKERS[who].id]))[0];
+  const manager = await actor("manager");
+  const year = new Date().getFullYear() + 3;
+  const { project } = ok(await Catalogue.saveProject(h.pool, manager, { name: "النيل ريزيدنس", name_en: "Nile Residence", developer_name: "المعمار للتطوير", district: "التجمع الخامس", city: "القاهرة الجديدة", delivery_year: year, delivery_quarter: 2, maintenance_pct: 8 }));
+  ok(await PlanRules.saveRules(h.pool, manager, project.id, { min_down_payment_pct: 10, max_years: 8, max_discount_pct: 5, maintenance_pct: 8, maintenance_due: "delivery", frequencies: ["monthly", "quarterly"], fee_label: ["جراج", "وديعة عداد"], fee_amount: [250000, 40000], fee_due: ["contract", "delivery"] }));
+  for (const [name, down_payment_pct, years, frequency, discount_pct] of [["10/8", 10, 8, "quarterly", 0], ["20/6", 20, 6, "quarterly", 0], ["30/4", 30, 4, "monthly", 5]]) {
+    ok(await Catalogue.savePlan(h.pool, manager, project.id, { name, down_payment_pct, years, frequency, discount_pct, maintenance_pct: 8, maintenance_due: "delivery" }));
+  }
+  const developerUnit = { property_type: "apartment", listing_type: "sale", bedrooms: 3, compound: "Nile Residence", market: "primary", inventory_type: "primary_unit", feature_keys: ["parking"], payment_frequency: "quarterly" };
+  await h.insertListing({ ...developerUnit, code: "PV-201", price_value: 7400000, area_value: 165, down_payment_value: 740000, installment_value: 208125 });
+  await h.insertListing({ ...developerUnit, code: "PV-202", price_value: 9200000, area_value: 210, down_payment_value: 920000, installment_value: 258750 });
+  ok(await Catalogue.linkUnits(h.pool, manager, project.id, { codes: ["PV-201", "PV-202"] }));
+  await h.insertListing({ code: "RS-301", property_type: "apartment", listing_type: "sale", price_value: 5200000, area_value: 140, bedrooms: 3, market: "resale", inventory_type: "resale_unit", down_payment_value: 1600000, remaining_amount: 3600000, installment_value: 225000, payment_frequency: "quarterly", installments_end: day(4 * 365), details: { transfer_fee: 100000, club_fee: 50000 } });
+
+  for (const who of ["broker", "colleague"]) {
+    const b = await actor(who);
+    const [first] = await h.query("SELECT ref FROM leads WHERE assigned_broker_id = $1 ORDER BY ref LIMIT 1", [b.id]);
+    const base = { lead: `L-${String(first.ref).padStart(4, "0")}`, lang: b.preferred_lang, valid_days: 14 };
+    const [approved] = ok(await Source.source(h.pool, b, { unit: "PV-201" })).plans;
+    const { resale } = ok(await Source.source(h.pool, b, { unit: "RS-301" })).unit;
+    const byPlan = { unit: "PV-201", options: [{ key: approved.key, title: approved.name, plan: approved.plan }] };
+    const sent = ok(await PaymentOffers.create(h.pool, b, { ...base, ...byPlan })).offer;
+    ok(await PaymentOffers.send(h.pool, b, sent.id));
+    ok(await PaymentOffers.create(h.pool, b, { ...base, unit: "RS-301", options: [{ resale }] }));
+    ok(await PaymentOffers.create(h.pool, b, { ...base, ...byPlan, price: 7000000 })); // below the listed price: waits for approval
+  }
+}
+
 test("serve sample data", async () => {
   const h = await H.createHarness();
   const [Leads, Requests, Offers, ReviewList] = ["leads", "leadRequests", "leadOffers", "reviewList"].map((f) => require(`../../services/${f}`));
@@ -74,6 +107,7 @@ test("serve sample data", async () => {
     const [b] = await h.query("SELECT * FROM brokers WHERE id = $1", [H.BROKERS[who].id]);
     for (const [i, text] of REVIEW.entries()) await ReviewList.add(h.pool, b, { key: `sample-${who}-${i}`, text, photos: [], join: false });
   }
+  if (process.env.ONLY === "payment") await seedPayment(h);
   await require("../../services/sampleOffice").prepare(h.pool); // the office people look around in
   await new Promise((resolve) => require("../../server").createApp({ pool: h.pool }).app.listen(3999, "0.0.0.0", () => { fs.writeFileSync("/tmp/serve.ready", "1"); resolve(); }));
   await new Promise((r) => setTimeout(r, 40 * 60 * 1000)); // the job stops this process when the screenshots are done
