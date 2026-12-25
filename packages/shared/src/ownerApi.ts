@@ -21,7 +21,7 @@ export interface OwnerReason { id: string; [param: string]: string | number | nu
 export interface OwnerAgencyRow {
   id: string; name: string; plan: string; source: 'paid' | 'trial' | 'pilot' | 'free'; until: string | null; monthlyEgp: number;
   brokers: number; activeWeek: number; units: number; leads30: number; lastSeen: string | null;
-  health: OwnerHealth; reasons: OwnerReason[]; nextPlan?: string | null; nextPlanFrom?: string | null; isTest: boolean; suspended: boolean; signupSource: string | null;
+  health: OwnerHealth; reasons: OwnerReason[]; canExtend?: boolean; nextPlan?: string | null; nextPlanFrom?: string | null; isTest: boolean; suspended: boolean; signupSource: string | null;
 }
 export interface OwnerAgencies { items: OwnerAgencyRow[]; counts: Partial<Record<OwnerAgencyFilter, number>> }
 
