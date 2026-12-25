@@ -74,7 +74,7 @@ function StatusBadge({ c, lang }: { c: AdCompoundRow; lang: Lang }) {
   const testID = `ads-status-${c.place_id}`;
   if (c.own && c.updated) return <UrgencyBadge testID={testID} tone="warn" label={s.stUpdated} />;
   if (c.own) return <UrgencyBadge testID={testID} tone="ok" label={s.stOurs} />;
-  if (c.ad_ready) return <UrgencyBadge testID={testID} tone="neutral" label="WehdatHub" />;
+  if (c.ad_ready) return <UrgencyBadge testID={testID} tone="neutral" label={lang === 'ar' ? 'وحدات هب' : 'Wehdat Hub'} />;
   return <UrgencyBadge testID={testID} tone="critical" label={s.stMissing} />;
 }
 

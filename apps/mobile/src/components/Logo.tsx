@@ -70,7 +70,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
   useEffect(() => (landing ? addSpot({ mark, word }) : undefined), [landing]);
   if (bar) {
     return (
-      <View style={[styles.bar, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
+      <View style={[styles.bar, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="Wehdat Hub" testID="logo">
         <View ref={mark} collapsable={false}><Mark height={22 * size} /></View>
         <View ref={word} collapsable={false}><Word lang={lang} fontSize={10} /></View>
       </View>
@@ -78,7 +78,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
   }
   if (bilingual) {
     return (
-      <View style={[styles.wrap, styles.splash]} accessibilityRole="image" accessibilityLabel="WehdatHub وحدات هب" testID="logo">
+      <View style={[styles.wrap, styles.splash]} accessibilityRole="image" accessibilityLabel="Wehdat Hub وحدات هب" testID="logo">
         <Mark height={72 * size} />
         <View style={styles.names}>
           <Word lang="en" fontSize={fontSize} />
@@ -88,7 +88,7 @@ export function Logo({ size = 1, compact = false, bar = false, bilingual = false
     );
   }
   return (
-    <View style={[styles.wrap, compact ? styles.compact : styles.stacked, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="WehdatHub" testID="logo">
+    <View style={[styles.wrap, compact ? styles.compact : styles.stacked, hidden && styles.hidden]} accessibilityRole="image" accessibilityLabel="Wehdat Hub" testID="logo">
       <View ref={mark} collapsable={false}><Mark height={72 * size} /></View>
       <View ref={word} collapsable={false}><Word lang={lang} fontSize={fontSize} /></View>
     </View>
