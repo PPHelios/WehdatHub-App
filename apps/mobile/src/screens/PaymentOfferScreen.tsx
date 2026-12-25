@@ -3,7 +3,7 @@ import { Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { PaymentOffer } from '@wehdathub/shared';
+import { ApiClientError, type PaymentOffer } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
@@ -52,6 +52,7 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   const [declining, setDeclining] = useState(false);
   const [note, setNote] = useState('');
+  const [commission, setCommission] = useState(() => (o.commission?.pct ? `${o.commission.pct}%` : String(o.commission?.amount ?? '')));
 
   const refresh = () => Promise.all([['paymentOffer', o.id], ['paymentOffers'], ...(o.lead ? [['lead', o.lead.ref]] : [])].map((queryKey) => qc.invalidateQueries({ queryKey })));
   const act = async (run: () => Promise<unknown>) => {
@@ -59,7 +60,7 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
       await run();
       tick();
     } catch (e) {
-      toast(errorText(e, lang), true);
+      toast(e instanceof Error && e.message === s.err_commission ? e.message : errorText(e, lang), true);
     }
     await refresh();
   };
@@ -67,7 +68,10 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
   const send = async (how: 'whatsapp' | 'share') => {
     if (sampleStop()) return;
     await act(async () => {
-      const r = await api.sendPaymentOffer(o.id);
+      const r = await api.sendPaymentOffer(o.id, commission.trim()).catch((e) => {
+        if (e instanceof ApiClientError && e.extra?.field === 'commission') throw new Error(s.err_commission);
+        throw e;
+      });
       if (how === 'whatsapp') await Linking.openURL(r.wa_url);
       else await Share.share({ message: r.message });
     });
@@ -96,8 +100,11 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
           <View style={styles.flex}><Button testID="offer-decline" variant="secondary" label={s.decline} onPress={() => setDeclining(true)} /></View>
         </View>
       ) : null}
+      {o.commission_lines?.map((line) => <Text key={line} testID="offer-commission-line" weight="bold" style={{ color: colors.text }}>{line}</Text>)}
       {o.can_send ? (
         <>
+          <Field testID="offer-commission" label={s.commission} value={commission} onChangeText={setCommission} maxLength={20} keyboardType="numbers-and-punctuation" />
+          <Text variant="caption" style={{ color: colors.muted }}>{s.commissionHint}</Text>
           <Button testID="offer-whatsapp" variant="whatsapp" label={s.whatsapp} onPress={() => send('whatsapp')} />
           <Button testID="offer-share" variant="secondary" icon="share" label={s.share} onPress={() => send('share')} />
         </>
