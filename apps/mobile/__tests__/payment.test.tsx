@@ -127,8 +127,10 @@ test("an offer is sent with the server's link", async () => {
   m.sendPaymentOffer.mockResolvedValue({ url: 'https://x.test/o', message: 'hi', wa_url: 'https://wa.me/?text=hi' });
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await show(<PaymentOfferScreen />);
+  await fireEvent.changeText(await screen.findByTestId('offer-commission'), '2%');
   await fireEvent.press(await screen.findByTestId('offer-whatsapp'));
   await waitFor(() => expect(open).toHaveBeenCalledWith('https://wa.me/?text=hi'));
+  expect(m.sendPaymentOffer).toHaveBeenCalledWith('o1', '2%');
   expect(screen.queryByTestId('offer-approve')).toBeNull();
 });
 
