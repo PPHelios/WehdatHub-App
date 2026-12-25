@@ -1,14 +1,8 @@
-== sample-owner failed
-  Assert that id: intro-signin is visible... FAILED
-Run login.yaml... FAILED
-Assertion 'id: intro-signin is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
 == sample-owner skipped steps
-  Assert that id: intro-signin is visible... FAILED
-Run login.yaml... FAILED
-== sample-broker failed
-  Assert that id: intro-signin is visible... FAILED
-Run login.yaml... FAILED
-Assertion 'id: intro-signin is visible' failed. Check the UI hierarchy in debug artifacts to verify the element state and properties.
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: price-.*, Index: 0... WARNED
+Tap on (Optional) id: call-owner... WARNED
 == sample-broker skipped steps
-  Assert that id: intro-signin is visible... FAILED
-Run login.yaml... FAILED
+  Tap on (Optional) id: coach-got-it... WARNED
+Tap on (Optional) id: price-.*, Index: 0... WARNED
+Tap on (Optional) id: call-owner... WARNED
