@@ -91,21 +91,33 @@ export function Sheet({ visible, onClose, title, children, testID, locked = fals
 /** What a ChoiceSheet shows: a title, an optional line, and the buttons (a cancel button is added). */
 export type ChoiceAsk = { title: string; body?: string; actions: { label: string; onPress: () => void | Promise<unknown>; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; render?: (press: () => void | Promise<unknown>) => React.ReactNode }[] };
 
-/** Confirm sheet that replaces Alert.alert: each action closes the sheet, then runs. */
+const askKey = (a: ChoiceAsk | null) => (a ? [a.title, a.body, ...a.actions.map((x) => x.testID ?? x.label)].join('|') : '');
+
+/** Confirm sheet that replaces Alert.alert: each action runs, then the sheet closes (after an async one finishes), unless the action put another ask in its place. */
 export function ChoiceSheet({ ask, onClose, cancelLabel, testID = 'choice-sheet', home }: { home?: boolean; ask: ChoiceAsk | null; onClose: () => void; cancelLabel: string; testID?: string }) {
   const { colors } = useTheme();
   const last = React.useRef(ask);
   if (ask) last.current = ask;
-  const shown = ask ?? last.current;  return (
+  const shown = ask ?? last.current;
+  // Closed from an effect so that an ask the action has just set is seen first.
+  const [done, setDone] = React.useState<{ key: string } | null>(null);
+  React.useEffect(() => {
+    if (done && done.key === askKey(ask)) onClose();
+  // Only a finished press may close; a later ask or onClose must not.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+  return (
     <Sheet visible={Boolean(ask)} onClose={onClose} title={shown?.title} testID={testID}>
       {shown?.body ? <Text variant="bodySm" style={{ color: colors.muted }}>{shown.body}</Text> : null}
       {/* Scrolls when the list is longer than the panel (a big team). */}
       <ScrollView style={styles.actions} contentContainerStyle={styles.actionList}>
         {shown?.actions.map((a, i) => {
           const press = () => {
+            const key = askKey(shown);
+            const close = () => setDone({ key });
             const out = a.onPress();
-            if (out && typeof (out as Promise<unknown>).then === 'function') return out;
-            onClose();
+            if (out && typeof (out as Promise<unknown>).then === 'function') return Promise.resolve(out).finally(close);
+            close();
             return undefined;
           };
           return a.render

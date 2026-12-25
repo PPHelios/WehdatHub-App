@@ -13,6 +13,7 @@ import { errorText } from '../errors';
 import { ot } from '../ownerText';
 import { t } from '../i18n';
 import { useRightsState } from '../rights';
+import { sampleStop } from '../sample';
 import { spacing, useTheme } from '../theme';
 import { toastError } from '../components/Toast';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
@@ -85,7 +86,7 @@ export function InviteScreen() {
       <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'لغة رسايل البوت' : 'Bot message language'}</Text>
       <Chips<'ar' | 'en'> testID="invite-lang" options={[{ value: 'ar', label: 'عربي' }, { value: 'en', label: 'English' }]} value={botLang} onChange={setBotLang} />
       {msg ? <View style={styles.row}><Text testID="invite-msg" selectable style={[styles.flex, { color: colors.text }]}>{msg}</Text>{url ? <CopyButton testID="invite-copy" text={url} kind="invite" /> : null}</View> : null}
-      {share ? <Button testID="invite-share" variant="secondary" label={lang === 'ar' ? 'ابعت الدعوة' : 'Share the invite'} onPress={() => { Share.share({ message: share }).catch(() => {}); }} /> : null}
+      {share ? <Button testID="invite-share" variant="secondary" label={lang === 'ar' ? 'ابعت الدعوة' : 'Share the invite'} onPress={() => { if (!sampleStop()) Share.share({ message: share }).catch(() => {}); }} /> : null}
       <Button testID="invite-send" label={ot(lang, 'send')} onPress={() => send()} />
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="invite-former-sheet" />
     </ScrollView>

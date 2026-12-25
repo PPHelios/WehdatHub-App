@@ -35,7 +35,7 @@ import { KpiTile } from './SectionCard';
 import { ChoiceSheet, Sheet, type ChoiceAsk } from './Sheet';
 import { ChoiceButton } from './AssistantCards';
 import { OldUnitActions } from './TodayCards';
-import { StarterCard, useStarterDismissed } from './StarterCard';
+import { StarterCard } from './StarterCard';
 import { HomeLeadActions, hasLeadActions } from './HomeLeadActions';
 import { allClearLine, formatPriority, nextStepForRole, type PriorityView } from '../assistant/priorityCopy';
 import { TodayDetails } from './TodayDetails';
@@ -279,11 +279,8 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       setPulling(false);
     }
   };
-  const [starterDismissed, dismissStarter] = useStarterDismissed(broker?.id);
-  const meQ = useQuery({ queryKey: ['me'], queryFn: ({ signal }) => api.me(signal), staleTime: 60_000 });
   const canViewQuota = rights.manager || rights.agencyOwner;
   const usageQ = useQuery(usageOptions(canViewQuota));
-  const onboarding = meQ.data?.onboarding;
   const allowance = canViewQuota ? usageQ.data?.allowance : undefined;
   const trialDaysLeft = useMemo(() => {
     if (allowance?.source !== 'trial' || !allowance.until) return null;
@@ -535,18 +532,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
         </Text>
       ) : null}
       {!all ? invitation : null}
-      {!all && !starterDismissed && onboarding ? (
-        <StarterCard
-          onboarding={onboarding}
-          optionalTelegram={trialDaysLeft !== null && rights.agencyOwner}
-          onAddUnit={() => nav.navigate('AddUnit')}
-          onShareSample={() => nav.navigate('UnitsList', {})}
-          onConnectTelegram={() => nav.navigate('ConnectTelegram')}
-          onAsk={() => (nav.navigate as (...a: unknown[]) => void)('Tabs', { screen: 'Search', params: { at: Date.now() } })}
-          onAddPhotos={() => nav.navigate('UnitsList', { missingPhotos: true })}
-          onDismiss={dismissStarter}
-        />
-      ) : null}
+      {!all ? <StarterCard /> : null}
       {!all && entry && data ? <Button home variant={expiredLeases > 0 ? 'critical' : 'secondary'} icon="key" testID="home-entry-leases"
         label={expiredLeases + soonLeases > 0 ? `${lang === 'ar' ? 'عقود محتاجة متابعة' : 'Leases to follow up'} (${n(expiredLeases + soonLeases)})` : t(lang, 'leasesTitle')} onPress={() => nav.navigate('Leases')} /> : null}
       {!all && entry && data?.unitsAdded ? <HeroMetricCard

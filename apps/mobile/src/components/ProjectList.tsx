@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { fill, pt } from '../projectText';
 import { radius, spacing, useTheme } from '../theme';
 import { Pill } from './Pill';
+import { usePhotoGlide } from './SharedPhoto';
 import { SmartImage } from './SmartImage';
 
 // One list of project cards for the catalogue and for Ask's results (the website's catalogueList.js projectCard): cover, name, developer,
@@ -38,6 +39,7 @@ export const offerLine = (o: AskOffer, lang: Lang): string => [
 export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; lang: Lang; onOpen?: () => void; onSend?: () => void }) {
   const sending = React.useRef(false);
   const { colors, elev } = useTheme();
+  const glide = usePhotoGlide(`project:${p.id}`, p.cover_url);
   const T = pt(lang);
   const pills = factPills(p, lang);
   const dev = developerOf(p, lang);
@@ -48,9 +50,9 @@ export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; l
   const more = (p.offers_total ?? offers.length) - offers.length;
   return (
     <View testID="project-card" style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <PressableScale soft accessibilityRole="button" accessibilityLabel={projectName(p, lang)} onPress={onOpen} disabled={!onOpen} style={styles.top} testID={p.id ? `project-${p.id}` : undefined}>
+      <PressableScale soft accessibilityRole="button" accessibilityLabel={projectName(p, lang)} onPress={onOpen ? () => { glide.remember(); onOpen(); } : undefined} disabled={!onOpen} style={styles.top} testID={p.id ? `project-${p.id}` : undefined}>
         <View style={[styles.cover, { backgroundColor: colors.border }]}>
-          {p.cover_url ? <SmartImage uri={p.cover_url} style={styles.coverImg} /> : null}
+          {p.cover_url ? <SmartImage uri={p.cover_url} style={styles.coverImg} sharedTag={glide.tag} /> : null}
           {status ? <View style={styles.badge}><Pill solid tone="primary" label={status} /></View> : null}
         </View>
         <View style={styles.body}>

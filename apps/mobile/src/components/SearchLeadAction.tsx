@@ -128,7 +128,7 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
         {byTaps ? <>
           <Text style={{ color: colors.muted }}>{t(lang, 'slaPickStage')}</Text>
           <Chips<LeadStage> testID="sla-stage" options={STAGES.map((s) => ({ value: s, label: stageLabel(lang, s) }))} value={stage ?? ''} onChange={setStage} />
-          <Field testID="sla-note" label={t(lang, 'addNote')} value={noteText} onChangeText={setNote} multiline maxLength={1000} />
+          <Field testID="sla-note" label={t(lang, 'addNote')} value={noteText} onChangeText={setNote} multiline maxLength={1000} hint={noteText.length >= 1000 ? t(lang, 'noteAtMax') : undefined} />
         </> : null}
         {stage ? row(`${t(lang, 'stage')} · ${stageLabel(lang, lead.stage)} → ${stageLabel(lang, stage)}`) : null}
         {note && !byTaps ? row(`${t(lang, 'addNote')} · ${note}`) : null}

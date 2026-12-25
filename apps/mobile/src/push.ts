@@ -9,19 +9,28 @@ import { api } from './api';
 import { forgetPushToken, pushToken, pushTokenForgotten, setPushToken } from './pushToken';
 import { applyReadSync } from './tray';
 import { leadAlertOf, showLeadAlert } from './leadAlert';
+import { ownerPlace, type OwnerPlace } from './ownerDash';
 
 export type Screen =
   | { name: 'Lead'; params: { ref: string } }
   | { name: 'Unit'; params: { code: string } }
-  | { name: 'LeadsList'; params: { tab?: LeadTab } }
+  | { name: 'LeadsList'; params: { tab?: LeadTab; broker?: string } }
   | { name: 'Calendar'; params: { tomorrow?: boolean } }
   | { name: 'ColdCallSheet'; params: { id: string } }
-  | { name: 'Deals'; params: Record<string, never> }
-  | { name: 'ReviewList'; params: undefined };
+  | { name: 'Deals'; params: { moneyRef?: string } }
+  | { name: 'Inbox'; params: undefined }
+  | { name: 'Usage'; params: undefined }
+  | { name: 'Dashboard'; params: undefined }
+  | { name: 'Leases'; params: undefined }
+  | { name: 'Sources'; params: undefined }
+  | { name: 'ReviewList'; params: undefined }
+  | OwnerPlace;
 
 /** The screen an alert opens, from the address the server puts in it (a lead ref or a unit code). */
 export function screenFor(url: unknown): Screen | null {
   const s = typeof url === 'string' ? url : '';
+  const owner = ownerPlace(s);
+  if (owner) return owner;
   const lead = /\/leads?\/(L-\d{3,})/i.exec(s);
   if (lead) return { name: 'Lead', params: { ref: lead[1].toUpperCase() } };
   const unit = /\/units?\/([A-Za-z0-9][A-Za-z0-9-]{0,39})(?:[/?#]|$)/.exec(s);
@@ -30,12 +39,16 @@ export function screenFor(url: unknown): Screen | null {
     return { name: 'Calendar', params: /\?tomorrow=1(?:[&#]|$)/.test(s) ? { tomorrow: true } : {} };
   }
   if (/\/leads\?overdue=1(?:[&#]|$)/.test(s)) return { name: 'LeadsList', params: { tab: 'overdue' as LeadTab } };
+  if (/\/leads\?broker=none(?:[&#]|$)/.test(s)) return { name: 'LeadsList', params: { broker: 'none' } };
   // Grouped reminders (a lead list), cold call callbacks and deal alerts.
   const list = /\/leads(?:\?tab=([a-z_]{1,30}))?(?:[&#]|$)/.exec(s);
   if (list) return { name: 'LeadsList', params: list[1] ? { tab: list[1] as LeadTab } : {} };
   const sheet = /\/cold-calls\/([A-Za-z0-9-]{1,60})(?:[/?#]|$)/.exec(s);
   if (sheet) return { name: 'ColdCallSheet', params: { id: sheet[1] } };
-  if (/\/deals\/D-\d+/i.test(s)) return { name: 'Deals', params: {} };
+  const deal = /\/deals\/(D-\d+)/i.exec(s);
+  if (deal) return { name: 'Deals', params: { moneyRef: deal[1].toUpperCase() } };
+  const page = /\/app\/(notifications|usage|dashboard|leases|sources)(?:[?#]|$)/.exec(s);
+  if (page) return { name: ({ notifications: 'Inbox', usage: 'Usage', dashboard: 'Dashboard', leases: 'Leases', sources: 'Sources' } as const)[page[1] as 'notifications'], params: undefined };
   if (/\/app\/review(?:[?#]|$)/.test(s)) return { name: 'ReviewList', params: undefined };
   return null;
 }
@@ -130,8 +143,15 @@ export async function retryPushRegistration(): Promise<boolean> {
   }
 }
 
+/** A message while the app is closed or in the background (also registered in index.js, before React starts). */
+export async function onBackgroundMessage(msg: { data?: Record<string, unknown> }): Promise<void> {
+  if (await applyReadSync(msg.data as never)) return;
+  const alert = leadAlertOf(msg.data);
+  if (alert) await showLeadAlert(alert);
+}
+
 /** Asks for permission, saves this phone's token on the server, keeps it fresh and opens the screen an alert points to. */
-export async function startPush(open: (s: Screen) => void, received: (text: string, screen: Screen | null) => void | Promise<void>): Promise<() => void> {
+export async function startPush(open: (s: Screen) => void, received: (text: string, screen: Screen | null) => void | Promise<void>, tapped?: (notificationId: string) => void): Promise<() => void> {
   const stops: Array<() => void> = [];
   try {
     if (!(await allowed())) {
@@ -144,21 +164,22 @@ export async function startPush(open: (s: Screen) => void, received: (text: stri
     stops.push(onTokenRefresh(m, (t) => { registerToken(t).catch(() => undefined); }));
     // A read on the website or another phone: clear this phone's tray and icon number, show nothing.
     // A new lead for its holder comes as data only: the app shows it with Call and "I reached them".
-    setBackgroundMessageHandler(m, async (msg) => {
-      if (await applyReadSync(msg.data)) return;
-      const alert = leadAlertOf(msg.data);
-      if (alert) await showLeadAlert(alert);
-    });
+    setBackgroundMessageHandler(m, onBackgroundMessage);
     stops.push(onMessage(m, async (msg) => {
       if (await applyReadSync(msg.data)) return;
       const alert = leadAlertOf(msg.data);
       const text = alert ? [alert.title, alert.body].filter(Boolean).join(': ') : [msg.notification?.title, msg.notification?.body].filter(Boolean).join(': ');
       return received(text, screenFor(msg.data?.url));
     }));
-    stops.push(onNotificationOpenedApp(m, (msg) => { const s = screenFor(msg.data?.url); if (s) open(s); }));
+    // A tap marks that alert read; an address this app has no screen for opens the inbox.
+    const openTapped = (data: Record<string, unknown> | undefined) => {
+      if (typeof data?.url !== 'string') return;
+      if (typeof data.nid === 'string') tapped?.(data.nid);
+      open(screenFor(data.url) ?? { name: 'Inbox', params: undefined });
+    };
+    stops.push(onNotificationOpenedApp(m, (msg) => openTapped(msg.data)));
     const first = await getInitialNotification(m);
-    const s = screenFor(first?.data?.url);
-    if (s) open(s);
+    openTapped(first?.data);
   } catch {
     // Alerts are optional: a failure here never blocks the app, but the Notifications screen says they are off.
     setPushStatus('unavailable');

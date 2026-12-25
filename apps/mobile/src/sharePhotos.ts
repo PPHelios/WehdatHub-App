@@ -1,6 +1,7 @@
 import Share from 'react-native-share';
 import { usage, UsageEvent } from './usage';
 import { reportError } from './errorReport';
+import { sampleStop } from './sample';
 
 export type ShareOutcome = 'sent' | 'cancelled' | 'failed';
 
@@ -34,6 +35,7 @@ export async function sharePhotos(
   meta: Record<string, string | number | boolean> = {},
   headers?: Record<string, string>,
 ): Promise<ShareOutcome> {
+  if (sampleStop()) return 'cancelled';
   const t0 = Date.now();
   let stage: 'download' | 'share' = 'download';
   let outcome: ShareOutcome;

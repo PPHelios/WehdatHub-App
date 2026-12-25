@@ -10,6 +10,7 @@ import type { TodayCards as Cards } from '@wehdathub/shared';
 import { ltr } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
+import { isSoloAccount } from '../soloAccount';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
@@ -74,7 +75,9 @@ export function TodayCards({ cards, only, onShowAll }: { cards: Cards; only?: 'o
     if (cards.money) {
       const figure = cards.money.received ?? cards.money.paid;
       const title = cards.money.scope === 'agency'
-        ? (lang === 'ar' ? 'تحصيل الشركة الشهر ده' : 'Agency collections this month')
+        ? isSoloAccount()
+          ? (lang === 'ar' ? 'تحصيلك الشهر ده' : 'Your collections this month')
+          : (lang === 'ar' ? 'تحصيل الشركة الشهر ده' : 'Agency collections this month')
         : (lang === 'ar' ? 'اتدفع لك الشهر ده' : 'Paid to you this month');
       // Arabic amounts end in an Arabic word ("50,000 جنيه"), so only the English ones are held left to right.
       const sideways = (s: string) => (lang === 'ar' ? s : ltr(s));

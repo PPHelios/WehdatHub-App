@@ -29,16 +29,19 @@ import type { ApiLead } from '@wehdathub/shared';
 import { waNumber } from '../components/ContactRow';
 import { ClientLinkModal } from '../components/ClientLinkModal';
 import { ShareMessageModal } from '../components/ShareMessageModal';
-import { PhotoGallery } from '../components/PhotoGallery';
+import { PhotoGallery, useGalleryHeight } from '../components/PhotoGallery';
+import { takePhoto } from '../components/SharedPhoto';
+import { SmartImage } from '../components/SmartImage';
 import { Chevron, Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
-import { MAX_WIDTH } from '../layout';
+import { MAX_WIDTH, useRoomWidth } from '../layout';
 import { DURATION } from '../motion';
 import { PhoneText } from '../components/PhoneText';
 import { Pill } from '../components/Pill';
 import { Chip } from '../components/Chip';
 import { Section, SectionGroup } from '../components/Section';
 import { sharePhotos } from '../sharePhotos';
+import { authHeaders, sampleStop } from '../sample';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -170,6 +173,10 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const unitCode = code ?? routeCode ?? '';
   const unit = useQuery({ queryKey: ['unit', unitCode], queryFn: () => api.unit(unitCode) });
   useScreenLoad('unit', Boolean(unit.data));
+  // Not beside a list (a wide screen passes `code`): the card stays on screen, so there is nothing to fly.
+  const [opening] = useState(() => (code ? undefined : takePhoto(`unit:${unitCode}`)));
+  const galleryHeight = useGalleryHeight(true);
+  const screenWidth = useRoomWidth();
   // The owner's number comes only when the agency's privacy rules let this broker see it; otherwise the buttons stay hidden.
   const contact = useQuery({ queryKey: ['unit', unitCode, 'contact'], queryFn: () => api.unitContact(unitCode), retry: false, enabled: unit.isSuccess });
   const [flyer, setFlyer] = useState<string | null>(null);
@@ -237,11 +244,12 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   // The agency logo can go on the photos only when the agency has one (GET /me).
   const hasLogo = Boolean(useQuery(meOptions()).data?.agency.logoUrl);
   const sendMessage = async (text: string, logo: boolean) => {
+    if (sampleStop()) { setMsgOpen(false); return; }
     const imgs = (unit.data?.images ?? []).slice(0, 6);
     const token = useAuth.getState().token;
     // With the logo the server makes each photo (bearer needed); without it the stored photos go as they are.
     const r = !imgs.length ? 'failed' : logo && hasLogo && token
-      ? await sharePhotos(imgs.map((i) => `${API_BASE_URL}/api/v1/units/${encodeURIComponent(unitCode)}/ad/photos/${encodeURIComponent(i.id)}?logo=1`), text, 'unit_share', { logo: true }, { Authorization: `Bearer ${token}` })
+      ? await sharePhotos(imgs.map((i) => `${API_BASE_URL}/api/v1/units/${encodeURIComponent(unitCode)}/ad/photos/${encodeURIComponent(i.id)}?logo=1`), text, 'unit_share', { logo: true }, authHeaders(token))
       : await sharePhotos(imgs.map((i) => i.url), text, 'unit_share');
     if (r === 'failed') {
       // Pictures failed (logged in sharePhotos): say so, then still send the text.
@@ -251,6 +259,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     setMsgOpen(false);
   };
   const shareLink = async (to: string) => {
+    if (sampleStop()) { setPickClient(false); return; }
     setSharing(true);
     setClientErr(null);
     try {
@@ -277,7 +286,13 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   if (unit.isPending || unit.isError) {
     return (
       <View style={[styles.flex, { backgroundColor: colors.bg }]}>
-        {back ? <View style={styles.loadingBack}>{back}</View> : null}
+        {unit.isPending && opening ? (
+          // Where the loaded page has it, with back on top, so nothing jumps when the unit arrives.
+          <View style={styles.hero}>
+            <SmartImage uri={opening.uri} style={{ width: '100%', height: galleryHeight(Math.min(screenWidth, MAX_WIDTH)) }} sharedTag={opening.tag} />
+            {back ? <View style={styles.heroActions}>{back}</View> : null}
+          </View>
+        ) : back ? <View style={styles.loadingBack}>{back}</View> : null}
         {unit.isPending
           ? <Loading kind="cards" label={t(lang, 'loading')} />
           : <ErrorView message={errorText(unit.error, lang, 'unit')} retryLabel={t(lang, 'retry')} onRetry={() => unit.refetch()} />}
@@ -342,7 +357,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
     <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
       <View style={[styles.hero, { backgroundColor: colors.cardSubtle }]}>
-        {u.images.length ? <PhotoGallery photos={u.images} closeLabel={t(lang, 'closePanel')} hero /> : (
+        {u.images.length ? <PhotoGallery photos={u.images} closeLabel={t(lang, 'closePanel')} hero sharedTag={opening?.tag} /> : (
           <View testID="unit-no-photos" style={styles.noPhotos}>
             <Icon name="units" color={colors.muted} size={36} />
           </View>

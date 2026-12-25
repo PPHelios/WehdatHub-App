@@ -30,7 +30,8 @@ export function usage(event: UsageEvent, ok = true, ms?: number, meta?: Item['me
   trail.push(`${event}${ok ? '' : ' (failed)'}`);
   if (trail.length > 10) trail.shift();
   const token = useAuth.getState().token;
-  if (!token) return;
+  // What is tapped in the sample office is not work on real units or leads.
+  if (!token || useAuth.getState().own) return;
   if (event === 'voice_transcript_outcome' && typeof meta?.stage === 'string' && typeof meta.outcome === 'string') {
     void track(event, { stage: meta.stage, outcome: meta.outcome, ok: Number(ok), ...(ms === undefined ? {} : { duration_ms: Math.round(ms) }) });
   }

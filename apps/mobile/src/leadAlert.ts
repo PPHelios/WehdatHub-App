@@ -4,13 +4,14 @@ import { PALETTE } from '@wehdathub/shared';
 import { api } from './api';
 import { useAuth } from './auth';
 import { waNumber } from './components/ContactRow';
+import { leaveSample } from './sample';
 
 /**
  * A new lead for the person who holds it arrives as a quiet message the app shows itself, with two buttons: Call and
  * "I reached them". Only the lead's ref and the button words come in the message; the client's name and number are
  * fetched with the broker's own session when a button is pressed.
  */
-export interface LeadAlert { ref: string; url: string; title: string; body: string; call: string; reached: string }
+export interface LeadAlert { ref: string; url: string; title: string; body: string; call: string; reached: string; nid?: string }
 
 const CHANNEL = 'new-leads';
 
@@ -19,7 +20,7 @@ export function leadAlertOf(data: Record<string, unknown> | undefined): LeadAler
   const ref = String(data.ref ?? '');
   if (!/^[A-Za-z0-9-]{1,40}$/.test(ref)) return null;
   const s = (k: string) => (typeof data[k] === 'string' ? (data[k] as string) : '');
-  return { ref, url: s('url'), title: s('title'), body: s('body'), call: s('call') || 'Call', reached: s('reached') || 'I reached them' };
+  return { ref, url: s('url'), title: s('title'), body: s('body'), call: s('call') || 'Call', reached: s('reached') || 'I reached them', ...(s('nid') ? { nid: s('nid') } : {}) };
 }
 
 export async function showLeadAlert(a: LeadAlert): Promise<void> {
@@ -29,7 +30,7 @@ export async function showLeadAlert(a: LeadAlert): Promise<void> {
       id: `lead-${a.ref}`,
       title: a.title,
       body: a.body || undefined,
-      data: { ref: a.ref, url: a.url },
+      data: { ref: a.ref, url: a.url, ...(a.nid ? { nid: a.nid } : {}) },
       android: {
         channelId,
         // Android draws the status bar icon from the alpha alone, so it needs the white mark, not the launcher icon.
@@ -49,7 +50,7 @@ export async function showLeadAlert(a: LeadAlert): Promise<void> {
 }
 
 /** What the app does once it is open after a press: call the lead, or open it. Kept until the app is ready to act. */
-type Pending = { action: 'call' | 'open'; ref: string; url: string };
+type Pending = { action: 'call' | 'open'; ref: string; url: string; nid?: string };
 let pending: Pending | null = null;
 
 /** "I reached them" from the alert: saved with the lead's current version, the alert closes. A failure leaves the alert. */
@@ -66,13 +67,16 @@ export async function onLeadAlertEvent({ type, detail }: Event): Promise<void> {
   if (type !== EventType.PRESS && type !== EventType.ACTION_PRESS) return;
   const ref = String(detail.notification?.data?.ref ?? '');
   if (!ref) return;
+  // A press on a real alert belongs to the real account.
+  leaveSample();
   const url = String(detail.notification?.data?.url ?? '');
+  const nid = String(detail.notification?.data?.nid ?? '');
   const id = detail.pressAction?.id;
   if (id === 'reached') {
-    await markReached(ref, detail.notification?.id).catch(() => undefined);
+    await markReached(ref, detail.notification?.id).then(() => (nid ? api.notificationRead(nid) : undefined)).catch(() => undefined);
     return;
   }
-  pending = { action: id === 'call' ? 'call' : 'open', ref, url };
+  pending = { action: id === 'call' ? 'call' : 'open', ref, url, ...(nid ? { nid } : {}) };
 }
 
 /** On opening the app: an alert's press that started it (cold start) or one made while it was in the background. */
@@ -80,7 +84,7 @@ export async function takePendingLeadAlert(): Promise<Pending | null> {
   if (!pending) {
     const first = await notifee.getInitialNotification().catch(() => null);
     const ref = String(first?.notification?.data?.ref ?? '');
-    if (first && ref) pending = { action: first.pressAction?.id === 'call' ? 'call' : 'open', ref, url: String(first.notification?.data?.url ?? '') };
+    if (first && ref) pending = { action: first.pressAction?.id === 'call' ? 'call' : 'open', ref, url: String(first.notification?.data?.url ?? ''), ...(first.notification?.data?.nid ? { nid: String(first.notification.data.nid) } : {}) };
   }
   const p = pending;
   pending = null;

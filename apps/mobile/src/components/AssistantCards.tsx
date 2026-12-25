@@ -12,6 +12,7 @@ import { waitDuration } from '../dates';
 import { stageLabel, t } from '../i18n';
 import { sent, failed } from '../haptics';
 import { reminderLine } from '../reminderLine';
+import { sampleStop } from '../sample';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Avatar, hidesAvatar, useRoleRing } from './Avatar';
@@ -449,6 +450,7 @@ export function AnswerFooter({ response, query, lang, onShareSummary, onChangeSe
       {canShare ? (
         <PressableScale soft testID="assistant-share-summary" accessibilityRole="button" accessibilityLabel={t(lang, 'shareSummary')} style={styles.footAction}
           onPress={() => {
+            if (sampleStop()) return;
             onShareSummary?.();
             Share.share({ message: summary }).catch(() => undefined);
           }}>

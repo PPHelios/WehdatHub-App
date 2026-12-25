@@ -9,9 +9,9 @@ import { t } from '../i18n';
 import { spacing } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { Button } from './Button';
-import { Field } from './Field';
 import { LeadCard } from './LeadCard';
 import { EmptyView, ErrorView, Loading } from './StateViews';
+import { SearchBar } from './SearchBar';
 
 export function LeadPicker({ initial = '', onPick }: { initial?: string; onPick: (lead: ApiLead) => void }) {
   const lang = currentLang();
@@ -26,7 +26,7 @@ export function LeadPicker({ initial = '', onPick }: { initial?: string; onPick:
   });
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   return <View style={{ gap: spacing.sm }}>
-    <Field label={t(lang, 'searchLeads')} value={text} onChangeText={setText} testID="lead-picker-input" />
+    <SearchBar placeholder={t(lang, 'searchLeads')} value={text} onChangeText={setText} testID="lead-picker-input" />
     {q && list.isPending ? <Loading kind="people" label={t(lang, 'loading')} /> : null}
     {list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => list.refetch()} /> : null}
     {q && list.isSuccess && !items.length ? <EmptyView title={t(lang, 'noLeads')} icon="leads" actionLabel={t(lang, 'clearSearch')} onAction={() => setText('')} /> : null}

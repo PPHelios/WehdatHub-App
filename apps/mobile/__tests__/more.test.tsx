@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { CompareScreen, PlatformScreen } from '../src/screens/MoreScreens';
+import { CompareScreen } from '../src/screens/MoreScreens';
 import { MoreScreen } from '../src/screens/MoreScreen';
 import { ReportsHubScreen } from '../src/screens/ReportsHubScreen';
 import { AdminHubScreen } from '../src/screens/AdminHubScreen';
@@ -11,7 +11,7 @@ import { api } from '../src/api';
 import { useAuth } from '../src/auth';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../src/api', () => ({ api: { me: jest.fn(), catalogue: jest.fn(), compare: jest.fn(), recentComparisons: jest.fn().mockResolvedValue({ items: [] }), revokeLink: jest.fn(), platform: jest.fn(), platformSignup: jest.fn(), platformAgency: jest.fn(), dashboard: jest.fn().mockResolvedValue({ days: 30, weekly: [], sources: [], pipeline: {}, unassigned: 0, uncontacted: 0, overdue: 0, units: { active: 0, stale: 0 }, deals: { n: 0, commission: 0, value: 0 }, leads: 0, board: [] }), team: jest.fn().mockResolvedValue({ items: [] }), calendar: jest.fn().mockResolvedValue({ items: [] }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), portalEnquiries: jest.fn().mockResolvedValue({ items: [] }) } }));
+jest.mock('../src/api', () => ({ api: { me: jest.fn(), catalogue: jest.fn(), compare: jest.fn(), recentComparisons: jest.fn().mockResolvedValue({ items: [] }), revokeLink: jest.fn(), dashboard: jest.fn().mockResolvedValue({ days: 30, weekly: [], sources: [], pipeline: {}, unassigned: 0, uncontacted: 0, overdue: 0, units: { active: 0, stale: 0 }, deals: { n: 0, commission: 0, value: 0 }, leads: 0, board: [] }), team: jest.fn().mockResolvedValue({ items: [] }), calendar: jest.fn().mockResolvedValue({ items: [] }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), portalEnquiries: jest.fn().mockResolvedValue({ items: [] }) } }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }), useRoute: () => ({ params: { id: 'p1', name: 'P' } }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = async (ui: React.ReactElement, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
@@ -35,12 +35,6 @@ test('earlier comparisons can be stopped after confirmation', async () => {
   await fireEvent.press(screen.getByTestId('compare-stop-confirm'));
   await waitFor(() => expect(screen.queryByTestId('compare-stop-old')).toBeNull());
   expect(m.revokeLink).toHaveBeenCalledWith('old');
-});
-
-test('platform lists agencies', async () => {
-  m.platform.mockResolvedValue({ dashboard: {}, period: {}, agencies: [{ id: 'a1', name: 'NCH', plan: 'office', brokers: 3, units: 10, leads30: 4 }], signupOpen: false });
-  await wrap(<PlatformScreen />);
-  await waitFor(() => expect(screen.getByTestId('agency-a1')).toBeTruthy());
 });
 
 test('Solo owner MoreScreen shows My Stats, Portal, and Add teammate / Plan instead of Agency hubs, and ClientsHub hides Pipeline', async () => {

@@ -20,7 +20,6 @@ import { Chips } from '../components/Chips';
 import { Card } from '../components/Card';
 import { ChoiceSheet } from '../components/Sheet';
 import { Field } from '../components/Field';
-import { PhoneField } from '../components/PhoneField';
 import { GrowBar } from '../components/charts/BarBreakdown';
 import { Icon } from '../components/Icon';
 import { CopyButton } from '../components/CopyButton';
@@ -32,6 +31,7 @@ import { RecordAnswer } from '../components/RecordAnswer';
 import { useRightsState } from '../rights';
 import { clientLang } from '../prefs';
 import type { RootStackParams } from '../navigation';
+import { sampleStop } from '../sample';
 import { radius, spacing, useTheme } from '../theme';
 import { toast, toastError } from '../components/Toast';
 
@@ -114,7 +114,7 @@ export function CompareScreen() {
       {codes.map((c, i) => <Field key={i} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} autoCapitalize="characters" testID={`compare-code-${i}`} />)}
       {msg ? <Text testID="compare-msg" style={{ color: colors.danger }}>{msg}</Text> : null}
       {url ? <View style={styles.row}><Text testID="compare-url" selectable style={[styles.flex, { color: colors.text }]}>{url}</Text><CopyButton testID="compare-copy" text={url} kind="compare_link" /></View> : null}
-      {url ? <Button testID="compare-send" variant="secondary" label={t(lang, 'shareLink')} onPress={() => { Share.share({ message: url }).catch(() => {}); }} /> : null}
+      {url ? <Button testID="compare-send" variant="secondary" label={t(lang, 'shareLink')} onPress={() => { if (!sampleStop()) Share.share({ message: url }).catch(() => {}); }} /> : null}
       <Button testID="compare-make" label={t(lang, 'mrMakeLink')} loading={busy} disabled={busy} onPress={make} />
       <Gate q={recent}>
         {(d) => <Panel>
@@ -402,89 +402,6 @@ export function UsageScreen() {
           </ScrollView>
         );
       }}
-    </Gate>
-  );
-}
-
-/** The app owner's pages: agencies, suspend or resume, sign-up switch, announcements and a new agency. */
-export function PlatformScreen() {
-  const { colors } = useTheme();
-  const lang = currentLang();
-  const qc = useQueryClient();
-  const query = useQuery({ queryKey: ['platform'], queryFn: () => api.platform() });
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [agency, setAgency] = useState('');
-  const [ownerName, setOwnerName] = useState('');
-  const [ownerPhone, setOwnerPhone] = useState('');
-  const [msg, setMsg] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
-  const run = async (fn: () => Promise<string | void>) => {
-    setMsg(null);
-    setLink(null);
-    try { const m = await fn(); await qc.invalidateQueries({ queryKey: ['platform'] }); setMsg(m || t(lang, 'mrDone')); } catch (e) { setMsg(toastError(errorText(e, lang))); }
-  };
-  return (
-    <Gate q={query}>
-      {(d) => (
-        <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-          {msg ? <View style={styles.row}><Text testID="platform-msg" selectable style={[styles.flex, { color: colors.text }]}>{msg}</Text>{link ? <CopyButton testID="platform-copy" text={link} kind="invite" /> : null}</View> : null}
-          <Panel>
-            <View style={styles.row}>
-              <Text style={{ color: colors.text }}>{t(lang, 'mrSignupOpen')}</Text>
-              <BusySwitch testID="platform-signup" value={d.signupOpen} onValueChange={(v) => run(async () => { await api.platformSignup(v); })} />
-            </View>
-            {d.paymentChannels ? (['sms', 'telegram'] as const).map((channel) => (
-              <View key={channel} style={styles.row}>
-                <Text style={[styles.flex, { color: colors.text }]}>{t(lang, channel === 'sms' ? 'mrBankSms' : 'mrTgApproval')}</Text>
-                <BusySwitch value={d.paymentChannels?.[channel] === true} onValueChange={(v) => run(async () => {
-                  if (d.paymentChannels) await api.platformPaymentChannels({ ...d.paymentChannels, [channel]: v });
-                })} />
-              </View>
-            )) : null}
-          </Panel>
-          {d.pendingPayments?.length ? (
-            <Panel testID="platform-pending-payments">
-              <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrPending')}</Text>
-              {d.pendingPayments.map((p) => (
-                <View key={str(p.id)} testID={`pending-payment-${str(p.id)}`} style={[styles.gap, styles.sep, { borderTopColor: colors.border }]}>
-                  <Text weight="bold" style={{ color: colors.text }}>{str(p.agency_name)} · {num(p.amount_egp)} EGP</Text>
-                  <Text style={{ color: colors.muted }}>{str(p.reference)} · {str(p.kind)} {p.plan ? `(${str(p.plan)})` : ''}</Text>
-                  <View style={styles.row}>
-                    <Button variant="primary" label={t(lang, 'mrConfirm')} onPress={() => run(async () => { await api.platformConfirmPayment(str(p.id)); })} />
-                    <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => run(async () => { await api.platformCancelPayment(str(p.id)); })} />
-                  </View>
-                </View>
-              ))}
-            </Panel>
-          ) : null}
-          {d.agencies.map((a, i) => (
-            <Animated.View key={str(a.id)} entering={enter(Math.min(i, 8))} layout={layout}>
-              <Panel testID={`agency-${str(a.id)}`}>
-                <Text variant="body" weight="bold" style={{ color: colors.text }}>{str(a.name)} · {str(a.plan)}</Text>
-                <Text style={{ color: colors.muted }}>{num(a.brokers)} {t(lang, 'mrBrokers')} · {num(a.units)} {t(lang, 'mrUnitsWord')} · {num(a.leads30)} {t(lang, 'mrLeads30')}</Text>
-                <View style={styles.row}>
-                  <Button variant="secondary" label={t(lang, 'mrSuspend')} onPress={() => run(async () => { await api.platformAgency(str(a.id), 'suspend'); })} />
-                  <Button variant="secondary" label={t(lang, 'mrResume')} onPress={() => run(async () => { await api.platformAgency(str(a.id), 'resume'); })} />
-                </View>
-              </Panel>
-            </Animated.View>
-          ))}
-          <Panel>
-            <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrAnnounceTitle')}</Text>
-            <Field label={t(lang, 'mrTitle')} value={title} onChangeText={setTitle} />
-            <Field label={t(lang, 'mrText')} value={body} onChangeText={setBody} multiline />
-            <Button testID="platform-announce" variant="secondary" label={t(lang, 'mrSend')} onPress={() => run(async () => { const r = await api.platformAnnounce(title, body); setTitle(''); setBody(''); return `${r.sent}`; })} />
-          </Panel>
-          <Panel>
-            <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'mrNewAgency')}</Text>
-            <Field label={t(lang, 'mrAgencyName')} value={agency} onChangeText={setAgency} />
-            <Field label={t(lang, 'mrOwnerName')} value={ownerName} onChangeText={setOwnerName} />
-            <PhoneField lang={lang} label={t(lang, 'mrOwnerMobile')} value={ownerPhone} onChangeText={setOwnerPhone} />
-            <Button testID="platform-new-agency" label={t(lang, 'mrCreateAgency')} onPress={() => run(async () => { const r = await api.platformNewAgency({ agency, ownerName, ownerPhone }); setLink(r.url || null); return r.url ? `${t(lang, 'mrOwnerLink')} ${r.url}` : undefined; })} />
-          </Panel>
-        </ScrollView>
-      )}
     </Gate>
   );
 }

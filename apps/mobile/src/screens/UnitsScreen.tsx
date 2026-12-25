@@ -12,6 +12,7 @@ import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
 import { api } from '../api';
 import { currentLang } from '../auth';
+import { enterSample, useSampleAvailable } from '../sample';
 import { EmptyView, ErrorView, Loading, PickHint } from '../components/StateViews';
 import { Button } from '../components/Button';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
@@ -109,6 +110,8 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const counts = list.data?.pages[0]?.counts;
   const rights = useRights();
+  const brandNew = !filtered && !q && !review && !oldOnly && !missingPhotos && status === 'active' && !route.params?.addedFrom && rights.addUnits;
+  const canSample = useSampleAvailable();
   const planState = usePlanState();
   const reports = useInfiniteQuery(unitReportsOptions(seesReports(rights)));
   const openReports = reports.data?.pages[0]?.total ?? 0;
@@ -234,7 +237,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
           onEndReachedThreshold={0.6}
           refreshing={list.isRefetching && !list.isFetchingNextPage}
           onRefresh={() => list.refetch()}
-          ListEmptyComponent={<EmptyView title={t(lang, 'noUnits')} hint={t(lang, 'noUnitsHint')} icon="units" actionLabel={t(lang, filtered ? 'clearFilters' : q ? 'clearSearch' : rights.addUnits ? 'addUnit' : 'askAssistant')} onAction={() => (filtered ? clearAll() : q ? setText('') : rights.addUnits ? nav.navigate('AddUnit') : openAssistant(nav))} />}
+          ListEmptyComponent={<EmptyView title={t(lang, brandNew ? 'noUnitsYet' : 'noUnits')} hint={t(lang, brandNew ? 'noUnitsYetHint' : 'noUnitsHint')} actionVariant={brandNew ? 'primary' : 'secondary'} secondaryAction={brandNew && canSample ? { label: t(lang, 'sampleOpen'), onPress: () => { void enterSample(); } } : undefined} icon="units" actionLabel={t(lang, filtered ? 'clearFilters' : q ? 'clearSearch' : rights.addUnits ? 'addUnit' : 'askAssistant')} onAction={() => (filtered ? clearAll() : q ? setText('') : rights.addUnits ? nav.navigate('AddUnit') : openAssistant(nav))} />}
           ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => list.fetchNextPage()} /> : null}
         />
       )}

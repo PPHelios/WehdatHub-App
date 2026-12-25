@@ -10,6 +10,7 @@ import { ApiClientError } from '@wehdathub/shared';
 import type { AdCompoundFilter, AdCompoundRow, AdCompoundTexts, AdFieldWarnings, AdLogoPosition, AdLogoSize, AdSettings, AdTextKey, Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
+import { authHeaders } from '../sample';
 import {
   AD_COMPOUND_FIELDS, AD_COMPOUND_MAX, AD_FILTERS, AD_OPACITIES, AD_POSITIONS, AD_SIZES, AD_STYLE_TEXTS,
   adBlockName, adCompoundFieldName, adFilterName, adPositionName, adSizeName, adStyleTextName, adt,
@@ -34,6 +35,7 @@ import type { RootStackParams } from '../navigation';
 import { useDebounced } from '../useDebounced';
 import { usage } from '../usage';
 import { radius, spacing, useTheme } from '../theme';
+import { SearchBar } from '../components/SearchBar';
 
 export type AdsTab = 'compounds' | 'style' | 'logo';
 type Nav = NativeStackNavigationProp<RootStackParams>;
@@ -113,7 +115,7 @@ function CompoundsTab() {
       ListHeaderComponent={(
         <View style={styles.head}>
           <Text variant="caption" style={{ color: colors.muted }}>{s.adsHint}</Text>
-          <Field testID="ads-search" label={s.search} value={q} onChangeText={setQ} maxLength={80} returnKeyType="search" />
+          <SearchBar testID="ads-search" placeholder={s.search} value={q} onChangeText={setQ} maxLength={80} returnKeyType="search" />
           <Chips<AdCompoundFilter> soft testID="ads-filter" value={filter} options={AD_FILTERS.map((f) => ({ value: f, label: adFilterName(f, lang) }))} onChange={setFilter} />
           {total !== undefined ? <Text testID="ads-total" variant="caption" style={{ color: colors.muted }}>{s.total(total)}</Text> : null}
         </View>
@@ -355,7 +357,7 @@ function LogoTab() {
           <Text variant="caption" style={{ color: colors.muted }}>{s.opacity}</Text>
           <Chips<Opacity> testID="ads-logo-opacity" value={(AD_OPACITIES as readonly string[]).includes(logo.opacity) ? (logo.opacity as Opacity) : ''} options={AD_OPACITIES.map((o) => ({ value: o, label: `${o}%` }))} onChange={(opacity) => setLogo({ ...logo, opacity })} />
         </View>
-        <Image testID="ads-logo-preview" accessibilityLabel={s.preview} source={{ uri: preview, headers: token ? { Authorization: `Bearer ${token}` } : undefined }} style={[styles.preview, { backgroundColor: colors.cardSubtle }]} resizeMode="contain" />
+        <Image testID="ads-logo-preview" accessibilityLabel={s.preview} source={{ uri: preview, headers: token ? authHeaders(token) : undefined }} style={[styles.preview, { backgroundColor: colors.cardSubtle }]} resizeMode="contain" />
         <Button testID="ads-save-logo" label={s.saveBtn} onPress={save} />
       </View>
     </ScrollView>

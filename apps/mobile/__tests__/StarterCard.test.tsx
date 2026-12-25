@@ -1,86 +1,80 @@
 import React from 'react';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StarterCard, starterDismissKey, starterSteps, useStarterDismissed } from '../src/components/StarterCard';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { api } from '../src/api';
 import { useAuth } from '../src/auth';
+import { StarterCard } from '../src/components/StarterCard';
 import { useToastStore } from '../src/components/Toast';
 
-const props = () => ({ onAddUnit: jest.fn(), onShareSample: jest.fn(), onConnectTelegram: jest.fn(), onAsk: jest.fn(), onDismiss: jest.fn() });
-const asRole = (role: string, lang: 'ar' | 'en' = 'en') => useAuth.setState({ broker: { id: 'b1', name: 'N', role, lang } as never });
+const mockStart = jest.fn();
+jest.mock('../src/tour', () => ({ useTour: { getState: () => ({ start: mockStart }) } }));
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: mockNavigate }), useIsFocused: () => true }));
+jest.mock('../src/api', () => ({ api: { me: jest.fn(), checklist: jest.fn() } }));
 
-afterEach(() => { jest.useRealTimers(); });
+const step = (id: string, target: string, more = {}) => ({ id, label: `Do ${id}`, why: `Why ${id}`, target, done: false, optional: false, seen: false, ...more });
+const list = (more = {}) => ({ open: true, done: 1, total: 3, next: 'lead_open', finished: false, steps: [step('unit', 'unit_new', { done: true }), step('lead_open', 'leads', { seen: true }), step('new_one', 'some_new_page'), step('telegram', 'telegram', { optional: true })], ...more });
 
-test('renders the owner steps, reflects completion state, and triggers callbacks', async () => {
-  asRole('owner');
-  const p = props();
-  await render(<StarterCard onboarding={{ hasUnit: false, hasSharedLink: false, telegramConnected: true }} {...p} />);
-  expect(screen.getByTestId('starter-step-3')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('starter-step-1'));
-  expect(p.onAddUnit).toHaveBeenCalledTimes(1);
-  // No units yet: "share" sends the owner to add one first.
-  await fireEvent.press(screen.getByTestId('starter-step-2'));
-  expect(p.onAddUnit).toHaveBeenCalledTimes(2);
-  await fireEvent.press(screen.getByTestId('starter-dismiss'));
-  expect(p.onDismiss).toHaveBeenCalledTimes(1);
+let qc: QueryClient;
+const show = async (checklist: unknown, more: object = {}) => {
+  (api.me as jest.Mock).mockResolvedValue({ checklist, ...more });
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  await render(<QueryClientProvider client={qc}><StarterCard /></QueryClientProvider>);
+  await waitFor(() => expect(api.me).toHaveBeenCalled());
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (api.checklist as jest.Mock).mockResolvedValue({ ok: true });
+  useAuth.setState({ broker: { id: 'b1', name: 'N', role: 'broker', lang: 'en' } as never });
+});
+afterEach(() => qc.clear());
+
+test("draws the server's steps, explains the next one, and leaves out one this version can't open", async () => {
+  await show(list());
+  expect(await screen.findByText('1 of 3')).toBeTruthy();
+  expect(screen.getByText('Why lead_open')).toBeTruthy();
+  expect(screen.queryByText('Why unit')).toBeNull();
+  expect(screen.queryByText('Do new_one')).toBeNull();
+  expect(screen.getByText('Do telegram (optional)')).toBeTruthy();
 });
 
-test('share opens the units list once a unit exists', async () => {
-  asRole('manager');
-  const p = props();
-  await render(<StarterCard onboarding={{ hasUnit: true, hasSharedLink: false, telegramConnected: false }} {...p} />);
-  await fireEvent.press(screen.getByTestId('starter-step-2'));
-  expect(p.onShareSample).toHaveBeenCalledTimes(1);
+test('a step opens its screen; one that opening completes is ticked on the server', async () => {
+  await show(list());
+  await fireEvent.press(await screen.findByTestId('starter-step-unit'));
+  expect(mockNavigate).toHaveBeenCalledWith('AddUnit');
+  expect(api.checklist).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('starter-step-lead_open'));
+  expect(mockNavigate).toHaveBeenCalledWith('LeadsList');
+  expect(api.checklist).toHaveBeenCalledWith('seen', 'lead_open');
 });
 
-test('steps differ by role', () => {
-  expect(starterSteps('owner')).toEqual(['add', 'share', 'telegram']);
-  expect(starterSteps('broker')).toEqual(['telegram', 'ask', 'share']);
-  expect(starterSteps('team_lead')).toEqual(['telegram', 'ask', 'share']);
-  expect(starterSteps('data_entry')).toEqual(['add', 'photos']);
+test('Hide closes it here and on the server', async () => {
+  await show(list());
+  await fireEvent.press(await screen.findByTestId('starter-dismiss'));
+  await waitFor(() => expect(screen.queryByTestId('starter-card')).toBeNull());
+  expect(api.checklist).toHaveBeenCalledWith('close');
 });
 
-test('broker ask step is done from hasAsked', async () => {
-  asRole('broker');
-  await render(<StarterCard onboarding={{ hasUnit: false, hasSharedLink: false, telegramConnected: false, hasAsked: true }} {...props()} />);
-  expect(screen.getByText('Ask your first question')).toBeTruthy();
-  expect(screen.getAllByText('✓')).toHaveLength(1);
-});
-
-test('finishing the last step toasts, then hides the card', async () => {
-  jest.useFakeTimers();
-  asRole('manager');
-  const p = props();
-  const { rerender } = await render(<StarterCard onboarding={{ hasUnit: true, hasSharedLink: true, telegramConnected: false }} {...p} />);
-  await rerender(<StarterCard onboarding={{ hasUnit: true, hasSharedLink: true, telegramConnected: true }} {...p} />);
-  expect(useToastStore.getState().text).toBe('All set! You finished every step.');
-  expect(screen.getByTestId('starter-card')).toBeTruthy();
-  await act(async () => { jest.advanceTimersByTime(1000); });
+test('finishing says so once and the card goes; an older server shows nothing', async () => {
+  await show(list());
+  await screen.findByTestId('starter-card');
+  (api.me as jest.Mock).mockResolvedValue({ checklist: { ...list({ open: false, finished: true, done: 3 }) } });
+  await qc.invalidateQueries({ queryKey: ['me'] });
+  await waitFor(() => expect(useToastStore.getState().text).toBe('All set! You finished every step.'));
+  expect(screen.queryByTestId('starter-card')).toBeNull();
+  await show(undefined);
   expect(screen.queryByTestId('starter-card')).toBeNull();
 });
 
-test('a trial owner can finish the starter steps without connecting Telegram', async () => {
-  asRole('owner');
-  const p = props();
-  const { rerender } = await render(<StarterCard optionalTelegram onboarding={{ hasUnit: true, hasSharedLink: false, telegramConnected: false }} {...p} />);
-  expect(screen.getByText(/Telegram.*optional/)).toBeTruthy();
-  await rerender(<StarterCard optionalTelegram onboarding={{ hasUnit: true, hasSharedLink: true, telegramConnected: false }} {...p} />);
-  expect(useToastStore.getState().text).toBe('All set! You finished every step.');
-});
-
-test('dismiss is remembered per broker', async () => {
-  const a = await renderHook(() => useStarterDismissed('b1'));
-  await waitFor(() => expect(a.result.current[0]).toBe(false));
-  await act(async () => { a.result.current[1](); });
-  expect(await AsyncStorage.getItem(starterDismissKey('b1'))).toBe('1');
-  expect(starterDismissKey('b1')).toBe('wehdathub.starterDismissed:b1');
-  const b = await renderHook(() => useStarterDismissed('b2'));
-  await waitFor(() => expect(b.result.current[0]).toBe(false));
-  const again = await renderHook(() => useStarterDismissed('b1'));
-  await waitFor(() => expect(again.result.current[0]).toBe(true));
-});
-
-test('data_entry photos step ticks from hasPhotos', async () => {
-  asRole('data_entry');
-  await render(<StarterCard onboarding={{ hasUnit: false, hasSharedLink: false, telegramConnected: false, hasPhotos: true }} {...props()} />);
-  expect(screen.getAllByText('✓')).toHaveLength(1);
+test('the tour button shows only when the sample office is on offer, and the card hides inside it', async () => {
+  await show(list());
+  await screen.findByTestId('starter-card');
+  expect(screen.queryByTestId('starter-tour')).toBeNull();
+  await show(list(), { sample: { on: false, available: true } });
+  await fireEvent.press(await screen.findByTestId('starter-tour'));
+  expect(mockStart).toHaveBeenCalled();
+  await act(async () => { useAuth.setState({ own: { broker: useAuth.getState().broker!, agencyName: null } }); });
+  expect(screen.queryByTestId('starter-card')).toBeNull();
+  useAuth.setState({ own: null });
 });

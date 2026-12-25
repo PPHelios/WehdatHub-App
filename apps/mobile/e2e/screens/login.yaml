@@ -46,11 +46,12 @@ appId: com.wehdathub
       - launchApp
 - extendedWaitUntil:
     visible:
-      id: "welcome-skip"
+      id: "welcome-(skip|next)"
     timeout: 20000
     optional: true
+- takeScreenshot: ${NAME}-00-welcome
 - tapOn:
-    id: "welcome-skip"
+    id: "welcome-(skip|next)"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
