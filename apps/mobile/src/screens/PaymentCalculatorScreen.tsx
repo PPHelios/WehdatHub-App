@@ -3,12 +3,13 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { compute, formatEgp, type PaymentOfferReason, type PaymentSource } from '@wehdathub/shared';
+import { compute, formatEgp, paymentFrequency, type PaymentOfferReason, type PaymentSource } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
+import { InfoRow } from '../components/InfoRow';
 import { PaymentOptionFields } from '../components/PaymentOptionFields';
 import { PaymentResultBar } from '../components/PaymentResultBar';
 import { money, PaymentDisclaimer, PaymentResultView } from '../components/PaymentResultView';
@@ -17,6 +18,7 @@ import { SectionCard } from '../components/SectionCard';
 import { ErrorView, Loading } from '../components/StateViews';
 import { StatusBanner } from '../components/StatusBanner';
 import { toast } from '../components/Toast';
+import { dayText } from '../dates';
 import { errorText } from '../errors';
 import { tick } from '../haptics';
 import { t } from '../i18n';
@@ -115,6 +117,20 @@ function Calculator({ source, units, types, picked, onPick, lead, online }: {
   };
 
   const title = source.unit ? source.unit.title || source.unit.code : source.project?.name;
+  // A resale's plan is fixed: shown as it stands, with nothing to edit.
+  const resale = source.unit?.resale ?? null;
+  const found = source.unit?.found;
+  const amount = (label: string, value?: number | null) => (value ? <InfoRow label={label} value={money(lang, value, source.currency || 'EGP')} /> : null);
+  const saveFound = async () => {
+    if (sampleStop() || !source.unit) return;
+    try {
+      await api.paymentResaleFill(source.unit.code);
+      tick();
+      await qc.invalidateQueries({ queryKey: ['paymentSource'] });
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    }
+  };
   return (
     <View ref={frame} collapsable={false} style={styles.flex} onLayout={() => frame.current?.measureInWindow?.((_x, y) => setTop(y))}>
       <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top}>
@@ -138,20 +154,40 @@ function Calculator({ source, units, types, picked, onPick, lead, online }: {
             <Chips<string> testID="pay-options" value={String(active)} onChange={(v) => setActive(Number(v))} options={options.map((_, i) => ({ value: String(i), label: pf(lang, 'option', { n: i + 1 }) }))} />
           ) : null}
           {outside ? <StatusBanner tone="warn" testID="payment-outside" message={pf(lang, 'outside', { s: reasonsText(lang, [...new Set(reasons.flat())]) })} /> : null}
-          <SectionCard title={s.plans}>
+          {found ? (
+            <SectionCard testID="pay-found" title={s.foundTitle}>
+              {amount(s.paid, found.paid)}
+              {amount(s.remaining, found.remaining)}
+              {amount(s.installmentValue, found.installment)}
+              {found.frequency ? <InfoRow label={s.frequency} value={s[found.frequency]} /> : null}
+              <Button testID="pay-found-save" variant="secondary" size="sm" label={s.foundSave} disabled={!online} onPress={saveFound} />
+            </SectionCard>
+          ) : null}
+          {resale && source.unit ? (
+            <SectionCard testID="pay-current-plan" title={s.currentPlan}>
+              {amount(s.paid, resale.paid)}
+              {amount(s.toOwner, resale.to_owner)}
+              {amount(s.remaining, resale.remaining)}
+              {resale.installment ? <InfoRow label={s.installmentValue} value={`${money(lang, resale.installment, source.currency || 'EGP')}${resale.frequency ? ` · ${s[paymentFrequency(resale.frequency)]}` : ''}`} /> : null}
+              {resale.end ? <InfoRow label={s.lastDate} value={dayText(lang, resale.end)} /> : null}
+              {amount(s.transferFee, resale.transfer_fee)}
+              {amount(s.clubFee, resale.club_fee)}
+              <Button testID="pay-edit-unit" variant="quiet" size="sm" label={s.editUnit} onPress={() => nav.navigate('Unit', { code: source.unit!.code })} />
+            </SectionCard>
+          ) : <SectionCard title={s.plans}>
             <PaymentOptionFields key={active} source={source} form={form} onChange={change} price={price} onPrice={setPrice} priceOnTop={!source.unit?.price} lang={lang} />
             {options.length < 3 ? <Button testID="pay-add-option" variant="secondary" size="sm" label={s.addOption} onPress={add} /> : null}
             {options.length > 1 ? <Button testID="pay-remove-option" variant="quiet" size="sm" label={s.removeOption} onPress={remove} /> : null}
-          </SectionCard>
+          </SectionCard>}
           {results.map((r, i) => (r.result ? (
             <SectionCard key={i} testID={`pay-result-${i}`} title={options.length > 1 ? pf(lang, 'option', { n: i + 1 }) : undefined}>
-              <PaymentResultView result={r.result} lang={lang} testID={`result-${i}`} />
+              <PaymentResultView result={resale ? { ...r.result, current: { paid: resale.paid ?? null, remaining: resale.remaining ?? 0, end: resale.end ?? null } } : r.result} lang={lang} testID={`result-${i}`} />
             </SectionCard>
           ) : null))}
           <PaymentDisclaimer lang={lang} />
         </ScrollView>
         <PaymentResultBar result={current.result} message={problem} lang={lang} option={options.length > 1 ? active + 1 : undefined}>
-          {rights.dataEntry ? null : <Button testID="pay-send" label={approval ? s.sendApproval : s.send} disabled={!online || !complete} onPress={() => setSending(true)} />}
+          {rights.dataEntry ? null : <Button testID="pay-send" label={approval ? s.sendApproval : resale ? s.sendPlan : s.send} disabled={!online || !complete} onPress={() => setSending(true)} />}
           {!online && !rights.dataEntry ? <Text variant="caption" style={{ color: colors.muted }}>{s.offlineSend}</Text> : null}
         </PaymentResultBar>
         <PaymentSendSheet visible={sending && online} lead={lead} label={approval ? s.sendApproval : s.create} onClose={() => setSending(false)} onSubmit={create} lang={lang} />

@@ -1369,13 +1369,15 @@ export interface PaymentUnitType { type: string; rooms: number | null; count: nu
 /** What the calculator needs for one unit or project: enough to work with no signal once loaded. */
 export interface PaymentSource {
   kind: 'unit' | 'project';
-  unit?: PaymentUnitRef & { property_type?: string | null; resale: PaymentResale | null };
+  /** resale: the unit's fixed plan. found: numbers written in its description that its fields lack. */
+  unit?: PaymentUnitRef & { property_type?: string | null; resale: (PaymentResale & { paid?: number | null }) | null; found?: PaymentResaleFound };
   project?: { id: string; name: string };
   delivery_months: number | null; start: string; price_date: string | null;
   plans: PaymentSourcePlan[]; rules: PaymentRules; fees: PaymentFeeChoice[];
   units?: PaymentUnitRef[]; types?: PaymentUnitType[];
   currency?: string; can_approve: boolean; disclaimer: string; disclaimer_short: string;
 }
+export interface PaymentResaleFound { paid?: number; remaining?: number; installment?: number; frequency?: PaymentFrequency }
 /** key: the approved plan chosen, so the server dates it by that plan's delivery. */
 export interface PaymentOptionRequest { key?: string; title?: string; plan: PaymentPlanInput; fees: string[]; resale?: PaymentResale }
 export interface PaymentOfferRequest { unit?: string; project?: string; price?: number; options: PaymentOptionRequest[]; lead?: string; to?: string; client_name?: string; lang: Lang }
@@ -2010,6 +2012,7 @@ export function createApiClient(opts: ApiClientOptions) {
     paymentSource: (q: { unit?: string; project?: string; lead?: string }, signal?: AbortSignal) => request<PaymentSource>('GET', '/payment/source', undefined, q, signal),
     /** The server's numbers and which options fall outside the developer's limits (one list per option). */
     paymentQuote: (b: { unit?: string; project?: string; price?: number; options: PaymentOptionRequest[] }, signal?: AbortSignal) => request<{ results: (PaymentOutcome | null)[]; exceptions: PaymentOfferReason[][] }>('POST', '/payment/quote', b, undefined, signal),
+    paymentResaleFill: (unit: string) => request<{ ok: true }>('POST', '/payment/resale-fill', { unit }),
     createPaymentOffer: (b: PaymentOfferRequest) => request<{ offer: PaymentOffer }>('POST', '/payment/offers', b),
     paymentOffers: (f: PaymentOfferFilters = {}, signal?: AbortSignal) => request<{ items: PaymentOffer[]; waiting: number; total: number; page: number }>('GET', '/payment/offers', undefined, { ...f }, signal),
     paymentOffer: (id: string, signal?: AbortSignal) => request<{ offer: PaymentOffer }>('GET', `/payment/offers/${encodeURIComponent(id)}`, undefined, undefined, signal),

@@ -32,6 +32,8 @@ export interface PaymentResult {
   first12: { total: number; missing: PaymentMissing[] };
   by_year: { year: number; total: number }[];
   rows: PaymentRow[];
+  /** A resale: what is already paid, what is left and the last installment (added by the server). */
+  current?: { paid: number | null; remaining: number; end: string | null };
 }
 export type PaymentError = 'price' | 'over_100' | 'balance_undated' | 'years' | 'resale';
 export type PaymentOutcome = PaymentResult | { ok: false; error: PaymentError };

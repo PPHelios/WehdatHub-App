@@ -28,6 +28,9 @@ export function PaymentResultView({ result: r, lang, testID }: { result: Payment
   const line = (label: string, value: number | null) => (value ? <InfoRow label={label} value={money(lang, value, r.currency)} /> : null);
   return (
     <View testID={testID} style={styles.body}>
+      {line(s.paid, r.current?.paid ?? null)}
+      {line(s.remaining, r.current?.remaining ?? null)}
+      {r.current?.end ? <InfoRow label={s.lastDate} value={dayText(lang, r.current.end)} /> : null}
       {r.discount ? line(s.netPrice, r.net) : null}
       <InfoRow label={cash ? s.cash : s.down} value={money(lang, r.down, r.currency)} />
       {r.installments ? <InfoRow label={s.installment} value={installmentsLine(lang, r, r.currency)} /> : null}
