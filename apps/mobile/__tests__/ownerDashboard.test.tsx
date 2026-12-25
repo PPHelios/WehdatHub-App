@@ -27,7 +27,7 @@ const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => { const nav = { navigate: (...a: unknown[]) => mockNavigate(...a) }; return { useNavigation: () => nav, useRoute: () => ({ params: mockParams }) }; });
 jest.mock('../src/rights', () => ({ useRightsState: () => ({ ready: true, platformOwner: mockOwner }) }));
 jest.mock('../src/lock', () => ({ confirmIdentity: jest.fn() }));
-jest.mock('../src/api', () => ({ api: Object.fromEntries(['platformToday', 'platformAgencies', 'platformAgencyInsight', 'platformMoney', 'platformGrowth', 'platformQuality', 'platformProblems', 'platformProblemState', 'platformSettings', 'platformTargets', 'platformAgencyTest', 'platformAgencySource', 'platformAgencyPlan', 'platformAgencyExtend', 'platformDeletions', 'platformDeletionDone', 'platformAgency', 'platformConfirmPayment', 'platformCancelPayment', 'platformSignup', 'platformPaymentChannels', 'platformAnnounce', 'platformNewAgency', 'ownerAlerts'].map((k) => [k, jest.fn()])) }));
+jest.mock('../src/api', () => ({ api: Object.fromEntries(['platformToday', 'platformAgencies', 'platformAgencyInsight', 'platformMoney', 'platformGrowth', 'platformQuality', 'platformProblems', 'platformProblemState', 'platformSettings', 'platformTargets', 'platformAgencyTest', 'platformAgencySource', 'platformAgencyPlan', 'platformAgencyExtend', 'platformDeletions', 'platformDeletionDone', 'platformAgency', 'platformConfirmPayment', 'platformCancelPayment', 'platformRejectPayment', 'platformApprovals', 'platformDecide', 'platformSignup', 'platformPaymentChannels', 'platformAnnounce', 'platformNewAgency', 'ownerAlerts'].map((k) => [k, jest.fn()])) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const identity = confirmIdentity as jest.Mock;
 
@@ -262,9 +262,11 @@ describe('Money', () => {
     await wrap(<OwnerMoneyScreen />);
     expect(await screen.findByText(/Plan · Team · 3 months · Reference REF9/)).toBeTruthy();
     await press('pay-confirm-31');
+    await press('ask-review'); // the amount that arrived, prefilled with the amount asked
+    await waitFor(() => expect(screen.getByTestId('confirm-action-go')).toBeTruthy());
     expect(m.platformConfirmPayment).not.toHaveBeenCalled();
     await press('confirm-action-go');
-    await waitFor(() => expect(m.platformConfirmPayment).toHaveBeenCalledWith('31'));
+    await waitFor(() => expect(m.platformConfirmPayment).toHaveBeenCalledWith('31', expect.any(Number), false));
     expect(identity).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(m.platformMoney).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(useToastStore.getState().text).toBe('Payment confirmed.'));
@@ -272,6 +274,17 @@ describe('Money', () => {
     await press('confirm-action-go');
     await waitFor(() => expect(m.platformCancelPayment).toHaveBeenCalledWith('31'));
     expect(identity).toHaveBeenCalledTimes(1);
+  });
+
+  test('rejecting asks for a reason, then asks again', async () => {
+    m.platformRejectPayment.mockResolvedValue({ ok: true });
+    await wrap(<OwnerMoneyScreen />);
+    await press('pay-reject-31');
+    await fireEvent.changeText(screen.getByTestId('ask-value'), 'Nothing arrived');
+    await press('ask-review');
+    await waitFor(() => expect(screen.getByTestId('confirm-action-go')).toBeTruthy());
+    await press('confirm-action-go');
+    await waitFor(() => expect(m.platformRejectPayment).toHaveBeenCalledWith('31', 'Nothing arrived'));
   });
 
   test('a move opens to the agencies behind it, what went down with a minus', async () => {

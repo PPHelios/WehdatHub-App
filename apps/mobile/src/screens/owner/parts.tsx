@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { AR_LOCALE, type Lang, type OwnerHealth, type OwnerMonth, type OwnerPayment, type OwnerProblem, type OwnerProblemState } from '@wehdathub/shared';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { AR_LOCALE, parseMoney, type Lang, type OwnerHealth, type OwnerMonth, type OwnerPayment, type OwnerProblem, type OwnerProblemState } from '@wehdathub/shared';
 import { api } from '../../api';
 import { currentLang } from '../../auth';
 import { AppText as Text } from '../../components/AppText';
@@ -10,6 +10,8 @@ import { Button } from '../../components/Button';
 import { Sparkline } from '../../components/Charts';
 import { useConfirmAction } from '../../components/ConfirmAction';
 import { Expandable } from '../../components/Expandable';
+import { Field } from '../../components/Field';
+import { Sheet } from '../../components/Sheet';
 import { Chevron, type IconName } from '../../components/Icon';
 import { PressableScale } from '../../components/PressableScale';
 import { SectionCard, StatusLine, type BadgeTone } from '../../components/SectionCard';
@@ -18,6 +20,7 @@ import { StatusBanner } from '../../components/StatusBanner';
 import { Tag } from '../../components/Tag';
 import { toast } from '../../components/Toast';
 import { dayText, rowDate } from '../../dates';
+import { DURATION } from '../../motion';
 import { errorText } from '../../errors';
 import { t } from '../../i18n';
 import { counted, egp, monthText, planName } from '../../ownerDash';
@@ -154,10 +157,83 @@ export function paymentWhat(lang: Lang, p: { kind: string; plan: string | null; 
 }
 
 /** Payments that wait for the owner. Confirming starts the plan, so it asks who is holding the phone; cancelling starts nothing. */
+/** One value asked for in a sheet (an amount, a reason, a count). Nothing is sent here: the value goes on to the confirmation. */
+export function AskSheet({ visible, onClose, title, label, initial = '', numeric, lang, onReview }: { visible: boolean; onClose: () => void; title: string; label: string; initial?: string; numeric?: boolean; lang: Lang; onReview: (value: string, n: number) => void }) {
+  const [value, setValue] = useState(initial);
+  const review = () => {
+    const n = numeric ? parseMoney(value) : null;
+    if (numeric && (n === null || !Number.isInteger(n) || n < 1)) { toast(odt(lang, 'askBad'), true); return; }
+    if (!value.trim()) { toast(odt(lang, 'askReason'), true); return; }
+    onClose();
+    // iPhone shows one sheet at a time: the question opens once this one is gone.
+    setTimeout(() => onReview(value.trim(), n ?? 0), DURATION.base + 50);
+  };
+  return (
+    <Sheet visible={visible} onClose={onClose} title={title} testID="ask-sheet">
+      <Field testID="ask-value" label={label} value={value} onChangeText={setValue} keyboardType={numeric ? 'numeric' : 'default'} required />
+      <Button testID="ask-review" label={odt(lang, 'review')} onPress={review} />
+      <Button testID="ask-cancel" variant="quiet" label={t(lang, 'cancel')} onPress={onClose} />
+    </Sheet>
+  );
+}
+
+/** Sign-ups, credit requests and referral rewards that wait for a yes or no. Hidden when nothing waits. */
+export function Approvals({ lang }: { lang: Lang }) {
+  const { colors } = useTheme();
+  const qc = useQueryClient();
+  const { confirm, sheet } = useConfirmAction();
+  const q = useQuery({ queryKey: ['platform', 'approvals'], queryFn: ({ signal }) => api.platformApprovals(signal) });
+  const d = q.data;
+  if (!d) return null;
+  const rows = [
+    ...d.signups.map((s) => ({ kind: 'signups' as const, id: s.id as string | number, name: s.name, detail: odt(lang, 'approvalSignup', { p: [s.person, s.phone].filter(Boolean).join(' ') }) })),
+    ...d.creditRequests.map((r) => ({ kind: 'credit-requests' as const, id: r.id as string | number, name: r.agencyName, detail: odt(lang, 'approvalCredits', { n: r.credits }) })),
+    ...d.referrals.map((r) => ({ kind: 'referrals' as const, id: r.id as string | number, name: r.referrerName, detail: odt(lang, 'approvalReferral', { a: r.referrerName, b: r.name ?? '' }) })),
+  ];
+  if (!rows.length) return null;
+  const decide = (row: (typeof rows)[number], decision: 'approve' | 'reject') => confirm({
+    title: odt(lang, decision === 'approve' ? 'askApprove' : 'askReject', { a: row.name }), body: row.detail, label: odt(lang, decision), danger: decision === 'reject', identity: true,
+    run: async () => {
+      const r = await api.platformDecide(row.kind, row.id, decision);
+      await refreshPlatform(qc, 'today');
+      if (r.url) await Share.share({ message: r.url }); // a new sign-up's start link
+      return odt(lang, decision === 'approve' ? 'approveDone' : 'rejectDone');
+    },
+  });
+  return (
+    <SectionCard testID="owner-approvals" title={odt(lang, 'approvals')}>
+      {rows.map((row, i) => (
+        <View key={`${row.kind}-${row.id}`} style={[ownerStyles.gap, i > 0 && ownerStyles.sep, { borderTopColor: colors.border }]}>
+          <LinkRow first title={row.name} value="" detail={row.detail} />
+          <View style={ownerStyles.buttons}>
+            <View style={ownerStyles.button}><Button testID={`approve-${row.id}`} label={odt(lang, 'approve')} onPress={() => decide(row, 'approve')} /></View>
+            <View style={ownerStyles.button}><Button testID={`reject-${row.id}`} variant="secondary" label={odt(lang, 'reject')} onPress={() => decide(row, 'reject')} /></View>
+          </View>
+        </View>
+      ))}
+      {sheet}
+    </SectionCard>
+  );
+}
+
 export function PendingPayments({ items, lang, page, onAgency }: { items: (Omit<OwnerPayment, 'reference'> & { reference?: string | null })[]; lang: Lang; page: string; onAgency?: (id: string, name: string) => void }) {
   const { colors } = useTheme();
   const qc = useQueryClient();
   const { confirm, sheet } = useConfirmAction();
+  const [asking, setAsking] = useState<{ id: string; kind: 'received' | 'reason'; amount: number; name: string } | null>(null);
+  const answer = (value: string, n: number) => {
+    if (!asking) return;
+    const { id, kind, name } = asking;
+    const after = () => refreshPlatform(qc, page);
+    if (kind === 'received') {
+      const short = n < asking.amount;
+      confirm({ title: odt(lang, 'confirmPayAsk', { n: egp(lang, n), a: name }), body: short ? odt(lang, 'shortBy', { n: egp(lang, asking.amount - n) }) : odt(lang, 'confirmPayBody'), label: odt(lang, 'confirmPay'), identity: true, done: odt(lang, 'confirmPayDone'),
+        run: async () => { await api.platformConfirmPayment(id, n, short); await after(); } });
+    } else {
+      confirm({ title: odt(lang, 'askReject', { a: name }), body: value, label: odt(lang, 'rejectPay'), danger: true, done: odt(lang, 'rejectPayDone'),
+        run: async () => { await api.platformRejectPayment(id, value); await after(); } });
+    }
+  };
   return (
     <SectionCard testID="owner-pending" title={odt(lang, 'pending')}>
       {items.length === 0 ? <Muted>{odt(lang, 'noPending')}</Muted> : null}
@@ -166,14 +242,11 @@ export function PendingPayments({ items, lang, page, onAgency }: { items: (Omit<
         const after = () => refreshPlatform(qc, page);
         return (
           <View key={p.id} testID={`pending-${p.id}`} style={[ownerStyles.gap, i > 0 && ownerStyles.sep, { borderTopColor: colors.border }]}>
-            <LinkRow first title={p.agencyName} value={n} detail={[paymentWhat(lang, p), p.reference ? odt(lang, 'reference', { r: p.reference }) : null, rowDate(lang, p.at)].filter(Boolean).join(' · ')}
+            <LinkRow first title={p.agencyName} value={n} detail={[paymentWhat(lang, p), p.reference ? odt(lang, 'reference', { r: p.reference }) : null, p.reported ? [odt(lang, 'reported'), p.proofRef].filter(Boolean).join(' ') : null, rowDate(lang, p.at)].filter(Boolean).join(' · ')}
               onPress={onAgency ? () => onAgency(p.agencyId, p.agencyName) : undefined} />
             <View style={ownerStyles.buttons}>
               <View style={ownerStyles.button}>
-                <Button testID={`pay-confirm-${p.id}`} label={odt(lang, 'confirmPay')} onPress={() => confirm({
-                  title: odt(lang, 'confirmPayAsk', { n, a: p.agencyName }), body: odt(lang, 'confirmPayBody'), label: odt(lang, 'confirmPay'), identity: true, done: odt(lang, 'confirmPayDone'),
-                  run: async () => { await api.platformConfirmPayment(p.id); await after(); },
-                })} />
+                <Button testID={`pay-confirm-${p.id}`} label={odt(lang, 'confirmPay')} onPress={() => setAsking({ id: p.id, kind: 'received', amount: p.amountEgp, name: p.agencyName })} />
               </View>
               <View style={ownerStyles.button}>
                 <Button testID={`pay-cancel-${p.id}`} variant="secondary" label={odt(lang, 'cancelPay')} onPress={() => confirm({
@@ -181,10 +254,15 @@ export function PendingPayments({ items, lang, page, onAgency }: { items: (Omit<
                   run: async () => { await api.platformCancelPayment(p.id); await after(); },
                 })} />
               </View>
+              <View style={ownerStyles.button}>
+                <Button testID={`pay-reject-${p.id}`} variant="secondary" label={odt(lang, 'rejectPay')} onPress={() => setAsking({ id: p.id, kind: 'reason', amount: p.amountEgp, name: p.agencyName })} />
+              </View>
             </View>
           </View>
         );
       })}
+      {asking ? <AskSheet key={`${asking.id}-${asking.kind}`} lang={lang} visible onClose={() => setAsking(null)} numeric={asking.kind === 'received'} initial={asking.kind === 'received' ? String(asking.amount) : ''}
+        title={odt(lang, asking.kind === 'received' ? 'confirmPay' : 'rejectPay')} label={odt(lang, asking.kind === 'received' ? 'received' : 'rejectReason')} onReview={answer} /> : null}
       {sheet}
     </SectionCard>
   );

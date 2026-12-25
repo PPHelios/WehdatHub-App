@@ -1,6 +1,6 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
 import type { FeeDue, MaintenanceDue, PaymentFrequency, PaymentInput, PaymentOutcome, PaymentPlanInput, PaymentResale, PaymentResult } from './paymentMath';
-import type { NewAgencyPlan, OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerDeletion, OwnerExtend, OwnerGrowth, OwnerMoney, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
+import type { NewAgencyPlan, OwnerApprovals, OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerDeletion, OwnerExtend, OwnerGrowth, OwnerMoney, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
 
 /** What a client made of a showing. */
 export const SHOWING_REASONS = ['liked', 'price', 'location', 'size', 'payment', 'offer'] as const;
@@ -1897,7 +1897,12 @@ export function createApiClient(opts: ApiClientOptions) {
     platformDeletions: (signal?: AbortSignal) => request<{ items: OwnerDeletion[] }>('GET', '/platform/deletions', undefined, undefined, signal),
     platformDeletionDone: (id: string) => request<{ ok: true }>('POST', `/platform/deletions/${id}/done`, {}),
     platformPaymentChannels: (body: { sms: boolean; telegram: boolean }) => request<{ ok: true }>('POST', '/platform/payment-channels', body),
-    platformConfirmPayment: (id: string) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/confirm`, {}),
+    platformConfirmPayment: (id: string, received?: number, allowShort?: boolean) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/confirm`, { received, ...(allowShort ? { allowShort } : {}) }),
+    platformRejectPayment: (id: string, reason: string) => request<{ ok: true }>('POST', `/platform/payments/${id}/reject`, { reason }),
+    platformApprovals: (signal?: AbortSignal) => request<OwnerApprovals>('GET', '/platform/approvals', undefined, undefined, signal),
+    platformDecide: (kind: 'signups' | 'credit-requests' | 'referrals', id: string | number, decision: 'approve' | 'reject') => request<{ ok: true; url?: string | null }>('POST', `/platform/${kind}/${id}/${decision}`, {}),
+    platformGrantCredits: (id: string, credits: number) => request<{ ok: true }>('POST', `/platform/agencies/${encodeURIComponent(id)}/credits`, { credits }),
+    platformAddSeats: (id: string, seats: number) => request<{ ok: true; extraSeats: number; amountEgp: number }>('POST', `/platform/agencies/${encodeURIComponent(id)}/seats`, { seats }),
     platformCancelPayment: (id: string) => request<{ ok: true; payment: Row }>('POST', `/platform/payments/${id}/cancel`, {}),
     platformAgency: (id: string, action: 'suspend' | 'resume') => request<{ ok: boolean }>('POST', `/platform/agencies/${id}/${action}`, {}),
     platformSignup: (open: boolean) => request<{ ok: true }>('POST', '/platform/signup', { open }),

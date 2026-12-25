@@ -21,7 +21,7 @@ export interface OwnerReason { id: string; [param: string]: string | number | nu
 export interface OwnerAgencyRow {
   id: string; name: string; plan: string; source: 'paid' | 'trial' | 'pilot' | 'free'; until: string | null; monthlyEgp: number;
   brokers: number; activeWeek: number; units: number; leads30: number; lastSeen: string | null;
-  health: OwnerHealth; reasons: OwnerReason[]; isTest: boolean; suspended: boolean; signupSource: string | null;
+  health: OwnerHealth; reasons: OwnerReason[]; canExtend?: boolean; nextPlan?: string | null; nextPlanFrom?: string | null; isTest: boolean; suspended: boolean; signupSource: string | null;
 }
 export interface OwnerAgencies { items: OwnerAgencyRow[]; counts: Partial<Record<OwnerAgencyFilter, number>> }
 
@@ -36,7 +36,7 @@ export interface OwnerAgencyInsight extends OwnerAgencyRow {
   contact: { name: string; phone: string } | null;
 }
 
-export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string }
+export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string; proofRef?: string | null; reported?: boolean }
 export interface OwnerMove { egp: number; items: { id: string; name: string; egp: number }[] }
 export interface OwnerMoney {
   month: string; collected: number; monthly: number;
@@ -89,3 +89,10 @@ export interface OwnerDeletion { id: string; scope: string; source: string | nul
 /** Where a new account heard about us. The server ignores a value it does not know. */
 export const SIGNUP_SOURCES = ['facebook', 'instagram', 'google', 'friend', 'referral', 'team', 'other'] as const;
 export type SignupSource = (typeof SIGNUP_SOURCES)[number];
+
+/** What waits for the platform owner: sign-ups, extra-credit requests and referral rewards. */
+export interface OwnerApprovals {
+  signups: { id: string; name: string; person: string | null; phone: string | null; at: string }[];
+  creditRequests: { id: number; agencyId: string; agencyName: string; person: string | null; credits: number; note: string | null; at: string }[];
+  referrals: { id: string; referrerName: string; name: string | null }[];
+}
