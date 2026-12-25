@@ -46,7 +46,7 @@ adb shell cmd uimode night yes > /dev/null; record "$device-splash-dark"
 # Maestro decides where takeScreenshot lands, so collect from every place it uses.
 find "$HOME/.maestro" /tmp/shots .. -name '*-[0-9][0-9]-*.png' -not -path "$out/*" -exec cp -f {} "$out/" \;
 # Small enough to look at quickly.
-size=540x; case "$device" in tablet|fold) size=1280x ;; esac
+size=1080x; case "$device" in tablet|fold) size=1280x ;; esac
 command -v mogrify > /dev/null && mogrify -resize "$size" "$out"/*.png
 adb logcat -d '*:E' | grep -iE "ReactNativeJS|FATAL EXCEPTION" | cut -c1-200 | tail -20 >> "errors-$device.txt"
 exit 0
