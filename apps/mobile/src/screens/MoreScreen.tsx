@@ -18,6 +18,7 @@ import { listsStore } from '../lists';
 import { clearDraft } from '../draft';
 import { t } from '../i18n';
 import { lockAvailable, useLock } from '../lock';
+import { disableBiometricSignIn, enableBiometricSignIn, getBiometricHint } from '../biometricAuth';
 import { hasNavApp, useRightsState } from '../rights';
 import { meOptions } from '../queries';
 import { odt } from '../ownerDashText';
@@ -117,9 +118,11 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const { enabled, enable, disable } = useLock();
   const [lockMsg, setLockMsg] = useState<string | null>(null);
   const [canLock, setCanLock] = useState(true);
+  const [bioEnabled, setBioEnabled] = useState(false);
 
   useEffect(() => {
     lockAvailable().then(setCanLock);
+    getBiometricHint().then((h) => setBioEnabled(Boolean(h?.enabled))).catch(() => undefined);
   }, []);
 
   const signedIn = useAuth((a) => a.status === 'signedIn');
@@ -139,6 +142,18 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
     setLockMsg(null);
     if (!on) return disable();
     if (!(await enable())) setLockMsg(t(lang, 'lockUnavailable'));
+  };
+
+  const toggleBiometric = async (on: boolean) => {
+    setLockMsg(null);
+    if (!on) {
+      await disableBiometricSignIn();
+      setBioEnabled(false);
+      return;
+    }
+    const ok = await enableBiometricSignIn(t(lang, 'bioPromptTitle'));
+    if (ok) setBioEnabled(true);
+    else setLockMsg(t(lang, 'lockUnavailable'));
   };
 
   const out = async () => {
@@ -298,11 +313,18 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
             <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'clientLangHint')}</Text>
           </Card>
 
-          {canLock || enabled ? (
+          {canLock || enabled || bioEnabled ? (
             <Card variant="elevated" style={styles.group}>
-              <View style={styles.switchRow}>
+              <View style={[styles.switchRow, styles.setRowSep, { borderBottomColor: colors.border }]}>
                 <Text variant="body" style={[styles.flex, { color: colors.text }]}>{t(lang, 'lockSetting')}</Text>
                 <BusySwitch testID="lock-switch" value={enabled} onValueChange={toggleLock} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={enabled ? colors.onPrimary : colors.muted} />
+              </View>
+              <View style={styles.switchRow}>
+                <View style={styles.hubCopy}>
+                  <Text variant="body" style={{ color: colors.text }}>{t(lang, 'bioSetting')}</Text>
+                  <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'bioSettingHint')}</Text>
+                </View>
+                <BusySwitch testID="biometric-signin-switch" value={bioEnabled} onValueChange={toggleBiometric} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={bioEnabled ? colors.onPrimary : colors.muted} />
               </View>
             </Card>
           ) : null}

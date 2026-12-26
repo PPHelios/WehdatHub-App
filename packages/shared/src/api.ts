@@ -1519,6 +1519,12 @@ export function createApiClient(opts: ApiClientOptions) {
     logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),
     /** Ends every session of this person, this one included. An older server answers 404. */
     logoutAll: () => request<{ ok: true }>('POST', '/auth/logout-all', {}),
+    /** Registers a device token for biometric re-sign-in (requires active session). */
+    biometricRegister: (deviceLabel?: string) => request<{ ok: true; biometricToken: string; expiresAt: string; brokerName: string }>('POST', '/auth/biometric/register', deviceLabel ? { deviceLabel } : {}),
+    /** Signs back in using a previously registered biometric token. */
+    biometricLogin: (biometricToken: string) => request<{ status: 'verified' } & LoginResult>('POST', '/auth/biometric/login', { biometricToken }),
+    /** Revokes a biometric token (or all of the current broker's tokens when authenticated without one). */
+    biometricRevoke: (biometricToken?: string) => request<{ ok: true }>('POST', '/auth/biometric/revoke', biometricToken ? { biometricToken } : {}),
     /** What deleting means for this person, or null on an older server that cannot say. */
     deletionInfo: async (): Promise<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean } | null> => {
       try {
