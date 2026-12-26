@@ -13,7 +13,7 @@ export interface OwnerKpi { id: OwnerKpiId; value: number | null; unit: 'egp' | 
 export interface OwnerMonth { month: string; collected: number; monthly: number }
 export interface OwnerToday { asOf: string; kpis: OwnerKpi[]; needs: { id: string; count: number; target: OwnerTarget }[]; trend: OwnerMonth[] }
 
-export const OWNER_AGENCY_FILTERS = ['all', 'risk', 'paying', 'trial', 'quiet', 'new', 'lost', 'active', 'people_errors', 'suspended', 'test'] as const;
+export const OWNER_AGENCY_FILTERS = ['all', 'risk', 'paying', 'trial', 'ending', 'quiet', 'new', 'lapsed', 'lost', 'active', 'people_errors', 'suspended', 'test'] as const;
 export type OwnerAgencyFilter = (typeof OWNER_AGENCY_FILTERS)[number];
 /** `none`: not judged (a test agency, suspended, never paid, or gone more than two weeks). */
 export type OwnerHealth = 'risk' | 'watch' | 'new' | 'good' | 'none';
@@ -32,26 +32,39 @@ export interface OwnerAgencyInsight extends OwnerAgencyRow {
   days: { day: string; n: number }[];
   errors: OwnerProblem[];
   aiEgp30: number; paidEgp30: number; paidEgpAll: number;
+  /** The one payment that can still be undone. Missing on an older server, as the fields below. */
+  undoId?: string | null; leaveReason?: LeaveReason | null; founding?: boolean; priceLocked?: boolean;
   payments: OwnerAgencyPayment[]; pending: OwnerAgencyPayment[];
   contact: { name: string; phone: string } | null;
 }
 
-export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string; proofRef?: string | null; reported?: boolean; hasImage?: boolean }
+export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string; proofRef?: string | null; reported?: boolean; hasImage?: boolean; refUsed?: boolean }
 export interface OwnerMove { egp: number; items: { id: string; name: string; egp: number }[] }
 export interface OwnerMoney {
   month: string; collected: number; monthly: number;
   movement: { start: number; new: OwnerMove; upgraded: OwnerMove; downgraded: OwnerMove; lost: OwnerMove; end: number };
   aiEgp: number; fixedEgp: number; profit: number;
   byPlan: { id: string; name: { ar: string; en: string }; count: number; egp: number }[];
+  monthlyProfit?: number;
+  renewals?: { id: string; name: string; plan: string; until: string; egp: number | null }[];
+  expired?: { id: string; agencyId: string; agencyName: string; amountEgp: number }[];
   costs: { id: string; name: string; aiEgp: number; paidEgp: number }[];
   trend: OwnerMonth[]; pending: OwnerPayment[];
+}
+
+export const LEAVE_REASONS = ['price', 'missing_feature', 'hard_to_use', 'not_using', 'other_tool', 'closed_business', 'other'] as const;
+export type LeaveReason = (typeof LEAVE_REASONS)[number];
+
+export interface OwnerService {
+  maintenance: boolean; message: string; minAppVersion: string;
+  backup: { setUp: boolean; ok?: boolean; at?: string | null; stale?: boolean };
 }
 
 export interface OwnerGrowth {
   funnel: { id: string; n: number }[];
   staying: { month: string; size: number; m1: number | null; m2: number | null; m3: number | null }[];
   sources: { id: string; signups: number; paid: number }[];
-  lost: { id: string; name: string; month: string; egp: number; lastSeen: string | null }[];
+  lost: { id: string; name: string; month: string; egp: number; lastSeen: string | null; reason?: LeaveReason | null }[];
 }
 
 export interface OwnerQuality {

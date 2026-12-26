@@ -16,6 +16,7 @@ import { t } from '../../i18n';
 import { PCT_TARGETS } from '../../ownerDash';
 import { labelOf, odt } from '../../ownerDashText';
 import { useTheme } from '../../theme';
+import { ServiceCard } from './extras';
 import { Muted, OwnerPage, ownerOnly, ownerStyles, refreshPlatform } from './parts';
 
 /** Numbers where less is better: their target is a ceiling. */
@@ -86,6 +87,7 @@ export const OwnerSettingsScreen = ownerOnly(function OwnerSettingsPage() {
               {pay ? toggle('telegram', t(lang, 'mrTgApproval'), pay.telegram, (on) => api.platformPaymentChannels({ ...pay, telegram: on })) : null}
             </SectionCard>
             <Targets targets={d.targets} lang={lang} save={save} />
+            <ServiceCard lang={lang} />
             <OwnerAlertsBox />
           </>
         );

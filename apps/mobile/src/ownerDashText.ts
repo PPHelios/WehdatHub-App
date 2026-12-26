@@ -42,6 +42,13 @@ const ar = {
   peopleTrend: 'ناس نشطة كل أسبوع', slow: 'أبطأ الصفحات', slowLine: 'العادي {a} ث · الأبطأ {b} ث · {n}', delivery: 'الإشعارات (7 أيام)', sent: 'وصلت', failed: 'فشلت', stuck: 'واقفة', searches: 'البحث', searchTotal: 'كل البحث', searchZero: 'من غير نتايج', appVersions: 'نسخ التطبيق (7 أيام)', features: 'استخدام المميزات', featureLine: '{a} · {b}', openReports: 'بلاغات مفتوحة', oldest: 'الأقدم {d}', crashes: 'افتح تقرير توقف التطبيق',
 
   signupAndPay: 'التسجيل والدفع', targets: 'الأهداف', targetsHint: 'لون كل رقم في «النهارده» بيتحدد من هدفه. سيبه فاضي لو مش عايز هدف.', targetMax: '{l} (الأقصى)', targetBad: 'اكتب رقم صحيح في: {l}', saveTargets: 'احفظ الأهداف',
+  f_ending: 'تجربة بتخلص', f_lapsed: 'خلصت',
+  undoPay: 'الغي آخر دفعة (غلط)', undoAsk: 'تلغي آخر دفعة؟ الباقة والمدة هيرجعوا زي ما كانوا.', refundPay: 'اترد المبلغ', refundAsk: 'تسجّل إن {n} اترد؟ الباقة مش هتتغير.', done: 'تم.',
+  trialMore: 'مدّد التجربة 7 أيام', graceMore: 'مدّد السماح 7 أيام', priceLock: 'تثبيت السعر 12 شهر', founding: 'شريك مؤسس', leaveWhy: 'مشيت ليه؟', msgManagers: 'ابعت رسالة للمديرين', msgTitle: 'الرسالة', msgAsk: 'تبعت «{t}» للمديرين؟',
+  signOutAll: 'خرّجه', changePhone: 'غيّر الرقم', signOutAsk: 'تخرّج {a} من كل الأجهزة؟', phoneAsk: 'رقم {a} يبقى {n}؟',
+  why_price: 'السعر', why_missing_feature: 'ناقص حاجة', why_hard_to_use: 'صعب', why_not_using: 'مش بيستخدموه', why_other_tool: 'برنامج تاني', why_closed_business: 'قفلوا', why_other: 'سبب تاني',
+  monthlyProfit: 'ربح الشهر التقديري', renewals: 'تجديدات جاية', expiredPays: 'طلبات دفع انتهت', reopenPay: 'افتحه تاني', refUsed: 'رقم التحويل مستخدم قبل كده', plansWeb: 'الأسعار والباقات', onWeb: 'على الموقع',
+  service: 'الخدمة', maintenance: 'وقف للصيانة', maintenanceMsg: 'رسالة الصيانة', minVersion: 'أقدم نسخة تطبيق مسموحة', saveService: 'احفظ', serviceAsk: 'تحفظ إعدادات الخدمة؟', lastBackup: 'آخر نسخة احتياطية', backupNone: 'مش متظبط', backupOld: '(قديمة)',
   announceAsk: 'تبعت الإعلان لكل المديرين؟', announceBody: '«{t}» هيوصل على طول، ومينفعش يتسحب.', announceNeed: 'اكتب عنوان ونص.', announceDone: 'اتبعت لـ {n}.',
   heardAbout: 'عرفتنا منين؟ (اختياري)',
 
@@ -91,6 +98,13 @@ const en: Record<keyof typeof ar, string> = {
   peopleTrend: 'Active people each week', slow: 'Slowest screens', slowLine: 'Usual {a} s · slow {b} s · {n}', delivery: 'Notifications (7 days)', sent: 'Sent', failed: 'Failed', stuck: 'Stuck', searches: 'Search', searchTotal: 'All searches', searchZero: 'No results', appVersions: 'App versions (7 days)', features: 'Use of features', featureLine: '{a} · {b}', openReports: 'Open reports', oldest: 'Oldest {d}', crashes: 'Open the crash report',
 
   signupAndPay: 'Sign-up and payment', targets: 'Targets', targetsHint: 'The colour of each number on Today comes from its target. Leave one empty for no target.', targetMax: '{l} (at most)', targetBad: 'Type a valid number in: {l}', saveTargets: 'Save targets',
+  f_ending: 'Trial ending', f_lapsed: 'Lapsed',
+  undoPay: 'Undo last payment (mistake)', undoAsk: 'Undo the last payment? The plan and dates go back to what they were.', refundPay: 'Refunded', refundAsk: 'Record that {n} was given back? The plan stays as it is.', done: 'Done.',
+  trialMore: 'Extend trial 7 days', graceMore: 'Extend grace 7 days', priceLock: 'Price lock, 12 months', founding: 'Founding Partner', leaveWhy: 'Why did they leave?', msgManagers: 'Message the managers', msgTitle: 'Message', msgAsk: 'Send "{t}" to the managers?',
+  signOutAll: 'Sign out', changePhone: 'Change number', signOutAsk: 'Sign {a} out everywhere?', phoneAsk: 'Change the number of {a} to {n}?',
+  why_price: 'Price', why_missing_feature: 'Missing feature', why_hard_to_use: 'Hard to use', why_not_using: 'Not using it', why_other_tool: 'Another tool', why_closed_business: 'Business closed', why_other: 'Other',
+  monthlyProfit: 'Estimated monthly profit', renewals: 'Renewals coming', expiredPays: 'Expired payment requests', reopenPay: 'Reopen', refUsed: 'Bank reference used before', plansWeb: 'Plans and prices', onWeb: 'On the website',
+  service: 'Service', maintenance: 'Maintenance pause', maintenanceMsg: 'Maintenance message', minVersion: 'Oldest app version allowed', saveService: 'Save', serviceAsk: 'Save the service settings?', lastBackup: 'Last database backup', backupNone: 'Not set up', backupOld: '(old)',
   announceAsk: 'Send this to every manager?', announceBody: '"{t}" goes out right away and cannot be taken back.', announceNeed: 'Write a title and a text.', announceDone: 'Sent to {n}.',
   heardAbout: 'How did you hear about us? (optional)',
 
