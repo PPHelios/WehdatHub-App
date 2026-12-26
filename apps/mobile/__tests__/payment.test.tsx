@@ -13,6 +13,7 @@ import { shouldKeep } from '../src/lists';
 import { PaymentCalculatorScreen } from '../src/screens/PaymentCalculatorScreen';
 import { PaymentOfferScreen } from '../src/screens/PaymentOfferScreen';
 import { BudgetFitScreen } from '../src/screens/BudgetFitScreen';
+import { HubPages } from '../src/screens/SectionHubScreen';
 import { useAuth } from '../src/auth';
 
 const mockNavigate = jest.fn();
@@ -20,7 +21,7 @@ let mockParams: Record<string, unknown> = {};
 const mockSetOptions = jest.fn();
 const mockNav = { navigate: (...a: unknown[]) => mockNavigate(...a), goBack: jest.fn(), setOptions: (o: unknown) => mockSetOptions(o) };
 jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => mockNav, useRoute: () => ({ params: mockParams }) }));
-jest.mock('../src/api', () => ({ api: { me: jest.fn(), paymentSource: jest.fn(), paymentQuote: jest.fn(), createPaymentOffer: jest.fn(), paymentOffer: jest.fn(), sendPaymentOffer: jest.fn(), approvePaymentOffer: jest.fn(), budgetFit: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { me: jest.fn(), paymentSource: jest.fn(), paymentQuote: jest.fn(), createPaymentOffer: jest.fn(), paymentOffer: jest.fn(), paymentOffers: jest.fn(), sendPaymentOffer: jest.fn(), approvePaymentOffer: jest.fn(), budgetFit: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 
 const source: PaymentSource = {
@@ -167,4 +168,12 @@ test('a resale unit is its fixed plan by name; missing numbers stop the send and
   expect(mockSetOptions).toHaveBeenLastCalledWith({ title: expect.stringMatching(/خطة السداد الحالية|Current payment plan/) });
   expect(screen.queryByTestId('pay-down-pct')).toBeNull();
   expect(screen.getByTestId('pay-send')).toBeDisabled();
+});
+
+test('the payment offers tab renders the list inline instead of a button', async () => {
+  mockParams = { section: 'deals', initialItem: 'payment-offers' };
+  m.paymentOffers.mockResolvedValue({ items: [], total: 0, waiting: 0 });
+  await show(<HubPages rows={[{ id: 'payment-offers', icon: 'card', screen: 'PaymentOffers', label: { ar: 'عروض السداد', en: 'Payment offers' } }]} first="payment-offers" testID="section-hub-deals" />);
+  expect(await screen.findByTestId('offers-filter')).toBeTruthy();
+  expect(screen.queryByTestId('hub-open-payment-offers')).toBeNull();
 });

@@ -29,6 +29,7 @@ const INLINE: Partial<Record<MoreScreenName, () => React.ComponentType>> = {
   Owners: () => require('./OwnersScreen').OwnersScreen,
   Ads: () => require('./AdsScreens').AdsScreen,
   Compare: () => require('./MoreScreens').CompareScreen,
+  PaymentOffers: () => require('./PaymentOffersScreen').PaymentOffersScreen,
   Projects: () => require('./CatalogueScreens').ProjectsScreen,
   Library: () => require('./MoreScreens').LibraryScreen,
   Prices: () => require('./InsightsScreens').PricesScreen,
