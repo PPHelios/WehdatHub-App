@@ -24,7 +24,7 @@ test('the "?" opens that screen\'s guide on the website, in the app\'s language'
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
   await wrap(<HelpButton guide="to-review" />);
   await fireEvent.press(screen.getByTestId('help-to-review'));
-  expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/app\/guide\?page=to-review&lang=(ar|en)$/));
+  expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/app\/guide\?page=to-review&lang=(ar|en)&app=1$/));
 });
 
 test('no unread, no badge', async () => {
