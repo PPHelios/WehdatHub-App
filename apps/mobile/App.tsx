@@ -17,6 +17,7 @@ import { SideSafe } from './src/layout';
 import { NextShowing } from './src/components/NextShowing';
 import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
+import { BiometricOfferSheet } from './src/components/BiometricOfferSheet';
 import { isOutdated } from '@wehdathub/shared';
 import type { ApiBroker, AppConfig, Nav } from '@wehdathub/shared';
 import { configOptions, meOptions, resetForRole } from './src/queries';
@@ -261,6 +262,7 @@ export default function App() {
           <PlanBlockedGate />
           <NextShowing />
           <PlanLockSheet onOpenPlan={() => navigationRef.isReady() && navigationRef.navigate('Plan')} />
+          <BiometricOfferSheet />
           <StagingBar onMain={() => queries.clear()} />
           <ToastHost />
         </PersistQueryClientProvider>

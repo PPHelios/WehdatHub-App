@@ -1,6 +1,6 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
 import type { FeeDue, MaintenanceDue, PaymentFrequency, PaymentInput, PaymentOutcome, PaymentPlanInput, PaymentResale, PaymentResult } from './paymentMath';
-import type { NewAgencyPlan, OwnerApprovals, OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerDeletion, OwnerExtend, OwnerGrowth, OwnerMoney, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
+import type { NewAgencyPlan, OwnerApprovals, OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerDeletion, OwnerExtend, OwnerGrowth, OwnerMoney, OwnerService, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
 
 /** What a client made of a showing. */
 export const SHOWING_REASONS = ['liked', 'price', 'location', 'size', 'payment', 'offer'] as const;
@@ -1519,6 +1519,12 @@ export function createApiClient(opts: ApiClientOptions) {
     logout: () => request<{ ok: true }>('POST', '/auth/logout', {}),
     /** Ends every session of this person, this one included. An older server answers 404. */
     logoutAll: () => request<{ ok: true }>('POST', '/auth/logout-all', {}),
+    /** Registers a device token for biometric re-sign-in (requires active session). */
+    biometricRegister: (deviceLabel?: string) => request<{ ok: true; biometricToken: string; expiresAt: string; brokerName: string }>('POST', '/auth/biometric/register', deviceLabel ? { deviceLabel } : {}),
+    /** Signs back in using a previously registered biometric token. */
+    biometricLogin: (biometricToken: string) => request<{ status: 'verified' } & LoginResult>('POST', '/auth/biometric/login', { biometricToken }),
+    /** Revokes a biometric token (or all of the current broker's tokens when authenticated without one). */
+    biometricRevoke: (biometricToken?: string) => request<{ ok: true }>('POST', '/auth/biometric/revoke', biometricToken ? { biometricToken } : {}),
     /** What deleting means for this person, or null on an older server that cannot say. */
     deletionInfo: async (): Promise<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean } | null> => {
       try {
@@ -1883,6 +1889,10 @@ export function createApiClient(opts: ApiClientOptions) {
     platformToday: (signal?: AbortSignal) => request<OwnerToday>('GET', '/platform/today', undefined, undefined, signal),
     platformAgencies: (filter: OwnerAgencyFilter = 'all', q = '', signal?: AbortSignal) => request<OwnerAgencies>('GET', '/platform/agencies', undefined, { filter, q }, signal),
     platformAgencyInsight: (id: string, signal?: AbortSignal) => request<{ insight: OwnerAgencyInsight }>('GET', `/platform/agencies/${encodeURIComponent(id)}`, undefined, undefined, signal),
+    platformAgencyDo: (id: string, path: string, body: Record<string, unknown> = {}) => request<{ ok: true }>('POST', `/platform/agencies/${encodeURIComponent(id)}/${path}`, body),
+    platformPaymentDo: (id: string, action: 'undo' | 'refund' | 'reopen') => request<{ ok: true }>('POST', `/platform/payments/${encodeURIComponent(id)}/${action}`, {}),
+    platformService: (signal?: AbortSignal) => request<OwnerService>('GET', '/platform/service', undefined, undefined, signal),
+    platformSaveService: (body: { maintenance: boolean; message: string; minAppVersion: string }) => request<{ ok: true }>('POST', '/platform/service', body),
     platformMoney: (signal?: AbortSignal) => request<OwnerMoney>('GET', '/platform/money', undefined, undefined, signal),
     platformGrowth: (signal?: AbortSignal) => request<OwnerGrowth>('GET', '/platform/growth', undefined, undefined, signal),
     platformQuality: (signal?: AbortSignal) => request<OwnerQuality>('GET', '/platform/quality', undefined, undefined, signal),

@@ -25,6 +25,7 @@ import type { RootStackParams } from '../../navigation';
 import { PAID_PLANS, counted, egp, num, planName, reasonText } from '../../ownerDash';
 import { labelOf, odt } from '../../ownerDashText';
 import { useTheme } from '../../theme';
+import { AgencyExtras } from './extras';
 import { AskSheet, HealthPill, LinkRow, Muted, OwnerPage, PendingPayments, ProblemCard, TrendLine, ownerOnly, ownerStyles, paymentWhat, refreshPlatform, shortDay } from './parts';
 
 const cairoDay = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Africa/Cairo' });
@@ -191,6 +192,7 @@ export const OwnerAgencyScreen = ownerOnly(function OwnerAgency() {
               <LinkRow key={p.id} first={i === 0} title={p.name} detail={`${labelOf(lang, 'role', p.role)} · ${p.lastActive ? odt(lang, 'lastSeen', { d: dayText(lang, p.lastActive) }) : odt(lang, 'neverActive')}`} />
             ))}
           </SectionCard>
+          <AgencyExtras a={a} lang={lang} />
           <SectionCard title={odt(lang, 'control')}>
             <View style={ownerStyles.between}>
               <View style={ownerStyles.grow}>

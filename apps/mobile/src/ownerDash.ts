@@ -111,7 +111,7 @@ export const OWNER_TABS = [
   { key: 'OwnerToday', icon: 'dashboard', label: 'today' },
   { key: 'OwnerAgencies', icon: 'building', label: 'agencies' },
   { key: 'OwnerMoney', icon: 'money', label: 'money' },
-  { key: 'OwnerProblems', icon: 'bug', label: 'problems' },
+  { key: 'OwnerProblems', icon: 'bug', label: 'inbox' },
   { key: 'OwnerMore', icon: 'more', label: 'more' },
 ] as const satisfies readonly { key: string; icon: IconName; label: OwnerKey }[];
 export type OwnerTabKey = (typeof OWNER_TABS)[number]['key'];
@@ -124,7 +124,8 @@ export type OwnerPlace =
   | { name: 'OwnerAgency'; params: { id: string; name?: string } }
   | { name: 'OwnerGrowth'; params: undefined }
   | { name: 'OwnerQuality'; params: undefined }
-  | { name: 'OwnerDeletions'; params: undefined };
+  | { name: 'OwnerDeletions'; params: undefined }
+  | { name: 'OwnerSettings'; params: undefined };
 
 const tab = (screen: OwnerTabKey, filter?: string): OwnerPlace => ({ name: 'Tabs', params: { screen, params: { filter, at: Date.now() } } });
 
@@ -138,7 +139,8 @@ export function placeOf(target: OwnerTarget): OwnerPlace | null {
     case 'growth': return { name: 'OwnerGrowth', params: undefined };
     case 'quality': return { name: 'OwnerQuality', params: undefined };
     // The server still points this need at the website; the app has its own list.
-    default: return target.path?.includes('section=deletions') ? { name: 'OwnerDeletions', params: undefined } : null;
+    default: return target.path?.includes('section=deletions') ? { name: 'OwnerDeletions', params: undefined }
+      : target.path?.includes('section=settings') ? { name: 'OwnerSettings', params: undefined } : null;
   }
 }
 

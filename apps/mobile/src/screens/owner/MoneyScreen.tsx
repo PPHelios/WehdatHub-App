@@ -8,6 +8,7 @@ import { Section, SectionGroup } from '../../components/Section';
 import { SectionCard } from '../../components/SectionCard';
 import { counted, egp, monthText } from '../../ownerDash';
 import { labelOf, odt } from '../../ownerDashText';
+import { Renewals } from './extras';
 import { LinkRow, MonthTrend, Muted, OwnerPage, PendingPayments, ownerOnly, useOwnerNav } from './parts';
 
 const MOVES = [['new', 1], ['upgraded', 1], ['downgraded', -1], ['lost', -1]] as const;
@@ -25,11 +26,13 @@ export const OwnerMoneyScreen = ownerOnly(function OwnerMoney() {
       {(d) => (
         <>
           <PendingPayments items={d.pending} lang={lang} page="money" onAgency={agency} />
+          <Renewals d={d} lang={lang} onAgency={agency} />
           <SectionCard title={monthText(lang, d.month)}>
             <AmountHero label={odt(lang, 'trendCollected')} value={egp(lang, d.collected)} />
             <MoneyRow label={odt(lang, 'aiCost')} value={egp(lang, -Math.abs(d.aiEgp))} />
             <MoneyRow label={odt(lang, 'fixedCost')} value={egp(lang, -Math.abs(d.fixedEgp))} />
             <MoneyRow label={odt(lang, 'profit')} value={egp(lang, d.profit)} tone={d.profit < 0 ? 'warn' : 'ok'} />
+            {d.monthlyProfit === undefined ? null : <MoneyRow label={odt(lang, 'monthlyProfit')} value={egp(lang, d.monthlyProfit)} tone={d.monthlyProfit < 0 ? 'warn' : 'ok'} />}
           </SectionCard>
           <SectionCard title={odt(lang, 'movement')} subtitle={odt(lang, 'estimate')}>
             <MoneyRow label={odt(lang, 'mv_start')} value={egp(lang, d.movement.start)} />

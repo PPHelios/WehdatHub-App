@@ -11,6 +11,8 @@ import { ApiClientError, SIGNUP_SOURCES, codeSchema, phoneSchema, signupSchema }
 import { api } from '../api';
 import { track } from '../analytics';
 import { SAVED_LANG_KEY, useAuth } from '../auth';
+import { getBiometricHint, markBiometricPrompted, signInWithBiometric, useBiometricOffer, wasBiometricPrompted } from '../biometricAuth';
+import { lockAvailable } from '../lock';
 import type { Lang, LoginResult, SignupSource, WaStatus } from '@wehdathub/shared';
 import { Button } from '../components/Button';
 import { SegmentedControl } from '../components/Charts';
@@ -80,6 +82,9 @@ export function LoginScreen() {
   const [showCreditsInfo, setShowCreditsInfo] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  const [bioAvailable, setBioAvailable] = useState(false);
+  const anyBusy = busy || bioBusy;
   const [tgMissing, setTgMissing] = useState(false);
   const [returned, setReturned] = useState(false);
   const [activeChannel, setActiveChannel] = useState<'telegram' | 'whatsapp'>('telegram');
@@ -124,6 +129,7 @@ export function LoginScreen() {
 
   useEffect(() => {
     loadTrialOptions();
+    getBiometricHint().then((h) => setBioAvailable(Boolean(h?.enabled))).catch(() => undefined);
   }, [loadTrialOptions]);
 
   // The flag is read beside everything else and never waited for: a late answer, or one after someone started typing, is ignored.
@@ -162,13 +168,42 @@ export function LoginScreen() {
 
   useEffect(() => () => { waAttempt.current = null; }, []);
 
-  const finishSignIn = useCallback(async (session: LoginResult) => {
+  const finishSignIn = useCallback(async (session: LoginResult, { fromBiometric = false }: { fromBiometric?: boolean } = {}) => {
     await signIn(session);
     if (langOverride && langOverride !== session.broker.lang) {
       api.setLang(langOverride).catch(() => undefined);
       useAuth.getState().setLang(langOverride).catch(() => undefined);
     }
+    if (!fromBiometric) {
+      Promise.all([lockAvailable(), getBiometricHint(), wasBiometricPrompted()])
+        .then(([canLock, hint, prompted]) => {
+          if (!canLock || hint?.enabled || prompted) return;
+          markBiometricPrompted().catch(() => undefined);
+          useBiometricOffer.getState().open();
+        })
+        .catch(() => undefined);
+    }
   }, [signIn, langOverride]);
+
+  const signInBio = useCallback(async () => {
+    setBioBusy(true);
+    setMessage(null);
+    try {
+      const res = await signInWithBiometric(t(LANG, 'bioPromptTitle'));
+      if (res.ok) {
+        await finishSignIn(res.session, { fromBiometric: true });
+        return;
+      }
+      if (res.reason === 'invalid') {
+        setBioAvailable(false);
+        setMessage({ text: (lang) => t(lang, 'bioInvalid'), bad: true });
+      } else if (res.reason === 'error') {
+        setMessage({ text: (lang) => errorText(res.error, lang), bad: true });
+      }
+    } finally {
+      setBioBusy(false);
+    }
+  }, [LANG, finishSignIn]);
 
   const endWaAttempt = useCallback((status: string) => {
     setWaAttempt(null);
@@ -433,12 +468,13 @@ export function LoginScreen() {
         {intro ? null : step === 'phone' && mode === 'signin' ? (
           <View style={styles.form}>
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
-            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
+            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!anyBusy} />
             <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, waOn ? 'phoneHintWa' : tgOn ? 'phoneHint' : 'channelsOff')}</Text>
-            {waOn ? <Button testID="signin-whatsapp" label={t(LANG, 'waLoginLink')} onPress={startWaLogin} loading={busy} /> : null}
-            {tgOn ? <Button testID="send-code" label={t(LANG, 'sendCode')} onPress={requestCode} {...(waOn ? { variant: 'secondary' as const, disabled: busy } : { loading: busy })} /> : null}
-            {canSignup ? <Button testID="mode-signup" label={t(LANG, 'startTrial')} onPress={() => { setMode('signup'); setMessage(null); track('signup_started'); }} variant="secondary" disabled={busy} /> : null}
-            {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={busy} /> : null}
+            {bioAvailable ? <Button testID="signin-biometric" label={t(LANG, 'bioSignInBtn')} onPress={signInBio} loading={bioBusy} disabled={busy} /> : null}
+            {waOn ? <Button testID="signin-whatsapp" label={t(LANG, 'waLoginLink')} onPress={startWaLogin} {...(bioAvailable ? { variant: 'secondary' as const, loading: busy, disabled: bioBusy } : { loading: busy, disabled: bioBusy })} /> : null}
+            {tgOn ? <Button testID="send-code" label={t(LANG, 'sendCode')} onPress={requestCode} {...(waOn || bioAvailable ? { variant: 'secondary' as const, loading: busy, disabled: bioBusy } : { loading: busy, disabled: bioBusy })} /> : null}
+            {canSignup ? <Button testID="mode-signup" label={t(LANG, 'startTrial')} onPress={() => { setMode('signup'); setMessage(null); track('signup_started'); }} variant="secondary" disabled={anyBusy} /> : null}
+            {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={anyBusy} /> : null}
             {trialError ? (
               <View style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
                 <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'trialLoadFailed')}</Text>
