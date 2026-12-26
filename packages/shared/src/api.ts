@@ -1890,7 +1890,7 @@ export function createApiClient(opts: ApiClientOptions) {
     platformGrowth: (signal?: AbortSignal) => request<OwnerGrowth>('GET', '/platform/growth', undefined, undefined, signal),
     platformQuality: (signal?: AbortSignal) => request<OwnerQuality>('GET', '/platform/quality', undefined, undefined, signal),
     platformProblems: (state: 'open' | 'closed', kind: OwnerProblemKind, signal?: AbortSignal) => request<OwnerProblems>('GET', '/platform/problems', undefined, { state, kind }, signal),
-    platformProblemState: (key: string, state: OwnerProblemState) => request<{ ok: true }>('POST', '/platform/problems/state', { key, state }),
+    platformProblemState: (key: string, state: OwnerProblemState, reply?: string) => request<{ ok: true }>('POST', '/platform/problems/state', { key, state, ...(reply ? { reply } : {}) }),
     platformSettings: (signal?: AbortSignal) => request<OwnerSettings>('GET', '/platform/settings', undefined, undefined, signal),
     /** Only the targets sent change; null clears one. */
     platformTargets: (body: OwnerTargets) => request<{ ok: true }>('POST', '/platform/targets', body),
