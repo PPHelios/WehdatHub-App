@@ -11,9 +11,9 @@ export type OwnerKpiId = (typeof OWNER_KPIS)[number];
 export type OwnerTone = 'good' | 'warn' | 'bad' | 'neutral';
 export interface OwnerKpi { id: OwnerKpiId; value: number | null; unit: 'egp' | 'count' | 'pct'; prev: number | null; target: number | null; tone: OwnerTone; extra: Record<string, number | null>; open: OwnerTarget }
 export interface OwnerMonth { month: string; collected: number; monthly: number }
-export interface OwnerToday { asOf: string; kpis: OwnerKpi[]; needs: { id: string; count: number; target: OwnerTarget }[]; trend: OwnerMonth[] }
+export interface OwnerToday { asOf: string; kpis: OwnerKpi[]; needs: { id: string; count: number; target: OwnerTarget; /** The longest wait among what needs approval. */ oldestAt?: string }[]; trend: OwnerMonth[] }
 
-export const OWNER_AGENCY_FILTERS = ['all', 'risk', 'paying', 'trial', 'ending', 'quiet', 'new', 'lapsed', 'lost', 'active', 'people_errors', 'suspended', 'test'] as const;
+export const OWNER_AGENCY_FILTERS = ['all', 'risk', 'paying', 'trial', 'ending', 'low_credits', 'quiet', 'new', 'lapsed', 'lost', 'active', 'people_errors', 'suspended', 'test'] as const;
 export type OwnerAgencyFilter = (typeof OWNER_AGENCY_FILTERS)[number];
 /** `none`: not judged (a test agency, suspended, never paid, or gone more than two weeks). */
 export type OwnerHealth = 'risk' | 'watch' | 'new' | 'good' | 'none';
