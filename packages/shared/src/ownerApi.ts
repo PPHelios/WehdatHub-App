@@ -11,9 +11,9 @@ export type OwnerKpiId = (typeof OWNER_KPIS)[number];
 export type OwnerTone = 'good' | 'warn' | 'bad' | 'neutral';
 export interface OwnerKpi { id: OwnerKpiId; value: number | null; unit: 'egp' | 'count' | 'pct'; prev: number | null; target: number | null; tone: OwnerTone; extra: Record<string, number | null>; open: OwnerTarget }
 export interface OwnerMonth { month: string; collected: number; monthly: number }
-export interface OwnerToday { asOf: string; kpis: OwnerKpi[]; needs: { id: string; count: number; target: OwnerTarget }[]; trend: OwnerMonth[] }
+export interface OwnerToday { asOf: string; kpis: OwnerKpi[]; needs: { id: string; count: number; target: OwnerTarget; /** The longest wait among what needs approval. */ oldestAt?: string }[]; trend: OwnerMonth[] }
 
-export const OWNER_AGENCY_FILTERS = ['all', 'risk', 'paying', 'trial', 'quiet', 'new', 'lost', 'active', 'people_errors', 'suspended', 'test'] as const;
+export const OWNER_AGENCY_FILTERS = ['all', 'risk', 'paying', 'trial', 'ending', 'low_credits', 'quiet', 'new', 'lapsed', 'lost', 'active', 'people_errors', 'suspended', 'test'] as const;
 export type OwnerAgencyFilter = (typeof OWNER_AGENCY_FILTERS)[number];
 /** `none`: not judged (a test agency, suspended, never paid, or gone more than two weeks). */
 export type OwnerHealth = 'risk' | 'watch' | 'new' | 'good' | 'none';
@@ -25,33 +25,46 @@ export interface OwnerAgencyRow {
 }
 export interface OwnerAgencies { items: OwnerAgencyRow[]; counts: Partial<Record<OwnerAgencyFilter, number>> }
 
-export interface OwnerAgencyPayment { id: string; kind: string; plan: string | null; months: number | null; amountEgp: number; status: string; at: string }
+export interface OwnerAgencyPayment { id: string; kind: string; plan: string | null; months: number | null; amountEgp: number; status: string; gift?: boolean; at: string }
 export interface OwnerAgencyInsight extends OwnerAgencyRow {
   people: { id: string; name: string; role: string; lastActive: string | null }[];
   actions: { id: string; week: number; prevWeek: number }[];
   days: { day: string; n: number }[];
   errors: OwnerProblem[];
   aiEgp30: number; paidEgp30: number; paidEgpAll: number;
+  /** The one payment that can still be undone. Missing on an older server, as the fields below. */
+  undoId?: string | null; leaveReason?: LeaveReason | null; founding?: boolean; priceLocked?: boolean;
   payments: OwnerAgencyPayment[]; pending: OwnerAgencyPayment[];
   contact: { name: string; phone: string } | null;
 }
 
-export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string; proofRef?: string | null; reported?: boolean; hasImage?: boolean }
+export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string; proofRef?: string | null; reported?: boolean; hasImage?: boolean; refUsed?: boolean }
 export interface OwnerMove { egp: number; items: { id: string; name: string; egp: number }[] }
 export interface OwnerMoney {
   month: string; collected: number; monthly: number;
   movement: { start: number; new: OwnerMove; upgraded: OwnerMove; downgraded: OwnerMove; lost: OwnerMove; end: number };
   aiEgp: number; fixedEgp: number; profit: number;
   byPlan: { id: string; name: { ar: string; en: string }; count: number; egp: number }[];
+  monthlyProfit?: number;
+  renewals?: { id: string; name: string; plan: string; until: string; egp: number | null }[];
+  expired?: { id: string; agencyId: string; agencyName: string; amountEgp: number }[];
   costs: { id: string; name: string; aiEgp: number; paidEgp: number }[];
   trend: OwnerMonth[]; pending: OwnerPayment[];
+}
+
+export const LEAVE_REASONS = ['price', 'missing_feature', 'hard_to_use', 'not_using', 'other_tool', 'closed_business', 'other'] as const;
+export type LeaveReason = (typeof LEAVE_REASONS)[number];
+
+export interface OwnerService {
+  maintenance: boolean; message: string; minAppVersion: string;
+  backup: { setUp: boolean; ok?: boolean; at?: string | null; stale?: boolean };
 }
 
 export interface OwnerGrowth {
   funnel: { id: string; n: number }[];
   staying: { month: string; size: number; m1: number | null; m2: number | null; m3: number | null }[];
   sources: { id: string; signups: number; paid: number }[];
-  lost: { id: string; name: string; month: string; egp: number; lastSeen: string | null }[];
+  lost: { id: string; name: string; month: string; egp: number; lastSeen: string | null; reason?: LeaveReason | null }[];
 }
 
 export interface OwnerQuality {
