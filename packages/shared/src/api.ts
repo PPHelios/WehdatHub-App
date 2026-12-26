@@ -1,6 +1,6 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
 import type { FeeDue, MaintenanceDue, PaymentFrequency, PaymentInput, PaymentOutcome, PaymentPlanInput, PaymentResale, PaymentResult } from './paymentMath';
-import type { NewAgencyPlan, OwnerApprovals, OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerDeletion, OwnerExtend, OwnerGrowth, OwnerMoney, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
+import type { NewAgencyPlan, OwnerApprovals, OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerDeletion, OwnerExtend, OwnerGrowth, OwnerMoney, OwnerService, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
 
 /** What a client made of a showing. */
 export const SHOWING_REASONS = ['liked', 'price', 'location', 'size', 'payment', 'offer'] as const;
@@ -1882,6 +1882,10 @@ export function createApiClient(opts: ApiClientOptions) {
     platformToday: (signal?: AbortSignal) => request<OwnerToday>('GET', '/platform/today', undefined, undefined, signal),
     platformAgencies: (filter: OwnerAgencyFilter = 'all', q = '', signal?: AbortSignal) => request<OwnerAgencies>('GET', '/platform/agencies', undefined, { filter, q }, signal),
     platformAgencyInsight: (id: string, signal?: AbortSignal) => request<{ insight: OwnerAgencyInsight }>('GET', `/platform/agencies/${encodeURIComponent(id)}`, undefined, undefined, signal),
+    platformAgencyDo: (id: string, path: string, body: Record<string, unknown> = {}) => request<{ ok: true }>('POST', `/platform/agencies/${encodeURIComponent(id)}/${path}`, body),
+    platformPaymentDo: (id: string, action: 'undo' | 'refund' | 'reopen') => request<{ ok: true }>('POST', `/platform/payments/${encodeURIComponent(id)}/${action}`, {}),
+    platformService: (signal?: AbortSignal) => request<OwnerService>('GET', '/platform/service', undefined, undefined, signal),
+    platformSaveService: (body: { maintenance: boolean; message: string; minAppVersion: string }) => request<{ ok: true }>('POST', '/platform/service', body),
     platformMoney: (signal?: AbortSignal) => request<OwnerMoney>('GET', '/platform/money', undefined, undefined, signal),
     platformGrowth: (signal?: AbortSignal) => request<OwnerGrowth>('GET', '/platform/growth', undefined, undefined, signal),
     platformQuality: (signal?: AbortSignal) => request<OwnerQuality>('GET', '/platform/quality', undefined, undefined, signal),
