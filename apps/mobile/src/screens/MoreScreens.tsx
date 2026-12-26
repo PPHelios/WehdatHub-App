@@ -341,6 +341,7 @@ function BillingPermissionsCard({ renew, credits, lang, onSaved }: { renew: bool
     <Panel testID="billing-permissions">
       <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'billingPermsTitle')}</Text>
       <Text style={{ color: colors.muted }}>{t(lang, 'billingPermsHint')}</Text>
+      <Text style={{ color: colors.muted }}>{planT(lang, 'managedOnWeb')}</Text>
       <View style={styles.row}>
         <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'billingRenewPlan')}</Text>
         <BusySwitch testID="sw-billing-renew" disabled={busy} value={renew} onValueChange={(v) => { save({ managerCanRenewPlan: v }); }} />
@@ -390,6 +391,11 @@ export function UsageScreen() {
             <Panel testID="usage-credits">
               {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo)}
             </Panel>
+            {(rights.manager || rights.agencyOwner || isSolo) ? (
+              <Panel testID="plan-web-note">
+                <Text style={{ color: colors.muted }}>{planT(lang, 'managedOnWeb')}</Text>
+              </Panel>
+            ) : null}
             {d.ai ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} owner={rights.agencyOwner} onSaved={() => { qc.invalidateQueries({ queryKey: ['usage'] }); }} /> : null}
             {rights.agencyOwner && !isSolo && plan ? (
               <BillingPermissionsCard

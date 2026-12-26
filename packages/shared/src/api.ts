@@ -43,7 +43,7 @@ export interface AiUsage {
   mine: { allowance: number | null; used: number; remaining: number | null };
   people?: { id: string; name: string; role: string; override: number | null; allowance: number | null; used: number }[];
 }
-export interface ApiBroker { id: string; name: string; role: string; lang: Lang; avatarUrl?: string | null }
+export interface ApiBroker { id: string; name: string; role: string; lang: Lang; avatarUrl?: string | null; email?: string | null }
 export interface ApiAgency { id: string; name: string; slug: string; logoUrl: string | null }
 /** Present only for the test number: its roles, its own role, and whether it may view NCH (read only). */
 /** One first step: what it says and where it opens (the app maps `target` to a screen). `seen`: opening it is what ticks it. */
@@ -1506,7 +1506,7 @@ export function createApiClient(opts: ApiClientOptions) {
     savePortalAlerts: (on: boolean) => request<{ on: boolean }>('PUT', '/settings/portal-alerts', { on }),
     saveAppSettings: (body: { draftStyle?: string; quietLine?: boolean; secretDetails?: SecretDetailsScope; switches?: Partial<AppSettingsSwitches> }) => request<{ ok: true }>('POST', '/settings', body),
     trialOptions: () => request<{ enabled: boolean; waAvailable: boolean; /** Missing on an older server: Telegram works. */ tgAvailable?: boolean; tiers: Record<'solo' | 'team', { enabled: boolean; days: number; credits: number; seats: number; units: number }> }>('GET', '/auth/trial-options?waCode=1'),
-    signup: (body: { name: string; phone: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string; source?: SignupSource }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; pollToken?: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', { ...body, flow: 'code' }),
+    signup: (body: { name: string; phone: string; email?: string; agency?: string; tier?: 'solo' | 'team'; channel?: 'telegram' | 'whatsapp'; lang?: 'ar' | 'en'; referral?: string; source?: SignupSource }) => request<{ ok: boolean; channel: 'telegram' | 'whatsapp'; verifyUrl: string; pollToken?: string; phone: string; codeMinutes: number }>('POST', '/auth/signup', { ...body, flow: 'code' }),
     /** Progress only: it never returns a session. */
     signupStatus: (pollToken: string) => request<{ status: WaStatus }>('POST', '/auth/signup/status', { pollToken }),
     signupVerify: (pollToken: string, code: string) => request<{ status: 'verified' } & LoginResult>('POST', '/auth/signup/verify', { pollToken, code }),
@@ -1797,6 +1797,7 @@ export function createApiClient(opts: ApiClientOptions) {
     report: (text: string, extra?: { type?: 'bug' | 'suggestion' | 'request'; device?: Record<string, unknown> }) => request<{ ok: true; id: number }>('POST', '/report', { text, ...(extra ?? {}) }),
     telegramLink: () => request<{ url: string }>('POST', '/me/telegram-link'),
     setLang: (lang: Lang) => request<{ ok: true; lang: Lang }>('POST', '/me/lang', { lang }),
+    setEmail: (email: string | null) => request<{ ok: true; email: string | null }>('POST', '/me/email', { email }),
     deals: (status?: string, page = 0, opts?: DealsFilterOpts) =>
       request<DealsData>('GET', '/deals', undefined, {
         status,

@@ -20,6 +20,7 @@ export const codeSchema = z.string().transform((v) => latinDigits(v).replace(/\s
 export const signupSchema = z.object({
   name: z.string().trim().min(1).max(80),
   phone: phoneSchema,
+  email: z.string().trim().toLowerCase().max(120).refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)).transform((v) => v || undefined).optional(),
   agency: z.string().trim().max(120).optional(),
   tier: z.enum(['solo', 'team']).default('solo'),
   channel: z.enum(['telegram', 'whatsapp']).default('telegram'),
