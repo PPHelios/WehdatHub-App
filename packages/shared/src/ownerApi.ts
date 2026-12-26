@@ -36,7 +36,7 @@ export interface OwnerAgencyInsight extends OwnerAgencyRow {
   contact: { name: string; phone: string } | null;
 }
 
-export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string; proofRef?: string | null; reported?: boolean }
+export interface OwnerPayment { id: string; agencyId: string; agencyName: string; kind: string; plan: string | null; months: number | null; amountEgp: number; reference: string | null; at: string; proofRef?: string | null; reported?: boolean; hasImage?: boolean }
 export interface OwnerMove { egp: number; items: { id: string; name: string; egp: number }[] }
 export interface OwnerMoney {
   month: string; collected: number; monthly: number;

@@ -9,6 +9,8 @@ const photo = (n: string, who = 'Ahmed', at = T(10, 14)) => `${at} - ${who}: IMG
 const say = (text: string, who = 'Ahmed', at = T(10, 15)) => `${at} - ${who}: ${text}`;
 const post = (code: string) => `شقة ${code} للبيع في التجمع 200 متر 3 غرف السعر 12 مليون`;
 
+const serverDir = process.env.WEHDATHUB_SERVER_DIR || path.resolve(__dirname, '../../../../../WehdatHub-Server');
+
 describe('the shared WhatsApp chat reader', () => {
   it('places photos on the post next to them and reads the code the post writes', () => {
     const text = [photo('a'), photo('b'), say(post('كود HP-12'))].join('\n');
@@ -52,9 +54,9 @@ describe('the shared WhatsApp chat reader', () => {
   });
 
   it('is the same code as the server (run `node scripts/sync-chat-domain.mjs` after changing the server files)', () => {
-    const server = path.join(__dirname, '../../../../../WehdatHub-Server/domain/chatMatch.js');
+    const server = path.join(serverDir, 'domain/chatMatch.js');
     if (!fs.existsSync(server)) return; // the server repo is not next to this one (CI)
-    const copy = fs.readFileSync(path.join(__dirname, 'chatMatch.ts'), 'utf8');
+    const copy = fs.readFileSync(path.join(__dirname, 'chatMatch.ts'), 'utf8').replace(/\r\n/g, '\n');
     const original = fs.readFileSync(server, 'utf8').replace(/\r\n/g, '\n');
     expect(copy.includes(original)).toBe(true);
   });
@@ -62,7 +64,7 @@ describe('the shared WhatsApp chat reader', () => {
 
 describe('chat fingerprint parity with the server copy', () => {
   it('hashes identically to WehdatHub-Server/domain/chatFingerprint.js', () => {
-    const file = path.resolve(__dirname, '../../../../../WehdatHub-Server/domain/chatFingerprint.js');
+    const file = path.join(serverDir, 'domain/chatFingerprint.js');
     if (!fs.existsSync(file)) return; // server repo not checked out next to this one
     const server = createRequire(import.meta.url)(file);
     const chat = '24/10/2026, 10:00 - Ahmed: hello\n25/10/2026, 9:00 PM - Sara: hi';

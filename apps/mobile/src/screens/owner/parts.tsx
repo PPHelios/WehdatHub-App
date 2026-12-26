@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { AR_LOCALE, parseMoney, type Lang, type OwnerHealth, type OwnerMonth, type OwnerPayment, type OwnerProblem, type OwnerProblemState } from '@wehdathub/shared';
 import { api } from '../../api';
-import { currentLang } from '../../auth';
+import { currentLang, useAuth } from '../../auth';
+import { API_BASE_URL } from '../../config';
+import { authHeaders } from '../../sample';
 import { AppText as Text } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { Sparkline } from '../../components/Charts';
@@ -26,7 +28,7 @@ import { t } from '../../i18n';
 import { counted, egp, monthText, planName } from '../../ownerDash';
 import { labelOf, odt } from '../../ownerDashText';
 import { useRightsState } from '../../rights';
-import { spacing, useTheme } from '../../theme';
+import { radius, spacing, useTheme } from '../../theme';
 
 /** What the owner's pages share: the page frame, the owner-only guard, and the pieces shown on more than one page. */
 
@@ -216,11 +218,45 @@ export function Approvals({ lang }: { lang: Lang }) {
   );
 }
 
+/** Authenticated preview sheet for an uploaded payment proof screenshot. */
+function ProofSheet({ id, name, lang, onClose }: { id: string; name: string; lang: Lang; onClose: () => void }) {
+  const { colors } = useTheme();
+  const token = useAuth((s) => s.token);
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const uri = `${API_BASE_URL}/api/v1/platform/payments/${encodeURIComponent(id)}/proof`;
+  return (
+    <Sheet visible onClose={onClose} title={lang === 'ar' ? `إيصال ${name}` : `Receipt · ${name}`} testID="proof-sheet">
+      <View style={[ownerStyles.proofBox, { backgroundColor: colors.cardSubtle }]}>
+        {status === 'error' ? (
+          <Text testID="proof-error" variant="bodySm" style={[ownerStyles.proofError, { color: colors.danger }]}>
+            {lang === 'ar' ? 'مقدرناش نعرض الإيصال. جرّب تاني.' : 'Could not load the receipt. Try again.'}
+          </Text>
+        ) : (
+          <>
+            <Image
+              testID="proof-image"
+              accessibilityLabel={lang === 'ar' ? `إيصال تحويل ${name}` : `Transfer receipt for ${name}`}
+              source={{ uri, headers: token ? authHeaders(token) : undefined }}
+              style={ownerStyles.proofImage}
+              resizeMode="contain"
+              onLoad={() => setStatus('loaded')}
+              onError={() => setStatus('error')}
+            />
+            {status === 'loading' ? <ActivityIndicator testID="proof-loading" color={colors.primary} style={StyleSheet.absoluteFill} /> : null}
+          </>
+        )}
+      </View>
+      <Button testID="proof-close" variant="quiet" label={lang === 'ar' ? 'قفل' : 'Close'} onPress={onClose} />
+    </Sheet>
+  );
+}
+
 export function PendingPayments({ items, lang, page, onAgency }: { items: (Omit<OwnerPayment, 'reference'> & { reference?: string | null })[]; lang: Lang; page: string; onAgency?: (id: string, name: string) => void }) {
   const { colors } = useTheme();
   const qc = useQueryClient();
   const { confirm, sheet } = useConfirmAction();
   const [asking, setAsking] = useState<{ id: string; kind: 'received' | 'reason'; amount: number; name: string } | null>(null);
+  const [proof, setProof] = useState<{ id: string; name: string } | null>(null);
   const answer = (value: string, n: number) => {
     if (!asking) return;
     const { id, kind, name } = asking;
@@ -245,6 +281,11 @@ export function PendingPayments({ items, lang, page, onAgency }: { items: (Omit<
             <LinkRow first title={p.agencyName} value={n} detail={[paymentWhat(lang, p), p.reference ? odt(lang, 'reference', { r: p.reference }) : null, p.reported ? [odt(lang, 'reported'), p.proofRef].filter(Boolean).join(' ') : null, rowDate(lang, p.at)].filter(Boolean).join(' · ')}
               onPress={onAgency ? () => onAgency(p.agencyId, p.agencyName) : undefined} />
             <View style={ownerStyles.buttons}>
+              {p.hasImage ? (
+                <View style={ownerStyles.button}>
+                  <Button testID={`pay-proof-${p.id}`} variant="tonal" label={lang === 'ar' ? 'عرض الإيصال' : 'View receipt'} onPress={() => setProof({ id: p.id, name: p.agencyName })} />
+                </View>
+              ) : null}
               <View style={ownerStyles.button}>
                 <Button testID={`pay-confirm-${p.id}`} label={odt(lang, 'confirmPay')} onPress={() => setAsking({ id: p.id, kind: 'received', amount: p.amountEgp, name: p.agencyName })} />
               </View>
@@ -261,6 +302,7 @@ export function PendingPayments({ items, lang, page, onAgency }: { items: (Omit<
           </View>
         );
       })}
+      {proof ? <ProofSheet key={proof.id} id={proof.id} name={proof.name} lang={lang} onClose={() => setProof(null)} /> : null}
       {asking ? <AskSheet key={`${asking.id}-${asking.kind}`} lang={lang} visible onClose={() => setAsking(null)} numeric={asking.kind === 'received'} initial={asking.kind === 'received' ? String(asking.amount) : ''}
         title={odt(lang, asking.kind === 'received' ? 'confirmPay' : 'rejectPay')} label={odt(lang, asking.kind === 'received' ? 'received' : 'rejectReason')} onReview={answer} /> : null}
       {sheet}
@@ -358,4 +400,7 @@ export const ownerStyles = StyleSheet.create({
   tight: { gap: spacing.xs },
   figure: { flexShrink: 1, fontVariant: ['tabular-nums'] },
   code: { padding: spacing.sm, direction: 'ltr', textAlign: 'left', writingDirection: 'ltr' },
+  proofBox: { height: 360, borderRadius: radius.sm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
+  proofImage: { width: '100%', height: '100%' },
+  proofError: { textAlign: 'center' },
 });

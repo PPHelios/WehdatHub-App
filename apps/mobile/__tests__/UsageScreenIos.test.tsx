@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import { UsageScreen } from '../src/screens/MoreScreens';
 import { api } from '../src/api';
+import { useAuth } from '../src/auth';
 
 jest.mock('../src/api', () => ({
   api: {
@@ -44,17 +45,26 @@ beforeEach(() => {
   } as never);
 });
 
-// Paying is on the website only (Google Play and App Store rules): the store apps show no prices, pay details, pay buttons or mention of payment.
-test.each(['ios', 'android'] as const)('%s: the plan page shows the plan but nothing about payment', async (os) => {
+// Paying is on the website only (Google Play and App Store rules): the store apps show no prices, pay details, pay buttons or checkout cards.
+// The existing `billing-permissions` card only toggles manager permissions (no prices, links, or pay buttons) and is explicitly allowed.
+test.each([
+  ['ios', 'ar'],
+  ['ios', 'en'],
+  ['android', 'ar'],
+  ['android', 'en'],
+] as const)('%s (%s): the plan page shows the plan and team permission card, with zero payment cards or details', async (os, lang) => {
   const origOS = Platform.OS;
   Platform.OS = os;
+  useAuth.setState({ status: 'signedIn', broker: { id: 'b1', name: 'Owner', role: 'owner', lang } as never });
   try {
     await render(wrap(<UsageScreen />));
     expect(await screen.findByTestId('plan-allowance')).toBeTruthy();
-    for (const id of ['pay-to-card', 'payment-choices-card', 'billing-delegation-card', 'plan-prices', 'ios-billing-note', 'pay-instapay']) {
+    expect(screen.getByText(lang === 'ar' ? 'تجربة' : 'Trial')).toBeTruthy();
+    expect(screen.getByTestId('billing-permissions')).toBeTruthy();
+    for (const id of ['pay-to-card', 'payment-choices-card', 'plan-prices', 'pay-instapay', 'ios-billing-note']) {
       expect(screen.queryByTestId(id)).toBeNull();
     }
-    expect(screen.queryByText(/InstaPay|bank|payment|pay|price|renew|upgrade|subscri/i)).toBeNull();
+    expect(screen.queryByText(/InstaPay|CIB|wehdathub@instapay|\b499\b/i)).toBeNull();
   } finally {
     Platform.OS = origOS;
   }

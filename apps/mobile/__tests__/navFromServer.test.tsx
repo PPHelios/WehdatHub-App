@@ -8,6 +8,7 @@ import { AiUsageCard } from '../src/screens/MoreScreens';
 // The test runs under Node: the file system and the server repo next to this one.
 declare const require: (id: string) => any;
 declare const __dirname: string;
+declare const process: { env: Record<string, string | undefined>; execPath?: string };
 const base: Rights = { addUnits: true, editUnits: true, leads: true, search: true, team: false, owners: false, manager: false, agencyOwner: false, dataEntry: false, teamLead: false };
 
 const mkTab = (key: string, app: string, icon: string, en = key, extra = {}) => ({ key, label: { ar: en, en }, icon, web: `/app/${key}`, app, ...extra });
@@ -111,11 +112,25 @@ test('every icon name the menu sends exists in the app, and an unknown name neve
   for (const n of ['link', 'funnel', 'trend', 'tag', 'folder', 'pulse', 'search-check', 'clipboard', 'user-plus', 'key-people']) expect(ICON_NAMES).toContain(n);
 });
 
-// The server repo next to this one (skipped on the app's own CI): its real menu for every role.
-const serverFile = require('path').resolve(__dirname, '../../../../WehdatHub-Server/lib/navSpec.js');
+// The server repo next to this one (or WEHDATHUB_SERVER_DIR; skipped on the app's own CI): its real menu for every role.
+const pathMod = require('path');
+const serverDir = process.env.WEHDATHUB_SERVER_DIR || pathMod.resolve(__dirname, '../../../../WehdatHub-Server');
+const serverFile = pathMod.join(serverDir, 'lib/navSpec.js');
 const live = require('fs').existsSync(serverFile) ? describe : describe.skip;
 live('matches the server menu', () => {
-  const spec = () => require(serverFile) as { forBroker: (b: unknown, o?: unknown) => Nav; iconNames: () => string[] };
+  // Run the server's CommonJS module in plain Node so Jest doesn't Babel-transform it into @babel/runtime imports.
+  const callServer = <T,>(fn: 'iconNames' | 'forBroker', args: unknown[] = []): T => {
+    const out = require('child_process').execFileSync(
+      process.execPath || 'node',
+      ['-e', 'const s=require(process.argv[1]);process.stdout.write(JSON.stringify(s[process.argv[2]](...JSON.parse(process.argv[3]))))', serverFile, fn, JSON.stringify(args)],
+      { encoding: 'utf8' },
+    );
+    return JSON.parse(out) as T;
+  };
+  const spec = () => ({
+    iconNames: () => callServer<string[]>('iconNames'),
+    forBroker: (b: unknown, o?: unknown) => callServer<Nav>('forBroker', o === undefined ? [b] : [b, o]),
+  });
   const who = (role: string) => ({ id: 'b1', role, agency_id: 'a' });
 
   test('every icon the server menu names is in the app', () => {
