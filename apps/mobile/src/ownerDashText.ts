@@ -48,7 +48,7 @@ const ar = {
   signOutAll: 'خرّجه', changePhone: 'غيّر الرقم', signOutAsk: 'تخرّج {a} من كل الأجهزة؟', phoneAsk: 'رقم {a} يبقى {n}؟',
   why_price: 'السعر', why_missing_feature: 'ناقص حاجة', why_hard_to_use: 'صعب', why_not_using: 'مش بيستخدموه', why_other_tool: 'برنامج تاني', why_closed_business: 'قفلوا', why_other: 'سبب تاني',
   monthlyProfit: 'ربح الشهر التقديري', renewals: 'تجديدات جاية', expiredPays: 'طلبات دفع انتهت', reopenPay: 'افتحه تاني', refUsed: 'رقم التحويل مستخدم قبل كده', plansWeb: 'الأسعار والباقات', onWeb: 'على الموقع',
-  service: 'الخدمة', maintenance: 'وقف للصيانة', maintenanceMsg: 'رسالة الصيانة', minVersion: 'أقدم نسخة تطبيق مسموحة', saveService: 'احفظ', serviceAsk: 'تحفظ إعدادات الخدمة؟', lastBackup: 'آخر نسخة احتياطية', backupNone: 'مش متظبط', backupOld: '(قديمة)',
+  service: 'الخدمة', maintenance: 'وقف للصيانة', maintenanceMsg: 'رسالة الصيانة', minVersion: 'أقدم نسخة تطبيق مسموحة', minVersionWarn: 'خلي بالك: النسخة دي أحدث من نسختك الحالية ({v}). لو حفظتها هتحتاج تحدّث التطبيق.', saveService: 'احفظ', serviceAsk: 'تحفظ إعدادات الخدمة؟', lastBackup: 'آخر نسخة احتياطية', backupNone: 'مش متظبط', backupError: 'مقدرناش نقرا مخزن النسخ', backupOld: '(قديمة)', replyField: 'رد لصاحب البلاغ (اختياري)',
   announceAsk: 'تبعت الإعلان لكل المديرين؟', announceBody: '«{t}» هيوصل على طول، ومينفعش يتسحب.', announceNeed: 'اكتب عنوان ونص.', announceDone: 'اتبعت لـ {n}.',
   heardAbout: 'عرفتنا منين؟ (اختياري)',
 
@@ -104,7 +104,7 @@ const en: Record<keyof typeof ar, string> = {
   signOutAll: 'Sign out', changePhone: 'Change number', signOutAsk: 'Sign {a} out everywhere?', phoneAsk: 'Change the number of {a} to {n}?',
   why_price: 'Price', why_missing_feature: 'Missing feature', why_hard_to_use: 'Hard to use', why_not_using: 'Not using it', why_other_tool: 'Another tool', why_closed_business: 'Business closed', why_other: 'Other',
   monthlyProfit: 'Estimated monthly profit', renewals: 'Renewals coming', expiredPays: 'Expired payment requests', reopenPay: 'Reopen', refUsed: 'Bank reference used before', plansWeb: 'Plans and prices', onWeb: 'On the website',
-  service: 'Service', maintenance: 'Maintenance pause', maintenanceMsg: 'Maintenance message', minVersion: 'Oldest app version allowed', saveService: 'Save', serviceAsk: 'Save the service settings?', lastBackup: 'Last database backup', backupNone: 'Not set up', backupOld: '(old)',
+  service: 'Service', maintenance: 'Maintenance pause', maintenanceMsg: 'Maintenance message', minVersion: 'Oldest app version allowed', minVersionWarn: 'Heads up: this version is newer than your current app ({v}). Saving it may ask you to update.', saveService: 'Save', serviceAsk: 'Save the service settings?', lastBackup: 'Last database backup', backupNone: 'Not set up', backupError: 'Backup check failed', backupOld: '(old)', replyField: 'Reply to reporter (optional)',
   announceAsk: 'Send this to every manager?', announceBody: '"{t}" goes out right away and cannot be taken back.', announceNeed: 'Write a title and a text.', announceDone: 'Sent to {n}.',
   heardAbout: 'How did you hear about us? (optional)',
 

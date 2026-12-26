@@ -25,7 +25,7 @@ export interface OwnerAgencyRow {
 }
 export interface OwnerAgencies { items: OwnerAgencyRow[]; counts: Partial<Record<OwnerAgencyFilter, number>> }
 
-export interface OwnerAgencyPayment { id: string; kind: string; plan: string | null; months: number | null; amountEgp: number; status: string; at: string }
+export interface OwnerAgencyPayment { id: string; kind: string; plan: string | null; months: number | null; amountEgp: number; status: string; gift?: boolean; at: string }
 export interface OwnerAgencyInsight extends OwnerAgencyRow {
   people: { id: string; name: string; role: string; lastActive: string | null }[];
   actions: { id: string; week: number; prevWeek: number }[];
