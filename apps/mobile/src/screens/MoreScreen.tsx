@@ -9,6 +9,7 @@ import { useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
+import { Field } from '../components/Field';
 import { AppSettings } from '../components/AppSettings';
 import { SampleCards } from '../components/SampleCards';
 import { sampleStop } from '../sample';
@@ -101,6 +102,27 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const queries = useQueryClient();
   const { appearance, clientLang, setAppearance, setClientLang } = usePrefs();
   const setLang = useAuth((a) => a.setLang);
+  const saveLocalEmail = useAuth((a) => a.setEmail);
+  const [emailInput, setEmailInput] = useState(broker?.email ?? '');
+  const [emailBusy, setEmailBusy] = useState(false);
+  useEffect(() => { setEmailInput(broker?.email ?? ''); }, [broker?.email]);
+  const saveEmail = async () => {
+    const trimmed = emailInput.trim().toLowerCase();
+    if (trimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      toast(t(lang, 'emailBad'), true);
+      return;
+    }
+    setEmailBusy(true);
+    try {
+      const r = await api.setEmail(trimmed || null);
+      await saveLocalEmail(r.email);
+      toast(t(lang, 'emailSaved'));
+    } catch {
+      toast(t(lang, 'emailBad'), true);
+    } finally {
+      setEmailBusy(false);
+    }
+  };
 
   const changeLang = async (l: 'ar' | 'en') => {
     if (sampleStop()) return;
@@ -285,6 +307,13 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
         <>
           <Text testID="settings-me" variant="heading" style={[styles.section, { color: colors.text }]}>{t(lang, 'mrMe')}</Text>
           <AppSettings />
+          {(rights.manager || rights.agencyOwner || isSolo) ? (
+            <Card variant="elevated" testID="profile-email-card" style={styles.groupPad}>
+              <Field testID="profile-email-input" label={t(lang, 'emailLabel')} value={emailInput} onChangeText={setEmailInput} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="name@example.com" />
+              <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'emailHint')}</Text>
+              <Button testID="profile-email-save" size="sm" variant="secondary" label={t(lang, 'save')} loading={emailBusy} onPress={saveEmail} />
+            </Card>
+          ) : null}
           <Card variant="elevated" style={styles.group}>
             <SettingsRow testID="settings-open-notifications" label={t(lang, 'notifications')} rtl={rtl} last onPress={() => onOpen?.('Notifications')} />
           </Card>

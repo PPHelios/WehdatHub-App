@@ -51,6 +51,7 @@ function signupError(e: unknown, lang: Lang): string {
     if (e.code === 'trial_used') return t(lang, 'trialUsed');
     if (e.code === 'closed') return t(lang, 'signupClosed');
     if (e.code === 'agency') return t(lang, 'needAgency');
+    if (e.code === 'email') return t(lang, 'emailBad');
     if (e.code === 'referral') return t(lang, 'referralBad');
     if (e.code === 'whatsapp_off') return t(lang, 'waOff');
     if (e.status === 503) return t(lang, 'signupOff');
@@ -67,6 +68,7 @@ export function LoginScreen() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [agency, setAgency] = useState('');
   const [tier, setTier] = useState<'solo' | 'team'>('solo');
   const [trialOpts, setTrialOpts] = useState<TrialOptions | null>(null);
@@ -252,9 +254,9 @@ export function LoginScreen() {
   const codeRequest = useRef<string | undefined>(undefined);
 
   const startSignup = async (channel: 'telegram' | 'whatsapp') => {
-    const parsed = signupSchema.safeParse({ name, phone, agency: tier === 'team' ? agency : undefined, tier, channel, lang: LANG, referral });
+    const parsed = signupSchema.safeParse({ name, phone, email, agency: tier === 'team' ? agency : undefined, tier, channel, lang: LANG, referral });
     if (!parsed.success || (tier === 'team' && !agency.trim())) {
-      const key = !name.trim() ? 'needName' : !phoneSchema.safeParse(phone).success ? 'badPhone' : tier === 'team' && !agency.trim() ? 'needAgency' : 'referralBad';
+      const key = !name.trim() ? 'needName' : !phoneSchema.safeParse(phone).success ? 'badPhone' : tier === 'team' && !agency.trim() ? 'needAgency' : parsed.error?.issues.some((i) => i.path[0] === 'email') ? 'emailBad' : 'referralBad';
       return setMessage({ text: (lang) => t(lang, key), bad: true });
     }
     if (channel === 'telegram' && (await Linking.canOpenURL('tg://').catch(() => true)) === false) {
@@ -269,6 +271,7 @@ export function LoginScreen() {
       const res = await api.signup({
         name: parsed.data.name,
         phone: parsed.data.phone,
+        ...(parsed.data.email ? { email: parsed.data.email } : null),
         agency: parsed.data.agency,
         tier: parsed.data.tier,
         channel,
@@ -485,6 +488,9 @@ export function LoginScreen() {
             ) : null}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabelSignup')}</Text>
             <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
+            <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'emailLabel')}</Text>
+            <TextInput testID="signup-email" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={email} onChangeText={(v) => { setEmail(v); if (message?.bad) setMessage(null); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" placeholder="name@example.com" placeholderTextColor={colors.muted} editable={!busy} />
+            <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'emailHint')}</Text>
             {showReferral ? (
               <>
                 <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'referralLabel')}</Text>
