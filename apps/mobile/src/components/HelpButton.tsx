@@ -16,7 +16,7 @@ export function HelpButton({ guide }: { guide: GuideSlug }) {
   const lang = currentLang();
   return (
     <PressableScale soft testID={`help-${guide}`} accessibilityRole="link" accessibilityLabel={t(lang, 'howTo')} hitSlop={8} style={styles.btn}
-      onPress={() => { Linking.openURL(`${API_BASE_URL}/app/guide?page=${guide}&lang=${lang}`).catch(() => undefined); }}>
+      onPress={() => { Linking.openURL(`${API_BASE_URL}/app/guide?page=${guide}&lang=${lang}&app=1`).catch(() => undefined); }}>
       <Icon name="help" color={colors.text} size={22} />
     </PressableScale>
   );
