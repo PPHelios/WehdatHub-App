@@ -21,6 +21,17 @@ describe('payment math cases', () => {
     expect(readFileSync(path.join(__dirname, 'payment-math.fixture.json')).equals(readFileSync(serverFile!))).toBe(true);
   });
 
+  it('rejects discount_pct outside 0..100 and treats empty maintenance_pct as missing', () => {
+    expect(compute({ price: 1_000_000, start: '2026-01-01', deliveryMonths: 12, plan: { discount_pct: -5, years: 5 } })).toEqual({ ok: false, error: 'over_100' });
+    expect(compute({ price: 1_000_000, start: '2026-01-01', deliveryMonths: 12, plan: { discount_pct: 120, years: 5 } })).toEqual({ ok: false, error: 'over_100' });
+    const r = compute({ price: 1_000_000, start: '2026-01-01', deliveryMonths: 12, plan: { years: 5, maintenance_pct: '' as unknown as number } });
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.maintenance).toBeNull();
+      expect(r.first12.missing).toContain('maintenance');
+    }
+  });
+
   it('keeps the rows adding up over many combinations', () => {
     let n = 0;
     for (const price of [999_999, 3_250_001, 12_000_000]) {

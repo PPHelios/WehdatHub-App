@@ -16,7 +16,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
       defaults.set(true, forKey: "wehdathub.rtl_default_set")
     }
     // Meta app events (installs, app opens, sign-ups): only in a build that has the client token.
-    if let token = Bundle.main.object(forInfoDictionaryKey: "FacebookClientToken") as? String, !token.isEmpty {
+    if let token = Bundle.main.object(forInfoDictionaryKey: "FacebookClientToken") as? String, !token.isEmpty, !token.hasPrefix("$(") {
       ApplicationDelegate.shared.application(application, didFinishLaunchingWithOptions: launchOptions)
     }
     return true

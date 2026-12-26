@@ -123,7 +123,9 @@ function computePlan(input: PaymentInput, price: number): PaymentOutcome {
   const years = Number(plan.years ?? 0);
   if (!Number.isFinite(years) || years < 0 || years > MAX_YEARS) return { ok: false, error: 'years' };
   const delivery = input.deliveryMonths === null || input.deliveryMonths === undefined ? null : monthOf(input.deliveryMonths);
-  const net = Math.round(price * (1 - positive(plan.discount_pct) / 100));
+  const discountPct = plan.discount_pct !== null && plan.discount_pct !== undefined && (plan.discount_pct as unknown) !== '' ? num(plan.discount_pct) : 0;
+  if (discountPct < 0 || discountPct > 100) return { ok: false, error: 'over_100' };
+  const net = Math.round(price * (1 - discountPct / 100));
   const share = (pct: unknown) => Math.round(net * (positive(pct) / 100));
   const frequency = paymentFrequency(plan.frequency);
   const step = PAYMENT_STEP_MONTHS[frequency];
@@ -167,7 +169,7 @@ function computePlan(input: PaymentInput, price: number): PaymentOutcome {
   }
 
   const pct = plan.maintenance_pct;
-  const known = pct !== null && pct !== undefined && Number.isFinite(Number(pct));
+  const known = pct !== null && pct !== undefined && (pct as unknown) !== '' && Number.isFinite(Number(pct));
   const maintenance = known ? Math.round(price * (positive(pct) / 100)) : null;
   if (maintenance) {
     const due = plan.maintenance_due || (positive(pct) ? 'delivery' : 'contract');
