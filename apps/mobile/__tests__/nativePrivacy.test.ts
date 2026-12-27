@@ -25,3 +25,10 @@ test('the iPhone privacy file names what the app collects, with no tracking', ()
 test('every iPhone permission text says why', () => {
   expect(read('ios/WehdatHub/Info.plist')).not.toMatch(/UsageDescription<\/key>\s*<string>\s*<\/string>/);
 });
+
+test('the iPhone share extension opens the app via the extension-safe ObjC selector', () => {
+  const swift = read('ios/ShareExt/ShareViewController.swift');
+  expect(swift).toContain('openURL:options:completionHandler:');
+  expect(swift).not.toContain('as? UIApplication');
+  expect(swift).not.toContain('.open(url');
+});

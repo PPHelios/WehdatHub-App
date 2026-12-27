@@ -88,11 +88,20 @@ class ShareViewController: UIViewController {
   /// Opens the app through its own link (an extension has no direct way to), then closes the sheet.
   private func finish(open: Bool = false) {
     if open, let url = URL(string: "wehdathub://share") {
+      let selector = NSSelectorFromString("openURL:options:completionHandler:")
       var responder: UIResponder? = self
       while let r = responder {
-        // iOS 18 ignores the old openURL: selector. Close the sheet only after the app was asked to open.
-        if let app = r as? UIApplication {
-          app.open(url, options: [:]) { _ in self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil) }
+        if !(r is UIViewController), r.responds(to: selector),
+           let cls = object_getClass(r),
+           let method = class_getInstanceMethod(cls, selector) {
+          typealias OpenURLFunc = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?) -> Void
+          let openURL = unsafeBitCast(method_getImplementation(method), to: OpenURLFunc.self)
+          let done: @convention(block) (Bool) -> Void = { _ in
+            DispatchQueue.main.async {
+              self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
+            }
+          }
+          openURL(r, selector, url as NSURL, [:], done)
           return
         }
         responder = r.next

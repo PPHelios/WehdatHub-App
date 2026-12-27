@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Expandable } from '../components/Expandable';
 import { PressableScale } from '../components/PressableScale';
-import { dayText } from '../dates';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
 import type { FlashListRef } from '@shopify/flash-list';
@@ -12,19 +10,14 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
-import { ApiClientError, PlanLockedError, contactPhoneSchema } from '@wehdathub/shared';
+import { ApiClientError, PlanLockedError } from '@wehdathub/shared';
 import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
 import type { ChatPlanPost, CodeState, UnitFields, UploadFile } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
 import { Button } from '../components/Button';
-import { Card } from '../components/Card';
-import { Chevron, Icon } from '../components/Icon';
-import { Sheet } from '../components/Sheet';
 import { enter, layout } from '../motion';
-import { DateField } from '../components/DayPicker';
-import { PhoneField } from '../components/PhoneField';
 import type { RootStackParams } from '../navigation';
 import { toggleKeep } from '../photos';
 import { uploadPhoto } from '../photoUpload';
@@ -37,15 +30,16 @@ import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { spacing, useTheme } from '../theme';
 import { usage } from '../usage';
 import { sendable, withImpliedFeatures } from '../unitRules';
-import { applyPlanPatch, buildImportPosts, codeBadge, countInRange, importCounts, incomplete, keptOf, kindOf, lacksDealType, lacksOwnerPhone, loadAttached, looksLikeZip, missingOf, planPosts, postTime, resolveRange, saveAttached, savable, stagePct, updatePhotoRoom, withDealType, withDefaultTicks, withImpliedOwner, withOwnerPhone, withPlan, withTextPhoneOnly } from '../whatsappImport';
+import { applyPlanPatch, buildImportPosts, codeBadge, importCounts, incomplete, keptOf, kindOf, lacksDealType, lacksOwnerPhone, loadAttached, looksLikeZip, missingOf, planPosts, postTime, resolveRange, saveAttached, savable, stagePct, updatePhotoRoom, withDefaultTicks, withImpliedOwner, withPlan, withTextPhoneOnly } from '../whatsappImport';
 import type { ChatInfo, CodeBadge, ImportPost, PostKind, SinceKind } from '../whatsappImport';
 import { fill, wi } from '../whatsappImportText';
 import { applyMemory, diffDecisions, forgetAll, load as loadMemory, record as recordMemory, restore as restoreMemory } from '../whatsappImportMemory';
 import type { Memory, Outcome } from '../whatsappImportMemory';
 import { ZipImportError, cancelUnpack, cleanUp, openChat, readChat } from '../zipImport';
 import { toast } from '../components/Toast';
-import { StatusBanner } from '../components/StatusBanner';
 import { PostCard } from './WhatsAppImport.parts';
+import { PickPhase, RangePhase, ReadingPhase, type RangeErrorKind, type WaStage } from './WhatsAppImport.phases';
+import { AskSheet, ReviewHeader, type WaAskState, type WaFilter, type WaResultState } from './WhatsAppImport.header';
 import { styles } from './WhatsAppImport.styles';
 
 const Gap = () => <View style={styles.sep} />;
@@ -53,8 +47,6 @@ const Gap = () => <View style={styles.sep} />;
 type Nav = NativeStackNavigationProp<RootStackParams>;
 
 type Phase = 'pick' | 'range' | 'reading' | 'review';
-
-type Stage = 'list' | 'chat' | 'photos' | 'match' | 'codes';
 
 type Opened = Awaited<ReturnType<typeof openChat>>;
 
@@ -93,7 +85,7 @@ export function WhatsAppImportScreen() {
   const [zipName, setZipName] = useState<string>(route.params?.zip?.name ?? '');
   const [phase, setPhase] = useState<Phase>('pick');
   const [pct, setPct] = useState(0);
-  const [stage, setStage] = useState<Stage>('list');
+  const [stage, setStage] = useState<WaStage>('list');
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<ChatInfo | null>(null);
   const [lastImportAt, setLastImportAt] = useState<string | null>(null);
@@ -101,7 +93,7 @@ export function WhatsAppImportScreen() {
   const rangeSelection = useSelectionHighlight(kind, fills.action);
   const [sinceText, setSinceText] = useState('');
   const [untilText, setUntilText] = useState('');
-  const [rangeError, setRangeError] = useState<'since' | 'until' | 'order' | null>(null);
+  const [rangeError, setRangeError] = useState<RangeErrorKind>(null);
   const [list, setList] = useState<ImportPost[]>([]);
   const [videos, setVideos] = useState(0);
   const [missing, setMissing] = useState(0);
@@ -114,7 +106,7 @@ export function WhatsAppImportScreen() {
   const [progress, setProgress] = useState(0);
   const [saveTotal, setSaveTotal] = useState(0);
   const [showDiscarded, setShowDiscarded] = useState(false);
-  const [result, setResult] = useState<{ saved: number; created: number; updated: number; unchanged: string[]; failed: number; photosFailed: string[] } | null>(null);
+  const [result, setResult] = useState<WaResultState>(null);
   // What was decided about this chat's posts in earlier imports (see whatsappImportMemory).
   const [priorSaved, setPriorSaved] = useState<ImportPost[]>([]);
   const [showPrior, setShowPrior] = useState(false);
@@ -123,7 +115,7 @@ export function WhatsAppImportScreen() {
   const [earlierN, setEarlierN] = useState(0);
   const [moreOpen, setMoreOpen] = useState<Record<string, boolean>>({});
   // The confirm sheet (save, forget, leave): what it says and what its action does.
-  const [ask, setAsk] = useState<{ title: string; body?: string; cancel: string; go: string; destructive?: boolean; onGo: () => void } | null>(null);
+  const [ask, setAsk] = useState<WaAskState>(null);
   const memory = useRef<Memory>({});
   const noRecord = useRef(false);
   const dir = useRef<string | null>(null);
@@ -132,14 +124,14 @@ export function WhatsAppImportScreen() {
   const unmounted = useRef(false);
   const opened = useRef<Opened | null>(null);
   const signal = useRef<{ cancelled: boolean }>({ cancelled: false });
-  const stageRef = useRef<Stage>('list');
+  const stageRef = useRef<WaStage>('list');
   const savingRef = useRef(false);
   const loop = useRef<Promise<void> | null>(null);
   const photoFails = useRef<string[]>([]);
 
   const patchPost = useCallback((id: string, change: Partial<ImportPost>) => setList((l) => l.map((p) => (p.id === id ? { ...p, ...change } : p))), []);
   const setPhotos = useCallback((id: string, fn: (photos: UploadFile[]) => UploadFile[]) => setList((l) => l.map((p) => (p.id === id ? { ...p, photos: fn(p.photos) } : p))), []);
-  const goStage = (s: Stage) => { stageRef.current = s; setStage(s); };
+  const goStage = (s: WaStage) => { stageRef.current = s; setStage(s); };
 
   // The zip stays open while the screen is open. Closing waits for a save in progress (it is told to stop), then removes the photos and the zip copy.
   useEffect(() => () => {
@@ -349,7 +341,7 @@ export function WhatsAppImportScreen() {
   badgesRef.current = badges;
   // Only the posts still to decide are listed (virtualized: the cards and their photo strips are made for what is on screen).
   // View filter only: it never touches discarded, ticks or what is saved.
-  const [filter, setFilter] = useState<'all' | 'new' | 'updated' | 'fix'>('all');
+  const [filter, setFilter] = useState<WaFilter>('all');
   const filterSelection = useSelectionHighlight(filter, fills.action);
   const [hideUnchanged, setHideUnchanged] = useState(true);
   const viewable = useMemo(() => list.map((p, index) => ({ p, index, k: kindOf(p, badges[index] ?? { kind: 'none' }) })).filter(({ p }) => p.state !== 'saved' && !p.discarded), [list, badges]);
@@ -658,68 +650,32 @@ export function WhatsAppImportScreen() {
   }
 
   if (phase === 'reading') {
-    const label = stage === 'list' ? W.stageList : stage === 'chat' ? W.stageChat : stage === 'photos' ? W.stagePhotos : stage === 'match' ? W.stageMatch : W.stageCodes;
-    return (
-      <View style={[styles.screen, { backgroundColor: colors.bg }, styles.center]}>
-        <Text testID="wa-stage" accessibilityLiveRegion="polite" variant="heading" style={{ color: colors.text }}>{label} · {pct}%</Text>
-        <Text style={{ color: colors.muted }}>{fill(W.stepOf, { i: ['list', 'chat', 'photos', 'match'].indexOf(stage) + 1 || 5, n: 5 })}</Text>
-        <View accessibilityRole="progressbar" accessibilityLabel={W.progressLabel} accessibilityValue={{ min: 0, max: 100, now: pct }} style={[styles.bar, { backgroundColor: colors.border }]}><View testID="wa-bar" style={[styles.barFill, { backgroundColor: colors.chartBar, width: `${pct}%` }]} /></View>
-        <Text style={[styles.tc, { color: colors.muted }]}>{W.keepOpen}</Text>
-        <Button label={W.cancel} variant="secondary" onPress={() => { signal.current.cancelled = true; cancelUnpack(); }} />
-      </View>
-    );
+    return <ReadingPhase W={W} stage={stage} pct={pct} onCancel={() => { signal.current.cancelled = true; cancelUnpack(); }} />;
   }
 
   if (phase === 'pick') {
-    return (
-      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
-        {[W.step1, W.step2, W.step3].map((s, n) => (
-          <View key={s} testID={`wa-step-${n + 1}`} accessible accessibilityLabel={`${n + 1}. ${s}`} style={styles.row}>
-            <View style={[styles.stepNum, { backgroundColor: colors.primary }]}><Text weight="bold" style={{ color: colors.onPrimary }}>{n + 1}</Text></View>
-            <Text style={[styles.flex, { color: colors.text }]}>{s}</Text>
-          </View>
-        ))}
-        <Text variant="caption" style={{ color: colors.muted }}>{W.privacyLine}</Text>
-        {error ? <Text accessibilityRole="alert" testID="wa-error" style={{ color: colors.danger }}>{error}</Text> : null}
-        <Text variant="caption" style={{ color: colors.muted }}>{W.rulesHint}</Text>
-        <Button testID="wa-pick-zip" label={W.pick} onPress={choose} />
-      </ScrollView>
-    );
+    return <PickPhase W={W} error={error} onPick={choose} />;
   }
 
   if (phase === 'range' && info) {
-    const r = resolveRange({ kind, sinceText, untilText }, lastImportAt);
-    const inRange = r.ok ? countInRange(info.perDay, r.since, r.until) : null;
-    const options: { k: SinceKind; label: string }[] = [
-      ...(lastImportAt ? [{ k: 'last' as SinceKind, label: fill(W.sinceLast, { d: dayText(lang, lastImportAt) }) }] : []),
-      { k: '7', label: W.days7 }, { k: '30', label: W.days30 }, { k: '90', label: W.days90 }, { k: 'all', label: W.sinceAll }, { k: 'custom', label: W.sinceCustom },
-    ];
-    const err = rangeError === 'since' ? W.errSince : rangeError === 'until' ? W.errUntil : rangeError === 'order' ? W.errOrder : null;
     return (
-      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
-        <Text variant="heading" style={{ color: colors.text }}>{W.rangeTitle}</Text>
-        {zipName ? <Text style={{ color: colors.muted }} numberOfLines={1}>{zipName}</Text> : null}
-        {error ? <Text accessibilityRole="alert" testID="wa-error" style={{ color: colors.danger }}>{error}</Text> : null}
-        <Text testID="wa-chat-span" style={{ color: colors.text }}>{fill(W.chatSpan, { a: utcDay(info.firstAt) || '-', b: utcDay(info.lastAt) || '-', n: info.total })}</Text>
-        <View style={styles.chips}>
-          {rangeSelection.highlight}
-          {options.map((o) => (
-            <PressableScale soft key={o.k} onLayout={rangeSelection.measure(o.k)} testID={`wa-range-${o.k}`} accessibilityRole="button" accessibilityState={{ selected: kind === o.k }} onPress={() => { setKind(o.k); setRangeError(null); }}
-              style={[styles.chip, { borderColor: kind === o.k ? colors.primary : colors.border }, kind === o.k && !rangeSelection.highlight && fills.action]}>
-              <Text weight={kind === o.k ? 'bold' : 'regular'} style={{ color: kind === o.k ? colors.onPrimary : colors.text }}>{o.label}</Text>
-            </PressableScale>
-          ))}
-        </View>
-        {kind === 'custom' ? (
-          <View style={styles.gap}>
-            <DateField testID="wa-since-input" lang={lang} label={W.sinceInput} value={sinceText} max={untilText || utcDay(info.lastAt)} onChange={(v: string) => { setSinceText(v); setRangeError(null); }} />
-            <DateField testID="wa-until-input" lang={lang} label={W.untilInput} value={untilText} min={sinceText} onChange={(v: string) => { setUntilText(v); setRangeError(null); }} />
-          </View>
-        ) : null}
-        {err ? <Text accessibilityRole="alert" testID="wa-range-error" style={{ color: colors.danger }}>{err}</Text> : null}
-        {inRange !== null ? <Text testID="wa-range-count" style={{ color: colors.muted }}>{fill(W.rangeCount, { n: inRange })}</Text> : null}
-        <Button testID="wa-range-read" label={inRange !== null ? fill(W.readN, { n: inRange }) : W.read} onPress={() => read()} />
-      </ScrollView>
+      <RangePhase
+        W={W}
+        lang={lang}
+        info={info}
+        zipName={zipName}
+        error={error}
+        kind={kind}
+        sinceText={sinceText}
+        untilText={untilText}
+        lastImportAt={lastImportAt}
+        rangeError={rangeError}
+        rangeSelection={rangeSelection}
+        onSelectKind={(k) => { setKind(k); setRangeError(null); }}
+        onChangeSince={(v) => { setSinceText(v); setRangeError(null); }}
+        onChangeUntil={(v) => { setUntilText(v); setRangeError(null); }}
+        onRead={() => read()}
+      />
     );
   }
 
@@ -734,133 +690,55 @@ export function WhatsAppImportScreen() {
         ItemSeparatorComponent={Gap}
         extraData={listExtra}
         ListHeaderComponent={(
-      <View style={styles.headerBox}>
-        <Text testID="wa-summary" weight="bold" style={{ color: colors.text }}>{fill(W.readyLine, { n: counts.willSave, m: counts.errors })}</Text>
-        {truncated ? <Text testID="wa-truncated" style={{ color: colors.accentText }}>{fill(W.truncated, { n: truncated.shown, m: truncated.total, d: truncated.date })}</Text> : null}
-        {videos ? <Text style={{ color: colors.muted }}>{fill(W.videos, { n: videos })}</Text> : null}
-        {missing ? <Text style={{ color: colors.muted }}>{fill(W.missing, { n: missing })}</Text> : null}
-        {counts.saved > 0 ? <Text testID="wa-saved-line" style={{ color: colors.text }}>{fill(W.doneLine, { a: counts.saved })}</Text> : null}
-        {codeStatus === 'failed' ? (
-          <Card testID="wa-codes-failed" accentColor={colors.danger} variant="accent" style={styles.card}>
-            <Text weight="bold" style={{ color: colors.danger }}>{W.codesFailed}</Text>
-            <Button testID="wa-codes-retry" label={W.retry} variant="secondary" disabled={adding} onPress={retryCodes} />
-          </Card>
-        ) : null}
-        {hasTools ? (
-          <PressableScale soft testID="wa-tools-toggle" accessibilityRole="button" accessibilityState={{ expanded: toolsOpen }} onPress={() => setToolsOpen((v) => !v)} style={[styles.row, styles.toolsHead]}>
-            <Icon name="tools" size={16} color={colors.text} />
-            <Text weight="bold" style={[styles.flex, { color: colors.text }]}>{W.tools}</Text>
-            <Chevron color={colors.muted} rtl={lang !== 'en'} expanded={toolsOpen} />
-          </PressableScale>
-        ) : null}
-        <Expandable open={toolsOpen}>
-        <View testID="wa-tools" style={styles.gap}>
-        {bulkCount.deal + bulkCount.owner > 0 ? (
-          <Card testID="wa-bulk" style={styles.card}>
-            <View style={styles.iconRow}><Icon name="tools" size={16} color={colors.text} /><Text variant="body" weight="bold" style={{ color: colors.text }}>{W.bulkTitle}</Text></View>
-            {bulkCount.deal > 0 ? (
-              <View style={styles.gap}>
-                <Text variant="bodySm" style={{ color: colors.text }}>{fill(W.bulkDeal, { n: bulkCount.deal })}</Text>
-                <View style={styles.row}>
-                  <View style={styles.flex}><Button testID="wa-all-rent" label={W.allRent} variant="secondary" loading={bulkBusy === 'rent'} disabled={adding || Boolean(bulkBusy)} onPress={() => applyBulk('rent', (f) => withDealType(f, 'rent'), lacksDealType)} /></View>
-                  <View style={styles.flex}><Button testID="wa-all-sale" label={W.allSale} variant="secondary" loading={bulkBusy === 'sale'} disabled={adding || Boolean(bulkBusy)} onPress={() => applyBulk('sale', (f) => withDealType(f, 'sale'), lacksDealType)} /></View>
-                </View>
-              </View>
-            ) : null}
-            {bulkCount.owner > 0 ? (
-              <View style={styles.gap}>
-                <Text variant="bodySm" style={{ color: colors.text }}>{fill(W.bulkOwner, { n: bulkCount.owner })}</Text>
-                <PhoneField lang={lang} testID="wa-owner-all" label="" value={ownerAll} onChangeText={(v: string) => { setOwnerAll(v); setOwnerBad(false); }} placeholder={W.bulkOwnerPlaceholder} />
-                {ownerBad ? <StatusBanner tone="danger" testID="wa-owner-bad" message={W.bulkBadPhone} /> : null}
-                <Button testID="wa-owner-apply" label={W.bulkOwnerApply} variant="secondary" loading={bulkBusy === 'owner'} disabled={adding || Boolean(bulkBusy)} onPress={() => {
-                  const ok = contactPhoneSchema.safeParse(ownerAll.trim());
-                  if (!ok.success) { setOwnerBad(true); return undefined; }
-                  return applyBulk('owner', (f) => withOwnerPhone(f, ownerAll.trim()), lacksOwnerPhone);
-                }} />
-              </View>
-            ) : null}
-            {bulkNote ? <StatusBanner tone="success" testID="wa-bulk-done" message={bulkNote} /> : null}
-          </Card>
-        ) : bulkNote ? <StatusBanner tone="success" testID="wa-bulk-done" message={bulkNote} /> : null}
-        {counts.errors + counts.unchanged > 0 ? <Button testID="wa-discard-errors" label={fill(W.discardErrors, { x: counts.errors, y: counts.unchanged })} variant="secondary" size="sm" disabled={adding} onPress={discardErrors} /> : null}
-        {counts.remaining > 0 ? <Button testID="wa-select-valid" label={W.selectValid} variant="secondary" size="sm" disabled={adding} onPress={selectValid} /> : null}
-        {viewCounts.unchanged > 0 ? (
-          <PressableScale soft testID="wa-hide-unchanged" accessibilityRole="checkbox" accessibilityState={{ checked: hideUnchanged }} onPress={() => setHideUnchanged((v) => !v)} style={styles.row}>
-            <View style={[styles.box, { borderColor: colors.primaryText }, hideUnchanged && { backgroundColor: colors.primary }]}>
-              {hideUnchanged ? <Icon name="check" size={16} color={colors.onPrimary} /> : null}
-            </View>
-            <Text style={[styles.flex, { color: colors.text }]}>{W.hideUnchanged}</Text>
-          </PressableScale>
-        ) : null}
-        {memCount > 0 ? <PressableScale soft testID="wa-forget" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={confirmForget}><Text style={[styles.underline, { color: colors.muted }]}>{W.forget}</Text></PressableScale> : null}
-        {forgotNote === 'ok' ? <StatusBanner tone="success" testID="wa-forgot-note" message={W.forgotten} /> : null}
-        {forgotNote === 'fail' ? <StatusBanner tone="danger" testID="wa-forgot-failed" message={W.forgetFailed} /> : null}
-        </View>
-        </Expandable>
-        {readFailed ? (
-          <Card testID="wa-read-failed" accentColor={colors.danger} variant="accent" style={styles.card}>
-            <Text weight="bold" style={{ color: colors.danger }}>{W.readFailed}</Text>
-            <Button testID="wa-read-retry" label={W.retry} variant="secondary" onPress={retryDetails} />
-          </Card>
-        ) : null}
-        {counts.discarded > 0 ? (
-          <Card testID="wa-discarded-bar" style={styles.card}>
-            <View style={styles.row}>
-              <PressableScale soft testID="wa-discarded-toggle" accessibilityRole="button" style={styles.flex} onPress={() => { setShowDiscarded((v) => !v); }}>
-                <Text style={{ color: colors.text }}>{fill(W.discardedLine, { n: counts.discarded })}</Text>
-                {earlierN > 0 ? <Text testID="wa-earlier-line" variant="caption" style={{ color: colors.muted }}>{fill(W.earlierLine, { n: earlierN })}</Text> : null}
-              </PressableScale>
-              <PressableScale soft testID="wa-restore-all" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={restoreAll}><Text weight="bold" style={{ color: colors.primaryInk }}>{W.restoreAll}</Text></PressableScale>
-            </View>
-            {showDiscarded ? list.filter((p) => p.discarded && p.state !== 'saved').map((p) => (
-              <View key={p.id} style={styles.row}>
-                <Text variant="caption" style={[styles.flex, { color: colors.muted }]} numberOfLines={1}>{p.post.code ? `${p.post.code} · ` : ''}{p.post.orig || p.post.text}</Text>
-                <PressableScale soft testID={`wa-restore-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.restorePost, { c: p.post.code ?? p.id })} disabled={adding} style={styles.hit} onPress={() => restore(p.id)}><Text weight="bold" style={{ color: colors.primaryInk }}>{W.restore}</Text></PressableScale>
-              </View>
-            )) : null}
-          </Card>
-        ) : null}
-        {result ? (
-          <Card testID="wa-result" style={styles.card}>
-            <Text weight="bold" style={{ color: colors.text }}>{W.resultTitle}</Text>
-            <Text style={{ color: colors.text }}>{fill(W.resultLine, { n: result.saved, a: result.created, b: result.updated, y: result.unchanged.length })}</Text>
-            {result.unchanged.length ? <Text testID="wa-result-unchanged" style={{ color: colors.muted }}>{fill(W.resultUnchanged, { list: result.unchanged.join(J) })}</Text> : null}
-            {result.photosFailed.length ? <Text testID="wa-result-photos" style={{ color: colors.danger }}>{fill(W.resultPhotosFailed, { list: result.photosFailed.join(J) })}</Text> : null}
-            {result.failed ? <Text style={{ color: colors.danger }}>{fill(W.resultFailed, { n: result.failed })} · {W.failedNext}</Text> : <Text style={{ color: colors.muted }}>{W.resultNext}</Text>}
-          </Card>
-        ) : null}
-        {kindsShown > 1 ? (
-          <View style={styles.chips}>
-            {filterSelection.highlight}
-            {([['all', W.filterAll, viewCounts.new + viewCounts.updated + viewCounts.fix + (hideUnchanged ? 0 : viewCounts.unchanged)], ['new', W.filterNew, viewCounts.new], ['updated', W.filterUpdated, viewCounts.updated], ['fix', W.filterFix, viewCounts.fix]] as const).map(([k, label, n]) => (
-              <PressableScale soft key={k} onLayout={filterSelection.measure(k)} testID={`wa-filter-${k}`} accessibilityRole="button" accessibilityState={{ selected: filter === k }} onPress={() => setFilter(k)}
-                style={[styles.chip, { borderColor: filter === k ? colors.primary : colors.border }, filter === k && !filterSelection.highlight && fills.action]}>
-                <Text weight={filter === k ? 'bold' : 'regular'} style={{ color: filter === k ? colors.onPrimary : colors.text }}>{label} ({n})</Text>
-              </PressableScale>
-            ))}
-          </View>
-        ) : null}
-        {counts.remaining === 0 ? (
-          <View style={styles.gap}>
-            <Text testID="wa-all-added" weight="bold" style={[styles.tc, { color: colors.text }]}>{W.allAdded}</Text>
-            <Button testID="wa-see-units" label={W.seeUnits} onPress={() => nav.navigate('UnitsList', {})} />
-          </View>
-        ) : null}
-        {priorSaved.length > 0 ? (
-          <Card testID="wa-prior-bar" style={styles.card}>
-            <View style={styles.row}>
-              <Text testID="wa-prior-line" style={[styles.flex, { color: colors.text }]}>{fill(W.priorLine, { n: priorSaved.length })}</Text>
-              <PressableScale soft testID="wa-prior-toggle" accessibilityRole="button" style={styles.hit} onPress={() => setShowPrior((v) => !v)}><Text weight="bold" style={{ color: colors.primaryInk }}>{showPrior ? W.priorHide : W.priorShow}</Text></PressableScale>
-            </View>
-            {showPrior ? priorSaved.map((p) => (
-              <View key={p.id} style={styles.row}>
-                <Text variant="caption" style={[styles.flex, { color: colors.muted }]} numberOfLines={1}>{p.post.code ? `${p.post.code} · ` : ''}{p.post.orig || p.post.text}</Text>
-                <PressableScale soft testID={`wa-bring-${p.id}`} accessibilityRole="button" accessibilityLabel={fill(W.restorePost, { c: p.post.code ?? p.id })} disabled={adding} style={styles.hit} onPress={() => bringBack(p.id)}><Text weight="bold" style={{ color: colors.primaryInk }}>{W.restore}</Text></PressableScale>
-              </View>
-            )) : null}
-          </Card>
-        ) : null}
-      </View>
+          <ReviewHeader
+            W={W}
+            lang={lang}
+            J={J}
+            counts={counts}
+            truncated={truncated}
+            videos={videos}
+            missing={missing}
+            codeStatus={codeStatus}
+            adding={adding}
+            retryCodes={retryCodes}
+            hasTools={hasTools}
+            toolsOpen={toolsOpen}
+            onToggleTools={() => setToolsOpen((v) => !v)}
+            bulkCount={bulkCount}
+            bulkBusy={bulkBusy}
+            applyBulk={applyBulk}
+            ownerAll={ownerAll}
+            onChangeOwnerAll={(v) => { setOwnerAll(v); setOwnerBad(false); }}
+            ownerBad={ownerBad}
+            setOwnerBad={setOwnerBad}
+            bulkNote={bulkNote}
+            discardErrors={discardErrors}
+            selectValid={selectValid}
+            viewCounts={viewCounts}
+            hideUnchanged={hideUnchanged}
+            onToggleHideUnchanged={() => setHideUnchanged((v) => !v)}
+            memCount={memCount}
+            confirmForget={confirmForget}
+            forgotNote={forgotNote}
+            readFailed={readFailed}
+            retryDetails={retryDetails}
+            showDiscarded={showDiscarded}
+            onToggleDiscarded={() => setShowDiscarded((v) => !v)}
+            earlierN={earlierN}
+            restoreAll={restoreAll}
+            list={list}
+            restore={restore}
+            result={result}
+            kindsShown={kindsShown}
+            filterSelection={filterSelection}
+            filter={filter}
+            setFilter={setFilter}
+            onSeeUnits={() => nav.navigate('UnitsList', {})}
+            priorSaved={priorSaved}
+            showPrior={showPrior}
+            onTogglePrior={() => setShowPrior((v) => !v)}
+            bringBack={bringBack}
+          />
         )}
         renderItem={renderPost}
         ListEmptyComponent={counts.remaining > 0 ? <Text testID="wa-empty-filter" style={[styles.tc, { color: colors.muted }]}>{W.emptyFilter}</Text> : undefined}
@@ -874,11 +752,7 @@ export function WhatsAppImportScreen() {
         <Button testID="wa-add" label={buttonLabel} progress={adding ? progress : undefined} disabled={adding || !canSave} onPress={confirmSave} />
         {adding ? <Text style={[styles.tc, { color: colors.muted }]}>{fill(W.savingLine, { d: Math.round(progress * saveTotal), t: saveTotal })} · {W.leaveWarn}</Text> : null}
       </View>
-      <Sheet visible={Boolean(ask)} onClose={() => setAsk(null)} title={ask?.title} testID="wa-ask">
-        {ask?.body ? <Text testID="wa-ask-body" style={{ color: colors.muted }}>{ask.body}</Text> : null}
-        <Button testID="wa-ask-go" label={ask?.go ?? ''} variant={ask?.destructive ? 'danger' : 'primary'} onPress={() => { const go = ask?.onGo; setAsk(null); go?.(); }} />
-        <Button testID="wa-ask-cancel" label={ask?.cancel ?? ''} variant="secondary" onPress={() => setAsk(null)} />
-      </Sheet>
+      <AskSheet ask={ask} onClose={() => setAsk(null)} />
     </View>
   );
 }

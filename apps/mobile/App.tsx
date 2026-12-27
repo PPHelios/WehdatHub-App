@@ -30,7 +30,7 @@ import { loadServer } from './src/server';
 import { StagingBar } from './src/components/StagingBar';
 import { LOCK_AFTER_MS, useLock } from './src/lock';
 import { clearPlaces, usePlaceSync } from './src/placeList';
-import { RootNavigation, navigationRef, atRest, onFirstPage } from './src/navigation';
+import { RootNavigation, navigationRef, atRest, onFirstPage, whenNavReady } from './src/navigation';
 import { startAppFixes } from './src/appFixes';
 import { startAnalytics } from './src/analytics';
 import { installErrorReporting } from './src/errorReport';
@@ -62,18 +62,11 @@ focusManager.setEventListener((handleFocus) => {
   return () => sub.remove();
 });
 
-/** Runs once the screens are up (a cold start from a share or a link); gives up after about 10 seconds. */
-function whenNavReady(fn: () => void, tries = 100) {
-  if (navigationRef.isReady()) fn();
-  else if (tries > 0) setTimeout(() => whenNavReady(fn, tries - 1), 100);
-}
-
 /** What arrives from outside is for the real account: the sample office closes first, and the pages are drawn again before it opens. */
 function openInRealAccount(go: () => void) {
-  const wasInSample = inSample();
+  const prevId = useAuth.getState().broker?.id;
   leaveSample();
-  if (!wasInSample && navigationRef.isReady()) go();
-  else setTimeout(go, 800);
+  whenNavReady(go, { afterRemount: prevId !== useAuth.getState().broker?.id });
 }
 
 export default function App() {
@@ -160,9 +153,12 @@ export default function App() {
     };
     return watchShares((s) => {
       if (!inSample()) return take(s);
-      // Out of the sample office first, then read who this really is before deciding where it goes.
+      // Out of the sample office first, then wait for the real account's navigator before reading /me and navigating.
+      const prevId = useAuth.getState().broker?.id;
       leaveSample();
-      setTimeout(() => { void queries.fetchQuery(meOptions()).catch(() => undefined).then(() => take(s)); }, 800);
+      whenNavReady(() => {
+        void queries.fetchQuery(meOptions()).catch(() => undefined).then(() => take(s));
+      }, { afterRemount: prevId !== useAuth.getState().broker?.id });
     });
   }, [status]);
 

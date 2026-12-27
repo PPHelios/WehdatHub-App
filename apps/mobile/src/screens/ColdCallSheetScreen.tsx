@@ -1,49 +1,41 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { PressableScale } from '../components/PressableScale';
-import { Linking, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiClientError } from '@wehdathub/shared';
-import type { ColdCallRow, ColdCallSheetPage, ColdCallStatus } from '@wehdathub/shared';
+import type { ColdCallRow, ColdCallSheetPage, ColdCallStatus, LeadRequestCriteria } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
-import { Avatar } from '../components/Avatar';
-import { Chips } from '../components/Chips';
 import { ColdCallBlockedSheet } from '../components/ColdCallBlockedSheet';
 import { ColdCallResultsSheet } from '../components/ColdCallResultsSheet';
 import { ColdCallReviewSheet } from '../components/ColdCallReviewSheet';
 import { ColdCallRunsSheet } from '../components/ColdCallRunsSheet';
-import { Field } from '../components/Field';
-import { LeadRequestFields } from '../components/LeadRequestFields';
-import type { LeadRequestCriteria } from '@wehdathub/shared';
 import { Icon } from '../components/Icon';
-import { PhoneText } from '../components/PhoneText';
-import { Pill } from '../components/Pill';
-import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
+import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { toast } from '../components/Toast';
-import { viewingInstant } from '../components/ViewingForm';
-import { cairoToday, DayPicker } from '../components/DayPicker';
-import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { tick } from '../haptics';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { useRightsState } from '../rights';
 import { useTheme } from '../theme';
-import { type StatusTab, STATUS_TABS, STATUS_KEY, unitSummary, STATUS_TONE, QUICK_OUTCOMES, CB_HOURS, patchCachedRow } from './ColdCallSheet.parts';
+import { type StatusTab, STATUS_TABS, STATUS_KEY, patchCachedRow } from './ColdCallSheet.parts';
+import { ColdCallRowCard } from './ColdCallSheet.row';
+import { AssignSheet, CallbackSheet, ConvertLeadSheet, LogOutcomeSheet, MoreRowSheet, QuickNoteSheet, SheetManageSheet, type AssignTarget } from './ColdCallSheet.sheets';
 import { styles } from './ColdCallSheet.styles';
 
 export { patchCachedRow } from './ColdCallSheet.parts';
 
 /** Cold Calling sheet workspace: 1-tap outcomes, callback scheduler, assignment, and lead conversion. */
 export function ColdCallSheetScreen() {
-  const { colors, elev, fills } = useTheme();
+  const { colors, fills } = useTheme();
   const lang = currentLang();
   const { rights, workspace } = useRightsState();
   const solo = workspace?.mode === 'solo';
@@ -64,7 +56,7 @@ export function ColdCallSheetScreen() {
   const [cbHour, setCbHour] = useState(10);
   const [cbNotes, setCbNotes] = useState('');
 
-  const [assignTarget, setAssignTarget] = useState<{ kind: 'sheet' } | { kind: 'row'; row: ColdCallRow } | null>(null);
+  const [assignTarget, setAssignTarget] = useState<AssignTarget>(null);
 
   const [convKind, setConvKind] = useState<"buyer" | "tenant">("buyer");
   const [convRequest, setConvRequest] = useState<LeadRequestCriteria>({});
@@ -373,184 +365,30 @@ export function ColdCallSheetScreen() {
     setCalling(false);
   };
   const renderRow = useCallback(
-    ({ item }: { item: ColdCallRow }) => {
-      const statusLocked = ['converted', 'existing_lead', 'need_unit', 'unit_collected'].includes(item.status);
-      const canAct = item.canWork && !statusLocked;
-      const blocked = item.status === 'do_not_contact';
-      const canConvertLead = item.canWork && !blocked && !item.converted_lead_id && item.status !== 'existing_lead';
-      const canConvertOwner = item.canWork && !blocked && !item.converted_owner_id;
-
-      const showLeadLink = Boolean(item.converted_lead_id) && !isDataEntry && Boolean(item.converted_lead_ref);
-      const sheetKind = item.sheet_kind ?? sheet?.sheet_kind ?? 'leads';
-      // Older servers omit call_phone; null means no number on this row is callable any more.
-      const dialPhone = item.call_phone === undefined ? item.phone_e164 : item.call_phone;
-
-      return (
-        <View
-          testID={`cc-row-${item.id}`}
-          style={[styles.card, elev('sm'), { backgroundColor: colors.card, borderColor: colors.border }]}
-        >
-          <View style={styles.rowHeader}>
-            <View style={styles.flex}>
-              <Text variant="body" weight="bold" style={{ color: colors.text }} numberOfLines={2}>
-                {item.name || dialPhone}
-              </Text>
-              {dialPhone ? <PhoneText value={dialPhone} style={{ color: colors.muted }} /> : null}
-              {item.area_or_compound ? (
-                <Text variant="caption" style={{ color: colors.muted }} numberOfLines={1}>
-                  {item.area_or_compound}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-          <View style={styles.badges}>
-            <View testID={`cc-status-badge-${item.id}`}>
-              <Pill label={t(lang, STATUS_KEY[item.status])} tone={STATUS_TONE[item.status]} />
-            </View>
-            <View style={styles.person}>
-              {item.assignee_name ? <Avatar name={item.assignee_name} uri={item.assignee_avatar_url} hidden={item.assignee_avatar_hidden} size={28} /> : null}
-              <Text variant="caption" style={{ color: colors.muted }}>{item.assignee_name ?? t(lang, 'unassigned')}</Text>
-            </View>
-            {item.status === 'call_back' && item.callback_at ? (
-              <Pill label={`${t(lang, 'cc_call_back')}: ${rowDate(lang, item.callback_at)}`} tone="warn" />
-            ) : null}
-          </View>
-          {item.unit_fields ? (
-            <Text testID={`cc-unit-${item.id}`} variant="caption" style={{ color: colors.muted }}>
-              {t(lang, 'cc_fromSheet')}: {unitSummary(item.unit_fields, lang)}
-            </Text>
-          ) : null}
-
-          {item.ownerMatch?.exists ? (
-            <View testID={`cc-owner-match-${item.id}`} style={[styles.crossBox, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
-              <Text variant="caption" weight="bold" style={{ color: colors.text }}>
-                {item.ownerMatch.isVip
-                  ? `⭐ ${t(lang, 'cc_vipOwner')}`
-                  : `🏠 ${t(lang, 'cc_alreadyOwner')}${item.ownerMatch.name ? `: ${item.ownerMatch.name}` : item.ownerMatch.code ? ` (${item.ownerMatch.code})` : ''}`}
-              </Text>
-            </View>
-          ) : null}
-
-          {item.crossSheet ? (
-            <View testID={`cc-cross-${item.id}`} style={[styles.crossBox, { backgroundColor: colors.primarySoft, borderColor: colors.primaryLine }]}>
-              <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>
-                {t(lang, 'cc_inSheetsN').replace('{n}', String(item.crossSheet.count))}
-                {item.crossSheet.lastStatus ? ` · ${t(lang, 'cc_lastStatus')}: ${t(lang, STATUS_KEY[item.crossSheet.lastStatus])}` : ''}
-                {item.crossSheet.sheets?.length ? ` (${item.crossSheet.sheets.join(', ')})` : ''}
-              </Text>
-            </View>
-          ) : null}
-
-          {item.notes ? (
-            <View style={[styles.noteBox, { backgroundColor: colors.cardSubtle }]}>
-              <Text variant="caption" style={{ color: colors.muted }}>{item.notes}</Text>
-            </View>
-          ) : null}
-
-          <View style={styles.topRow}>
-            <View style={styles.flex}><Button home
-              testID={`cc-call-${item.id}`}
-              size="sm"
-              variant="primary"
-              icon="phone"
-              label={t(lang, 'call')}
-              disabled={!dialPhone || blocked}
-              onPress={() => {
-                Linking.openURL(`tel:${dialPhone}`).catch(() => toast(lang === 'ar' ? 'تعذّر فتح تطبيق الاتصال' : 'Could not open the dialer', true));
-                // Back from the dialer (or cancelled), the caller logs what happened.
-                if (calling && canAct) setLogRow(item);
-              }}
-            /></View>
-          {canAct && !blocked && dialPhone && !/^\+?20(?!1)/.test(dialPhone) ? (
-            <View style={styles.flex}><Button home testID={`cc-whatsapp-${item.id}`} size="sm" variant="secondary" icon="chat" label={t(lang, 'ag_whatsapp')}
-              onPress={() => { Linking.openURL(`https://wa.me/${dialPhone.replace(/\D/g, '')}`).catch(() => undefined); }} /></View>
-          ) : null}
-          </View>
-          {canAct && !blocked ? (
-            <View style={[styles.sectionDivider, { borderTopColor: colors.border }]}>
-              <View style={styles.actionsWrap}>
-                {QUICK_OUTCOMES.filter(({ status: st }) => st === 'no_answer' || st === 'not_interested').map(({ status: st, icon }) => (
-                  <Button home key={st} testID={`cc-status-${st}-${item.id}`} size="sm" variant="secondary" icon={icon}
-                    label={t(lang, STATUS_KEY[st])} disabled={statusMut.isPending || !dialPhone}
-                    onPress={() => statusMut.mutate({ row: item, next: st })} />
-                ))}
-                <PressableScale soft
-                  testID={`cc-status-call_back-${item.id}`}
-                  accessibilityRole="button"
-                  disabled={statusMut.isPending}
-                  onPress={() => openCallback(item)}
-                  style={[styles.outcomeBtn, styles.outcomeInner, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}
-                >
-                  <Icon name="calendar" color={colors.primaryInk} size={14} />
-                  <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'cc_call_back')}</Text>
-                </PressableScale>
-              </View>
-            </View>
-          ) : null}
-
-          <View style={[styles.sectionDivider, { borderTopColor: colors.border }]}>
-            <View style={styles.footerBtns}>
-              {blocked && rights.manager ? (
-                <Button
-                  testID={`cc-unblock-${item.id}`}
-                  size="sm"
-                  variant="warn"
-                  icon="check"
-                  label={t(lang, 'cc_unblock')}
-                  loading={unblockMut.isPending}
-                  onPress={() => setAsk({ title: t(lang, 'cc_unblock'), body: t(lang, 'cc_unblockAsk'), actions: [{ label: t(lang, 'cc_unblock'), variant: 'primary', testID: 'cc-unblock-confirm', onPress: () => unblockMut.mutate(item) }] })}
-                />
-              ) : null}
-              {canConvertLead && (sheetKind !== 'owners' || !canConvertOwner) ? (
-                <Button
-                  testID={`cc-convert-btn-${item.id}`}
-                  size="sm"
-                  variant={sheetKind === 'owners' ? 'secondary' : 'tonal'}
-                  icon="user-plus"
-                  label={t(lang, 'cc_addAsLead')}
-                  onPress={() => openConvert(item)}
-                />
-              ) : null}
-              {canConvertOwner && (sheetKind === 'owners' || !canConvertLead) ? (
-                <Button
-                  testID={`cc-convert-owner-${item.id}`}
-                  size="sm"
-                  variant={sheetKind === 'owners' ? 'tonal' : 'secondary'}
-                  icon="owners"
-                  label={calling ? t(lang, 'cc_ownerNext') : t(lang, 'cc_addOwner')}
-                  loading={convertOwnerMut.isPending && !convertOwnerMut.variables?.stay}
-                  disabled={convertOwnerMut.isPending}
-                  onPress={() => convertOwnerMut.mutate({ row: item })}
-                />
-              ) : null}
-              {canConvertOwner && calling && sheetKind === 'owners' ? (
-                <Button
-                  testID={`cc-convert-owner-stay-${item.id}`}
-                  size="sm"
-                  variant="secondary"
-                  label={t(lang, 'cc_ownerStay')}
-                  loading={convertOwnerMut.isPending && Boolean(convertOwnerMut.variables?.stay)}
-                  disabled={convertOwnerMut.isPending}
-                  onPress={() => convertOwnerMut.mutate({ row: item, stay: true })}
-                />
-              ) : null}
-              {showLeadLink ? (
-                <Button
-                  testID={`cc-lead-link-${item.id}`}
-                  size="sm"
-                  variant="tonal"
-                  icon="leads"
-                  label={`${t(lang, 'cc_openLead')} (${item.converted_lead_ref})`}
-                  onPress={() => nav.navigate('Lead', { ref: item.converted_lead_ref! })}
-                />
-              ) : null}
-              {item.canWork || (item.canAssign && !statusLocked && brokers.length > 0) ? <Button testID={`cc-more-${item.id}`} size="sm" variant="quiet" home label={t(lang, 'moreOptions')} onPress={() => setMoreRow(item)} /> : null}
-            </View>
-          </View>
-        </View>
-      );
-    },
-    [brokers.length, calling, colors, convertOwnerMut, elev, isDataEntry, lang, nav, openCallback, openConvert, rights.manager, sheet?.sheet_kind, statusMut, unblockMut],
+    ({ item }: { item: ColdCallRow }) => (
+      <ColdCallRowCard
+        item={item}
+        lang={lang}
+        sheetKindFallback={sheet?.sheet_kind ?? 'leads'}
+        calling={calling}
+        isDataEntry={isDataEntry}
+        isManager={Boolean(rights.manager)}
+        brokersCount={brokers.length}
+        statusPending={statusMut.isPending}
+        unblockPending={unblockMut.isPending}
+        convertOwnerPending={convertOwnerMut.isPending}
+        convertOwnerStay={Boolean(convertOwnerMut.variables?.stay)}
+        onLogRow={setLogRow}
+        onStatus={(row, next) => statusMut.mutate({ row, next })}
+        onOpenCallback={openCallback}
+        onUnblock={(row) => setAsk({ title: t(lang, 'cc_unblock'), body: t(lang, 'cc_unblockAsk'), actions: [{ label: t(lang, 'cc_unblock'), variant: 'primary', testID: 'cc-unblock-confirm', onPress: () => unblockMut.mutate(row) }] })}
+        onOpenConvert={openConvert}
+        onConvertOwner={(row, stay) => convertOwnerMut.mutate({ row, ...(stay ? { stay } : {}) })}
+        onOpenLead={(ref) => nav.navigate('Lead', { ref })}
+        onMore={setMoreRow}
+      />
+    ),
+    [brokers.length, calling, convertOwnerMut, isDataEntry, lang, nav, openCallback, openConvert, rights.manager, sheet?.sheet_kind, statusMut, unblockMut],
   );
 
   return (
@@ -654,275 +492,110 @@ export function ColdCallSheetScreen() {
         )}
       </View>
 
-      <Sheet visible={Boolean(moreRow)} onClose={() => setMoreRow(null)} title={t(lang, 'moreOptions')} testID="cc-row-more">
-
-        {moreRow ? (() => {
-          const item = moreRow;
-          const statusLocked = ['converted', 'existing_lead', 'need_unit', 'unit_collected'].includes(item.status);
-          const canAct = item.canWork && !statusLocked;
-          const dialPhone = item.call_phone === undefined ? item.phone_e164 : item.call_phone;
-          return (
-            <ScrollView contentContainerStyle={styles.modalBody}>
-              {item.canWork && item.status !== 'do_not_contact' && !item.converted_owner_id && !item.converted_lead_id && item.status !== 'existing_lead' ? (
-                (item.sheet_kind ?? sheet?.sheet_kind) === 'owners'
-                  ? <Button home variant="secondary" label={t(lang, 'cc_addAsLead')} onPress={() => { setMoreRow(null); openConvert(item); }} />
-                  : <Button home variant="secondary" label={t(lang, calling ? 'cc_ownerNext' : 'cc_addOwner')} onPress={() => { setMoreRow(null); convertOwnerMut.mutate({ row: item }); }} />
-              ) : null}
-              {calling && (item.sheet_kind ?? sheet?.sheet_kind) !== 'owners' && item.canWork && !item.converted_owner_id && item.status !== 'do_not_contact' ?
-                <Button home variant="secondary" label={t(lang, 'cc_ownerStay')} onPress={() => { setMoreRow(null); convertOwnerMut.mutate({ row: item, stay: true }); }} /> : null}
-              {item.canWork && item.status !== 'unit_collected' ? (
-                <Button
-                  testID={`cc-create-unit-${item.id}`}
-                  size="sm"
-                  variant="secondary"
-                  icon="building"
-                  label={t(lang, 'cc_createUnit')}
-                  onPress={() => { setMoreRow(null); openCreateUnit(item); }}
-                />
-              ) : null}
-        <PressableScale soft
-          testID="cc-include-notes-toggle"
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: includeNotes }}
-          onPress={() => setIncludeNotes((v) => !v)}
-          style={styles.notesToggleRow}
-        >
-          <Text variant="caption" weight="bold" style={{ color: includeNotes ? colors.primaryInk : colors.muted }}>
-            {includeNotes ? '☑' : '☐'} {t(lang, 'cc_includeNotes')}
-          </Text>
-        </PressableScale>
-              {item.canWork ? (
-                <Button
-                  testID={`cc-note-btn-${item.id}`}
-                  size="sm"
-                  variant="quiet" home
-                  icon="edit"
-                  label={t(lang, 'cc_quickNote')}
-                  onPress={() => {
-                    setMoreRow(null);
-                    setInlineNote(item.notes ?? '');
-                    setNoteRow(item);
-                  }}
-                />
-              ) : null}
-              {item.canAssign && !statusLocked && brokers.length > 0 ? (
-                <Button
-                  testID={`cc-assign-btn-${item.id}`}
-                  size="sm"
-                  variant="quiet" home
-                  icon="team"
-                  label={t(lang, 'cc_assignRow')}
-                  onPress={() => { setMoreRow(null); setAssignTarget({ kind: 'row', row: item }); }}
-                />
-              ) : null}
-              {canAct && dialPhone && item.status !== 'do_not_contact' ? <>
-                <Button home variant="secondary" testID={`cc-status-wrong_number-${item.id}`} label={t(lang, 'cc_wrong_number')} disabled={statusMut.isPending}
-                  onPress={() => { setMoreRow(null); statusMut.mutate({ row: item, next: 'wrong_number' }); }} />
-                <Button home variant="critical" testID={`cc-status-do_not_contact-${item.id}`} label={t(lang, 'cc_do_not_contact')} disabled={statusMut.isPending}
-                  onPress={() => { setMoreRow(null); setAsk({ title: t(lang, 'cc_dncAsk'), body: t(lang, 'cc_dncAskBody'), actions: [{ label: t(lang, 'cc_do_not_contact'), variant: 'danger', testID: 'cc-dnc-confirm', onPress: () => statusMut.mutate({ row: item, next: 'do_not_contact' }) }] }); }} />
-              </> : null}
-              {canAct && dialPhone ? (
-                <Button
-                  testID={`cc-removal-${item.id}`}
-                  size="sm"
-                  variant="quiet" home
-                  icon="trash"
-                  label={t(lang, 'cc_requestRemoval')}
-                  loading={removalMut.isPending}
-                  onPress={() => { setMoreRow(null); setAsk({ title: t(lang, 'cc_requestRemoval'), body: t(lang, 'cc_requestRemovalBody'), actions: [{ label: t(lang, 'cc_requestRemoval'), variant: 'primary', testID: 'cc-removal-confirm', onPress: () => removalMut.mutate(item) }] }); }}
-                />
-              ) : null}
-            </ScrollView>
-          );
-        })() : null}
-      </Sheet>
-      <Sheet visible={sheetMenu} onClose={() => setSheetMenu(false)} title={t(lang, 'cc_manageSheet')} testID="cc-management-sheet">
-        <ScrollView style={styles.pickerScroll} contentContainerStyle={styles.modalBody}>
-          {rights.manager ? <>
-            <Button testID="cc-open-results" variant="secondary" label={t(lang, 'cc_results')} onPress={() => { setSheetMenu(false); setShowResults(true); }} />
-            <Button variant="secondary" label={t(lang, 'cc_campaigns')} onPress={() => { setSheetMenu(false); setShowRuns(true); }} />
-            <Button testID="cc-open-review" variant="secondary" label={t(lang, 'cc_reviewNumbers')} onPress={() => { setSheetMenu(false); setShowReview(true); }} />
-            <Button testID="cc-open-blocked" variant="secondary" label={t(lang, 'cc_do_not_contact')} onPress={() => { setSheetMenu(false); setShowBlocked(true); }} />
-          </> : null}
-          {sheet?.canManage && brokers.length > 0 ? <Button testID="cc-assign-sheet" variant="secondary" label={t(lang, 'cc_assignSheet')} onPress={() => { setSheetMenu(false); setAssignTarget({ kind: 'sheet' }); }} /> : null}
-          {sheet?.canManage ? <Button testID="cc-archive-sheet" variant="quiet" home label={t(lang, sheet.status === 'archived' ? 'cc_restoreSheet' : 'cc_archiveSheet')} onPress={() => {
-            setSheetMenu(false);
-            const archived = sheet.status !== 'archived';
-            setAsk({ title: t(lang, archived ? 'cc_archiveSheet' : 'cc_restoreSheet'), body: t(lang, 'cc_archiveConfirm'), actions: [{ label: t(lang, 'save'), variant: 'primary', onPress: () => archiveSheetMut.mutate(archived) }] });
-          }} /> : null}
-        </ScrollView>
-      </Sheet>
+      <MoreRowSheet
+        moreRow={moreRow}
+        lang={lang}
+        sheetKindFallback={sheet?.sheet_kind}
+        calling={calling}
+        includeNotes={includeNotes}
+        brokersCount={brokers.length}
+        statusPending={statusMut.isPending}
+        removalPending={removalMut.isPending}
+        onClose={() => setMoreRow(null)}
+        onToggleIncludeNotes={() => setIncludeNotes((v) => !v)}
+        onOpenConvert={openConvert}
+        onConvertOwner={(row, stay) => convertOwnerMut.mutate({ row, ...(stay ? { stay } : {}) })}
+        onOpenCreateUnit={openCreateUnit}
+        onQuickNote={(row) => { setInlineNote(row.notes ?? ''); setNoteRow(row); }}
+        onAssignRow={(row) => setAssignTarget({ kind: 'row', row })}
+        onStatus={(row, next) => statusMut.mutate({ row, next })}
+        onAsk={setAsk}
+        onRequestRemoval={(row) => removalMut.mutate(row)}
+      />
+      <SheetManageSheet
+        visible={sheetMenu}
+        lang={lang}
+        isManager={Boolean(rights.manager)}
+        canManage={Boolean(sheet?.canManage)}
+        brokersCount={brokers.length}
+        sheetStatus={sheet?.status}
+        onClose={() => setSheetMenu(false)}
+        onShowResults={() => setShowResults(true)}
+        onShowRuns={() => setShowRuns(true)}
+        onShowReview={() => setShowReview(true)}
+        onShowBlocked={() => setShowBlocked(true)}
+        onAssignSheet={() => setAssignTarget({ kind: 'sheet' })}
+        onAskArchive={(archived) => setAsk({ title: t(lang, archived ? 'cc_archiveSheet' : 'cc_restoreSheet'), body: t(lang, 'cc_archiveConfirm'), actions: [{ label: t(lang, 'save'), variant: 'primary', onPress: () => archiveSheetMut.mutate(archived) }] })}
+      />
       {showRuns && sheet && rights.manager ? <ColdCallRunsSheet sheetId={sheetId} archived={sheet.status === 'archived'} lang={lang} onClose={() => setShowRuns(false)} /> : null}
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="cc-confirm-sheet" />
       {showResults && sheet ? <ColdCallResultsSheet sheetId={sheetId} lang={lang} onClose={() => setShowResults(false)} /> : null}
       {showReview && sheet ? <ColdCallReviewSheet sheetId={sheetId} lang={lang} onClose={() => setShowReview(false)} /> : null}
       {showBlocked ? <ColdCallBlockedSheet lang={lang} onClose={() => setShowBlocked(false)} /> : null}
-      <Sheet visible={Boolean(logRow)} onClose={() => setLogRow(null)} title={t(lang, 'cc_logOutcome')} testID="cc-log-sheet">
-        <View style={styles.modalBody}>
-          {QUICK_OUTCOMES.map(({ status: st }) => (
-            <Button
-              key={st}
-              testID={`cc-log-${st}`}
-              variant={st === 'do_not_contact' ? 'danger' : 'secondary'}
-              label={t(lang, STATUS_KEY[st])}
-              disabled={statusMut.isPending}
-              loading={statusMut.isPending && statusMut.variables?.next === st}
-              onPress={() => {
-                if (!logRow) return;
-                const row = logRow;
-                if (st === 'do_not_contact') {
-                  setLogRow(null);
-                  setAsk({ title: t(lang, 'cc_dncAsk'), body: t(lang, 'cc_dncAskBody'), actions: [{ label: t(lang, 'cc_do_not_contact'), variant: 'danger', testID: 'cc-dnc-confirm', onPress: () => statusMut.mutate({ row, next: st }) }] });
-                } else statusMut.mutate({ row, next: st });
-              }}
-            />
-          ))}
-          <Button testID="cc-log-call_back" variant="secondary" label={t(lang, 'cc_call_back')} onPress={() => { const row = logRow; setLogRow(null); if (row) openCallback(row); }} />
-          <Button variant="quiet" home label={t(lang, 'cancel')} onPress={() => setLogRow(null)} />
-        </View>
-      </Sheet>
-      <Sheet visible={Boolean(callbackRow)} onClose={() => setCallbackRow(null)} title={t(lang, 'cc_callbackWhen')} testID="cc-callback-modal">
-        <View style={styles.modalBody}>
-          <DayPicker testID="cc-cb-day" today={cairoToday()} value={cbDay} onChange={setCbDay} lang={lang} />
-          <Chips testID="cc-cb-hour" options={CB_HOURS.map((h) => ({ value: String(h), label: `${h}:00` }))} value={String(cbHour)} onChange={(v) => setCbHour(Number(v))} />
-          <Field label={t(lang, 'cc_notesPh')} value={cbNotes} onChangeText={setCbNotes} multiline />
-          <Button
-            testID="cc-cb-save"
-            label={t(lang, 'save')}
-            loading={statusMut.isPending}
-            onPress={() => {
-              if (!callbackRow) return;
-              const at = new Date(viewingInstant(cbDay, cbHour)).toISOString();
-              statusMut.mutate({ row: callbackRow, next: 'call_back', callbackAt: at, notes: cbNotes.trim() || undefined });
-            }}
-          />
-          <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setCallbackRow(null)} />
-        </View>
-      </Sheet>
-
-      <Sheet visible={Boolean(assignTarget)} onClose={() => setAssignTarget(null)} title={t(lang, 'assignTo')} testID="cc-assign-modal">
-        <ScrollView style={styles.pickerScroll} contentContainerStyle={styles.modalBody}>
-          {(() => {
-            const assignPending = assignRowMut.isPending || assignSheetMut.isPending;
-            const activeAssignee = assignSheetMut.isPending
-              ? (assignSheetMut.variables?.assigneeId ?? '__none__')
-              : assignRowMut.isPending
-                ? (assignRowMut.variables?.assigneeId ?? '__none__')
-                : null;
-            return (
-              <>
-                <Button
-                  variant="secondary"
-                  label={t(lang, 'unassigned')}
-                  loading={activeAssignee === '__none__'}
-                  disabled={assignPending}
-                  onPress={() => {
-                    if (!assignTarget) return;
-                    if (assignTarget.kind === 'sheet') assignSheetMut.mutate({ assigneeId: null });
-                    else assignRowMut.mutate({ row: assignTarget.row, assigneeId: null });
-                  }}
-                />
-                {brokers.map((b) => (
-                  <Button
-                    key={b.id}
-                    testID={`cc-pick-broker-${b.id}`}
-                    variant="secondary"
-                    label={b.name}
-                    loading={activeAssignee === b.id}
-                    disabled={assignPending}
-                    onPress={() => {
-                      if (!assignTarget) return;
-                      if (assignTarget.kind === 'sheet') assignSheetMut.mutate({ assigneeId: b.id });
-                      else assignRowMut.mutate({ row: assignTarget.row, assigneeId: b.id });
-                    }}
-                  />
-                ))}
-              </>
-            );
-          })()}
-        </ScrollView>
-      </Sheet>
-
-      <Sheet visible={Boolean(convertRow)} onClose={() => setConvertRow(null)} title={t(lang, 'cc_addAsLead')} testID="cc-convert-modal">
-        <View style={styles.modalBody}>
-          <Field testID="cc-conv-name" label={t(lang, 'leadName')} value={convName} onChangeText={setConvName} />
-          <Chips value={convKind} onChange={setConvKind} options={[
-            { value: 'buyer', label: t(lang, 'requestBuyer') },
-            { value: 'tenant', label: t(lang, 'requestTenant') },
-          ]} />
-          <LeadRequestFields key={convertRow?.id} lang={lang} tenant={convKind === 'tenant'} value={convRequest} onChange={setConvRequest} />
-          <Field testID="cc-conv-notes" label={t(lang, 'leadNotes')} value={convNotes} onChangeText={setConvNotes} multiline />
-          {isDataEntry ? (
-            <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cc_rrHint')}</Text>
-          ) : (
-            <View style={styles.routeRow}>
-              <PressableScale soft
-                testID="cc-route-keep"
-                accessibilityRole="button"
-                accessibilityState={{ selected: convRoute === 'self' }}
-                onPress={() => setConvRoute('self')}
-                style={[styles.routeBtn, { borderColor: convRoute === 'self' ? colors.primaryText : colors.muted, backgroundColor: convRoute === 'self' ? colors.primarySoft : colors.card }]}
-              >
-                <Text variant="caption" weight="bold" style={{ color: convRoute === 'self' ? colors.primaryInk : colors.text }}>{t(lang, 'cc_keepForMe')}</Text>
-              </PressableScale>
-              {canRoundRobin ? (
-                <PressableScale soft
-                  testID="cc-route-rr"
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: convRoute === 'round_robin' }}
-                  onPress={() => setConvRoute('round_robin')}
-                  style={[styles.routeBtn, { borderColor: convRoute === 'round_robin' ? colors.primaryText : colors.muted, backgroundColor: convRoute === 'round_robin' ? colors.primarySoft : colors.card }]}
-                >
-                  <Text variant="caption" weight="bold" style={{ color: convRoute === 'round_robin' ? colors.primaryInk : colors.text }}>{t(lang, 'cc_roundRobin')}</Text>
-                </PressableScale>
-              ) : null}
-            </View>
-          )}
-          <Button
-            testID="cc-convert-confirm"
-            label={calling ? t(lang, 'cc_saveNext') : t(lang, 'cc_addAsLead')}
-            loading={convertMut.isPending}
-            onPress={() => {
-              if (!convertRow) return;
-              convertMut.mutate({
-                row: convertRow,
-                name: convName,
-                notes: convNotes,
-                routeChoice: isDataEntry ? 'round_robin' : convRoute,
-              });
-            }}
-          />
-          {calling ? (
-            <Button
-              testID="cc-convert-stay"
-              variant="secondary"
-              label={t(lang, 'cc_saveStay')}
-              disabled={convertMut.isPending}
-              onPress={() => {
-                if (!convertRow) return;
-                convertMut.mutate({ row: convertRow, name: convName, notes: convNotes, routeChoice: isDataEntry ? 'round_robin' : convRoute, stay: true });
-              }}
-            />
-          ) : null}
-          <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setConvertRow(null)} />
-        </View>
-      </Sheet>
-
-      <Sheet visible={Boolean(noteRow)} onClose={() => setNoteRow(null)} title={t(lang, 'cc_quickNote')}>
-        <View style={styles.modalBody}>
-          <Field label={t(lang, 'cc_notesPh')} value={inlineNote} onChangeText={setInlineNote} multiline />
-          <Button
-            testID="cc-save-note"
-            label={t(lang, 'cc_saveNote')}
-            loading={notesMut.isPending}
-            onPress={() => {
-              if (!noteRow) return;
-              notesMut.mutate({ row: noteRow, notes: inlineNote });
-            }}
-          />
-          <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setNoteRow(null)} />
-        </View>
-      </Sheet>
+      <LogOutcomeSheet
+        logRow={logRow}
+        lang={lang}
+        statusPending={statusMut.isPending}
+        pendingStatus={statusMut.variables?.next}
+        onClose={() => setLogRow(null)}
+        onStatus={(row, next) => statusMut.mutate({ row, next })}
+        onAskDnc={(row) => setAsk({ title: t(lang, 'cc_dncAsk'), body: t(lang, 'cc_dncAskBody'), actions: [{ label: t(lang, 'cc_do_not_contact'), variant: 'danger', testID: 'cc-dnc-confirm', onPress: () => statusMut.mutate({ row, next: 'do_not_contact' }) }] })}
+        onOpenCallback={openCallback}
+      />
+      <CallbackSheet
+        callbackRow={callbackRow}
+        lang={lang}
+        cbDay={cbDay}
+        cbHour={cbHour}
+        cbNotes={cbNotes}
+        loading={statusMut.isPending}
+        onClose={() => setCallbackRow(null)}
+        onChangeDay={setCbDay}
+        onChangeHour={setCbHour}
+        onChangeNotes={setCbNotes}
+        onSave={(row, callbackAt, notes) => statusMut.mutate({ row, next: 'call_back', callbackAt, notes })}
+      />
+      <AssignSheet
+        assignTarget={assignTarget}
+        lang={lang}
+        brokers={brokers}
+        assignPending={assignRowMut.isPending || assignSheetMut.isPending}
+        activeAssignee={assignSheetMut.isPending ? (assignSheetMut.variables?.assigneeId ?? '__none__') : assignRowMut.isPending ? (assignRowMut.variables?.assigneeId ?? '__none__') : null}
+        onClose={() => setAssignTarget(null)}
+        onAssign={(target, assigneeId) => {
+          if (target.kind === 'sheet') assignSheetMut.mutate({ assigneeId });
+          else assignRowMut.mutate({ row: target.row, assigneeId });
+        }}
+      />
+      <ConvertLeadSheet
+        convertRow={convertRow}
+        lang={lang}
+        convName={convName}
+        convKind={convKind}
+        convRequest={convRequest}
+        convNotes={convNotes}
+        convRoute={convRoute}
+        isDataEntry={isDataEntry}
+        canRoundRobin={canRoundRobin}
+        calling={calling}
+        loading={convertMut.isPending}
+        onClose={() => setConvertRow(null)}
+        onChangeName={setConvName}
+        onChangeKind={setConvKind}
+        onChangeRequest={setConvRequest}
+        onChangeNotes={setConvNotes}
+        onChangeRoute={setConvRoute}
+        onSubmit={(row, stay) => convertMut.mutate({ row, name: convName, notes: convNotes, routeChoice: isDataEntry ? 'round_robin' : convRoute, ...(stay ? { stay } : {}) })}
+      />
+      <QuickNoteSheet
+        noteRow={noteRow}
+        lang={lang}
+        inlineNote={inlineNote}
+        loading={notesMut.isPending}
+        onClose={() => setNoteRow(null)}
+        onChangeNote={setInlineNote}
+        onSave={(row, notes) => notesMut.mutate({ row, notes })}
+      />
     </View>
   );
 }

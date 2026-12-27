@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { api } from './api';
+import { useAuth } from './auth';
 import { APP_VERSION } from './config';
 import { fixLabel } from './hotUpdater';
 
@@ -8,6 +9,8 @@ let last = '';
 /** Tells the server about a crash or an unhandled error (rate-limited there). Never throws; only the message and stack go, no user data. */
 export function reportError(e: unknown, where: string) {
   try {
+    const { status, token } = useAuth.getState();
+    if (status !== 'signedIn' || !token) return;
     const err = e instanceof Error ? e : new Error(String(e));
     const key = `${where}:${err.message}`;
     if (key === last) return;
