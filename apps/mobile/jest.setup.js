@@ -52,3 +52,4 @@ jest.mock('@callstack/liquid-glass', () => {
 
 // Screens that open a Sheet need safe area values in tests.
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('@dr.pogodin/react-native-fs', () => ({ unlink: jest.fn(async () => undefined), CachesDirectoryPath: '/cache' }));

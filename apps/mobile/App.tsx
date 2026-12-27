@@ -62,6 +62,12 @@ focusManager.setEventListener((handleFocus) => {
   return () => sub.remove();
 });
 
+/** Runs once the screens are up (a cold start from a share or a link); gives up after about 10 seconds. */
+function whenNavReady(fn: () => void, tries = 100) {
+  if (navigationRef.isReady()) fn();
+  else if (tries > 0) setTimeout(() => whenNavReady(fn, tries - 1), 100);
+}
+
 /** What arrives from outside is for the real account: the sample office closes first, and the pages are drawn again before it opens. */
 function openInRealAccount(go: () => void) {
   const wasInSample = inSample();
@@ -135,7 +141,7 @@ export default function App() {
       // A WhatsApp chat export (a zip) opens the import screen. An old server without the review list still gets Add unit.
       if (s.zip) usage('wa_import_share', true);
       const go = () => (s.zip ? navigationRef.navigate('WhatsAppImport', { zip: s.zip }) : navigationRef.navigate('AddUnit', s));
-      const open = (fn: () => void) => (navigationRef.isReady() ? fn() : setTimeout(fn, 800));
+      const open = (fn: () => void) => whenNavReady(fn);
       const keepOrOpen = () => {
         if (s.zip || s.voice || (!s.text && !s.photos?.length)) return open(go);
         const ask = (nav?: Nav) => open(hasNavApp(nav, 'ReviewList') ? () => navigationRef.navigate('ReviewList', { share: s }) : go);
@@ -167,8 +173,7 @@ export default function App() {
       const s = screenFor(url);
       if (!s) return;
       const go = () => navigationRef.navigate(s.name, s.params as never);
-      if (navigationRef.isReady()) go();
-      else setTimeout(go, 800);
+      whenNavReady(go);
     };
     Linking.getInitialURL().then(open).catch(() => undefined);
     const sub = Linking.addEventListener('url', (e) => open(e.url));

@@ -16,7 +16,7 @@ test('usage analytics stay off until the app turns them on, and never use the ad
 
 test('the iPhone privacy file names what the app collects, with no tracking', () => {
   const privacy = read('ios/WehdatHub/PrivacyInfo.xcprivacy');
-  for (const type of ['Name', 'PhoneNumber', 'DeviceID', 'ProductInteraction', 'CrashData']) {
+  for (const type of ['Name', 'PhoneNumber', 'EmailAddress', 'DeviceID', 'ProductInteraction', 'CrashData']) {
     expect(privacy).toContain(`<string>NSPrivacyCollectedDataType${type}</string>`);
   }
   expect(privacy).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);

@@ -27,4 +27,5 @@ export function installErrorReporting() {
     reportError(e, fatal ? 'fatal' : 'js');
     old(e, fatal);
   });
+  return () => eu.setGlobalHandler(old);
 }

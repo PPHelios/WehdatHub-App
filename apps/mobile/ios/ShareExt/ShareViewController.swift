@@ -53,7 +53,9 @@ class ShareViewController: UIViewController {
           if ext == "opus" || ext == "ogg" { mime = "audio/ogg" }
           // A file is copied, never read into memory: a WhatsApp chat export (a zip with photos) can be hundreds of MB, far more than a share extension may hold.
           let copy = dir.appendingPathComponent("\(i)_\(name.replacingOccurrences(of: "/", with: "_"))")
-          if (try? FileManager.default.copyItem(at: url, to: copy)) != nil {
+          // The same 1 GB limit as Android.
+          let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+          if bytes <= 1024 * 1024 * 1024, (try? FileManager.default.copyItem(at: url, to: copy)) != nil {
             lock.lock(); self.files.append(["path": copy.path, "mimeType": ext == "zip" ? "application/zip" : mime, "name": name]); lock.unlock()
           }
           return
@@ -87,9 +89,12 @@ class ShareViewController: UIViewController {
   private func finish(open: Bool = false) {
     if open, let url = URL(string: "wehdathub://share") {
       var responder: UIResponder? = self
-      let selector = NSSelectorFromString("openURL:")
       while let r = responder {
-        if r.responds(to: selector), !(r is UIViewController) { _ = r.perform(selector, with: url); break }
+        // iOS 18 ignores the old openURL: selector. Close the sheet only after the app was asked to open.
+        if let app = r as? UIApplication {
+          app.open(url, options: [:]) { _ in self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil) }
+          return
+        }
         responder = r.next
       }
     }
