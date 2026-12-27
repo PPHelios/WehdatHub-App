@@ -1,0 +1,466 @@
+// Split out of AssistantCards: same code, smaller files.
+import React, { useState } from 'react';
+import { PressableScale } from './PressableScale';
+import { Expandable } from './Expandable';
+import { Share, StyleSheet, View } from 'react-native';
+import { AR_LOCALE, ltr, type Lang, type AssistantCard, type AssistantMode, type AssistantQueryResponse, type BrokerDiscipline, type LeadQueue } from '@wehdathub/shared';
+import { currentLang } from '../auth';
+import { looksLikePhone } from './PhoneText';
+import { CopyButton } from './CopyButton';
+import { waitDuration } from '../dates';
+import { stageLabel, t } from '../i18n';
+import { reminderLine } from '../reminderLine';
+import { sampleStop } from '../sample';
+import { useTheme } from '../theme';
+import { AppText as Text } from './AppText';
+import { Avatar, hidesAvatar, useRoleRing } from './Avatar';
+import { Button } from './Button';
+import { Chevron, Icon, type IconName } from './Icon';
+import { stageTone } from './LeadCard';
+import { Pill } from './Pill';
+import { CardBlock, UrgencyBadge, type BadgeTone } from './SectionCard';
+import { BarBreakdown } from './charts/BarBreakdown';
+import { Compare } from './charts/Compare';
+import { MetricGrid, MetricRow } from './charts/MetricRow';
+import { PriceRange } from './charts/PriceRange';
+import { Share as ShareChart } from './charts/Share';
+import { Trend } from './charts/Trend';
+import { labelOf, VIEWING_STATUS } from '../unitOptions';
+import { styles } from './AssistantCards.styles';
+
+export const langOf = (isAr: boolean): Lang => (isAr ? 'ar' : 'en');
+
+/** Fills `{key}` placeholders in a translated string. */
+export const fill = (s: string, vars: Record<string, string | number>): string => s.replace(/\{(\w+)\}/g, (_m, k: string) => String(vars[k] ?? ''));
+
+function disciplineMeta(d: BrokerDiscipline | undefined, lang: Lang): { tone: BadgeTone; label: string } | null {
+  if (d === 'consistent') return { tone: 'ok', label: t(lang, 'ac_consistent') };
+  if (d === 'lagging') return { tone: 'warn', label: t(lang, 'ac_lagging') };
+  if (d === 'silent') return { tone: 'critical', label: t(lang, 'ac_silent48') };
+  return null;
+}
+
+/** Builds a clean summary safe to share externally — never includes client names or phones. */
+function buildShareSummary(response: AssistantQueryResponse, lang: Lang): string {
+  const lines: string[] = [response.headline];
+  if (response.windowLabel) lines.push(response.windowLabel);
+  for (const card of response.cards ?? []) {
+    if (card.kind === 'metric_row') {
+      for (const item of card.items ?? []) lines.push(`${item.label}: ${item.value}${item.unit ? ` ${item.unit}` : ''}`);
+    } else if (card.kind === 'bar_breakdown') {
+      lines.push(card.title);
+      for (const r of (card.rows ?? []).slice(0, 6)) lines.push(`• ${r.label}: ${r.valueLabel ?? r.count}`);
+    } else if (card.kind === 'trend' || card.kind === 'share' || card.kind === 'price_range' || card.kind === 'compare') {
+      lines.push(card.summary);
+    } else if (card.kind === 'broker_scorecard') {
+      const b = card.broker;
+      lines.push(`${b.name}: ${b.deals} ${t(lang, 'ac_deals')} · ${b.updates ?? 0} ${t(lang, 'ac_updatesW')} · ${b.noNextStep ?? 0} ${t(lang, 'ac_noStep')}`);
+    } else if (card.kind === 'broker_discipline') {
+      const s = card.summary;
+      lines.push(fill(t(lang, 'ac_shDisc'), { c: s.consistent, l: s.lagging, s: s.silent }));
+    } else if (card.kind === 'stuck_leads') {
+      lines.push(fill(t(lang, 'ac_shStuck'), { n: card.total, list: card.items.map((i) => i.ref).join(`${t(lang, 'ac_sep')} `) }));
+    } else if (card.kind === 'text_answer') {
+      lines.push(card.answer ?? '');
+    }
+  }
+  return lines.filter(Boolean).join('\n');
+}
+
+function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassigned, nudged, busyRefs, rowErrors, onAssign, onNudge, onOpenQueue, onOpenLead, breakdown }: {
+  card: Extract<AssistantCard, { kind: 'stuck_leads' }>;
+  /** This queue's per-broker chart, shown inside its row. */
+  breakdown?: React.ReactNode;
+  lang: Lang; ar: boolean; collapsible: boolean; hideOpenList?: boolean;
+  num: (v: number) => string;
+  reassigned: Record<string, string>; nudged: Record<string, boolean>; busyRefs: Record<string, boolean>; rowErrors: Record<string, string>;
+  onAssign: (ref: string, brokerId: string, brokerName: string, version?: number) => void;
+  onNudge: (ref: string) => void; onOpenQueue?: (queue: LeadQueue) => void; onOpenLead: (ref: string) => void;
+}) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(!collapsible);
+  const title = card.title || t(lang, 'ac_stuckTitle');
+  const leadBg = collapsible ? colors.card : colors.cardSubtle;
+  const body = (
+    <>
+      {/* Rows with their own time say the counts in the headline already. */}
+      {card.split && !card.items.some((i) => i.when) ? (
+        <View testID="viewings-split" style={styles.splitBlock}>
+          <MetricGrid items={[
+            { key: 'booked', label: t(lang, 'vs_booked'), value: num(card.split.booked), tone: 'ok' },
+            { key: 'confirmed', label: t(lang, 'vs_confirmed'), value: num(card.split.confirmed), tone: 'neutral' },
+          ]} />
+        </View>
+      ) : null}
+      {card.queue && onOpenQueue && !hideOpenList ? (
+        <Button testID="card-open-list" size="sm" variant="secondary" label={t(lang, 'ac_openList')} onPress={() => onOpenQueue(card.queue as LeadQueue)} />
+      ) : null}
+      {breakdown}
+      {card.items.length === 0 ? (
+        <Text style={{ color: colors.muted }}>{t(lang, 'ac_noneStuck')}</Text>
+      ) : (
+        <View style={styles.leadList}>
+          {card.items.map((item) => {
+            const recs = card.queue === 'unassigned' ? card.recommendedBrokers.filter((b) => b.id !== item.assigneeId).slice(0, 2) : [];
+            const doneTo = reassigned[item.ref];
+            const wasNudged = nudged[item.ref];
+            const busy = Boolean(busyRefs[item.ref]);
+            const rowError = rowErrors[item.ref];
+            const reminded = reminderLine(item.lastAutoReminderAt, lang);
+            const vState = item.viewingState;
+            const minutes = item.attentionSince ? Math.max(0, Math.floor((Date.now() - Date.parse(item.attentionSince)) / 60000)) : NaN;
+            const primaryName = item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : item.ref;
+            const hasActions = (card.canAssign && !doneTo && recs.length > 0) || (card.canNudge && Boolean(item.assigneeId));
+            return (
+              <View key={item.ref} style={[styles.leadCard, { borderColor: colors.border, backgroundColor: leadBg }]}>
+                <PressableScale soft accessibilityRole="button" onPress={() => onOpenLead(item.ref)} style={styles.leadHead}>
+                  <View style={styles.rowLines}>
+                    <Text variant="body" weight="bold" style={[styles.rowName, { color: colors.text }]}>{primaryName}</Text>
+                    {item.name && item.name !== item.ref ? (
+                      <Text variant="caption" style={[styles.refText, { color: colors.muted }]}>{item.ref}</Text>
+                    ) : null}
+                    {/* A call row keeps one badge beside the name; its stage leads the second line. */}
+                    {item.note ? <Text variant="caption" style={{ color: colors.muted }}>{card.split || card.oneStage ? item.note : `${stageLabel(lang, item.stage)} · ${item.note}`}</Text> : null}
+                    {/* Under the name, so a time and a state never squeeze it. Same words as the Calendar. */}
+                    {item.when && vState && vState !== 'planned' ? (
+                      <View style={styles.badgeRow}><UrgencyBadge testID={`viewing-state-${item.ref}`} tone={vState === 'booked' ? 'warn' : 'ok'} label={vState === 'booked' ? labelOf(VIEWING_STATUS, 'proposed', lang)! : t(lang, 'vs_confirmed')} /></View>
+                    ) : null}
+                  </View>
+                  <View style={styles.badgeRow}>
+                    {item.when ? <Pill tone="primary" label={item.when} /> : null}
+                    {!card.split && !item.note ? <Pill tone={stageTone(item.stage)} label={stageLabel(lang, item.stage)} /> : null}
+                    {!item.when && vState && vState !== 'planned' ? <UrgencyBadge testID={`viewing-state-${item.ref}`} tone="ok" label={t(lang, vState === 'booked' ? 'vs_booked' : 'vs_confirmed')} /> : null}
+                  </View>
+                </PressableScale>
+                {/* A call on the asker's own list carries no id: their name is not repeated on every row. */}
+                {item.when && !item.assigneeId ? null : <View style={styles.leadMeta}>
+                  {doneTo ? (
+                    <Pill tone="ok" label={`→ ${doneTo}`} />
+                  ) : item.assignee ? (
+                    <View style={styles.assigneeInline}>
+                      {/* A hidden face keeps its place, so names stay in one column. */}
+                      <View style={styles.face}><Avatar name={item.assignee} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} /></View>
+                      <Text variant="caption" weight="bold" style={[styles.assigneeText, { color: colors.muted }]}>{item.assignee}</Text>
+                    </View>
+                  ) : !card.split ? (
+                    <Pill tone="warn" label={t(lang, 'ac_noBroker')} />
+                  ) : null}
+                  {Number.isFinite(minutes) ? (
+                    <Text testID={`assistant-wait-${item.ref}`} variant="caption" weight="bold" style={{ color: colors.warnInk }}>
+                      {fill(t(lang, card.queue === 'overdue' ? 'ac_queueLate' : 'ac_queueWaiting'), { age: waitDuration(minutes, lang) })}
+                    </Text>
+                  ) : null}
+                </View>}
+                {rowError ? <Text variant="bodySm" testID={`assistant-row-error-${item.ref}`} style={{ color: colors.danger }}>{rowError}</Text> : null}
+                {hasActions ? (
+                  <View style={[styles.leadFooter, { borderTopColor: colors.border }]}>
+                    <View style={styles.actionsWrap}>
+                      {card.canAssign && !doneTo && recs.map((b) => (
+                        <Button key={b.id} size="sm" variant="secondary" testID={`assistant-reassign-${item.ref}-${b.id}`} disabled={busy}
+                          label={`→ ${b.name} (${fill(t(lang, 'ac_hasOpen'), { n: num(b.open) })})`} onPress={() => { if (!busy) onAssign(item.ref, b.id, b.name, item.version); }} />
+                      ))}
+                      {card.canNudge && item.assigneeId ? (
+                        <Button testID={`assistant-nudge-${item.ref}`} size="sm" variant="secondary" disabled={busy || Boolean(wasNudged)}
+                          label={t(lang, wasNudged ? 'ac_nudged' : 'ac_askUpdate')} onPress={() => { if (!busy && !wasNudged) onNudge(item.ref); }} />
+                      ) : null}
+                    </View>
+                    {card.canNudge && item.assigneeId && reminded ? <Text testID={`auto-reminded-${item.ref}`} variant="caption" style={{ color: colors.muted }}>{reminded}</Text> : null}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </>
+  );
+  if (!collapsible) {
+    return <CardBlock testID="card-stuck-leads" title={title}>{body}</CardBlock>;
+  }
+  return (
+    <View testID={`card-stuck-group-${card.queue ?? title}`} style={[styles.groupBox, { borderColor: colors.border, backgroundColor: colors.cardSubtle }]}>
+      <PressableScale soft testID={`card-stuck-toggle-${card.queue ?? title}`} accessibilityRole="button" accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)} style={styles.groupHead}>
+        <Text variant="body" weight="bold" style={[styles.flex1, { color: colors.text }]}>{title}</Text>
+        <UrgencyBadge tone={card.total > 0 ? 'warn' : 'ok'} label={num(card.total)} />
+        <Chevron rtl={ar} expanded={open} color={colors.muted} />
+      </PressableScale>
+      <Expandable open={open}><View testID="card-stuck-leads" style={styles.groupBody}>{body}</View></Expandable>
+    </View>
+  );
+}
+
+export function CardBody({
+  card,
+  ar,
+  collapsibleStuck,
+  hasBottomQueueLink,
+  breakdown,
+  reassigned,
+  nudged,
+  nudgedBrokers,
+  busyRefs,
+  rowErrors,
+  onAssign,
+  onNudge,
+  onNudgeBroker,
+  onNudgeAll,
+  onOpenQueue,
+  onOpenLead,
+  onSelectOption,
+  onNavigate,
+}: {
+  card: AssistantCard;
+  ar: boolean;
+  collapsibleStuck?: boolean;
+  hasBottomQueueLink?: boolean;
+  breakdown?: React.ReactNode;
+  reassigned: Record<string, string>;
+  nudged: Record<string, boolean>;
+  nudgedBrokers: Record<string, boolean>;
+  busyRefs: Record<string, boolean>;
+  rowErrors: Record<string, string>;
+  onAssign: (ref: string, brokerId: string, brokerName: string, version?: number) => void;
+  onNudge: (ref: string) => void;
+  onNudgeBroker?: (id: string) => void;
+  onNudgeAll?: (ids: string[]) => void;
+  onOpenQueue?: (queue: LeadQueue) => void;
+  onOpenLead: (ref: string) => void;
+  onSelectOption?: (query: string) => void;
+  onNavigate?: (screen: string, params?: Record<string, unknown>) => void;
+}) {
+  const { colors } = useTheme();
+  const lang = langOf(ar);
+  const locale = lang === 'ar' ? AR_LOCALE : 'en-GB';
+  const num = (v: number) => v.toLocaleString(locale);
+
+  if (card.kind === 'broker_scorecard') {
+    const b = card.broker;
+    const badge = disciplineMeta(b.discipline, lang);
+    return (
+      <CardBlock testID="card-broker-scorecard" title={b.name}>
+        <View style={styles.badgeRow}>
+          <Avatar name={b.name} uri={b.avatarUrl} size={40} hidden={b.avatarHidden} />
+          {badge ? <UrgencyBadge tone={badge.tone} label={badge.label} /> : null}
+          {b.telegramLinked === false ? <UrgencyBadge tone="warn" label={t(lang, 'ac_tgOff')} /> : null}
+        </View>
+        <MetricGrid items={[
+          { key: 'updates', label: t(lang, 'ac_appUpdates'), value: num(b.updates ?? 0), hint: fill(t(lang, 'ac_updates48'), { n: num(b.updates48h ?? 0) }), tone: b.discipline === 'silent' ? 'critical' : b.discipline === 'lagging' ? 'warn' : 'ok' },
+          { key: 'open', label: t(lang, 'ac_openLeads'), value: num(b.open ?? 0), hint: b.noNextStep ? `${num(b.noNextStep)} ${t(lang, 'ac_noStep')}` : undefined, tone: b.noNextStep ? 'warn' : 'neutral' },
+          { key: 'reply', label: t(lang, 'ac_medianReply'), value: b.responseMin != null ? `${num(b.responseMin)} ${t(lang, 'ac_min')}` : '—' },
+          { key: 'missed', label: t(lang, 'ac_dealsMissed'), value: `${num(b.deals)} / ${num(b.missed ?? 0)}`, tone: b.missed ? 'warn' : 'ok' },
+        ]} />
+      </CardBlock>
+    );
+  }
+
+  if (card.kind === 'broker_discipline') {
+    const s = card.summary;
+    return (
+      <CardBlock testID="card-broker-discipline" title={t(lang, 'ac_discTitle')}>
+        <MetricGrid items={[
+          { key: 'consistent', label: t(lang, 'ac_consistent'), value: num(s.consistent), tone: 'ok' },
+          { key: 'lagging', label: t(lang, 'ac_lagging'), value: num(s.lagging), tone: s.lagging ? 'warn' : 'neutral' },
+          { key: 'silent', label: t(lang, 'ac_silent48'), value: num(s.silent), tone: s.silent ? 'critical' : 'ok' },
+        ]} />
+        {onNudgeBroker && onNudgeAll && card.rows.filter((b) => b.canNudgeBroker && !nudgedBrokers[b.brokerId ?? b.id]).length > 1 ? (
+          <Button testID="assistant-nudge-all" size="sm" variant="secondary" label={t(lang, 'ac_nudgeAll')} onPress={() => onNudgeAll(card.rows.filter((b) => b.canNudgeBroker && !nudgedBrokers[b.brokerId ?? b.id]).map((b) => b.brokerId ?? b.id))} />
+        ) : null}
+        {card.rows.map((b, idx) => {
+          const badge = disciplineMeta(b.discipline, lang);
+          const bid = b.brokerId ?? b.id;
+          const didNudge = Boolean(nudgedBrokers[bid]);
+          return (
+            <View key={b.id} style={[styles.rowItem, idx < card.rows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
+              <View style={styles.rowStack}>
+                <Text variant="bodySm" weight="bold" style={[styles.rowName, { color: colors.text }]}>{b.name}</Text>
+                {b.teamLabel ? <Text variant="caption" style={[styles.rowName, { color: colors.muted }]}>{b.teamLabel}</Text> : null}
+                <View style={styles.badgeRow}>
+                  {badge ? <UrgencyBadge tone={badge.tone} label={badge.label} /> : null}
+                  {b.telegramLinked === false ? <UrgencyBadge tone="warn" label={t(lang, 'ac_tgOff')} /> : null}
+                </View>
+              </View>
+              <Text variant="bodySm" style={{ color: colors.muted }}>
+                {[
+                  `${num(b.updates48h ?? 0)} ${t(lang, 'ac_upd48')}`,
+                  `${num(b.noNextStep ?? 0)} ${t(lang, 'ac_noStep')}`,
+                  b.missed ? `${num(b.missed)} ${t(lang, 'ac_missed')}` : null,
+                ].filter(Boolean).join(' · ')}
+              </Text>
+              {b.canNudgeBroker && onNudgeBroker ? (
+                <View style={styles.actionsWrap}>
+                  <Button testID={`assistant-nudge-broker-${bid}`} size="sm" variant="secondary" disabled={didNudge} label={t(lang, didNudge ? 'ac_nudged' : 'ac_nudge')} onPress={() => { if (!didNudge) onNudgeBroker(bid); }} />
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </CardBlock>
+    );
+  }
+
+  if (card.kind === 'stuck_leads') {
+    return (
+      <StuckLeadsCard card={card} lang={lang} ar={ar} collapsible={Boolean(collapsibleStuck)} hideOpenList={!collapsibleStuck && Boolean(hasBottomQueueLink)} num={num}
+        reassigned={reassigned} nudged={nudged} busyRefs={busyRefs} rowErrors={rowErrors}
+        onAssign={onAssign} onNudge={onNudge} onOpenQueue={onOpenQueue} onOpenLead={onOpenLead} breakdown={breakdown} />
+    );
+  }
+
+  if (card.kind === 'client_matches') {
+    return (
+      <CardBlock testID="card-client-matches" title={card.title || undefined}>
+        <View style={styles.leadList}>
+          {card.items.map((item) => (
+            <PressableScale soft key={item.ref} testID={`client-match-${item.ref}`} accessibilityRole="button" onPress={() => onOpenLead(item.ref)}
+              style={[styles.leadCard, { borderColor: colors.border, backgroundColor: colors.cardSubtle }]}>
+              <View style={styles.leadHead}>
+                <View style={styles.rowLines}>
+                  <Text variant="body" weight="bold" style={[styles.rowName, { color: colors.text }]}>{item.name ? (looksLikePhone(item.name) ? ltr(item.name) : item.name) : item.ref}</Text>
+                  {item.name && item.name !== item.ref ? <Text variant="caption" style={[styles.refText, { color: colors.muted }]}>{item.ref}</Text> : null}
+                </View>
+                <Pill tone="primary" label={fill(t(lang, 'ac_matchUnits'), { n: num(item.matchCount) })} />
+              </View>
+              <Text variant="bodySm" style={{ color: colors.text }}>{item.wants}</Text>
+              {item.brokerName ? (
+                <View style={styles.assigneeInline}>
+                  <Avatar name={item.brokerName} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} />
+                  <Text variant="caption" weight="bold" style={[styles.assigneeText, { color: colors.muted }]}>{item.brokerName}</Text>
+                </View>
+              ) : null}
+            </PressableScale>
+          ))}
+        </View>
+      </CardBlock>
+    );
+  }
+
+  if (card.kind === 'metric_row') return <MetricRow card={card} lang={lang} num={num} onNavigate={onNavigate} onOpenLead={onOpenLead} />;
+  if (card.kind === 'bar_breakdown') return <BarBreakdown card={card} num={num} onNavigate={onNavigate} />;
+  if (card.kind === 'trend') return <Trend card={card} onNavigate={onNavigate} />;
+  if (card.kind === 'share') return <ShareChart card={card} num={num} onNavigate={onNavigate} />;
+  if (card.kind === 'price_range') return <PriceRange card={card} onNavigate={onNavigate} />;
+  if (card.kind === 'compare') return <Compare card={card} onNavigate={onNavigate} />;
+
+  if (card.kind === 'disambiguate') {
+    const options = card.options ?? [];
+    return (
+      <CardBlock
+        testID="card-disambiguate"
+        title={card.prompt ? fill(t(lang, 'ac_pickFor'), { q: card.prompt }) : t(lang, 'ac_pick')}
+      >
+        {options.map((opt) => (
+          <ChoiceButton key={opt.id} testID={`disambiguate-opt-${opt.id}`} label={opt.label} onPress={() => onSelectOption?.(opt.query)} />
+        ))}
+      </CardBlock>
+    );
+  }
+
+  return (
+    <CardBlock testID="card-text-answer">
+      <Text selectable variant="body" style={{ color: colors.text }}>{card.answer ?? (card as { summary?: string }).summary ?? ''}</Text>
+      {card.source === 'local' ? <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'ac_localAnswer')}</Text> : null}
+      {card.dataDates ? <Text variant="caption" style={{ color: colors.muted }}>{card.dataDates}</Text> : null}
+    </CardBlock>
+  );
+}
+
+/** A choice that does something when tapped: a bordered button, with the person's photo and role ring when it names a broker.
+ * `value` (a count) sits in its own pill at the end, so Arabic and English names line up the same way. */
+export function ChoiceButton({ testID, label, value, role, avatarUrl, onPress }: { testID?: string; label: string; value?: string; role?: string | null; avatarUrl?: string | null; onPress: () => void }) {
+  const { colors } = useTheme();
+  const ring = useRoleRing(role);
+  const person = role !== undefined && role !== null;
+  return (
+    <PressableScale soft testID={testID} accessibilityRole="button" accessibilityLabel={value ? `${label} · ${value}` : label} onPress={onPress}
+      style={[styles.choiceButton, { borderColor: colors.border, backgroundColor: colors.card }]}>
+      {person ? <Avatar name={label.split(' · ')[0]} uri={avatarUrl} size={28} ring={ring} hidden={hidesAvatar(role)} /> : null}
+      {/* A hidden photo (the owner's) keeps its place in a counted list, so the names stay in one column. */}
+      {value && person && hidesAvatar(role) ? <View style={styles.choiceNoPhoto} /> : null}
+      {/* The leading direction mark keeps every name on the app's start side, whatever its script.
+          Full width: Android drops the last word of a bold Arabic name in a box that hugs it. */}
+      <Text variant={value ? 'body' : 'bodySm'} weight="bold" style={[styles.choiceLabel, { color: colors.text }]}>{(currentLang() === 'ar' ? '\u200F' : '\u200E') + label}</Text>
+      {value ? <View style={[styles.choiceValue, { backgroundColor: colors.bg }]}><Text variant="bodySm" weight="bold" style={[styles.choiceNumber, { color: colors.text }]}>{value}</Text></View> : null}
+      <Chevron rtl={currentLang() === 'ar'} color={colors.muted} />
+    </PressableScale>
+  );
+}
+
+/** A chooser row: a full-width tap target with a chevron. Used for choices, disambiguation and follow-up questions. */
+export function ChoiceRow({ testID, label, onPress, chevron = true, icon }: { testID?: string; label: string; onPress: () => void; chevron?: boolean; icon?: IconName }) {
+  const { colors } = useTheme();
+  return (
+    <PressableScale soft testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={[styles.choiceRow, { borderTopColor: colors.border }]}>
+      {icon ? <Icon name={icon} size={16} color={colors.primaryInk} /> : null}
+      <Text variant="bodySm" weight="bold" style={[styles.choiceLabel, { color: colors.text }]}>{label}</Text>
+      {chevron ? <Chevron rtl={currentLang() === 'ar'} color={colors.muted} /> : null}
+    </PressableScale>
+  );
+}
+
+/** Replies with nothing to share: confirm previews, clarifications, a form to open, a cancelled change. */
+const nothingToShare = (r: AssistantQueryResponse) => Boolean(
+  r.preview || ('awaitingSelection' in r && r.awaitingSelection) || r.clarifyKind || r.route === 'clarify' || r.intent === 'clarify' || r.intent === 'open_form' || r.units?.status === 'ask',
+);
+
+/** The server's next-step buttons: each one runs the market or mode it names. Outline buttons, one per line. */
+export function AssistantActions({ response, query, ar, onPivotPrimary }: {
+  response: AssistantQueryResponse;
+  query: string;
+  ar: boolean;
+  onPivotPrimary: (q: string, mode?: AssistantMode) => void;
+}) {
+  const lang = langOf(ar);
+  const pivots = (response.actions ?? []).filter((a): a is Extract<typeof a, { kind: 'pivot_mode' }> => a.kind === 'pivot_mode');
+  const buttons = pivots.length || !response.suggestPrimary ? pivots : [{ mode: 'primary' as const, label: t(lang, 'ac_pivotPrimary') }];
+  return (
+    <>
+      {buttons.map((a) => (
+        <Button key={a.mode} testID={`assistant-pivot-${a.mode}`} variant="secondary" label={a.label} onPress={() => onPivotPrimary(query, a.mode)} />
+      ))}
+    </>
+  );
+}
+
+/** The one icon-and-text row at the bottom of an answer: share, copy, edit search, then the caller's footer (thumbs). Nothing to share hides the first three. */
+export function AnswerFooter({ response, query, lang, onShareSummary, onChangeSearch, unitList, footer }: {
+  response: AssistantQueryResponse;
+  query: string;
+  lang: Lang;
+  onShareSummary?: () => void;
+  onChangeSearch?: (q: string) => void;
+  /** The unit list: no share, and edit search only when the server sent its own action. */
+  unitList?: boolean;
+  footer?: React.ReactNode;
+}) {
+  const { colors } = useTheme();
+  const answerable = !nothingToShare(response);
+  const canShare = answerable && !unitList;
+  const summary = canShare ? buildShareSummary(response, lang) : '';
+  const changeSearchAction = response.actions?.find((a): a is Extract<typeof a, { kind: 'change_search' }> => a.kind === 'change_search');
+  const canEdit = answerable && Boolean(onChangeSearch) && Boolean(changeSearchAction || (!unitList && query.trim()));
+  if (!canShare && !canEdit && !footer) return null;
+  return (
+    <View style={[styles.footer, { borderTopColor: colors.border }]}>
+      {canShare ? (
+        <PressableScale soft testID="assistant-share-summary" accessibilityRole="button" accessibilityLabel={t(lang, 'shareSummary')} style={styles.footAction}
+          onPress={() => {
+            if (sampleStop()) return;
+            onShareSummary?.();
+            Share.share({ message: summary }).catch(() => undefined);
+          }}>
+          <Icon name="share" size={18} color={colors.primaryInk} />
+        </PressableScale>
+      ) : null}
+      {canShare ? <CopyButton testID="assistant-copy-summary" text={summary} kind="assistant" /> : null}
+      {canEdit ? (
+        <PressableScale soft testID="assistant-change-search" accessibilityRole="button" accessibilityLabel={changeSearchAction?.label || t(lang, 'changeSearch')} style={styles.footAction}
+          onPress={() => onChangeSearch?.(changeSearchAction?.query ?? query)}>
+          <Icon name="edit" size={18} color={colors.primaryInk} />
+        </PressableScale>
+      ) : null}
+      {footer ? <View style={styles.footEnd}>{footer}</View> : null}
+    </View>
+  );
+}

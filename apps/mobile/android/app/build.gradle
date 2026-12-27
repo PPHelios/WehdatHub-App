@@ -148,3 +148,10 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// A bundle for Google Play signed with the debug key is refused by Play: stop early instead.
+gradle.taskGraph.whenReady { graph ->
+    if (!System.getenv("UPLOAD_KEYSTORE") && graph.allTasks.any { it.name == "bundleRelease" && it.project == project }) {
+        throw new GradleException("bundleRelease needs UPLOAD_KEYSTORE (the Play upload key).")
+    }
+}

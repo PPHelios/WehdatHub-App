@@ -16,7 +16,7 @@ test('usage analytics stay off until the app turns them on, and never use the ad
 
 test('the iPhone privacy file names what the app collects, with no tracking', () => {
   const privacy = read('ios/WehdatHub/PrivacyInfo.xcprivacy');
-  for (const type of ['Name', 'PhoneNumber', 'DeviceID', 'ProductInteraction', 'CrashData']) {
+  for (const type of ['Name', 'PhoneNumber', 'EmailAddress', 'DeviceID', 'ProductInteraction', 'CrashData']) {
     expect(privacy).toContain(`<string>NSPrivacyCollectedDataType${type}</string>`);
   }
   expect(privacy).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
@@ -35,4 +35,11 @@ test('IAP native config: PurchaseHistory privacy label, Android singleTop, iOS I
   const pkg = JSON.parse(read('package.json'));
   expect(pkg.dependencies['react-native-purchases']).toMatch(/^\^?11\./);
   expect(pkg.dependencies['react-native-purchases-ui']).toBeUndefined();
+});
+
+test('the iPhone share extension opens the app via the extension-safe ObjC selector', () => {
+  const swift = read('ios/ShareExt/ShareViewController.swift');
+  expect(swift).toContain('openURL:options:completionHandler:');
+  expect(swift).not.toContain('as? UIApplication');
+  expect(swift).not.toContain('.open(url');
 });

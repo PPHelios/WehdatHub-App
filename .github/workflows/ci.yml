@@ -46,7 +46,7 @@ jobs:
           if ! changed=$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null) || [ -z "$changed" ]; then
             echo "ios=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if echo "$changed" | grep -Eq '^(apps/mobile/ios/|apps/mobile/Gemfile|apps/mobile/package\.json|apps/mobile/index\.js|packages/meta-events/|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml)'; then
+          if echo "$changed" | grep -Eq '^(apps/mobile/ios/|apps/mobile/Gemfile|apps/mobile/package\.json|apps/mobile/index\.js|packages/meta-events/|packages/contact-picker/|package\.json|pnpm-lock\.yaml|\.github/workflows/ci\.yml)'; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
             echo "ios=false" >> "$GITHUB_OUTPUT"

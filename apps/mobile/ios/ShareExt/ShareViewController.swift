@@ -53,7 +53,9 @@ class ShareViewController: UIViewController {
           if ext == "opus" || ext == "ogg" { mime = "audio/ogg" }
           // A file is copied, never read into memory: a WhatsApp chat export (a zip with photos) can be hundreds of MB, far more than a share extension may hold.
           let copy = dir.appendingPathComponent("\(i)_\(name.replacingOccurrences(of: "/", with: "_"))")
-          if (try? FileManager.default.copyItem(at: url, to: copy)) != nil {
+          // The same 1 GB limit as Android.
+          let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+          if bytes <= 1024 * 1024 * 1024, (try? FileManager.default.copyItem(at: url, to: copy)) != nil {
             lock.lock(); self.files.append(["path": copy.path, "mimeType": ext == "zip" ? "application/zip" : mime, "name": name]); lock.unlock()
           }
           return
@@ -86,10 +88,22 @@ class ShareViewController: UIViewController {
   /// Opens the app through its own link (an extension has no direct way to), then closes the sheet.
   private func finish(open: Bool = false) {
     if open, let url = URL(string: "wehdathub://share") {
+      let selector = NSSelectorFromString("openURL:options:completionHandler:")
       var responder: UIResponder? = self
-      let selector = NSSelectorFromString("openURL:")
       while let r = responder {
-        if r.responds(to: selector), !(r is UIViewController) { _ = r.perform(selector, with: url); break }
+        if !(r is UIViewController), r.responds(to: selector),
+           let cls = object_getClass(r),
+           let method = class_getInstanceMethod(cls, selector) {
+          typealias OpenURLFunc = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?) -> Void
+          let openURL = unsafeBitCast(method_getImplementation(method), to: OpenURLFunc.self)
+          let done: @convention(block) (Bool) -> Void = { _ in
+            DispatchQueue.main.async {
+              self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
+            }
+          }
+          openURL(r, selector, url as NSURL, [:], done)
+          return
+        }
         responder = r.next
       }
     }

@@ -52,6 +52,7 @@ jest.mock('@callstack/liquid-glass', () => {
 
 // Screens that open a Sheet need safe area values in tests.
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('@dr.pogodin/react-native-fs', () => ({ unlink: jest.fn(async () => undefined), CachesDirectoryPath: '/cache' }));
 
 // Explicit RevenueCat mock (no jest.requireActual spread — stays forward-compatible with SDK v12).
 jest.mock('react-native-purchases', () => ({

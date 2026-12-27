@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { isSoloAccount } from './soloAccount';
 import { arCount, type Lang } from '@wehdathub/shared';
 
@@ -162,8 +163,12 @@ export function unitCapText(lang: Lang, pct: number): string {
   return `You reached ${pct}% of your unit limit.`;
 }
 
+// Apple does not allow sending people to another way to pay, so the iPhone says this instead of naming the website.
+const IOS_MANAGED = { ar: 'تغيير الباقة مش متاح من التطبيق.', en: 'Plan changes are not available in the app.' };
+
 /** A plan string; `{n}` is replaced by `n` when given. */
 export const planT = (lang: Lang, key: PlanTextKey, n?: number | string): string => {
+  if (key === 'managedOnWeb' && Platform.OS === 'ios') return IOS_MANAGED[lang];
   if (typeof n === 'number') {
     if (key === 'bannerGrace') {
       if (lang === 'ar') {

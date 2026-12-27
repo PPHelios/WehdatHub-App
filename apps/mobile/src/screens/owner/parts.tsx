@@ -317,10 +317,13 @@ export function ProblemCard({ p, lang, page, onAgency }: { p: OwnerProblem; lang
   const { colors } = useTheme();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [reply, setReply] = useState('');
   const report = p.kind === 'report';
   const set = async (state: OwnerProblemState) => {
     try {
-      await api.platformProblemState(p.key, state);
+      const trimmed = reply.trim();
+      if (report && state === 'fixed' && trimmed) await api.platformProblemState(p.key, state, trimmed);
+      else await api.platformProblemState(p.key, state);
       toast(odt(lang, STATE_DONE[state]));
       await refreshPlatform(qc, page);
     } catch (e) { toast(errorText(e, lang), true); }
@@ -366,6 +369,9 @@ export function ProblemCard({ p, lang, page, onAgency }: { p: OwnerProblem; lang
             </View>
           </Expandable>
         </>
+      ) : null}
+      {report && p.state === 'open' ? (
+        <Field testID={`problem-reply-${p.key}`} label={odt(lang, 'replyField')} value={reply} onChangeText={setReply} maxLength={500} />
       ) : null}
       <View style={ownerStyles.buttons}>
         {p.state === 'open'

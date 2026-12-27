@@ -17,6 +17,7 @@ import { SideSafe } from './src/layout';
 import { NextShowing } from './src/components/NextShowing';
 import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
+import { BiometricOfferSheet } from './src/components/BiometricOfferSheet';
 import { isOutdated } from '@wehdathub/shared';
 import type { ApiBroker, AppConfig, Nav } from '@wehdathub/shared';
 import { configOptions, meOptions, resetForRole } from './src/queries';
@@ -29,7 +30,7 @@ import { loadServer } from './src/server';
 import { StagingBar } from './src/components/StagingBar';
 import { LOCK_AFTER_MS, useLock } from './src/lock';
 import { clearPlaces, usePlaceSync } from './src/placeList';
-import { RootNavigation, navigationRef, atRest, onFirstPage } from './src/navigation';
+import { RootNavigation, navigationRef, atRest, onFirstPage, whenNavReady } from './src/navigation';
 import { startAppFixes } from './src/appFixes';
 import { startAnalytics } from './src/analytics';
 import { installErrorReporting } from './src/errorReport';
@@ -66,10 +67,9 @@ focusManager.setEventListener((handleFocus) => {
 
 /** What arrives from outside is for the real account: the sample office closes first, and the pages are drawn again before it opens. */
 function openInRealAccount(go: () => void) {
-  const wasInSample = inSample();
+  const prevId = useAuth.getState().broker?.id;
   leaveSample();
-  if (!wasInSample && navigationRef.isReady()) go();
-  else setTimeout(go, 800);
+  whenNavReady(go, { afterRemount: prevId !== useAuth.getState().broker?.id });
 }
 
 export default function App() {
@@ -137,7 +137,7 @@ export default function App() {
       // A WhatsApp chat export (a zip) opens the import screen. An old server without the review list still gets Add unit.
       if (s.zip) usage('wa_import_share', true);
       const go = () => (s.zip ? navigationRef.navigate('WhatsAppImport', { zip: s.zip }) : navigationRef.navigate('AddUnit', s));
-      const open = (fn: () => void) => (navigationRef.isReady() ? fn() : setTimeout(fn, 800));
+      const open = (fn: () => void) => whenNavReady(fn);
       const keepOrOpen = () => {
         if (s.zip || s.voice || (!s.text && !s.photos?.length)) return open(go);
         const ask = (nav?: Nav) => open(hasNavApp(nav, 'ReviewList') ? () => navigationRef.navigate('ReviewList', { share: s }) : go);
@@ -156,9 +156,12 @@ export default function App() {
     };
     return watchShares((s) => {
       if (!inSample()) return take(s);
-      // Out of the sample office first, then read who this really is before deciding where it goes.
+      // Out of the sample office first, then wait for the real account's navigator before reading /me and navigating.
+      const prevId = useAuth.getState().broker?.id;
       leaveSample();
-      setTimeout(() => { void queries.fetchQuery(meOptions()).catch(() => undefined).then(() => take(s)); }, 800);
+      whenNavReady(() => {
+        void queries.fetchQuery(meOptions()).catch(() => undefined).then(() => take(s));
+      }, { afterRemount: prevId !== useAuth.getState().broker?.id });
     });
   }, [status]);
 
@@ -169,8 +172,7 @@ export default function App() {
       const s = screenFor(url);
       if (!s) return;
       const go = () => navigationRef.navigate(s.name, s.params as never);
-      if (navigationRef.isReady()) go();
-      else setTimeout(go, 800);
+      whenNavReady(go);
     };
     Linking.getInitialURL().then(open).catch(() => undefined);
     const sub = Linking.addEventListener('url', (e) => open(e.url));
@@ -335,6 +337,7 @@ export default function App() {
           <PlanBlockedGate />
           <NextShowing />
           <PlanLockSheet onOpenPlan={() => navigationRef.isReady() && navigationRef.navigate('Plan')} />
+          <BiometricOfferSheet />
           <StagingBar onMain={() => queries.clear()} />
           <ToastHost />
         </PersistQueryClientProvider>

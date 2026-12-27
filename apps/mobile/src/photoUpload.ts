@@ -1,3 +1,4 @@
+import * as RNFS from '@dr.pogodin/react-native-fs';
 import ImageResizer from '@bam.tech/react-native-image-resizer';
 import type { PhotoUploadLink, UploadFile } from '@wehdathub/shared';
 import { compressPhoto } from './compress';
@@ -31,7 +32,11 @@ export async function uploadPhoto(file: UploadFile, link: PhotoUploadLink, onPct
   if (link.thumb_upload_url) {
     try {
       const t = await ImageResizer.createResizedImage(small.uri, 360, 270, 'JPEG', 70, 0, undefined, false, { mode: 'cover', onlyScaleDown: true });
-      await putBytes(link.thumb_upload_url, await blobOf(t.uri), () => undefined);
+      try {
+        await putBytes(link.thumb_upload_url, await blobOf(t.uri), () => undefined);
+      } finally {
+        if (t.path) RNFS.unlink(t.path).catch(() => undefined);
+      }
     } catch {
       /* the list falls back to the full photo */
     }
