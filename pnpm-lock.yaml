@@ -251,7 +251,7 @@ importers:
         version: 7.22.0(5cea50c88d3652a5f61c0801a539128c)
       '@shopify/flash-list':
         specifier: ^2.3.3
-        version: 2.3.3(@babel/runtime@7.29.16)(react-native@0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(@react-native-community/cli@21.1.2(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
+        version: 2.3.3(@babel/runtime@8.1.8)(react-native@0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(@react-native-community/cli@21.1.2(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       '@tanstack/query-async-storage-persister':
         specifier: ^5.108.9
         version: 5.108.9
@@ -329,8 +329,8 @@ importers:
         specifier: 7.29.14
         version: 7.29.14(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1)
       '@babel/runtime':
-        specifier: 7.29.16
-        version: 7.29.16
+        specifier: 8.1.8
+        version: 8.1.8
       '@hot-updater/aws':
         specifier: 1.2.12
         version: 1.2.12
@@ -1261,6 +1261,9 @@ packages:
   '@babel/runtime@7.29.16':
     resolution: {integrity: sha512-LKBjGopxrQE0aFucNL69OyyyF143MOWUULEOftU3oCgyD35Sy84UUpVnt/sNvTb7ZmCyALSt7om+fojlW35zYQ==}
     engines: {node: '>=6.9.0'}
+
+  '@babel/runtime@8.1.8':
+    resolution: {integrity: sha512-Ic76uDp4SBqEaSlti7RZxkC7ncrBzYlSVU3ZuSvvDqk2VKMjYBvFPuAYVLC8gXcky9Y4EBK6bLye4chPwLIyWQ==}
 
   '@babel/template@7.29.7':
     resolution: {integrity: sha512-puq+Gf35oI24FeN11LkoUQFqv9uwNeWpxXZi/Ji3rRIoKAzKnxRaZ+Gkj0vKS9ZCiTESfng1N9LyOyXvo+m+Gg==}
@@ -8885,6 +8888,8 @@ snapshots:
 
   '@babel/runtime@7.29.16': {}
 
+  '@babel/runtime@8.1.8': {}
+
   '@babel/template@7.29.7':
     dependencies:
       '@babel/code-frame': 7.29.7
@@ -8932,7 +8937,7 @@ snapshots:
 
   '@base-ui/react@1.10.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@babel/runtime': 7.29.16
+      '@babel/runtime': 8.1.8
       '@base-ui/utils': 0.6.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@floating-ui/react-dom': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@floating-ui/utils': 0.2.13
@@ -8944,7 +8949,7 @@ snapshots:
 
   '@base-ui/utils@0.6.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@babel/runtime': 7.29.16
+      '@babel/runtime': 8.1.8
       '@floating-ui/utils': 0.2.13
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -10966,9 +10971,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@shopify/flash-list@2.3.3(@babel/runtime@7.29.16)(react-native@0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(@react-native-community/cli@21.1.2(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)':
+  '@shopify/flash-list@2.3.3(@babel/runtime@8.1.8)(react-native@0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(@react-native-community/cli@21.1.2(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)':
     dependencies:
-      '@babel/runtime': 7.29.16
+      '@babel/runtime': 8.1.8
       react: 19.3.1
       react-native: 0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(@react-native-community/cli@21.1.2(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.89.1(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1)
 
