@@ -547,9 +547,9 @@ export function LoginScreen() {
             ) : null}
             <Text testID="signup-consent" style={[styles.hint, copyDirection, { color: colors.muted }]}>
               {t(LANG, 'consentPre')}{' '}
-              <Text style={{ color: colors.primaryText }} onPress={() => { Linking.openURL(`${API_BASE_URL}/terms?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'termsLink')}</Text>
+              <Text style={{ color: colors.primaryText }} onPress={() => { Linking.openURL(`${API_BASE_URL}/terms?lang=${LANG}&app=1`).catch(() => undefined); }}>{t(LANG, 'termsLink')}</Text>
               {' '}{t(LANG, 'consentAnd')}{' '}
-              <Text style={{ color: colors.primaryText }} onPress={() => { Linking.openURL(`${API_BASE_URL}/privacy?lang=${LANG}`).catch(() => undefined); }}>{t(LANG, 'privacyLink')}</Text>
+              <Text style={{ color: colors.primaryText }} onPress={() => { Linking.openURL(`${API_BASE_URL}/privacy?lang=${LANG}&app=1`).catch(() => undefined); }}>{t(LANG, 'privacyLink')}</Text>
             </Text>
             {waOn && tgOn ? <Text style={[styles.label, copyDirection, { color: colors.text }, sx.fontWeight700]}>{t(LANG, 'verifyMethodLabel')}</Text> : null}
             {waOn ? <Button testID="signup-whatsapp" label={t(LANG, 'continueWhatsapp')} onPress={() => startSignup('whatsapp')} loading={busy} /> : null}
