@@ -1,5 +1,4 @@
 // Split out of ColdCallSheetScreen: same code, smaller files.
-import React from 'react';
 import { type InfiniteData } from '@tanstack/react-query';
 import type { ColdCallRow, ColdCallSheetPage, ColdCallStatus, ColdCallUnitFields, Lang } from '@wehdathub/shared';
 import { t, type StringKey } from '../i18n';

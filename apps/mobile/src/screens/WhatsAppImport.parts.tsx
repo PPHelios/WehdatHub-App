@@ -3,7 +3,6 @@ import React, { memo } from 'react';
 import { PressableScale } from '../components/PressableScale';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
-import { pick } from '@react-native-documents/picker';
 import { displayPhone, looksLikePhone, ltr } from '@wehdathub/shared';
 import type { ChatPlanChange } from '@wehdathub/shared';
 import { currentLang } from '../auth';
