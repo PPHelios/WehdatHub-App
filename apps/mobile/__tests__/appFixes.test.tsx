@@ -37,6 +37,20 @@ test('while the switch is off nothing is looked for or downloaded', async () => 
   expect(updater.checkForUpdate).not.toHaveBeenCalled();
 });
 
+test('hotUpdater baseURL follows API_BASE_URL dynamically', () => {
+  jest.resetModules();
+  const cfg = { API_BASE_URL: 'https://main.test', APP_VERSION: '1.0.0', APP_BUILD: '1', APP_FIXES: true };
+  jest.doMock('../src/config', () => cfg);
+  jest.doMock('@hot-updater/react-native', () => ({ HotUpdater: { init } }));
+  require('../src/hotUpdater');
+  expect(init).toHaveBeenCalledTimes(1);
+  const { baseURL } = (init.mock.calls[0] as unknown as [{ baseURL: unknown }])[0];
+  expect(typeof baseURL).toBe('function');
+  expect((baseURL as () => string)()).toBe('https://main.test/app-fixes');
+  cfg.API_BASE_URL = 'https://staging.test';
+  expect((baseURL as () => string)()).toBe('https://staging.test/app-fixes');
+});
+
 test('a fix is downloaded quietly and never restarts the app', async () => {
   const updateBundle = jest.fn().mockResolvedValue(true);
   ask.mockResolvedValue({ open: true });

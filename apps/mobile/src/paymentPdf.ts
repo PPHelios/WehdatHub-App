@@ -6,7 +6,16 @@ import { shareServerFile } from './shareFile';
 
 /** The offer's PDF comes as the file itself (not JSON): downloaded here, then handed to the share sheet. */
 export async function sharePaymentPdf(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/payment/offers/${encodeURIComponent(id)}/pdf`, { headers: authHeaders(useAuth.getState().token ?? '') });
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 30000);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/api/v1/payment/offers/${encodeURIComponent(id)}/pdf`, { headers: authHeaders(useAuth.getState().token ?? ''), signal: stop.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+  // The session ended: sign out, as every other call does.
+  if (res.status === 401) await useAuth.getState().signOut();
   if (!res.ok) throw new ApiClientError(res.status, 'pdf');
   const blob = await res.blob();
   const base64 = await new Promise<string>((resolve, reject) => {

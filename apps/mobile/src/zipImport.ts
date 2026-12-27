@@ -68,12 +68,17 @@ export const saysNotZip = (msg: string) => /(not a (valid )?zip|invalid (zip|arc
 const baseName = (p: string) => p.split('/').pop() || p;
 const txtOf = (p: string) => /\.txt$/i.test(p);
 
+/** A name that stays inside the folder it is opened into: no absolute path, no "..", no backslash or NUL. */
+export const isSafeZipPath = (p: string): boolean => Boolean(p) && !p.startsWith('/') && !/[\\\0]/.test(p) && !p.split('/').includes('..');
+/** More files than any real chat export: refused before anything is unpacked. */
+const MAX_ZIP_ENTRIES = 50000;
+
 /**
  * The chat text candidates in the zip, best first: `_chat.txt`, then names that say WhatsApp or chat (English or Arabic),
  * then the biggest .txt. Each is at most 40 MB.
  */
 export function chatCandidates(entries: ZipEntryLite[]): ZipEntryLite[] {
-  const texts = entries.filter((e) => !e.isDirectory && txtOf(e.path) && e.size <= CHAT_MAX_BYTES);
+  const texts = entries.filter((e) => !e.isDirectory && isSafeZipPath(e.path) && txtOf(e.path) && e.size <= CHAT_MAX_BYTES);
   const rank = (e: ZipEntryLite) => {
     const n = baseName(e.path);
     if (n.toLowerCase() === '_chat.txt') return 0;
@@ -186,6 +191,7 @@ export async function openChat(uri: string, opts: { signal?: Signal; size?: numb
     if (locked) throw new ZipImportError('password');
     const entries: ZipEntryLite[] = (await listContents(zip)).map((e) => ({ path: e.path, size: e.size, isDirectory: e.isDirectory }));
     check(signal);
+    if (entries.length > MAX_ZIP_ENTRIES) throw new ZipImportError('too_big');
     const candidates = chatCandidates(entries).slice(0, 3);
     if (!candidates.length) throw new ZipImportError('no_chat');
     onPct?.(stagePct('list', 1), 'list');
