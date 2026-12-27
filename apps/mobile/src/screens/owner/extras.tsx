@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LEAVE_REASONS, type Lang, type LeaveReason, type OwnerAgencyInsight, type OwnerMoney, type OwnerService } from '@wehdathub/shared';
+import { isOutdated, LEAVE_REASONS, type Lang, type LeaveReason, type OwnerAgencyInsight, type OwnerMoney, type OwnerService } from '@wehdathub/shared';
 import { api } from '../../api';
 import { BusySwitch } from '../../components/BusySwitch';
 import { Button } from '../../components/Button';
@@ -10,12 +10,12 @@ import { Field } from '../../components/Field';
 import { SectionCard } from '../../components/SectionCard';
 import { toast } from '../../components/Toast';
 import { useConfirmAction } from '../../components/ConfirmAction';
-import { API_BASE_URL } from '../../config';
+import { API_BASE_URL, APP_VERSION } from '../../config';
 import { dayText, rowDate } from '../../dates';
 import { errorText } from '../../errors';
 import { egp, planName } from '../../ownerDash';
 import { labelOf, odt } from '../../ownerDashText';
-import { LinkRow, Muted, ownerStyles, refreshPlatform } from './parts';
+import { LinkRow, Muted, ownerStyles, paymentWhat, refreshPlatform } from './parts';
 
 /** What the website's agency page does beyond plans and credits: undo, refunds, extensions, locks, a message and support. */
 export function AgencyExtras({ a, lang }: { a: OwnerAgencyInsight; lang: Lang }) {
@@ -37,7 +37,7 @@ export function AgencyExtras({ a, lang }: { a: OwnerAgencyInsight; lang: Lang })
       <BusySwitch testID={`agency-${id}`} accessibilityLabel={label} value={value} onValueChange={(on) => run(() => act(id, id === 'founding' ? { on } : { on }))} />
     </View>
   );
-  const refundable = a.payments.filter((p) => p.status === 'confirmed');
+  const refundable = a.payments.filter((p) => p.status === 'confirmed' && !p.gift);
   return (
     <SectionCard testID="agency-extras" title={odt(lang, 'msgManagers')}>
       <Field testID="agency-message" label={odt(lang, 'msgTitle')} value={title} onChangeText={setTitle} />
@@ -45,7 +45,7 @@ export function AgencyExtras({ a, lang }: { a: OwnerAgencyInsight; lang: Lang })
         onPress={() => ask(odt(lang, 'msgAsk', { t: title.trim() }), odt(lang, 'msgManagers'), async () => { await act('message', { title: title.trim() }); setTitle(''); })} />
       {a.undoId ? <Button testID="agency-undo" variant="secondary" label={odt(lang, 'undoPay')} onPress={() => ask(odt(lang, 'undoAsk'), odt(lang, 'undoPay'), () => api.platformPaymentDo(a.undoId!, 'undo'))} /> : null}
       {refundable.slice(0, 3).map((p) => (
-        <Button key={p.id} testID={`agency-refund-${p.id}`} size="sm" variant="quiet" label={`${odt(lang, 'refundPay')}: ${egp(lang, p.amountEgp)} · ${dayText(lang, p.at)}`}
+        <Button key={p.id} testID={`agency-refund-${p.id}`} size="sm" variant="quiet" label={`${odt(lang, 'refundPay')}: ${paymentWhat(lang, p)} · ${egp(lang, p.amountEgp)} · ${dayText(lang, p.at)}`}
           onPress={() => ask(odt(lang, 'refundAsk', { n: egp(lang, p.amountEgp) }), odt(lang, 'refundPay'), () => api.platformPaymentDo(p.id, 'refund'))} />
       ))}
       {a.source === 'trial' ? <Button testID="agency-trial-more" variant="secondary" label={odt(lang, 'trialMore')} onPress={() => run(() => act('extend-trial', { days: 7 }))} /> : null}
@@ -106,6 +106,8 @@ function ServiceForm({ s, lang }: { s: OwnerService; lang: Lang }) {
   const [message, setMessage] = useState(s.message);
   const [min, setMin] = useState(s.minAppVersion === '0.0.0' ? '' : s.minAppVersion);
   const b = s.backup;
+  const newerMin = Boolean(min.trim()) && isOutdated(APP_VERSION, min.trim());
+  const backupText = !b.setUp ? odt(lang, 'backupNone') : !b.ok ? odt(lang, 'backupError') : !b.at ? odt(lang, 'backupNone') : `${rowDate(lang, b.at)} ${b.stale ? odt(lang, 'backupOld') : ''}`;
   return (
     <SectionCard testID="owner-service" title={odt(lang, 'service')}>
       <View style={ownerStyles.between}>
@@ -115,10 +117,10 @@ function ServiceForm({ s, lang }: { s: OwnerService; lang: Lang }) {
       <Field testID="service-message" label={odt(lang, 'maintenanceMsg')} value={message} onChangeText={setMessage} />
       <Field testID="service-version" label={odt(lang, 'minVersion')} value={min} onChangeText={setMin} placeholder="1.0.0" />
       <Button testID="service-save" label={odt(lang, 'saveService')} onPress={() => confirm({
-        title: odt(lang, 'serviceAsk'), body: '', label: odt(lang, 'saveService'), identity: true,
+        title: odt(lang, 'serviceAsk'), body: newerMin ? odt(lang, 'minVersionWarn', { v: APP_VERSION }) : '', label: odt(lang, 'saveService'), identity: true,
         run: async () => { await api.platformSaveService({ maintenance, message, minAppVersion: min.trim() }); await qc.invalidateQueries({ queryKey: ['platform', 'service'] }); },
       })} />
-      <LinkRow first title={odt(lang, 'lastBackup')} value={!b.setUp || !b.at ? odt(lang, 'backupNone') : `${rowDate(lang, b.at)} ${b.stale ? odt(lang, 'backupOld') : ''}`} />
+      <LinkRow first title={odt(lang, 'lastBackup')} value={backupText} />
       {sheet}
     </SectionCard>
   );
