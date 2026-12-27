@@ -26,6 +26,8 @@ interface AuthState {
   setLang: (lang: ApiBroker['lang']) => Promise<void>;
   /** The profile photo changed (or was removed): keep it with the saved session. */
   setAvatar: (avatarUrl: string | null) => Promise<void>;
+  /** The optional billing/recovery email changed: keep it with the saved session. */
+  setEmail: (email: string | null) => Promise<void>;
   /** A role changed on the server: take it from /me. True when it did change. */
   syncRole: (fresh: ApiBroker) => Promise<boolean>;
 }
@@ -72,6 +74,13 @@ export const useAuth = create<AuthState>((set, get) => ({
     const { token, broker, agencyName, own } = get();
     if (!token || !broker || own) return;
     const next = { ...broker, avatarUrl };
+    set({ broker: next });
+    await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: service(), accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
+  },
+  async setEmail(email) {
+    const { token, broker, agencyName, own } = get();
+    if (!token || !broker || own) return;
+    const next = { ...broker, email };
     set({ broker: next });
     await Keychain.setGenericPassword('session', JSON.stringify({ token, broker: next, agencyName }), { service: service(), accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => undefined);
   },

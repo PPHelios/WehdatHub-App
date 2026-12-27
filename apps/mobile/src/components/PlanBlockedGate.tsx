@@ -41,6 +41,7 @@ export function PlanBlockedGate() {
       <Text style={{ color: colors.muted, paddingHorizontal: spacing.lg }}>{planT(lang, 'bodyBlocked')}</Text>
       {manager ? (
         <>
+          <Text style={{ color: colors.muted, paddingHorizontal: spacing.lg }}>{planT(lang, 'managedOnWeb')}</Text>
           <View style={styles.plan}><PlanScreen /></View>
           <View style={styles.ask}>
             <Button testID="plan-blocked-signout" variant="secondary" label={t(lang, 'iB_signOutShort')} onPress={signOutEverywhere} />

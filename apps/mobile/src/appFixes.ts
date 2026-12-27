@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 import { api } from './api';
+import { useAuth } from './auth';
 import { hotUpdater } from './hotUpdater';
 
 const HOUR = 3_600_000;
@@ -14,7 +15,9 @@ export async function lookForFix(): Promise<void> {
   try {
     if (!(await api.appFixes()).open) return;
     lastLook = Date.now();
-    const fix = await hotUpdater.checkForUpdate({ updateStrategy: 'appVersion' });
+    // In pilot mode the update server answers signed-in pilot phones only.
+    const token = useAuth.getState().token;
+    const fix = await hotUpdater.checkForUpdate({ updateStrategy: 'appVersion', ...(token ? { requestHeaders: { Authorization: `Bearer ${token}` } } : {}) });
     if (fix && (await fix.updateBundle())) urgent = fix.shouldForceUpdate;
   } catch {
     // No connection, an older server or a fix that did not pass its check: the app goes on as it is.

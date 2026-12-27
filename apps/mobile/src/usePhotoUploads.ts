@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { ApiClientError } from '@wehdathub/shared';
 import type { PhotoUploadLink, UploadFile } from '@wehdathub/shared';
 import { api } from './api';
@@ -20,7 +20,16 @@ export function usePhotoUploads(photos: UploadFile[], setPhotos: SetPhotos) {
   latest.current = photos;
   const legacy = useRef(false);
 
-  const patch = useCallback((uri: string, change: Partial<UploadFile>) => setPhotos((p) => p.map((x) => (x.uri === uri ? { ...x, ...change } : x))), [setPhotos]);
+  // Uploads can finish after the screen is gone: nothing is drawn then.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => { gone.current = true; };
+  }, []);
+
+  const patch = useCallback((uri: string, change: Partial<UploadFile>) => {
+    if (!gone.current) setPhotos((p) => p.map((x) => (x.uri === uri ? { ...x, ...change } : x)));
+  }, [setPhotos]);
 
   const uploadAll = useCallback(async (onProgress: (done: number, total: number, fraction: number) => void): Promise<UploadFile[] | null> => {
     const keptNow = () => latest.current.filter((p) => !p.notKept);
@@ -34,7 +43,10 @@ export function usePhotoUploads(photos: UploadFile[], setPhotos: SetPhotos) {
       if (e instanceof ApiClientError && (e.status === 404 || e.status === 405)) { legacy.current = true; return keptNow(); }
       return null;
     }
-    if (links.length < todo.length) return null;
+    if (links.length < todo.length) {
+      todo.slice(links.length).forEach((p) => patch(p.uri, { failed: true }));
+      return null;
+    }
     const shrunk = compressAhead(todo); // shrinking runs ahead 2 at a time (phone memory); sending runs UPLOAD_LANES at a time
     let done = 0;
     const pcts = todo.map(() => 0);

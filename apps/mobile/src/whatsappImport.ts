@@ -25,7 +25,7 @@ export function findChatText(entries: ZipEntryLite[]): ZipEntryLite | null {
 /** The zip entries (by their path inside the zip) of the photos the posts use, at most POOL per post, without repeats. Videos are never unpacked. */
 export function photoEntriesFor(posts: ChatPost[], entries: ZipEntryLite[]): { paths: string[]; bytes: number; missing: number } {
   const byName = new Map<string, ZipEntryLite>();
-  entries.forEach((e) => { if (!e.isDirectory && IMAGE.test(e.path)) byName.set(base(e.path).toLowerCase(), e); });
+  entries.forEach((e) => { if (!e.isDirectory && !e.path.startsWith('/') && !e.path.split('/').includes('..') && IMAGE.test(e.path)) byName.set(base(e.path).toLowerCase(), e); });
   const paths = new Set<string>();
   let bytes = 0;
   let missing = 0;

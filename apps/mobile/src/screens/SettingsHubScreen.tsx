@@ -28,6 +28,7 @@ import { listsStore } from '../lists';
 import { isStaging } from '../config';
 import { switchServer } from '../switchServer';
 import { lockAvailable, useLock } from '../lock';
+import { clearLocalBiometric, disableBiometricSignIn, enableBiometricSignIn, getBiometricHint } from '../biometricAuth';
 import type { RootStackParams } from '../navigation';
 import { usePrefs } from '../prefs';
 import { stopPush } from '../push';
@@ -72,9 +73,11 @@ export function SettingsHubScreen() {
   const { enabled, enable, disable } = useLock();
   const [lockMsg, setLockMsg] = useState<string | null>(null);
   const [canLock, setCanLock] = useState(true);
+  const [bioEnabled, setBioEnabled] = useState(false);
 
   useEffect(() => {
     lockAvailable().then(setCanLock);
+    getBiometricHint().then((h) => setBioEnabled(Boolean(h?.enabled))).catch(() => undefined);
   }, []);
 
   const signedIn = useAuth((a) => a.status === 'signedIn');
@@ -121,6 +124,18 @@ export function SettingsHubScreen() {
     setLockMsg(null);
     if (!on) return disable();
     if (!(await enable())) setLockMsg(t(lang, 'lockUnavailable'));
+  };
+
+  const toggleBiometric = async (on: boolean) => {
+    setLockMsg(null);
+    if (!on) {
+      await disableBiometricSignIn();
+      setBioEnabled(false);
+      return;
+    }
+    const ok = await enableBiometricSignIn(t(lang, 'bioPromptTitle'));
+    if (ok) setBioEnabled(true);
+    else setLockMsg(t(lang, 'lockUnavailable'));
   };
 
   const out = async () => {
@@ -192,6 +207,7 @@ export function SettingsHubScreen() {
           let ended = false;
           try {
             await api.logoutAll();
+            await clearLocalBiometric();
             ended = true;
           } catch (e) {
             toast(e instanceof ApiClientError && e.status === 404 ? t(lang, 'updateServer') : t(lang, 'signOutAllFailed'));
@@ -283,7 +299,7 @@ export function SettingsHubScreen() {
               <Text style={{ color: colors.muted }}>{t(lang, 'clientLangHint')}</Text>
             </View>
 
-            {canLock || enabled ? (
+            {canLock || enabled || bioEnabled ? (
               <View style={[styles.card, elev('sm'), { borderColor: colors.border, backgroundColor: colors.card }]}>
                 <View style={styles.switchRow}>
                   <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'lockSetting')}</Text>
@@ -293,6 +309,19 @@ export function SettingsHubScreen() {
                     onValueChange={toggleLock}
                     trackColor={{ true: colors.primary, false: colors.border }}
                     thumbColor={enabled ? colors.onPrimary : colors.muted}
+                  />
+                </View>
+                <View style={[styles.switchRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.sm }]}>
+                  <View style={styles.flex}>
+                    <Text style={{ color: colors.text }}>{t(lang, 'bioSetting')}</Text>
+                    <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'bioSettingHint')}</Text>
+                  </View>
+                  <BusySwitch
+                    testID="biometric-signin-switch"
+                    value={bioEnabled}
+                    onValueChange={toggleBiometric}
+                    trackColor={{ true: colors.primary, false: colors.border }}
+                    thumbColor={bioEnabled ? colors.onPrimary : colors.muted}
                   />
                 </View>
                 {lockMsg ? <Text style={{ color: colors.danger, textAlign: lang === 'ar' ? 'right' : 'left' }}>{lockMsg}</Text> : null}

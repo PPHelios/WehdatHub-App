@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { isSoloAccount } from './soloAccount';
 import { arCount, type Lang } from '@wehdathub/shared';
 
@@ -13,6 +14,7 @@ const P = {
     bodyReadonly: 'الإضافة والتعديل والذكاء الاصطناعي واللينكات الجديدة متوقفة لحد ما الباقة تتجدّد.',
     bodyBlocked: 'الحساب متوقف لحد التجديد. بياناتك محفوظة.',
     openPlan: 'افتح صفحة الباقة',
+    managedOnWeb: 'إدارة الباقة وشحن رصيد الذكاء الاصطناعي من الموقع.',
     ok: 'تمام',
     unitsWarn: 'وصلت {n}% من حد الوحدات. بتتحسب المتاحة والأرشيف واللي اتباعت.',
     unlimited: 'غير محدود',
@@ -39,6 +41,7 @@ const P = {
     bodyReadonly: 'Adding, editing, AI and new links are off until the plan is renewed.',
     bodyBlocked: 'The account is stopped until it is renewed. Your data is safe.',
     openPlan: 'Open the Plan page',
+    managedOnWeb: 'Subscriptions and AI credit top-ups are managed on the website.',
     ok: 'OK',
     unitsWarn: 'You reached {n}% of your unit limit. Available, archived and sold units all count.',
     unlimited: 'Unlimited',
@@ -98,8 +101,12 @@ export function unitCapText(lang: Lang, pct: number): string {
   return `You reached ${pct}% of your unit limit.`;
 }
 
+// Apple does not allow sending people to another way to pay, so the iPhone says this instead of naming the website.
+const IOS_MANAGED = { ar: 'تغيير الباقة مش متاح من التطبيق.', en: 'Plan changes are not available in the app.' };
+
 /** A plan string; `{n}` is replaced by `n` when given. */
 export const planT = (lang: Lang, key: PlanTextKey, n?: number | string): string => {
+  if (key === 'managedOnWeb' && Platform.OS === 'ios') return IOS_MANAGED[lang];
   if (typeof n === 'number') {
     if (key === 'bannerGrace') {
       if (lang === 'ar') {

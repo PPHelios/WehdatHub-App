@@ -32,7 +32,10 @@ export function PlanLockSheet({ onOpenPlan }: { onOpenPlan: () => void }) {
     <Sheet visible onClose={clear} testID="plan-lock-sheet" title={planT(lang, 'titleReadonly')}>
           <Text style={{ color: colors.muted }}>{planT(lang, 'bodyReadonly')}</Text>
           {manager ? (
-            <Button testID="plan-lock-open" label={planT(lang, 'openPlan')} onPress={() => { clear(); onOpenPlan(); }} />
+            <>
+              <Text style={{ color: colors.muted }}>{planT(lang, 'managedOnWeb')}</Text>
+              <Button testID="plan-lock-open" label={planT(lang, 'openPlan')} onPress={() => { clear(); onOpenPlan(); }} />
+            </>
           ) : (
             <Text testID="plan-lock-ask" style={[{ color: colors.text }, sx.fontWeight700]}>{planT(lang, 'askManager')}</Text>
           )}

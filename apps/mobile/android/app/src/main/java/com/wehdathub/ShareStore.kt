@@ -83,8 +83,21 @@ object ShareStore {
         Log.w("ShareStore", "openInputStream returned null for $uri")
         false
       } else {
-        input.use { i -> target.outputStream().use { i.copyTo(it) } }
-        true
+        // The size a provider claims may be missing or wrong, so the bytes are counted too.
+        var total = 0L
+        input.use { i ->
+          target.outputStream().use { out ->
+            val buf = ByteArray(64 * 1024)
+            var n = i.read(buf)
+            while (n >= 0 && total <= MAX_BYTES) {
+              out.write(buf, 0, n)
+              total += n
+              n = i.read(buf)
+            }
+          }
+        }
+        if (total > MAX_BYTES) target.delete()
+        total <= MAX_BYTES
       }
     } catch (e: Exception) {
       Log.w("ShareStore", "could not read shared file $uri", e)

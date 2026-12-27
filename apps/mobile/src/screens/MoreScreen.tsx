@@ -9,6 +9,7 @@ import { useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
+import { Field } from '../components/Field';
 import { AppSettings } from '../components/AppSettings';
 import { SampleCards } from '../components/SampleCards';
 import { sampleStop } from '../sample';
@@ -18,6 +19,7 @@ import { listsStore } from '../lists';
 import { clearDraft } from '../draft';
 import { t } from '../i18n';
 import { lockAvailable, useLock } from '../lock';
+import { disableBiometricSignIn, enableBiometricSignIn, getBiometricHint } from '../biometricAuth';
 import { hasNavApp, useRightsState } from '../rights';
 import { meOptions } from '../queries';
 import { odt } from '../ownerDashText';
@@ -101,6 +103,27 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const queries = useQueryClient();
   const { appearance, clientLang, setAppearance, setClientLang } = usePrefs();
   const setLang = useAuth((a) => a.setLang);
+  const saveLocalEmail = useAuth((a) => a.setEmail);
+  const [emailInput, setEmailInput] = useState(broker?.email ?? '');
+  const [emailBusy, setEmailBusy] = useState(false);
+  useEffect(() => { setEmailInput(broker?.email ?? ''); }, [broker?.email]);
+  const saveEmail = async () => {
+    const trimmed = emailInput.trim().toLowerCase();
+    if (trimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      toast(t(lang, 'emailBad'), true);
+      return;
+    }
+    setEmailBusy(true);
+    try {
+      const r = await api.setEmail(trimmed || null);
+      await saveLocalEmail(r.email);
+      toast(t(lang, 'emailSaved'));
+    } catch {
+      toast(t(lang, 'emailBad'), true);
+    } finally {
+      setEmailBusy(false);
+    }
+  };
 
   const changeLang = async (l: 'ar' | 'en') => {
     if (sampleStop()) return;
@@ -117,9 +140,11 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const { enabled, enable, disable } = useLock();
   const [lockMsg, setLockMsg] = useState<string | null>(null);
   const [canLock, setCanLock] = useState(true);
+  const [bioEnabled, setBioEnabled] = useState(false);
 
   useEffect(() => {
     lockAvailable().then(setCanLock);
+    getBiometricHint().then((h) => setBioEnabled(Boolean(h?.enabled))).catch(() => undefined);
   }, []);
 
   const signedIn = useAuth((a) => a.status === 'signedIn');
@@ -139,6 +164,18 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
     setLockMsg(null);
     if (!on) return disable();
     if (!(await enable())) setLockMsg(t(lang, 'lockUnavailable'));
+  };
+
+  const toggleBiometric = async (on: boolean) => {
+    setLockMsg(null);
+    if (!on) {
+      await disableBiometricSignIn();
+      setBioEnabled(false);
+      return;
+    }
+    const ok = await enableBiometricSignIn(t(lang, 'bioPromptTitle'));
+    if (ok) setBioEnabled(true);
+    else setLockMsg(t(lang, 'lockUnavailable'));
   };
 
   const out = async () => {
@@ -285,6 +322,13 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
         <>
           <Text testID="settings-me" variant="heading" style={[styles.section, { color: colors.text }]}>{t(lang, 'mrMe')}</Text>
           <AppSettings />
+          {(rights.manager || rights.agencyOwner || isSolo) ? (
+            <Card variant="elevated" testID="profile-email-card" style={styles.groupPad}>
+              <Field testID="profile-email-input" label={t(lang, 'emailLabel')} value={emailInput} onChangeText={setEmailInput} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="name@example.com" />
+              <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'emailHint')}</Text>
+              <Button testID="profile-email-save" size="sm" variant="secondary" label={t(lang, 'save')} loading={emailBusy} onPress={saveEmail} />
+            </Card>
+          ) : null}
           <Card variant="elevated" style={styles.group}>
             <SettingsRow testID="settings-open-notifications" label={t(lang, 'notifications')} rtl={rtl} last onPress={() => onOpen?.('Notifications')} />
           </Card>
@@ -298,11 +342,18 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
             <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'clientLangHint')}</Text>
           </Card>
 
-          {canLock || enabled ? (
+          {canLock || enabled || bioEnabled ? (
             <Card variant="elevated" style={styles.group}>
-              <View style={styles.switchRow}>
+              <View style={[styles.switchRow, styles.setRowSep, { borderBottomColor: colors.border }]}>
                 <Text variant="body" style={[styles.flex, { color: colors.text }]}>{t(lang, 'lockSetting')}</Text>
                 <BusySwitch testID="lock-switch" value={enabled} onValueChange={toggleLock} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={enabled ? colors.onPrimary : colors.muted} />
+              </View>
+              <View style={styles.switchRow}>
+                <View style={styles.hubCopy}>
+                  <Text variant="body" style={{ color: colors.text }}>{t(lang, 'bioSetting')}</Text>
+                  <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'bioSettingHint')}</Text>
+                </View>
+                <BusySwitch testID="biometric-signin-switch" value={bioEnabled} onValueChange={toggleBiometric} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={bioEnabled ? colors.onPrimary : colors.muted} />
               </View>
             </Card>
           ) : null}
