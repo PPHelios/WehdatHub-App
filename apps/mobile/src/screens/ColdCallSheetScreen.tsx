@@ -1,13 +1,13 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { PressableScale } from '../components/PressableScale';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiClientError } from '@wehdathub/shared';
-import type { ColdCallRow, ColdCallSheetPage, ColdCallStatus, ColdCallUnitFields, Lang } from '@wehdathub/shared';
+import type { ColdCallRow, ColdCallSheetPage, ColdCallStatus } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
@@ -32,73 +32,14 @@ import { cairoToday, DayPicker } from '../components/DayPicker';
 import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { tick } from '../haptics';
-import { t, type StringKey } from '../i18n';
-import { ALL_TYPES, labelOf } from '../unitOptions';
+import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { useRightsState } from '../rights';
-import { radius, spacing, useTheme } from '../theme';
+import { useTheme } from '../theme';
+import { type StatusTab, STATUS_TABS, STATUS_KEY, unitSummary, STATUS_TONE, QUICK_OUTCOMES, CB_HOURS, patchCachedRow } from './ColdCallSheet.parts';
+import { styles } from './ColdCallSheet.styles';
 
-type StatusTab = 'all' | ColdCallStatus;
-const STATUS_TABS: StatusTab[] = ['all', 'unworked', 'no_answer', 'call_back', 'not_interested', 'wrong_number', 'converted', 'existing_lead', 'need_unit', 'unit_collected', 'do_not_contact', 'removed'];
-const STATUS_KEY: Record<ColdCallStatus, StringKey> = {
-  unworked: 'cc_unworked',
-  no_answer: 'cc_no_answer',
-  call_back: 'cc_call_back',
-  not_interested: 'cc_not_interested',
-  wrong_number: 'cc_wrong_number',
-  existing_lead: 'cc_existing_lead',
-  converted: 'cc_converted',
-  need_unit: 'cc_need_unit',
-  unit_collected: 'cc_unit_collected',
-  do_not_contact: 'cc_do_not_contact',
-  removed: 'cc_removed',
-};
-
-/** "Villa · 300 m² · 4 bedrooms · 15,000,000 EGP" from the sheet's property columns (no names, phones or notes). */
-function unitSummary(f: ColdCallUnitFields, lang: Lang): string {
-  const en = lang === 'en';
-  return [
-    f.property_type ? (labelOf(ALL_TYPES, f.property_type, lang) ?? f.property_type.replace(/_/g, ' ')) : null,
-    f.area_value ? `${f.area_value} ${en ? 'm²' : 'م²'}` : null,
-    f.bedrooms != null ? `${f.bedrooms} ${t(lang, 'cc_bedrooms')}` : null,
-    f.price_value ? `${f.price_value.toLocaleString('en')} ${f.currency ?? (en ? 'EGP' : 'جنيه')}` : null,
-  ].filter(Boolean).join(' · ');
-}
-const STATUS_TONE: Record<ColdCallStatus, 'primary' | 'neutral' | 'ok' | 'warn' | 'bad'> = {
-  unworked: 'neutral',
-  no_answer: 'neutral',
-  call_back: 'warn',
-  not_interested: 'neutral',
-  wrong_number: 'bad',
-  existing_lead: 'primary',
-  converted: 'ok',
-  need_unit: 'warn',
-  unit_collected: 'ok',
-  do_not_contact: 'bad',
-  removed: 'bad',
-};
-const QUICK_OUTCOMES = [
-  { status: 'no_answer', icon: 'phone' },
-  { status: 'not_interested', icon: 'cross' },
-  { status: 'wrong_number', icon: 'alert' },
-  { status: 'do_not_contact', icon: 'ban' },
-] as const;
-const CB_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
-
-/** Replaces a single ColdCallRow inside any cached pages of the given sheet. */
-export function patchCachedRow(
-  data: InfiniteData<ColdCallSheetPage> | undefined,
-  updated: ColdCallRow,
-): InfiniteData<ColdCallSheetPage> | undefined {
-  if (!data) return data;
-  return {
-    ...data,
-    pages: data.pages.map((p) => ({
-      ...p,
-      rows: p.rows.map((r) => (r.id === updated.id ? updated : r)),
-    })),
-  };
-}
+export { patchCachedRow } from './ColdCallSheet.parts';
 
 /** Cold Calling sheet workspace: 1-tap outcomes, callback scheduler, assignment, and lead conversion. */
 export function ColdCallSheetScreen() {
@@ -985,32 +926,3 @@ export function ColdCallSheetScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  person: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  topBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, gap: spacing.sm },
-  notesToggleRow: { paddingTop: spacing.xs },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  toolsRow: { gap: spacing.xs, paddingVertical: 2 },
-  queueStrip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.md, borderWidth: 1 },
-  errorBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1 },
-  tabsRow: { gap: spacing.xs, paddingVertical: spacing.xs },
-  tabChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: 999, borderWidth: 1 },
-  list: { padding: spacing.lg },
-  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm, marginBottom: spacing.md },
-  rowHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  crossBox: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.md, borderWidth: 1 },
-  noteBox: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.md },
-  sectionDivider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, gap: spacing.xs },
-  actionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  outcomeBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.md, borderWidth: 1 },
-  outcomeInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  footerBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  quietRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  modalBody: { gap: spacing.sm, marginTop: spacing.sm },
-  pickerScroll: { maxHeight: 340 },
-  routeRow: { flexDirection: 'row', gap: spacing.sm },
-  routeBtn: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1 },
-});
