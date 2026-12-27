@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LEAVE_REASONS, type Lang, type LeaveReason, type OwnerAgencyInsight, type OwnerMoney, type OwnerService } from '@wehdathub/shared';
+import { isOutdated, LEAVE_REASONS, type Lang, type LeaveReason, type OwnerAgencyInsight, type OwnerMoney, type OwnerService } from '@wehdathub/shared';
 import { api } from '../../api';
 import { BusySwitch } from '../../components/BusySwitch';
 import { Button } from '../../components/Button';
@@ -99,17 +99,6 @@ export function Renewals({ d, lang, onAgency }: { d: OwnerMoney; lang: Lang; onA
   );
 }
 
-function isNewerVersion(typed: string, current: string): boolean {
-  const a = typed.trim().split('.').map(Number);
-  const b = current.trim().split('.').map(Number);
-  if (a.length < 2 || a.some((n) => !Number.isFinite(n))) return false;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const diff = (a[i] || 0) - (b[i] || 0);
-    if (diff !== 0) return diff > 0;
-  }
-  return false;
-}
-
 function ServiceForm({ s, lang }: { s: OwnerService; lang: Lang }) {
   const qc = useQueryClient();
   const { confirm, sheet } = useConfirmAction();
@@ -117,7 +106,7 @@ function ServiceForm({ s, lang }: { s: OwnerService; lang: Lang }) {
   const [message, setMessage] = useState(s.message);
   const [min, setMin] = useState(s.minAppVersion === '0.0.0' ? '' : s.minAppVersion);
   const b = s.backup;
-  const newerMin = Boolean(min.trim()) && isNewerVersion(min, APP_VERSION);
+  const newerMin = Boolean(min.trim()) && isOutdated(APP_VERSION, min.trim());
   const backupText = !b.setUp ? odt(lang, 'backupNone') : !b.ok ? odt(lang, 'backupError') : !b.at ? odt(lang, 'backupNone') : `${rowDate(lang, b.at)} ${b.stale ? odt(lang, 'backupOld') : ''}`;
   return (
     <SectionCard testID="owner-service" title={odt(lang, 'service')}>
