@@ -54,7 +54,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@babel/core": "7.29.16",
+    "@babel/core": "8.1.9",
     "@babel/preset-env": "7.29.14",
     "@babel/runtime": "7.29.16",
     "@hot-updater/aws": "1.2.12",
