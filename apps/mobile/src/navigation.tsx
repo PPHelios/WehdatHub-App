@@ -190,6 +190,39 @@ export type AddUnitParams = {
 };
 export type RootStackParams = { Tabs: { screen: OwnerTabKey; params?: OwnerTabParams } | undefined; OwnerAgency: { id: string; name?: string }; OwnerGrowth: undefined; OwnerQuality: undefined; OwnerSettings: undefined; OwnerAnnounce: undefined; OwnerNewAgency: undefined; OwnerDeletions: undefined; Campaigns: undefined; CampaignDetail: { id?: string }; CatalogueUpdates: undefined; PriceSheet: { projectId: string; sheetId: string }; TeamPolicy: undefined; Welcome: undefined; MoreMenu: undefined; Settings: undefined; SectionHub: { section: string; title?: string; initialItem?: string; /** The pages of this family as tabs (the server's folded menu). */ family?: string }; ClientsHub: { initialTab?: 'calendar' | 'pipeline' | 'requests' | 'compare' } | undefined; ProjectsHub: { initialTab?: 'projects' | 'library' | 'prices' } | undefined; TrackingHub: { initialTab?: 'links' | 'leases' | 'searches' } | undefined; DealsHub: { initialTab?: 'deals' | 'commissions' } | undefined; AdminHub: { initialTab?: 'team' | 'rules' | 'requests' | 'portals' } | undefined; ReportsHub: { initialTab?: 'dashboard' | 'winloss' | 'sources' | 'activity' } | undefined; SettingsHub: { initialTab?: 'app' | 'notifications' | 'plan' | 'money' | 'support' } | undefined; Unit: { code: string; lease?: { tenantName: string; startDate: string; rent: string; dealId?: string }; firstLink?: boolean }; PrepareAd: { code: string }; Ads: { initialTab?: 'compounds' | 'style' | 'logo' } | undefined; AdsCompound: { placeId: string; name: string }; Leases: { expired?: boolean; soon?: boolean; unassigned?: boolean; scope?: HomeScope; broker?: string; team?: string } | undefined; SavedSearches: undefined; Lead: { ref: string; viewingAt?: string; schedule?: 'call' | 'viewing'; addRequest?: boolean }; NewLead: { /** Made from this review list item. */ reviewItem?: string; name?: string; phone?: string; paste?: string; kind?: 'buyer' | 'tenant' | 'seller' | 'landlord'; notes?: string } | undefined; Contacts: undefined; Calendar: { tomorrow?: boolean; from?: string; to?: string; broker?: string; label?: string; homeQueue?: 'today' | 'overdue'; scope?: HomeScope } | undefined; SentLinks: { search?: string; opened?: boolean; days?: number; leadRef?: string; leadLabel?: string } | undefined; Notifications: undefined; Inbox: undefined; ClientRequests: undefined; /** share: something just shared in from another app, to be kept or opened now. */ ReviewList: { share?: SharedItems } | undefined; Team: { order?: 'overdue' | 'available' } | undefined; Owners: undefined; Owner: { id: string; name: string }; Requests: undefined; ActivityLog: undefined; Invite: undefined; LeadRules: undefined; Dashboard: { from?: string; to?: string; tab?: DashboardTab; scope?: string } | undefined; ColdCallOutputs: HomeColdOutputFilter; CashActivity: { metric: "received" | "paid"; from: string; to: string }; Deals: { bookedOnly?: boolean; shareOnly?: boolean; dealType?: "sale" | "rent"; closingScope?: "agency" | "me" | "team"; moneyRef?: string; showMoneyOverview?: boolean; closedOnly?: boolean; from?: string; to?: string; brokerId?: string; brokerRole?: 'closer' | 'participant'; market?: 'resale' | 'primary' | 'unknown'; area?: string; source?: string } | undefined; Projects: undefined; Project: { id: string; name: string }; ProjectForm: { id?: string } | undefined; Library: undefined; Compare: { codes?: string[]; lead?: string } | undefined; PaymentCalculator: { unit?: string; project?: string; lead?: string }; PaymentOffer: { id: string }; PaymentOffers: { lead?: string; unit?: string; project?: string; status?: 'needs_approval' } | undefined; BudgetFit: { lead?: string; project?: string } | undefined; Plan: undefined; Usage: undefined; ConnectTelegram: undefined; Commissions: { from?: string; to?: string; tracked?: boolean; claimable?: boolean; kind?: 'resale' | 'developers' | 'money'; view?: CommissionView; period?: 'week' | 'month' | 'all'; broker?: string; team?: string; developerId?: string; developerName?: string; overdue?: boolean } | undefined; Sources: { from?: string; to?: string } | undefined; Portal: undefined; PortalEnquiry: { message: string; reviewItem?: string; enquiry?: PortalEnquiryRead }; Links: { search?: string; opened?: boolean; days?: number; leadRef?: string; leadLabel?: string } | undefined; Prices: undefined; WinLoss: { from?: string; to?: string } | undefined; Report: undefined; UnitsList: { addedFrom?: string; addedTo?: string; old?: boolean; missingPhotos?: boolean; dashboard?: 'review'; broker?: string; team?: string } | undefined; UnitReports: undefined; UnitsConfirm: { initialTab?: 'photos' | 'details' } | undefined; LeadsList: { tab?: LeadTab; performer?: string; broker?: string; team?: string; queue?: LeadQueue; period?: PeriodChoice; label?: string; source?: string } | undefined; Pipeline: undefined; ColdCalls: undefined; ColdCallSheet: { id: string; title?: string; personal?: boolean }; MapList: undefined; TeamMember: { id: string; name: string; role?: string; me?: boolean; teamLeadId?: string | null; canManage?: boolean }; AddUnit: AddUnitParams | undefined; WhatsAppImport: { zip?: UploadFile; saved?: { id: string; code: string } } | undefined };
 export const navigationRef = createNavigationContainerRef<RootStackParams>();
+let navGeneration = 0;
+const navReadyListeners = new Set<() => void>();
+
+/** Runs `fn` once navigation is ready. With `afterRemount: true`, waits for the next NavigationContainer mount/onReady (e.g. after leaving the sample office). */
+export function whenNavReady(fn: () => void, { afterRemount = false }: { afterRemount?: boolean } = {}): () => void {
+  const startGen = navGeneration;
+  if (!afterRemount && navigationRef.isReady()) {
+    fn();
+    return () => undefined;
+  }
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timeout);
+    navReadyListeners.delete(check);
+    fn();
+  };
+  const check = () => {
+    if ((!afterRemount || navGeneration > startGen) && navigationRef.isReady()) finish();
+  };
+  navReadyListeners.add(check);
+  // Safety bound: if the container never remounts (e.g. same broker id), run once ready or drop after 10s.
+  const timeout = setTimeout(() => {
+    navReadyListeners.delete(check);
+    if (!done && navigationRef.isReady()) finish();
+  }, 10_000);
+  return () => {
+    done = true;
+    clearTimeout(timeout);
+    navReadyListeners.delete(check);
+  };
+}
 type TabParams = Record<TabKey | 'AddUnitTab' | 'CalendarTab', undefined> & Record<OwnerTabKey, OwnerTabParams>;
 
 const Stack = createNativeStackNavigator<RootStackParams>();
@@ -345,7 +378,7 @@ export function RootNavigation() {
     );
   }
   return (
-    <NavigationContainer theme={theme} ref={navigationRef} onStateChange={() => trackScreen(navigationRef.getCurrentRoute()?.name ?? '')}>
+    <NavigationContainer theme={theme} ref={navigationRef} onReady={() => { navGeneration += 1; navReadyListeners.forEach((l) => l()); }} onStateChange={() => trackScreen(navigationRef.getCurrentRoute()?.name ?? '')}>
       {status === 'signedOut' ? (
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Tabs" component={LoginScreen} />

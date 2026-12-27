@@ -13,6 +13,7 @@ export const LOCK_AFTER_MS = 30_000;
 interface LockState {
   enabled: boolean;
   locked: boolean;
+  keyMissing: boolean;
   load: () => Promise<void>;
   enable: () => Promise<boolean>;
   disable: () => Promise<void>;
@@ -27,10 +28,19 @@ interface LockState {
 export const useLock = create<LockState>((set) => ({
   enabled: false,
   locked: false,
+  keyMissing: false,
   async load() {
     try {
       const on = (await AsyncStorage.getItem(FLAG)) === '1';
-      set({ enabled: on, locked: on });
+      set({ enabled: on, locked: on, keyMissing: false });
+      // Removing the phone's passcode wipes the secret: say so, instead of an unlock that can never work.
+      if (on) {
+        try {
+          if ((await Keychain.hasGenericPassword({ service: SERVICE })) === false) set({ keyMissing: true });
+        } catch {
+          /* unknown: keep the normal unlock */
+        }
+      }
     } catch {
       set({ enabled: false, locked: false });
     }
@@ -51,7 +61,7 @@ export const useLock = create<LockState>((set) => ({
   async disable() {
     await Keychain.resetGenericPassword({ service: SERVICE }).catch(() => {});
     await AsyncStorage.removeItem(FLAG).catch(() => {});
-    set({ enabled: false, locked: false });
+    set({ enabled: false, locked: false, keyMissing: false });
   },
   lock: () => set((s) => (s.enabled ? { locked: true } : s)),
   async unlock(prompt) {

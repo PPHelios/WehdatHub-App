@@ -1,11 +1,12 @@
 import { API_BASE_URL } from './config';
 
 // The server serves its own Leaflet copies (the web map uses the same files), so the map does not depend on a public CDN.
-const STATIC = `${API_BASE_URL}/app/static`;
 
 /** The page the Map tab shows inside a WebView: Leaflet draws the self-hosted .pmtiles map, the app sends the pins. */
 export type MapPinColors = { pin: string; onPin: string; selected: string; onSelected: string; canvas?: string; dark?: boolean };
 export function mapHtml(tilesUrl: string, lang: 'ar' | 'en', c: MapPinColors = { pin: '#0F3F34', onPin: '#fff', selected: '#082921', onSelected: '#fff' }): string {
+  // Read when the page is built: the server can be switched (staging) while the app runs.
+  const STATIC = `${API_BASE_URL}/app/static`;
   const tiles = JSON.stringify(tilesUrl).replace(/</g, '\\u003c');
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="${STATIC}/leaflet.css">

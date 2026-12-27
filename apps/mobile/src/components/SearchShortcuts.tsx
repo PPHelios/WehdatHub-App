@@ -7,6 +7,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import type { AssistantMode, HomeScope, Lang, SearchShortcutGroup } from '@wehdathub/shared';
+import { storeSafeUrl } from '../storeSafe';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { t } from '../i18n';
@@ -99,7 +100,7 @@ export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang:
               onPress={() => press(group, item)} />
           ))}
           <PressableScale soft testID={`shortcut-all-${group.id}`} accessibilityRole="link" accessibilityLabel={t(lang, 'shortcutsAll')}
-            onPress={() => { Linking.openURL(group.helpUrl).catch(() => undefined); }}
+            onPress={() => { Linking.openURL(storeSafeUrl(group.helpUrl)).catch(() => undefined); }}
             style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.sm }}>
             <Icon name="link" size={16} color={colors.primaryInk} />
             <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'shortcutsAll')}</Text>

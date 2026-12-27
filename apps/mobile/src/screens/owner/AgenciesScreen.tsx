@@ -20,7 +20,7 @@ import { counted, egp, num, planName, reasonText, type OwnerTabParams } from '..
 import { labelOf, odt } from '../../ownerDashText';
 import { radius, spacing, useTheme } from '../../theme';
 import { useDebounced } from '../../useDebounced';
-import { HealthPill, Muted, ownerOnly, ownerStyles, useOwnerNav, usePull } from './parts';
+import { HealthPill, Muted, ownerOnly, ownerStyles, useOwnerNav, usePull, LinkRow } from './parts';
 
 const known = (f: string | undefined): OwnerAgencyFilter => ((OWNER_AGENCY_FILTERS as readonly string[]).includes(f ?? '') ? (f as OwnerAgencyFilter) : 'all');
 
@@ -78,10 +78,12 @@ export const OwnerAgenciesScreen = ownerOnly(function OwnerAgencies() {
         <View style={ownerStyles.gap}>
           <SearchBar testID="agency-search" placeholder={odt(lang, 'searchAgency')} value={text} onChangeText={setText} loading={Boolean(text) && q.isFetching} returnKeyType="search" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
-            {OWNER_AGENCY_FILTERS.map((f) => (
+            {OWNER_AGENCY_FILTERS.filter((f) => f !== 'low_credits' || f === filter).map((f) => (
               <FilterChip key={f} testID={`filter-${f}`} label={labelOf(lang, 'f', f)} count={counts.current[f] === undefined ? undefined : num(counts.current[f])} selected={f === filter} onPress={() => setFilter(f)} />
             ))}
           </ScrollView>
+          <LinkRow testID="owner-agencies-new" first title={odt(lang, 'newAgency')} onPress={() => navigate('OwnerNewAgency')} />
+          <LinkRow testID="owner-agencies-deletions" first title={odt(lang, 'deletions')} onPress={() => navigate('OwnerDeletions')} />
           {q.isError && q.data ? <StatusBanner tone="warn" message={odt(lang, 'stale')} /> : null}
         </View>
       )}

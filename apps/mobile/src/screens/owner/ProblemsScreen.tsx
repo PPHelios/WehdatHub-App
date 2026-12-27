@@ -14,7 +14,7 @@ import { t } from '../../i18n';
 import type { OwnerTabParams } from '../../ownerDash';
 import { odt } from '../../ownerDashText';
 import { spacing, useTheme } from '../../theme';
-import { ProblemCard, ownerOnly, ownerStyles, useOwnerNav, usePull } from './parts';
+import { LinkRow, ProblemCard, ownerOnly, ownerStyles, useOwnerNav, usePull } from './parts';
 
 const kindOf = (f: string | undefined): OwnerProblemKind => (/^report/.test(f ?? '') ? 'report' : /^slow/.test(f ?? '') ? 'slow' : 'error');
 
@@ -42,6 +42,7 @@ export const OwnerProblemsScreen = ownerOnly(function OwnerProblems() {
       refreshControl={<RefreshControl {...pull} />}
       ListHeaderComponent={(
         <View style={ownerStyles.gap}>
+          <LinkRow testID="owner-inbox-announce" first title={odt(lang, 'announce')} detail={odt(lang, 'announceHint')} onPress={() => navigate('OwnerAnnounce')} />
           <HubTabs<OwnerProblemKind> active={kind} onSelect={setKind} tabs={[
             { id: 'error', label: odt(lang, 'errors'), count: q.data?.counts.errors },
             { id: 'report', label: odt(lang, 'reports'), count: q.data?.counts.reports },
