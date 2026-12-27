@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { currentLang, useAuth } from '../auth';
 import { usePlanState } from '../planState';
 import { planT } from '../planText';
+import { isSoloAccount } from '../soloAccount';
 import { PlanScreen } from '../screens/MoreScreens';
 import { spacing, typeScale, useTheme } from '../theme';
 import { Button } from './Button';
@@ -41,7 +42,7 @@ export function PlanBlockedGate() {
       <Text style={{ color: colors.muted, paddingHorizontal: spacing.lg }}>{planT(lang, 'bodyBlocked')}</Text>
       {manager ? (
         <>
-          <Text style={{ color: colors.muted, paddingHorizontal: spacing.lg }}>{planT(lang, 'managedOnWeb')}</Text>
+          <Text style={{ color: colors.muted, paddingHorizontal: spacing.lg }}>{planT(lang, isSoloAccount() ? 'soloBlockedHint' : 'orgBlocked')}</Text>
           <View style={styles.plan}><PlanScreen /></View>
           <View style={styles.ask}>
             <Button testID="plan-blocked-signout" variant="secondary" label={t(lang, 'iB_signOutShort')} onPress={signOutEverywhere} />

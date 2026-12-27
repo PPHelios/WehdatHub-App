@@ -36,6 +36,9 @@ import { installErrorReporting } from './src/errorReport';
 import notifee from '@notifee/react-native';
 import { isOwnerPlace, openPlace } from './src/ownerDash';
 import { screenFor, startCrashReports, startFirebase, startPush } from './src/push';
+import { configureIap, isSyncPending, retryPendingIapSync, subscribeCustomerInfoUpdates, syncIapIdentity } from './src/iap';
+import { usePlanLock } from './src/planLock';
+import { isSoloAccount } from './src/soloAccount';
 import { callLead, onLeadAlertEvent, takePendingLeadAlert } from './src/leadAlert';
 import { watchShares, type SharedItems } from './src/share';
 import { hasNavApp } from './src/rights';
@@ -194,7 +197,12 @@ export default function App() {
     queries
       .fetchQuery(configOptions)
       .then(async (c) => {
-        if (gone || !(await startFirebase(c.firebase)) || gone) return;
+        if (gone) return;
+        configureIap(c.revenueCat);
+        if (status === 'signedOut') {
+          void syncIapIdentity({ eligible: false });
+        }
+        if (!(await startFirebase(c.firebase)) || gone) return;
         startCrashReports();
         startAnalytics();
         if (status !== 'signedIn') return;
@@ -234,6 +242,72 @@ export default function App() {
     return () => {
       gone = true;
       stop();
+    };
+  }, [status]);
+
+  // RevenueCat identity sync, deferred-purchase listener, and offline-sync retry on foreground.
+  useEffect(() => {
+    if (status === 'loading') return;
+    let gone = false;
+    let unsub = () => undefined as void;
+    const syncIdentity = async () => {
+      try {
+        const c = await queries.fetchQuery(configOptions);
+        if (gone) return;
+        configureIap(c.revenueCat);
+        const own = useAuth.getState().own;
+        if (status !== 'signedIn' || own) {
+          await syncIapIdentity({ eligible: false });
+          return;
+        }
+        const me = await queries.fetchQuery(meOptions());
+        if (gone) return;
+        const usageData = await api.usage().catch(() => null);
+        const store = usageData?.allowance?.store;
+        const eligible = Boolean(
+          me.rights?.agencyOwner &&
+          !useAuth.getState().own &&
+          (store ? store.eligible || store.provider !== null : isSoloAccount()),
+        );
+        await syncIapIdentity({ agencyId: me.agency?.id ?? null, eligible });
+        if (eligible && !gone) {
+          unsub = subscribeCustomerInfoUpdates(() => {
+            void api.iapSync()
+              .then(() => {
+                usePlanLock.getState().clear();
+                return Promise.all([
+                  queries.invalidateQueries({ queryKey: ['usage'] }),
+                  queries.invalidateQueries({ queryKey: ['plan'] }),
+                  queries.invalidateQueries({ queryKey: ['me'] }),
+                ]);
+              })
+              .catch(() => undefined);
+          });
+        }
+      } catch {
+        // Non-blocking: never fail app startup on IAP config/sync issues.
+      }
+    };
+    void syncIdentity();
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active' && isSyncPending()) {
+        const lang = useAuth.getState().broker?.lang === 'en' ? 'en' : 'ar';
+        void retryPendingIapSync(lang).then((r) => {
+          if (r?.status === 'activated') {
+            usePlanLock.getState().clear();
+            void Promise.all([
+              queries.invalidateQueries({ queryKey: ['usage'] }),
+              queries.invalidateQueries({ queryKey: ['plan'] }),
+              queries.invalidateQueries({ queryKey: ['me'] }),
+            ]);
+          }
+        });
+      }
+    });
+    return () => {
+      gone = true;
+      unsub();
+      sub.remove();
     };
   }, [status]);
 

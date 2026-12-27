@@ -6,6 +6,7 @@ import { currentLang, useAuth } from '../auth';
 import { usePlanLock } from '../planLock';
 import { planT } from '../planText';
 import { useRights } from '../rights';
+import { isSoloAccount } from '../soloAccount';
 import { useTheme } from '../theme';
 import { Button } from './Button';
 import { sx } from '../sharedStyles';
@@ -33,7 +34,7 @@ export function PlanLockSheet({ onOpenPlan }: { onOpenPlan: () => void }) {
           <Text style={{ color: colors.muted }}>{planT(lang, 'bodyReadonly')}</Text>
           {manager ? (
             <>
-              <Text style={{ color: colors.muted }}>{planT(lang, 'managedOnWeb')}</Text>
+              <Text style={{ color: colors.muted }}>{planT(lang, isSoloAccount() ? 'soloManageHint' : 'orgManaged')}</Text>
               <Button testID="plan-lock-open" label={planT(lang, 'openPlan')} onPress={() => { clear(); onOpenPlan(); }} />
             </>
           ) : (

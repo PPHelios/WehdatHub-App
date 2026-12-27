@@ -1065,6 +1065,7 @@ export interface BoxResolve { place: BoxPlace | null; features: { key: string; l
 export interface UnitChange { field: string; ar: string; en: string; from: string; to: string; from_ar?: string; from_en?: string; to_ar?: string; to_en?: string }
 export interface ReviewResult { ok: boolean; blockers: { field: string; label: string }[]; warnings: { field: string; text: string }[]; duplicate: string | null; /** Edit only: the main fields that would change. */ changes?: UnitChange[] }
 export interface FirebaseClientConfig { apiKey: string; appId: string; projectId: string; messagingSenderId: string }
+export interface RevenueCatPublicKeys { ios?: string; android?: string }
 export interface AppConfig {
   minAppVersion: string;
   /** Leads one "distribute evenly" press moves (the server caps it; the Home sheet shows this number). */
@@ -1072,6 +1073,8 @@ export interface AppConfig {
   storeUrl: { android: string | null; ios: string | null };
   /** The phone's public Firebase identifiers; null until the server has them. Alerts and crash reports stay off without them. */
   firebase?: { android?: FirebaseClientConfig; ios?: FirebaseClientConfig } | null;
+  /** Public RevenueCat SDK keys per OS (never secrets); null/absent disables in-app purchase UI gracefully. */
+  revenueCat?: RevenueCatPublicKeys | null;
 }
 /** key: set once the photo is stored (direct upload); pct: upload progress 0 to 100; failed: the upload stopped and can be retried. */
 export interface UploadFile { uri: string; name: string; type: string; key?: string; pct?: number; failed?: boolean; /** Picked but not one of the 15 kept: never uploaded or saved. */ notKept?: boolean }
@@ -1313,6 +1316,27 @@ export interface PlanLadder {
   blockedStarts: string | null;
   paused?: boolean;
 }
+export type StoreProvider = 'app_store' | 'play_store';
+export type StoreSubStatus = 'active' | 'grace' | 'cancelled' | 'paused' | 'billing_issue' | 'expired' | 'refunded';
+export interface StoreSubscriptionState {
+  eligible: boolean;
+  webPaidActive: boolean;
+  provider: StoreProvider | null;
+  status: StoreSubStatus | null;
+  autoRenew: boolean;
+  expiresAt: string | null;
+  billingIssue: boolean;
+  managementUrl: string | null;
+  sandbox: boolean;
+}
+export interface IapSyncResult {
+  ok: true;
+  synced: boolean;
+  active: boolean;
+  sandbox: boolean;
+  status: StoreSubStatus | null;
+  allowance: PlanAllowance;
+}
 export interface PlanMeter { used: number; limit: number }
 /** What GET /usage and GET /plan return as `allowance`. Seats and units limits already include the extra seats; `extraSeats` is informational only. */
 export interface PlanAllowance {
@@ -1328,6 +1352,7 @@ export interface PlanAllowance {
   canBuyCredits?: boolean;
   managerCanRenewPlan?: boolean;
   managerCanBuyCredits?: boolean;
+  store?: StoreSubscriptionState | null;
 }
 
 /** The plan guard's 402 codes on the app API. */
@@ -1520,9 +1545,9 @@ export function createApiClient(opts: ApiClientOptions) {
     /** Ends every session of this person, this one included. An older server answers 404. */
     logoutAll: () => request<{ ok: true }>('POST', '/auth/logout-all', {}),
     /** What deleting means for this person, or null on an older server that cannot say. */
-    deletionInfo: async (): Promise<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean } | null> => {
+    deletionInfo: async (): Promise<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean; hasActiveStoreSubscription?: boolean; storeProvider?: StoreProvider | null } | null> => {
       try {
-        return await request<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean }>('GET', '/me/delete');
+        return await request<{ scope: 'account' | 'solo' | 'agency'; codeRequired: boolean; hasActiveStoreSubscription?: boolean; storeProvider?: StoreProvider | null }>('GET', '/me/delete');
       } catch (e) {
         if (e instanceof ApiClientError && e.status === 404) return null;
         throw e;
@@ -1872,6 +1897,7 @@ export function createApiClient(opts: ApiClientOptions) {
     compare: (codes: string[], lang: 'ar' | 'en', lead?: string) => request<{ url: string; codes: string[] }>('POST', '/compare', { codes, lang, ...(lead ? { lead } : {}) }),
     plan: () => request<{ allowance: PlanAllowance; payTo: { instapay: string; bank: string }; limits: Row; payments: Row[]; requests: Row[]; referral: Row | null; canPay: boolean; canBuyCredits?: boolean; managerCanRenewPlan?: boolean; managerCanBuyCredits?: boolean; paymentChoices?: PaymentChoice[] }>('GET', '/plan'),
     planPay: (body: PlanPayBody) => request<{ ok: true; payment: Row }>('POST', '/plan/pay', body),
+    iapSync: () => request<IapSyncResult>('POST', '/plan/iap-sync', {}),
     updateBillingPermissions: (body: { managerCanRenewPlan?: boolean; managerCanBuyCredits?: boolean }) => request<{ ok: true; permissions: { managerCanRenewPlan: boolean; managerCanBuyCredits: boolean } }>('POST', '/agency/billing-permissions', body),
     creditRequest: (credits: number, note: string) => request<{ ok: true }>('POST', '/plan/credit-request', { credits, note }),
     searchCredits: () => request<SearchCredits>('GET', '/search/credits'),

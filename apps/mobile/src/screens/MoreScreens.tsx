@@ -9,12 +9,13 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { api } from '../api';
-import { usageOptions } from '../queries';
+import { meOptions, usageOptions } from '../queries';
 import { UNLIMITED_UNITS, aiLimitsSchema, fxSchema } from '@wehdathub/shared';
 import type { AiUsage, Lang, PlanAllowance } from '@wehdathub/shared';
 import { planT } from '../planText';
 import { unitWarnPct } from '../planState';
-import { currentLang } from '../auth';
+import { currentLang, useAuth } from '../auth';
+import { SoloSubscriptionCard } from '../components/SoloSubscriptionCard';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { Card } from '../components/Card';
@@ -341,7 +342,6 @@ function BillingPermissionsCard({ renew, credits, lang, onSaved }: { renew: bool
     <Panel testID="billing-permissions">
       <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'billingPermsTitle')}</Text>
       <Text style={{ color: colors.muted }}>{t(lang, 'billingPermsHint')}</Text>
-      <Text style={{ color: colors.muted }}>{planT(lang, 'managedOnWeb')}</Text>
       <View style={styles.row}>
         <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'billingRenewPlan')}</Text>
         <BusySwitch testID="sw-billing-renew" disabled={busy} value={renew} onValueChange={(v) => { save({ managerCanRenewPlan: v }); }} />
@@ -360,6 +360,9 @@ export function UsageScreen() {
   const lang = currentLang();
   const li = lang === 'ar' ? 0 : 1;
   const { rights, workspace } = useRightsState();
+  const own = useAuth((s) => s.own);
+  const meQ = useQuery({ ...meOptions(), enabled: rights.agencyOwner && !own });
+  const agencyId = meQ.data?.agency?.id ?? '';
   const isSolo = workspace?.mode ? workspace.mode === 'solo' : Boolean(workspace?.solo);
   const qc = useQueryClient();
   const query = useQuery(usageOptions());
@@ -369,7 +372,14 @@ export function UsageScreen() {
       {(d) => {
         const plan = planQ.data;
         const pa = plan?.allowance as Allowance | undefined;
+        const effAllowance = (pa ?? d.allowance) as PlanAllowance;
         const src = pa ? SOURCE_LABEL[pa.source ?? ''] : undefined;
+        const showSoloCard = Boolean(
+          rights.agencyOwner &&
+          !own &&
+          agencyId &&
+          (effAllowance.store ? effAllowance.store.eligible || effAllowance.store.webPaidActive || effAllowance.store.provider !== null : isSolo),
+        );
         return (
           <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
             {pa ? (
@@ -391,9 +401,11 @@ export function UsageScreen() {
             <Panel testID="usage-credits">
               {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo)}
             </Panel>
-            {(rights.manager || rights.agencyOwner || isSolo) ? (
-              <Panel testID="plan-web-note">
-                <Text style={{ color: colors.muted }}>{planT(lang, 'managedOnWeb')}</Text>
+            {showSoloCard ? (
+              <SoloSubscriptionCard allowance={effAllowance} agencyId={agencyId} />
+            ) : (rights.manager || rights.agencyOwner) && !isSolo ? (
+              <Panel testID="plan-org-note">
+                <Text style={{ color: colors.muted }}>{planT(lang, 'orgManaged')}</Text>
               </Panel>
             ) : null}
             {d.ai ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} owner={rights.agencyOwner} onSaved={() => { qc.invalidateQueries({ queryKey: ['usage'] }); }} /> : null}

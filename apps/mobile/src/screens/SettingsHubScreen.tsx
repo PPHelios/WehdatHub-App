@@ -31,6 +31,7 @@ import { lockAvailable, useLock } from '../lock';
 import type { RootStackParams } from '../navigation';
 import { usePrefs } from '../prefs';
 import { stopPush } from '../push';
+import { openStoreSubscriptionManagement } from '../iap';
 import { meOptions } from '../queries';
 import { openAssistant } from '../searchLink';
 import { hasNavApp, useRightsState } from '../rights';
@@ -141,10 +142,14 @@ export function SettingsHubScreen() {
   const [deleteAsk, setDeleteAsk] = useState<ChoiceAsk | null>(null);
   const owner = rights.agencyOwner;
   const [agencyDelete, setAgencyDelete] = useState(false);
-  const confirmDelete = (solo: boolean, requestOnly: boolean) => setDeleteAsk({
-    title: t(lang, 'deleteAccountTitle'),
-    body: t(lang, requestOnly ? 'deleteAgencyBody' : solo ? 'deleteSoloBody' : 'deleteAccountBody'),
-    actions: [{
+  const confirmDelete = (solo: boolean, requestOnly: boolean, storeProvider?: 'app_store' | 'play_store' | null) => {
+    const baseBody = t(lang, requestOnly ? 'deleteAgencyBody' : solo ? 'deleteSoloBody' : 'deleteAccountBody');
+    const storeWarn = storeProvider
+      ? (lang === 'ar'
+        ? `\n\nتنبيه مهم: عندك اشتراك نشط في ${storeProvider === 'play_store' ? 'Google Play' : 'App Store'}. حذف الحساب مش هيلغي الاشتراك تلقائيًا — لازم تلغيه من إعدادات المتجر عشان متتحاسبش تاني.`
+        : `\n\nImportant: You have an active ${storeProvider === 'play_store' ? 'Google Play' : 'App Store'} subscription. Deleting your account does not cancel it automatically — cancel it in your store settings to stop future charges.`)
+      : '';
+    const actions: ChoiceAsk['actions'] = [{
       label: t(lang, requestOnly ? 'deleteAgencyConfirm' : 'deleteAccountConfirm'),
       variant: 'danger',
       testID: 'delete-account-confirm',
@@ -161,8 +166,21 @@ export function SettingsHubScreen() {
         if (scope === 'agency') toast(t(lang, 'deleteAgencyDone'));
         else if (scope === 'account') await out();
       },
-    }],
-  });
+    }];
+    if (storeProvider) {
+      actions.push({
+        label: lang === 'ar' ? 'إدارة اشتراك المتجر' : 'Manage store subscription',
+        variant: 'secondary',
+        testID: 'delete-manage-store-sub',
+        onPress: () => { void openStoreSubscriptionManagement(storeProvider); },
+      });
+    }
+    setDeleteAsk({
+      title: t(lang, 'deleteAccountTitle'),
+      body: baseBody + storeWarn,
+      actions,
+    });
+  };
   // The server says what deleting means now: a one-person account closes at once, an agency with a team needs a code.
   const askDelete = async () => {
     if (sampleStop()) return;
@@ -170,7 +188,7 @@ export function SettingsHubScreen() {
     try {
       const info = await api.deletionInfo();
       if (info?.codeRequired) setAgencyDelete(true);
-      else confirmDelete(info?.scope === 'solo', !info && owner);
+      else confirmDelete(info?.scope === 'solo', !info && owner, info?.hasActiveStoreSubscription ? (info.storeProvider ?? 'app_store') : null);
     } catch (e) {
       toast(errorText(e, lang));
     } finally {

@@ -326,7 +326,7 @@ test('shortcuts start closed, run a question, grey what has no data and move the
   await fireEvent.press(screen.getByTestId('shortcut-group-leads'));
   expect(screen.getByText(/Add a lead first|ضيف ليد الأول/)).toBeTruthy();
   await fireEvent.press(screen.getByTestId('shortcut-all-leads'));
-  expect(open).toHaveBeenCalledWith('https://example.test/app/guide#q-leads');
+  expect(open).toHaveBeenCalledWith('https://example.test/app/guide?app=1#q-leads');
   await fireEvent.press(screen.getByTestId('shortcut-group-deals'));
   await fireEvent.press(screen.getByTestId('shortcut-deals-deals this month'));
   await waitFor(() => expect(mocked.assistantQuery).toHaveBeenCalledWith(expect.objectContaining({ q: 'deals this month' })));

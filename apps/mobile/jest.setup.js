@@ -52,3 +52,45 @@ jest.mock('@callstack/liquid-glass', () => {
 
 // Screens that open a Sheet need safe area values in tests.
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+
+// Explicit RevenueCat mock (no jest.requireActual spread — stays forward-compatible with SDK v12).
+jest.mock('react-native-purchases', () => ({
+  __esModule: true,
+  LOG_LEVEL: { DEBUG: 'DEBUG', INFO: 'INFO', WARN: 'WARN', ERROR: 'ERROR', VERBOSE: 'VERBOSE' },
+  PACKAGE_TYPE: { MONTHLY: 'MONTHLY', ANNUAL: 'ANNUAL', SIX_MONTH: 'SIX_MONTH', CUSTOM: 'CUSTOM' },
+  PURCHASES_ERROR_CODE: {
+    PURCHASE_CANCELLED_ERROR: '1',
+    STORE_PROBLEM_ERROR: '2',
+    PURCHASE_NOT_ALLOWED_ERROR: '3',
+    PURCHASE_INVALID_ERROR: '4',
+    PRODUCT_NOT_AVAILABLE_FOR_PURCHASE_ERROR: '5',
+    PRODUCT_ALREADY_PURCHASED_ERROR: '6',
+    RECEIPT_ALREADY_IN_USE_ERROR: '7',
+    INVALID_RECEIPT_ERROR: '8',
+    MISSING_RECEIPT_FILE_ERROR: '9',
+    NETWORK_ERROR: '10',
+    INVALID_CREDENTIALS_ERROR: '11',
+    OPERATION_ALREADY_IN_PROGRESS_ERROR: '15',
+    INVALID_APP_USER_ID_ERROR: '14',
+    INSUFFICIENT_PERMISSIONS_ERROR: '13',
+    PAYMENT_PENDING_ERROR: '20',
+    OFFLINE_CONNECTION_ERROR: '35',
+    SIGNATURE_VERIFICATION_ERROR: '36',
+  },
+  default: {
+    configure: jest.fn(),
+    setLogLevel: jest.fn().mockResolvedValue(undefined),
+    setLogHandler: jest.fn(),
+    addShouldPurchasePromoProductListener: jest.fn(),
+    addCustomerInfoUpdateListener: jest.fn(),
+    removeCustomerInfoUpdateListener: jest.fn(),
+    isAnonymous: jest.fn().mockResolvedValue(true),
+    getAppUserID: jest.fn().mockResolvedValue('$RCAnonymousID:test'),
+    logIn: jest.fn().mockResolvedValue({ customerInfo: { entitlements: { active: {} } }, created: false }),
+    logOut: jest.fn().mockResolvedValue({ entitlements: { active: {} } }),
+    getOfferings: jest.fn().mockResolvedValue({ current: null, all: {} }),
+    purchasePackage: jest.fn(),
+    restorePurchases: jest.fn().mockResolvedValue({ entitlements: { active: {} } }),
+    getCustomerInfo: jest.fn().mockResolvedValue({ entitlements: { active: {} } }),
+  },
+}));

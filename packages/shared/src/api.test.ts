@@ -65,6 +65,17 @@ describe('api client', () => {
     await api.deleteAccount({ code: '123456', requestId: 'r1' });
     expect(JSON.parse(f.mock.calls[2][1].body)).toEqual({ confirm: 'DELETE', code: '123456', requestId: 'r1' });
   });
+
+  it('calls POST /plan/iap-sync with an empty JSON body', async () => {
+    const f = vi.fn().mockResolvedValue(reply(200, { ok: true, synced: true, active: true, sandbox: true, status: 'active', allowance: { source: 'paid' } }));
+    const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 'tok', fetchImpl: f as unknown as typeof fetch });
+    const out = await api.iapSync();
+    expect(f.mock.calls[0][0]).toBe('https://x.test/api/v1/plan/iap-sync');
+    expect(f.mock.calls[0][1].method).toBe('POST');
+    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({});
+    expect(out.active).toBe(true);
+    expect(out.sandbox).toBe(true);
+  });
 });
 
 describe('input rules', () => {

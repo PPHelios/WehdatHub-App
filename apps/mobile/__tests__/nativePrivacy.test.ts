@@ -25,3 +25,14 @@ test('the iPhone privacy file names what the app collects, with no tracking', ()
 test('every iPhone permission text says why', () => {
   expect(read('ios/WehdatHub/Info.plist')).not.toMatch(/UsageDescription<\/key>\s*<string>\s*<\/string>/);
 });
+
+test('IAP native config: PurchaseHistory privacy label, Android singleTop, iOS IAP capability, and v11 SDK pin', () => {
+  const privacy = read('ios/WehdatHub/PrivacyInfo.xcprivacy');
+  expect(privacy).toContain('<string>NSPrivacyCollectedDataTypePurchaseHistory</string>');
+  expect(read('android/app/src/main/AndroidManifest.xml')).toContain('android:launchMode="singleTop"');
+  expect(read('android/app/src/main/AndroidManifest.xml')).not.toContain('android:launchMode="singleTask"');
+  expect(read('ios/WehdatHub.xcodeproj/project.pbxproj')).toMatch(/com\.apple\.InAppPurchase\s*=\s*\{\s*enabled\s*=\s*1;/);
+  const pkg = JSON.parse(read('package.json'));
+  expect(pkg.dependencies['react-native-purchases']).toMatch(/^\^?11\./);
+  expect(pkg.dependencies['react-native-purchases-ui']).toBeUndefined();
+});

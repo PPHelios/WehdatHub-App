@@ -18,6 +18,14 @@ import { Icon } from './Icon';
 
 const KEY = 'wehdathub.shortcutUse';
 
+/** Appends app=1 before any #fragment so guide links stay chrome-free even against older servers. */
+export function withAppParam(url: string): string {
+  const [base, hash] = url.split('#');
+  if (/[?&]app=1(&|$)/.test(base)) return url;
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}app=1${hash !== undefined ? `#${hash}` : ''}`;
+}
+
 /** Search shortcuts: the server's short questions by group, all closed, what was used last on top, greyed ones at the bottom. */
 export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang: Lang; scope?: HomeScope; onAsk: (q: string, mode: AssistantMode) => void; onFill: (q: string, mode: AssistantMode) => void; onReady?: () => void }) {
   const { colors } = useTheme();
@@ -99,7 +107,7 @@ export function SearchShortcuts({ lang, scope, onAsk, onFill, onReady }: { lang:
               onPress={() => press(group, item)} />
           ))}
           <PressableScale soft testID={`shortcut-all-${group.id}`} accessibilityRole="link" accessibilityLabel={t(lang, 'shortcutsAll')}
-            onPress={() => { Linking.openURL(group.helpUrl).catch(() => undefined); }}
+            onPress={() => { Linking.openURL(withAppParam(group.helpUrl)).catch(() => undefined); }}
             style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.sm }}>
             <Icon name="link" size={16} color={colors.primaryInk} />
             <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'shortcutsAll')}</Text>
