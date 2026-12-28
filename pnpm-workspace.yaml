@@ -28,6 +28,11 @@ minimumReleaseAgeExclude:
   - hot-updater@1.2.12
   - "@dr.pogodin/react-native-fs@2.42.0"
   - "@react-native-community/netinfo@12.1.5"
+  - "@tanstack/query-core@5.109.0"
+  - "@tanstack/query-persist-client-core@5.109.0"
+  - "@tanstack/query-sync-storage-persister@5.109.0"
+  - "@tanstack/react-query-persist-client@5.109.0"
+  - "@tanstack/react-query@5.109.0"
 # Security fixes for indirect packages (pnpm audit). Remove a line once the package that asks for it moves on.
 overrides:
   "cross-spawn@7": ^7.1.1

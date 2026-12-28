@@ -23,6 +23,17 @@ jest.mock('@react-native-async-storage/async-storage', () => {
     },
   };
 });
+jest.mock('react-native-mmkv', () => ({
+  createMMKV: () => {
+    const store = new Map();
+    return {
+      getString: jest.fn((k) => (store.has(k) ? store.get(k) : undefined)),
+      set: jest.fn((k, v) => { store.set(k, String(v)); }),
+      remove: jest.fn((k) => { store.delete(k); }),
+      clearAll: jest.fn(() => { store.clear(); }),
+    };
+  },
+}));
 jest.mock('react-native-image-picker', () => ({ launchImageLibrary: jest.fn().mockResolvedValue({ assets: [] }), launchCamera: jest.fn().mockResolvedValue({ assets: [] }) }));
 jest.mock('@react-native-documents/picker', () => ({ pick: jest.fn().mockResolvedValue([]), types: { images: 'image/*' }, isErrorWithCode: jest.fn(() => false), errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' } }));
 jest.mock('@hot-updater/react-native', () => ({ HotUpdater: { init: jest.fn() } }));
