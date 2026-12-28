@@ -65,6 +65,22 @@ export async function timed<T>(event: UsageEvent, run: () => Promise<T>, meta?: 
   }
 }
 
+let signupStartSent = false;
+
+/** Fires a quiet pre-login beacon once per app session when the user taps "Start free trial"; never blocks or throws. */
+export function reportSignupStart() {
+  if (signupStartSent) return;
+  signupStartSent = true;
+  try {
+    fetch(`${API_BASE_URL}/api/v1/auth/signup/start`, {
+      method: 'POST',
+      headers: { 'X-App-Platform': Platform.OS, 'X-App-Version': APP_VERSION }
+    }).catch(() => undefined);
+  } catch {
+    // Never block sign-up.
+  }
+}
+
 export async function flushUsage() {
   if (timer) clearTimeout(timer);
   timer = null;
