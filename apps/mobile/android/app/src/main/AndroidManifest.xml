@@ -36,6 +36,7 @@
       <meta-data android:name="com.facebook.sdk.ApplicationId" android:value="@string/facebook_app_id" />
       <meta-data android:name="com.facebook.sdk.ClientToken" android:value="@string/facebook_client_token" />
       <meta-data android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled" android:value="false" />
+      <meta-data android:name="com.facebook.sdk.AutoLogMetaDataEnabled" android:value="false" />
       <!-- Alerts that Android shows by itself (app closed) use the same white mark. -->
       <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />
       <activity
