@@ -33,6 +33,7 @@ import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import { radius, spacing, useTheme } from '../theme';
 import { toast } from '../components/Toast';
 import { CopyButton } from '../components/CopyButton';
+import { InfoHintButton } from '../components/InfoHintButton';
 import { sx } from '../sharedStyles';
 
 function memberRoleLabel(lang: Lang, role: string) {
@@ -76,9 +77,22 @@ export function TeamScreen() {
   };
   const styleSelector = rights.agencyOwner && workspace?.tier === 'team' ? (
     <View style={styles.controls}>
-      {workspace.teamWorkflowConfigured === false ? <Text testID="team-style-setup" style={{ color: colors.muted }}>{lang === 'ar' ? 'اختار طريقة شغل الفريق عشان تتفعّل.' : 'Choose how your team works to activate it.'}</Text> : null}
+      <View style={styles.styleHead}>
+        <Text testID={workspace.teamWorkflowConfigured === false ? 'team-style-setup' : undefined} style={{ color: colors.muted, flex: 1 }}>
+          {workspace.teamWorkflowConfigured === false
+            ? (lang === 'ar' ? 'اختار طريقة شغل الفريق عشان تتفعّل.' : 'Choose how your team works to activate it.')
+            : (lang === 'ar' ? 'طريقة شغل الفريق:' : 'How the team works:')}
+        </Text>
+        <InfoHintButton
+          testID="hint-team-style"
+          title={lang === 'ar' ? 'طريقة شغل الفريق' : 'How the team works'}
+          body={lang === 'ar'
+            ? '• فريق مشترك: كل البروكرز بيشوفوا كل الوحدات والليدز ويقدروا يشتغلوا عليهم زي بعض.\n• المالك بيدير الصلاحيات: إنت بتتحكم مين يشوف بيانات المُلّاك والليدز ومين يعدّل الوحدات من إعدادات الشركة.'
+            : '• Shared team: every broker sees all units and leads and can work on them equally.\n• Owner-managed access: you control who sees owner details and leads and who edits units from Agency settings.'}
+        />
+      </View>
       <Button testID="team-style-shared" size="sm" variant={workspace.teamWorkflowConfigured !== false && workspace.teamStyle === 'shared' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'فريق مشترك' : 'Shared team'} onPress={() => setStyle('shared')} />
-      <Button testID="team-style-owner" size="sm" variant={workspace.teamWorkflowConfigured !== false && workspace.teamStyle === 'structured' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'المالك بيوزّع الليدز' : 'Owner-controlled'} onPress={() => setStyle('structured')} />
+      <Button testID="team-style-owner" size="sm" variant={workspace.teamWorkflowConfigured !== false && workspace.teamStyle === 'structured' ? 'primary' : 'secondary'} disabled={savingStyle} label={lang === 'ar' ? 'المالك بيدير الصلاحيات' : 'Owner-managed access'} onPress={() => setStyle('structured')} />
     </View>
   ) : null;
   const switcher = canManage ? (
@@ -373,6 +387,7 @@ export function TeamMemberScreen() {
 
 const styles = StyleSheet.create({
   toolbar: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: spacing.sm },
+  styleHead: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   card: { marginHorizontal: spacing.lg, marginTop: spacing.sm, borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   person: { flex: 1, minWidth: 0, gap: spacing.xs },

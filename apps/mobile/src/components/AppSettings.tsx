@@ -14,6 +14,7 @@ import { sampleStop } from '../sample';
 import { t } from '../i18n';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { Avatar, hidesAvatar } from './Avatar';
+import { InfoHintButton } from './InfoHintButton';
 import { OwnerAlertsBox } from './OwnerAlertsBox';
 import { Chips } from './Chips';
 import { ChoiceSheet, type ChoiceAsk } from './Sheet';
@@ -153,38 +154,120 @@ export function AppSettings({ section = 'all' }: { section?: AppSettingsSection 
         <>
           <Text style={[styles.h, { color: colors.text }]}>{t(lang, 'teamPermissionsTitle')}</Text>
           {typeof sw.brokersMayWrite === 'boolean' ? (
-            <View style={styles.row}>
-              <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'brokersMayWriteLabel')}</Text>
-              <BusySwitch testID="sw-write" disabled={busy} value={sw.brokersMayWrite} onValueChange={(v) => setSwitch('brokersMayWrite', v)} />
+            <View style={styles.switchGroup}>
+              <View style={styles.row}>
+                <View style={styles.flex}>
+                  <Text style={{ color: colors.text }}>{lang === 'ar' ? 'البروكرز يضيفوا ويعدّلوا الوحدات' : 'Brokers may add and edit units'}</Text>
+                  <Text variant="caption" style={{ color: colors.muted }}>{lang === 'ar' ? 'اقفلها عشان الوحدات تبقى للقراءة بس عندهم.' : 'Turn off to make units read-only for brokers.'}</Text>
+                </View>
+                <InfoHintButton
+                  testID="hint-sw-write"
+                  title={lang === 'ar' ? 'البروكرز يضيفوا ويعدّلوا الوحدات' : 'Brokers may add and edit units'}
+                  body={lang === 'ar'
+                    ? 'لما تكون شغالة، البروكرز والتيم ليدز يقدروا يضيفوا وحدات جديدة ويعدّلوا الوحدات. لو قفلتها، الوحدات بتبقى للقراءة بس عندهم. المديرين ومدخل البيانات مش بيتأثروا.'
+                    : 'When on, brokers and team leads can add new units and edit existing ones. When off, units are read-only for them. Managers and data entry are not affected.'}
+                />
+                <BusySwitch testID="sw-write" disabled={busy} value={sw.brokersMayWrite} onValueChange={(v) => setSwitch('brokersMayWrite', v)} />
+              </View>
             </View>
           ) : null}
           {typeof sw.dataEntryOwners === 'boolean' ? (
             <View style={styles.switchGroup}>
               <View style={styles.row}>
-                <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'dataEntryOwnersLabel')}</Text>
+                <View style={styles.flex}>
+                  <Text style={{ color: colors.text }}>{t(lang, 'dataEntryOwnersLabel')}</Text>
+                  <Text variant="caption" style={{ color: colors.muted }}>{lang === 'ar' ? 'يشوف ويعدّل بيانات المُلّاك (ماعدا المُلّاك السريين VIP).' : 'View and edit owners (private VIP owners stay hidden).'}</Text>
+                </View>
+                <InfoHintButton
+                  testID="hint-sw-owners"
+                  title={t(lang, 'dataEntryOwnersLabel')}
+                  body={lang === 'ar'
+                    ? 'لو فعّلت الاختيار ده، مدخل البيانات هيقدر يشوف ويعدّل أرقام وبيانات المُلّاك. المُلّاك اللي إنت بتعلّمهم كـ VIP (مُلّاك خاصين/سريين) بيفضلوا مخفيين عنه دايماً.'
+                    : 'If enabled, data entry can view and edit owner phone numbers and details. VIP owners (private owners you mark as confidential) always stay hidden.'}
+                />
                 <BusySwitch testID="sw-owners" disabled={busy} value={sw.dataEntryOwners} onValueChange={(v) => setSwitch('dataEntryOwners', v)} />
               </View>
-              <Text style={{ color: colors.muted }}>{t(lang, 'dataEntryOwnersHint')}</Text>
             </View>
           ) : null}
           {([
-            ['brokersEditColleagueUnits', 'iB_as_brokersEditColleagueUnits', !sw.brokersMayWrite],
-            ['brokersSeeAllLeads', 'iB_as_brokersSeeAllLeads', false],
-            ['brokersWorkSharedLeads', 'iB_as_brokersWorkSharedLeads', !sw.brokersSeeAllLeads],
-            ['dataEntryColdCallUpload', 'iB_as_dataEntryColdCallUpload', false],
-            ['dataEntryColdCallAssign', 'iB_as_dataEntryColdCallAssign', false],
-            ['dataEntryColdCallManage', 'iB_as_dataEntryColdCallManage', false],
-          ] as const).map(([key, labelKey, locked]) => typeof sw[key] === 'boolean' && (key !== 'dataEntryColdCallManage' || sw.dataEntryColdCallUpload === undefined) && (
+            [
+              'brokersEditColleagueUnits',
+              lang === 'ar' ? 'البروكرز يقدروا يعدّلوا وحدات زمايلهم' : 'Brokers can edit colleagues’ units',
+              lang === 'ar' ? 'تعديل أي وحدة في الفريق، مش وحداته بس.' : 'Edit any team unit, not just their own.',
+              lang === 'ar'
+                ? 'لما تكون شغالة، البروكر يقدر يعدّل تفاصيل أي وحدة في الفريق. لو مقفولة، يعدّل وحداته بس. الاختيار ده بيتقفل تلقائيًا لو قفلت إضافة وتعديل الوحدات للبروكرز.'
+                : 'When on, brokers can edit any unit on the team. When off, they can edit only their own. This switch locks automatically if brokers cannot edit units.',
+              !sw.brokersMayWrite,
+            ],
+            [
+              'brokersSeeAllLeads',
+              lang === 'ar' ? 'البروكرز يشوفوا كل ليدز الشركة' : 'Brokers see all agency leads',
+              lang === 'ar' ? 'قراءة بس لباقي الليدز؛ يشتغلوا على الليدز بتاعتهم بس.' : 'Read-only for others’ leads; work only their own.',
+              lang === 'ar'
+                ? 'لما تكون شغالة، البروكر يشوف كل ليدز الشركة (قراءة بس) ويشتغل على الليدز بتوعه بس. لو قفلتها، كل بروكر يشوف الليدز بتاعته بس. المديرين دايماً بيشوفوا الكل.'
+                : 'When on, brokers see every lead read-only and work only their own. When off, each broker sees only their own leads. Managers always see all.',
+              false,
+            ],
+            [
+              'brokersWorkSharedLeads',
+              lang === 'ar' ? 'البروكرز يقدروا يتابعوا الليدز المشتركين' : 'Brokers can work shared leads',
+              lang === 'ar' ? 'متابعة وتحديث ليدز الزملاء مش قراءة بس.' : 'Follow up and update colleagues’ leads.',
+              lang === 'ar'
+                ? 'لما تكون شغالة، أي بروكر يقدر يتابع ويحدّث ليدز زمايله مش قراءة بس. الاختيار ده بيتقفل تلقائيًا لو قفلت رؤية كل الليدز للبروكرز.'
+                : 'When on, brokers can follow up and update colleagues’ leads, not just view them. This switch locks automatically if seeing all leads is turned off.',
+              !sw.brokersSeeAllLeads,
+            ],
+            [
+              'dataEntryColdCallUpload',
+              lang === 'ar' ? 'مدخل البيانات يقدر يرفع شيتات مكالمات' : 'Allow data entry to upload sheets',
+              lang === 'ar' ? 'استيراد شيت جديد من غير توزيع.' : 'Import a new sheet unassigned.',
+              lang === 'ar'
+                ? 'بيسمح لمدخل البيانات يرفع شيتات مكالمات (Cold Call) جديدة من غير ما يوزّع الأرقام على حد.'
+                : 'Lets data entry import new cold call sheets without assigning rows to anyone.',
+              false,
+            ],
+            [
+              'dataEntryColdCallAssign',
+              lang === 'ar' ? 'مدخل البيانات يقدر يوزّع الأرقام' : 'Allow data entry to assign rows to others',
+              lang === 'ar' ? 'للشيتات اللي رفعها بنفسه بس.' : 'Only for sheets they uploaded.',
+              lang === 'ar'
+                ? 'بيسمح لمدخل البيانات يوزّع الأرقام على البروكرز من الشيتات اللي رفعها بنفسه بس.'
+                : 'Lets data entry assign rows to brokers only from sheets they uploaded themselves.',
+              false,
+            ],
+            [
+              'dataEntryColdCallManage',
+              t(lang, 'iB_as_dataEntryColdCallManage'),
+              lang === 'ar' ? 'رفع وإدارة شيتات المكالمات الخاصة بيه.' : 'Upload and manage their own cold call sheets.',
+              lang === 'ar'
+                ? 'بيسمح لمدخل البيانات يرفع شيتات مكالمات جديدة ويدير الأرقام الموجودة فيها.'
+                : 'Lets data entry upload new cold call sheets and manage the rows in them.',
+              false,
+            ],
+          ] as const).map(([key, labelText, shortHint, fullHint, locked]) => typeof sw[key] === 'boolean' && (key !== 'dataEntryColdCallManage' || sw.dataEntryColdCallUpload === undefined) && (
             <View key={key} style={styles.row}>
-              <Text style={[styles.flex, { color: colors.text }]}>{t(lang, labelKey)}</Text>
-              <BusySwitch testID={key} accessibilityLabel={t(lang, labelKey)} disabled={busy || locked} value={sw[key]} onValueChange={(value) => setSwitch(key, value)} />
+              <View style={styles.flex}>
+                <Text style={{ color: colors.text }}>{labelText}</Text>
+                <Text variant="caption" style={{ color: colors.muted }}>{shortHint}</Text>
+              </View>
+              <InfoHintButton testID={`hint-${key}`} title={labelText} body={fullHint} />
+              <BusySwitch testID={key} accessibilityLabel={labelText} disabled={busy || locked} value={sw[key]} onValueChange={(value) => setSwitch(key, value)} />
             </View>
           ))}
         </>
       ) : null}
       {showPermissions && saved.secretDetails ? (
         <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]} testID="secret-section">
-          <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'secretDetailsTitle')}</Text>
+          <View style={styles.row}>
+            <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'secretDetailsTitle')}</Text>
+            <InfoHintButton
+              testID="hint-secret-details"
+              title={t(lang, 'secretDetailsTitle')}
+              body={lang === 'ar'
+                ? 'التفاصيل السرية هي: اسم ورقم المالك، العمولة، رقم الوحدة، العنوان واللوكيشن. مبتظهرش أبداً على صفحات الليدز. لو مقفولة، أي بروكر يقدر يطلب يشوفها وصاحب الوحدة أو مدير يوافق، وكل طلب بيتسجل.'
+                : 'Private details are: owner name and phone, commission, unit number, address and map pin. They never reach client pages. When restricted, another broker can ask for access; the unit’s broker or a manager approves, and every request is logged.'}
+            />
+          </View>
           <Chips<'restricted' | 'all'> testID="secret-scope" disabled={busy} value={saved.secretDetails} onChange={(v) => {
             if (v === saved.secretDetails) return;
             if (v === 'all') {

@@ -269,7 +269,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
         <View style={styles.kpiGrid}>
           <KpiTile testID="kpi-leads" icon="leads" label={t(lang, 'ixNewLeads')} value={num(d.leads)} change={change(d.leads, d.previous?.leads)} onPress={() => nav.navigate('LeadsList', { tab: 'all', ...scopeNav, period: leadsPeriod })} />
           <KpiTile testID="kpi-deals" icon="deal" label={t(lang, 'ixDealsCap')} value={num(d.deals.n)} change={change(d.deals.n, d.previous?.deals)} fullValue={num(d.deals.n)} hint={`${shortNum(d.deals.value, lang)} ${t(lang, 'egp')}`} tone={d.deals.n ? 'ok' : 'neutral'} onPress={openDeals} />
-          <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} change={change(d.deals.commission, d.previous?.commission)} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'cmOwedNow')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
+          <KpiTile testID="kpi-commission" icon="chart" label={t(lang, 'ixRecordedComm')} note={t(lang, 'ixCommHint')} change={change(d.deals.commission, d.previous?.commission)} value={d.deals.commission >= 1e6 ? shortNum(d.deals.commission, lang) : `${num(d.deals.commission)} ${t(lang, 'egp')}`} fullValue={`${num(d.deals.commission)} ${t(lang, 'egp')}`} hint={d.deals.expected ? `${t(lang, 'cmOwedNow')} ${shortNum(d.deals.expected, lang)} ${t(lang, 'egp')}` : undefined} onPress={openDeals} />
         </View>
         {d.reports?.sources !== false && d.sources.length ? (() => {
           const top = Math.max(1, ...d.sources.map((x) => x.n));
@@ -432,6 +432,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
             </View>
           );
         }) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoActivity')}</Text>}
+        {d.board.length ? <Text variant="caption" testID="board-rank-note" style={{ color: colors.muted }}>{t(lang, 'ixBoardRankNote')}</Text> : null}
         {d.board.length ? <Legend testID="board-legend" title={t(lang, 'ixLegend')} items={[
           { label: t(lang, 'ixConsistent'), tone: 'ok', meaning: t(lang, 'ixLgConsistent') },
           { label: t(lang, 'ixLagging'), tone: 'warn', meaning: t(lang, 'ixLgLagging') },

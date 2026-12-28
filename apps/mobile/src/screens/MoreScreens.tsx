@@ -342,6 +342,11 @@ function BillingPermissionsCard({ renew, credits, lang, onSaved }: { renew: bool
     <Panel testID="billing-permissions">
       <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'billingPermsTitle')}</Text>
       <Text style={{ color: colors.muted }}>{t(lang, 'billingPermsHint')}</Text>
+      <Text variant="caption" style={{ color: colors.muted }}>
+        {lang === 'ar'
+          ? 'المديرين دايماً بيشوفوا استهلاك الباقة والرصيد؛ الاختيارين دول للدفع والتجديد بس.'
+          : 'Managers always see plan usage and credits; these two switches control payments and renewals only.'}
+      </Text>
       <View style={styles.row}>
         <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'billingRenewPlan')}</Text>
         <BusySwitch testID="sw-billing-renew" disabled={busy} value={renew} onValueChange={(v) => { save({ managerCanRenewPlan: v }); }} />
