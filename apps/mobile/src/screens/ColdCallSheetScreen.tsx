@@ -24,7 +24,7 @@ import { errorText } from '../errors';
 import { tick } from '../haptics';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
-import { useRightsState } from '../rights';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { useTheme } from '../theme';
 import { type StatusTab, STATUS_TABS, STATUS_KEY, patchCachedRow } from './ColdCallSheet.parts';
 import { ColdCallRowCard } from './ColdCallSheet.row';
@@ -38,7 +38,7 @@ export function ColdCallSheetScreen() {
   const { colors, fills } = useTheme();
   const lang = currentLang();
   const { rights, workspace } = useRightsState();
-  const solo = workspace?.mode === 'solo';
+  const solo = isSoloWorkspace(workspace);
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const route = useRoute<RouteProp<RootStackParams, 'ColdCallSheet'>>();
   const sheetId = route.params?.id ?? '';
@@ -373,6 +373,7 @@ export function ColdCallSheetScreen() {
         calling={calling}
         isDataEntry={isDataEntry}
         isManager={Boolean(rights.manager)}
+        solo={solo}
         brokersCount={brokers.length}
         statusPending={statusMut.isPending}
         unblockPending={unblockMut.isPending}
@@ -388,7 +389,7 @@ export function ColdCallSheetScreen() {
         onMore={setMoreRow}
       />
     ),
-    [brokers.length, calling, convertOwnerMut, isDataEntry, lang, nav, openCallback, openConvert, rights.manager, sheet?.sheet_kind, statusMut, unblockMut],
+    [brokers.length, calling, convertOwnerMut, isDataEntry, lang, nav, openCallback, openConvert, rights.manager, sheet?.sheet_kind, solo, statusMut, unblockMut],
   );
 
   return (
@@ -498,6 +499,7 @@ export function ColdCallSheetScreen() {
         sheetKindFallback={sheet?.sheet_kind}
         calling={calling}
         includeNotes={includeNotes}
+        solo={solo}
         brokersCount={brokers.length}
         statusPending={statusMut.isPending}
         removalPending={removalMut.isPending}
@@ -517,6 +519,7 @@ export function ColdCallSheetScreen() {
         lang={lang}
         isManager={Boolean(rights.manager)}
         canManage={Boolean(sheet?.canManage)}
+        solo={solo}
         brokersCount={brokers.length}
         sheetStatus={sheet?.status}
         onClose={() => setSheetMenu(false)}
@@ -577,6 +580,7 @@ export function ColdCallSheetScreen() {
         convRoute={convRoute}
         isDataEntry={isDataEntry}
         canRoundRobin={canRoundRobin}
+        solo={solo}
         calling={calling}
         loading={convertMut.isPending}
         onClose={() => setConvertRow(null)}

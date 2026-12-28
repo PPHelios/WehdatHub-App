@@ -23,6 +23,7 @@ export function ColdCallRowCard({
   calling,
   isDataEntry,
   isManager,
+  solo,
   brokersCount,
   statusPending,
   unblockPending,
@@ -43,6 +44,7 @@ export function ColdCallRowCard({
   calling: boolean;
   isDataEntry: boolean;
   isManager: boolean;
+  solo?: boolean;
   brokersCount: number;
   statusPending: boolean;
   unblockPending: boolean;
@@ -90,10 +92,12 @@ export function ColdCallRowCard({
         <View testID={`cc-status-badge-${item.id}`}>
           <Pill label={t(lang, STATUS_KEY[item.status])} tone={STATUS_TONE[item.status]} />
         </View>
-        <View style={styles.person}>
-          {item.assignee_name ? <Avatar name={item.assignee_name} uri={item.assignee_avatar_url} hidden={item.assignee_avatar_hidden} size={28} /> : null}
-          <Text variant="caption" style={{ color: colors.muted }}>{item.assignee_name ?? t(lang, 'unassigned')}</Text>
-        </View>
+        {!solo ? (
+          <View style={styles.person}>
+            {item.assignee_name ? <Avatar name={item.assignee_name} uri={item.assignee_avatar_url} hidden={item.assignee_avatar_hidden} size={28} /> : null}
+            <Text variant="caption" style={{ color: colors.muted }}>{item.assignee_name ?? t(lang, 'unassigned')}</Text>
+          </View>
+        ) : null}
         {item.status === 'call_back' && item.callback_at ? (
           <Pill label={`${t(lang, 'cc_call_back')}: ${rowDate(lang, item.callback_at)}`} tone="warn" />
         ) : null}

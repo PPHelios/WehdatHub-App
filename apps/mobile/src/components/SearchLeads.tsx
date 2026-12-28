@@ -10,7 +10,7 @@ import { normalizeSearchWords } from '../searchCapabilities';
 import { useDebounced } from '../useDebounced';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AR_LOCALE, LEAD_STAGES } from '@wehdathub/shared';
+import { AR_LOCALE, visibleLeadStages } from '@wehdathub/shared';
 import type { LeadMatchAdjustments, LeadMatchField, LeadQueue, LeadStage, LeadTab } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
@@ -19,7 +19,7 @@ import { ToastHost } from './Toast';
 import { errorText } from '../errors';
 import { stageLabel, t } from '../i18n';
 import { teamOptions } from '../queries';
-import { useRights } from '../rights';
+import { useRights, useRightsState } from '../rights';
 import { LeadScreen } from '../screens/LeadScreen';
 import { useSelectionHighlight } from './SelectionHighlight';
 import { radius, spacing, useTheme } from '../theme';
@@ -67,6 +67,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
     },
   });
   const rights = useRights();
+  const { workspace } = useRightsState();
   const reduceMotion = useReducedMotion();
   const number = new Intl.NumberFormat(lang === 'ar' ? AR_LOCALE : 'en-EG');
   const [assigned, setAssigned] = useState<'last' | undefined>(assignedInitially ? 'last' : undefined);
@@ -103,7 +104,8 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
   });
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   const stages = counts.data?.counts;
-  const max = Math.max(1, ...LEAD_STAGES.map((item) => stages?.[item] ?? 0));
+  const shownStages = visibleLeadStages(workspace, { includeJunk: (stages?.junk ?? 0) > 0 || stage === 'junk' });
+  const max = Math.max(1, ...shownStages.map((item) => stages?.[item] ?? 0));
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" variant="heading" style={{ color: colors.text }}>{t(lang, 'sl_title')}</Text>
@@ -148,7 +150,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
       {counts.isError ? <ErrorView message={errorText(counts.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => counts.refetch()} /> : null}
       {stages && !queryText && !initialTab ? <Card style={styles.card}>
         {selection.highlight}
-        {LEAD_STAGES.map((item) => <PressableScale soft key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, { borderColor: item === stage ? colors.primaryText : 'transparent' }, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
+        {shownStages.map((item) => <PressableScale soft key={item} onLayout={selection.measure(item)} accessibilityRole="button" accessibilityState={{ selected: item === stage }} onPress={() => setStage(item === stage ? undefined : item)} style={[styles.stage, { borderColor: item === stage ? colors.primaryText : 'transparent' }, item === stage && !selection.highlight && { backgroundColor: colors.primarySoft }]}>
           <StatRow label={stageLabel(lang, item)} value={number.format(stages[item] ?? 0)} pct={(stages[item] ?? 0) / max * 100} />
         </PressableScale>)}
       </Card> : null}

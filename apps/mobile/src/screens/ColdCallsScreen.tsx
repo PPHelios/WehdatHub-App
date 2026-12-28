@@ -8,7 +8,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ColdCallSheet } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
-import { useRightsState } from '../rights';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { AppText as Text } from '../components/AppText';
 import { Chips } from '../components/Chips';
 import { Button } from '../components/Button';
@@ -29,7 +29,7 @@ export function ColdCallsScreen() {
   const lang = currentLang();
   const role = useAuth(s => s.broker?.role);
   const { workspace } = useRightsState();
-  const personal = workspace?.mode === 'solo' || role === 'broker' || role === 'agent';
+  const personal = isSoloWorkspace(workspace) || role === 'broker' || role === 'agent';
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const [status, setStatus] = useState<SheetStatusFilter>('active');
   const [showImport, setShowImport] = useState(false);

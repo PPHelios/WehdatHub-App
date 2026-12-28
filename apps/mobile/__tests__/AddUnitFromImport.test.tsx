@@ -21,6 +21,7 @@ const wrap = () => render(<QueryClientProvider client={new QueryClient({ default
 beforeEach(async () => {
   jest.clearAllMocks();
   m.placeBoxResolve.mockResolvedValue({});
+  m.reviewUnit.mockResolvedValue({ ok: true, blockers: [], warnings: [], duplicate: null });
   await draft.clearDraft();
 });
 

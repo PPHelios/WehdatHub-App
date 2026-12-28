@@ -13,7 +13,11 @@ import { openAssistant } from '../src/searchLink';
 let mockOwner = true;
 jest.mock('../src/rights', () => {
   const rights = { leads: true, addUnits: true, manager: false, agencyOwner: false, team: false };
-  return { useRightsState: () => ({ ready: true, nav: null, workspace: null, platformOwner: mockOwner, rights }), useRights: () => rights };
+  return {
+    isSoloWorkspace: (ws?: { solo?: boolean; mode?: string } | null) => Boolean(ws?.solo || ws?.mode === 'solo'),
+    useRightsState: () => ({ ready: true, nav: null, workspace: null, platformOwner: mockOwner, rights }),
+    useRights: () => rights,
+  };
 });
 jest.mock('react-native-safe-area-context', () => {
   const { View } = require('react-native');

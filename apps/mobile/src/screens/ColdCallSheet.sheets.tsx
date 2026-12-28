@@ -24,6 +24,7 @@ export function MoreRowSheet({
   sheetKindFallback,
   calling,
   includeNotes,
+  solo,
   brokersCount,
   statusPending,
   removalPending,
@@ -43,6 +44,7 @@ export function MoreRowSheet({
   sheetKindFallback?: string;
   calling: boolean;
   includeNotes: boolean;
+  solo?: boolean;
   brokersCount: number;
   statusPending: boolean;
   removalPending: boolean;
@@ -121,7 +123,7 @@ export function MoreRowSheet({
               <Button home variant="critical" testID={`cc-status-do_not_contact-${item.id}`} label={t(lang, 'cc_do_not_contact')} disabled={statusPending}
                 onPress={() => { onClose(); onAsk({ title: t(lang, 'cc_dncAsk'), body: t(lang, 'cc_dncAskBody'), actions: [{ label: t(lang, 'cc_do_not_contact'), variant: 'danger', testID: 'cc-dnc-confirm', onPress: () => onStatus(item, 'do_not_contact') }] }); }} />
             </> : null}
-            {canAct && dialPhone ? (
+            {!solo && canAct && dialPhone ? (
               <Button
                 testID={`cc-removal-${item.id}`}
                 size="sm"
@@ -144,6 +146,7 @@ export function SheetManageSheet({
   lang,
   isManager,
   canManage,
+  solo,
   brokersCount,
   sheetStatus,
   onClose,
@@ -158,6 +161,7 @@ export function SheetManageSheet({
   lang: Lang;
   isManager: boolean;
   canManage: boolean;
+  solo?: boolean;
   brokersCount: number;
   sheetStatus?: string;
   onClose: () => void;
@@ -174,7 +178,7 @@ export function SheetManageSheet({
         {isManager ? <>
           <Button testID="cc-open-results" variant="secondary" label={t(lang, 'cc_results')} onPress={() => { onClose(); onShowResults(); }} />
           <Button variant="secondary" label={t(lang, 'cc_campaigns')} onPress={() => { onClose(); onShowRuns(); }} />
-          <Button testID="cc-open-review" variant="secondary" label={t(lang, 'cc_reviewNumbers')} onPress={() => { onClose(); onShowReview(); }} />
+          {!solo ? <Button testID="cc-open-review" variant="secondary" label={t(lang, 'cc_reviewNumbers')} onPress={() => { onClose(); onShowReview(); }} /> : null}
           <Button testID="cc-open-blocked" variant="secondary" label={t(lang, 'cc_do_not_contact')} onPress={() => { onClose(); onShowBlocked(); }} />
         </> : null}
         {canManage && brokersCount > 0 ? <Button testID="cc-assign-sheet" variant="secondary" label={t(lang, 'cc_assignSheet')} onPress={() => { onClose(); onAssignSheet(); }} /> : null}
@@ -333,6 +337,7 @@ export function ConvertLeadSheet({
   convRoute,
   isDataEntry,
   canRoundRobin,
+  solo,
   calling,
   loading,
   onClose,
@@ -352,6 +357,7 @@ export function ConvertLeadSheet({
   convRoute: 'self' | 'round_robin';
   isDataEntry: boolean;
   canRoundRobin: boolean;
+  solo?: boolean;
   calling: boolean;
   loading: boolean;
   onClose: () => void;
@@ -375,7 +381,7 @@ export function ConvertLeadSheet({
         <Field testID="cc-conv-notes" label={t(lang, 'leadNotes')} value={convNotes} onChangeText={onChangeNotes} multiline />
         {isDataEntry ? (
           <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'cc_rrHint')}</Text>
-        ) : (
+        ) : solo ? null : (
           <View style={styles.routeRow}>
             <PressableScale soft
               testID="cc-route-keep"

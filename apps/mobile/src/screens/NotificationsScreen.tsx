@@ -12,7 +12,7 @@ import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { ErrorView, Loading } from '../components/StateViews';
 import { NotificationLogBox } from '../components/NotificationLogBox';
-import { useRights } from '../rights';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { toast } from '../components/Toast';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -37,7 +37,8 @@ export function NotificationsScreen() {
   const queries = useQueryClient();
   const busy = useBusyDisabled();
   const pushStatus = usePushStatus();
-  const rights = useRights();
+  const { rights, workspace } = useRightsState();
+  const isSolo = isSoloWorkspace(workspace);
   const q = useQuery({ queryKey: ['notification-settings'], queryFn: () => api.notificationSettings() });
   const [draft, setDraft] = useState<NotificationSettings | null>(null);
   const [quietBusy, setQuietBusy] = useState(false);
@@ -191,7 +192,7 @@ export function NotificationsScreen() {
         ))}
         <Button testID="save-quiet" label={t(lang, 'save')} onPress={saveQuiet} loading={quietBusy} />
       </View>
-      {rights.manager || rights.agencyOwner ? <NotificationLogBox /> : null}
+      {(rights.manager || rights.agencyOwner) && !isSolo ? <NotificationLogBox /> : null}
     </ScrollView>
   );
 }

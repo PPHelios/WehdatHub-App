@@ -6,7 +6,7 @@ import type { LeadStage, LeadTab, Lang } from '@wehdathub/shared';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { stageLabel, t } from '../i18n';
-import { useRights, useRightsState } from '../rights';
+import { isSoloWorkspace, useRights, useRightsState } from '../rights';
 
 export type CockpitTone = 'neutral' | 'primary' | 'warn' | 'critical' | 'ok';
 
@@ -38,6 +38,7 @@ export function LeadsCockpit({
   const { colors, elev } = useTheme();
   const { workspace } = useRightsState();
   const rights = useRights();
+  const solo = isSoloWorkspace(workspace);
   const n = (k: string) => counts?.[k] ?? 0;
   const shownStages = new Set<LeadStage>(visibleLeadStages(workspace, { includeJunk: n('junk') > 0 }));
 
@@ -62,7 +63,7 @@ export function LeadsCockpit({
     ...stageTiles,
     { key: 'overdue', label: t(lang, 'tabOverdue'), count: n('overdue'), tone: n('overdue') > 0 ? 'critical' : 'neutral', onPress: () => onSelectTab('overdue') },
     { key: 'due_today', label: t(lang, 'tabDue'), count: n('due_today'), tone: 'primary', onPress: () => onSelectTab('due_today') },
-    { key: 'rotation', label: t(lang, 'tabRotation'), count: n('rotation'), tone: n('rotation') > 0 ? 'critical' : 'neutral', onPress: () => onSelectTab('rotation') },
+    ...(!solo ? [{ key: 'rotation', label: t(lang, 'tabRotation'), count: n('rotation'), tone: (n('rotation') > 0 ? 'critical' : 'neutral') as CockpitTone, onPress: () => onSelectTab('rotation') }] : []),
     { key: 'no_answer', label: t(lang, 'tabNoAnswer'), count: n('no_answer'), tone: n('no_answer') > 0 ? 'warn' : 'neutral', onPress: () => onSelectTab('no_answer') },
     { key: 'after_viewing', label: t(lang, 'tabAfterViewing'), count: n('after_viewing'), tone: n('after_viewing') > 0 ? 'warn' : 'neutral', onPress: () => onSelectTab('after_viewing') },
     { key: 'coldCalls', label: t(lang, 'coldCalls'), tone: 'primary', onPress: onOpenColdCalls },
@@ -70,7 +71,7 @@ export function LeadsCockpit({
   ];
 
   const toneColors = (tone: CockpitTone, hasCount: boolean) => {
-    if (tone === 'critical' && hasCount) return { bg: `${colors.danger}18`, border: colors.danger, num: colors.danger };
+    if (tone === 'critical' && hasCount) return { bg: colors.badSoft, border: colors.danger, num: colors.badInk };
     if (tone === 'warn' && hasCount) return { bg: colors.warnSoft, border: colors.warn, num: colors.warnInk };
     if (tone === 'ok') return { bg: colors.okSoft, border: colors.ok, num: colors.ok };
     if (tone === 'primary') return { bg: colors.card, border: colors.primaryLine, num: colors.primaryInk };

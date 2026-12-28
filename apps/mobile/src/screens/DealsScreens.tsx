@@ -20,11 +20,13 @@ import { DealMoneySheet } from '../components/DealMoneySheet';
 import { CommissionCollections, CommissionCurrencies, commissionDisplay, FinanceAmountRow } from '../components/FinanceHighlights';
 import { Field } from '../components/Field';
 import { PhoneField } from '../components/PhoneField';
+import { Pill } from '../components/Pill';
 import { Section } from '../components/Section';
 import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { SkeletonRow } from '../components/Skeleton';
-import { useRights } from '../rights';
+import { isSoloWorkspace, useRights, useRightsState } from '../rights';
+import { isSoloAccount } from '../soloAccount';
 import { teamOptions } from '../queries';
 import { ErrorView, Loading } from '../components/StateViews';
 import { dayText } from '../dates';
@@ -69,6 +71,7 @@ export function DealsScreen() {
     if (route.params?.showMoneyOverview) setShowMoneyOverview(true);
   }, [route.params?.showMoneyOverview]);
   const rights = useRights();
+  const solo = isSoloAccount();
   const broker = useAuth(s => s.broker);
   const [fix, setFix] = useState<Record<string, string>>({});
   const [draftSold, setDraftSold] = useState<Record<string, string>>({});
@@ -245,6 +248,7 @@ export function DealsScreen() {
         return (
         <View style={styles.dealItem}>
           <DealCard deal={x} lang={lang} date={dayText(lang, str(filters.closedOnly ? x.counted_at : x.closed_at))}
+            solo={solo}
             shareView={Boolean(filters.shareOnly) || !rights.manager && !rights.agencyOwner}
             onMoney={closingScope !== 'team' && !rights.dataEntry && ['signed', 'paid'].includes(str(x.status))
               ? () => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`) : undefined}
@@ -371,38 +375,85 @@ export function PortalScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const qc = useQueryClient();
+  const { workspace } = useRightsState();
+  const isSolo = isSoloWorkspace(workspace);
   const q = useQuery({ queryKey: ['portal'], queryFn: () => api.portalEnquiries() });
-  const team = useQuery(teamOptions());
+  const team = useQuery({ ...teamOptions(), enabled: !isSolo });
   const [phones, setPhones] = useState<Record<string, string>>({});
   const [who, setWho] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'pending' | 'converted'>('pending');
   const brokers = [{ value: 'round_robin', label: t(lang, 'peRoundRobin') }, ...(team.data?.items ?? []).filter((m) => !m.away).map((m) => ({ value: m.id, label: m.me ? `${m.name} (${t(lang, 'me')})` : m.name }))];
   const assign = async (id: string) => {
+    setSavingId(id);
     try {
       await api.assignEnquiry(id, { phone: phones[id] ?? '', ...(who[id] ? { brokerId: who[id] } : {}) });
       await Promise.all([qc.invalidateQueries({ queryKey: ['portal'] }), qc.invalidateQueries({ queryKey: ['leads'] })]);
+      toast(t(lang, 'peSavedLead'));
     } catch (e) { toast(errorText(e, lang), true); }
+    finally { setSavingId(null); }
   };
   return (
     <Gate q={q}>
-      {(d) => (
+      {(d) => {
+        const pendingItems = d.items.filter((x) => str(x.status) !== 'assigned');
+        const convertedItems = d.items.filter((x) => str(x.status) === 'assigned');
+        const visibleItems = filter === 'pending' ? pendingItems : convertedItems;
+        return (
         <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
+          <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'portalIntro')}</Text>
+          {d.items.length > 0 ? (
+            <Chips<'pending' | 'converted'>
+              testID="portal-filter"
+              options={[
+                { value: 'pending', label: `${t(lang, 'portalFilterPending')} (${pendingItems.length})` },
+                { value: 'converted', label: `${t(lang, 'portalFilterConverted')} (${convertedItems.length})` },
+              ]}
+              value={filter}
+              onChange={setFilter}
+            />
+          ) : null}
           {d.items.length === 0 ? <Text style={{ color: colors.muted }}>{t(lang, 'dlNoEnquiries')}</Text> : null}
-          {d.items.map((x) => (
-            <Card variant="elevated" style={styles.cardGap} key={str(x.id)} testID={`enquiry-${str(x.id)}`}>
-              <Text variant="body" weight="bold" style={{ color: colors.text }}>{str(x.name) || '—'} · {str(x.portal)}</Text>
-              <Text style={{ color: colors.muted }}>{str(x.unit_code)} {str(x.status)}</Text>
-              {str(x.status) === 'assigned' ? null : (
-                <>
-                  <PhoneField lang={lang} label={t(lang, 'pePhone')} required value={phones[str(x.id)] ?? ''} onChangeText={(v) => setPhones({ ...phones, [str(x.id)]: v })} testID={`enquiry-phone-${str(x.id)}`} />
-                  <Text style={{ color: colors.muted }}>{t(lang, 'peBroker')}</Text>
-                  <Chips<string> testID={`enquiry-broker-${str(x.id)}`} options={brokers} value={who[str(x.id)] ?? ''} onChange={(v) => setWho({ ...who, [str(x.id)]: v === who[str(x.id)] ? '' : v })} />
-                  <Button testID={`enquiry-assign-${str(x.id)}`} variant="secondary" label={t(lang, 'dlMakeLead')} onPress={() => assign(str(x.id))} />
-                </>
-              )}
-            </Card>
-          ))}
+          {d.items.length > 0 && visibleItems.length === 0 ? <Text style={{ color: colors.muted }}>{filter === 'pending' ? t(lang, 'portalEmptyPending') : t(lang, 'portalEmptyConverted')}</Text> : null}
+          {visibleItems.map((x) => {
+            const id = str(x.id);
+            const clientName = str(x.client_name) || str(x.name);
+            const portal = str(x.portal);
+            const title = clientName ? `${clientName} · ${portal}` : portal || '—';
+            const assigned = str(x.status) === 'assigned';
+            const createdAt = str(x.created_at);
+            const dateLabel = createdAt && !Number.isNaN(Date.parse(createdAt)) ? dayText(lang, createdAt) : '';
+            const meta = [str(x.unit_code), dateLabel].filter(Boolean).join(' · ');
+            const rawRef = x.lead_ref;
+            const leadRef = typeof rawRef === 'number' ? `L-${String(rawRef).padStart(4, '0')}` : str(rawRef);
+            const doneNote = [leadRef, !isSolo ? str(x.assignee_name) : '', x.merged ? t(lang, 'portalMergedNote') : ''].filter(Boolean).join(' · ');
+            return (
+              <Card variant="elevated" style={styles.cardGap} key={id} testID={`enquiry-${id}`}>
+                <View style={styles.rowBetween}>
+                  <Text variant="body" weight="bold" style={[styles.flex1, { color: colors.text }]}>{title}</Text>
+                  <Pill tone={assigned ? 'ok' : 'warn'} label={assigned ? t(lang, 'portalStatusAssigned') : t(lang, 'portalStatusNew')} />
+                </View>
+                {meta ? <Text variant="caption" style={{ color: colors.muted }}>{meta}</Text> : null}
+                {assigned ? (
+                  doneNote ? <Text testID={`enquiry-done-${id}`} variant="caption" style={{ color: colors.muted }}>{doneNote}</Text> : null
+                ) : (
+                  <>
+                    <PhoneField lang={lang} label={t(lang, 'pePhone')} required value={phones[id] ?? ''} onChangeText={(v) => setPhones({ ...phones, [id]: v })} testID={`enquiry-phone-${id}`} />
+                    {!isSolo ? (
+                      <>
+                        <Text style={{ color: colors.muted }}>{t(lang, 'peBroker')}</Text>
+                        <Chips<string> testID={`enquiry-broker-${id}`} options={brokers} value={who[id] ?? ''} onChange={(v) => setWho({ ...who, [id]: v === who[id] ? '' : v })} />
+                      </>
+                    ) : null}
+                    <Button testID={`enquiry-assign-${id}`} variant="secondary" label={t(lang, 'dlMakeLead')} loading={savingId === id} disabled={savingId !== null} onPress={() => assign(id)} />
+                  </>
+                )}
+              </Card>
+            );
+          })}
         </ScrollView>
-      )}
+        );
+      }}
     </Gate>
   );
 }

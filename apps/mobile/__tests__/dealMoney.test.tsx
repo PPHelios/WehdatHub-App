@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { api } from '../src/api';
 import { DealMoneySheet } from '../src/components/DealMoneySheet';
+import { setSoloAccount } from '../src/soloAccount';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../src/auth', () => ({ currentLang: () => 'en' }));
@@ -30,4 +31,26 @@ test('confirms an office handover with the exact original currency amount', asyn
   }));
   await waitFor(() => expect(client.getQueryState(cashKey)?.isInvalidated).toBe(true));
   expect(client.getQueryState(summaryKey)?.isInvalidated).toBe(true);
+});
+
+test('solo mode shows Collections and hides internal broker payouts and handovers', async () => {
+  setSoloAccount(true);
+  try {
+    jest.mocked(api.dealMoney).mockResolvedValue({
+      canConfigure: true,
+      balances: [{ id: 'balance-1', currency: 'EGP', payer: 'client', agreed_minor: '100000',
+        collected_minor: '50000', with_brokers_minor: '0', outstanding_minor: '50000', external_minor: '0', remind_on: null }],
+      pending: [{ id: 'entry-1', balance_id: 'balance-1', collector_name: 'Sam', remaining_minor: '50000' }],
+      allocations: [{ balance_id: 'balance-1', broker_id: 'b-1', name: 'Sam', rate_pct: '100', earn_minor: '100000', eligible_minor: '50000', paid_minor: '0' }],
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await render(<QueryClientProvider client={client}><DealMoneySheet dealRef="D-0002" onClose={jest.fn()} /></QueryClientProvider>);
+    expect(await screen.findByText('Collections')).toBeTruthy();
+    expect(await screen.findByText('Collected')).toBeTruthy();
+    expect(screen.queryByText(/Reached the office/)).toBeNull();
+    expect(screen.queryByText(/Mark paid/)).toBeNull();
+    expect(screen.queryByText(/Confirm handover/)).toBeNull();
+  } finally {
+    setSoloAccount(false);
+  }
 });

@@ -92,11 +92,11 @@ export function LeasesScreen() {
           {z.dealCancelled ? <Text style={{ color: colors.danger }}>{t(lang, 'leaseDealCancelled')}</Text> : null}
           {z.doneNote ? <Text style={{ color: colors.muted }}>{t(lang, 'leaseActionReasonLabel')} · {z.doneNote}</Text> : null}
           <View style={styles.row}>
-            {(['tenant', 'owner'] as const).map(mode => <View key={mode} style={styles.grow}>
+            {(['tenant', 'owner'] as const).map(mode => <View key={mode} style={styles.actionCell}>
               <Button home size="sm" icon={mode === 'tenant' ? 'leads' : 'owners'} variant="secondary" testID={`lease-${mode}-${z.code}`}
                 label={mode === 'tenant' ? (t(lang, 'leaseActionTenant')) : (t(lang, 'leaseActionOwner'))} onPress={() => setAction({ lease: z, mode })} />
             </View>)}
-            <View style={styles.grow}><Button home size="sm" variant="quiet" testID={`lease-manage-${z.code}`} label={t(lang, 'leaseActionContract')} onPress={() => setAction({ lease: z, mode: 'manage' })} /></View>
+            <View style={styles.actionCell}><Button home size="sm" variant="quiet" testID={`lease-manage-${z.code}`} label={t(lang, 'leaseActionContract')} onPress={() => setAction({ lease: z, mode: 'manage' })} /></View>
           </View>
         </View>;
       }}
@@ -117,6 +117,7 @@ const styles = StyleSheet.create({
   pad: { padding: spacing.lg, gap: spacing.md },
   header: { gap: spacing.xs, paddingBottom: spacing.sm },
   grow: { flex: 1 },
+  actionCell: { flexGrow: 1, flexShrink: 0 },
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   row: { gap: spacing.sm, flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

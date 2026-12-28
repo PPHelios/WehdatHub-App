@@ -4,6 +4,7 @@ import type { ApiLead, Lang } from '@wehdathub/shared';
 import { rowDate } from '../dates';
 import { sourceLabel } from '../sourceLabel';
 import { useAuth } from '../auth';
+import { isSoloAccount } from '../soloAccount';
 import { stageLabel, t } from '../i18n';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
@@ -34,7 +35,8 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
   // A lead with no name shows its number as the title: don't print it twice.
   const nameIsPhone = looksLikePhone(lead.name);
   const phoneRepeats = nameIsPhone && phoneVisibility === 'full' && phone !== null && phone !== undefined && lead.name!.replace(/\D/g, '').endsWith(phone.replace(/\D/g, '').slice(-10));
-  const showAssignee = !!lead.assignee || phoneVisibility !== 'hidden';
+  const solo = isSoloAccount();
+  const showAssignee = !solo && (!!lead.assignee || phoneVisibility !== 'hidden');
   return (
     <Pressable testID={`lead-card-${lead.ref}`} accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled}
       onPress={onPress} onLongPress={onLongPress}
@@ -50,7 +52,7 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
         </View>
         {phone && !phoneRepeats ? <PhoneText testID={`lead-card-phone-${lead.ref}`} value={phoneVisibility === 'full' ? phone : `•••${phone.slice(-4)}`} format={phoneVisibility === 'full'} variant="heading" weight="regular" style={styles.phone} /> : null}
         {due ? <View style={styles.due}>
-          <Icon name="calendar" color={overdue ? colors.danger : colors.primaryInk} size={16} />
+          <Icon name={lead.followUpKind === 'viewing' ? 'calendar' : 'phone'} color={overdue ? colors.danger : colors.primaryInk} size={16} />
           <Text variant="bodySm" weight="bold" style={[styles.dueText, { color: overdue ? colors.danger : colors.primaryInk }]}>{overdue ? `${t(lang, 'tabOverdue')} · ` : ''}{rowDate(lang, due)}</Text>
         </View> : null}
         <View style={styles.chips}>
@@ -58,7 +60,7 @@ export const LeadCard = memo(function LeadCardView({ lead, lang, phoneVisibility
           {lead.source ? <Text testID={`lead-attr-${lead.ref}`} variant="bodySm" style={{ color: colors.muted }} numberOfLines={1}>{sourceLabel(lead.source, lang)}</Text> : null}
           {lead.name && lead.name !== lead.ref ? <Text variant="caption" style={[styles.ref, { color: colors.muted }]}>{lead.ref}</Text> : null}
         </View>
-        {showAssignee || lead.assigneeTeamLeadName ? (
+        {showAssignee || (!solo && lead.assigneeTeamLeadName) ? (
           <View style={[styles.assignee, { borderTopColor: colors.border }]}>
             {lead.assignee ? <Avatar name={lead.assignee} uri={lead.assigneeAvatarUrl} size={40} ring={ring} hidden={hidesAvatar(lead.assigneeRole)} /> : null}
             <View style={styles.title}>

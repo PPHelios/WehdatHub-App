@@ -491,7 +491,7 @@ test('owner Search home draws the server tiles, deduplicates Today cards, and ro
     expect(await screen.findByText('FB Page')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalledWith('Sources');
     await fireEvent.press(await screen.findByText('Contact support'));
-    expect(mockNavigate).toHaveBeenCalledWith('SettingsHub', { initialTab: 'support' });
+    expect(mockNavigate).toHaveBeenCalledWith('Support');
     // Requests are answered in their Home sheets (homeSections), not on another screen.
     expect(screen.getByTestId('home-approvals-menu')).toBeTruthy();
     expect(screen.getByTestId('home-owner-names-menu')).toBeTruthy();

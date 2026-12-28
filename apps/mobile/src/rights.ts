@@ -17,6 +17,9 @@ export function useRights(): Rights {
   return q.data?.rights ?? PLAIN;
 }
 
+/** Whether a workspace is a single-person solo account. */
+export const isSoloWorkspace = (ws?: ApiWorkspace | null): boolean => Boolean(ws?.solo || ws?.mode === 'solo');
+
 /** Rights plus server-driven nav, workspace, and invite roles so screens can adapt per tier cleanly. */
 export function useRightsState(): {
   rights: Rights;
@@ -29,7 +32,7 @@ export function useRightsState(): {
 } {
   const signedIn = useAuth((s) => s.status === 'signedIn');
   const q = useQuery(meOptions(signedIn));
-  setSoloAccount(signedIn && Boolean(q.data?.workspace?.solo || q.data?.workspace?.mode === 'solo'));
+  setSoloAccount(signedIn && isSoloWorkspace(q.data?.workspace));
   return {
     rights: q.data?.rights ?? PLAIN,
     ready: !q.isPending,

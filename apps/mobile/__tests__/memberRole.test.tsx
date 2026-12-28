@@ -90,7 +90,7 @@ test('InviteScreen hides roles for solo workspace even when inviteRoles is undef
   });
   wrap(<InviteScreen />);
   await waitFor(() => expect(m.me).toHaveBeenCalled());
-  expect(screen.queryByText(L('broker'))).toBeNull();
+  await waitFor(() => expect(screen.queryByText(L('broker'))).toBeNull());
   expect(screen.queryByText(L('manager'))).toBeNull();
   expect(screen.queryByText(L('teamLead'))).toBeNull();
   expect(screen.queryByText(L('dataEntry'))).toBeNull();

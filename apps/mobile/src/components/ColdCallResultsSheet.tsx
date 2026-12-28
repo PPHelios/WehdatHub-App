@@ -6,6 +6,7 @@ import type { ColdCallOutcomeKind, Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
 import { t, type StringKey } from '../i18n';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -32,6 +33,7 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
   onClose: () => void;
 }) {
   const { colors } = useTheme();
+  const solo = isSoloWorkspace(useRightsState().workspace);
   const [runId, setRunId] = useState<string | undefined>(undefined);
   const [kind, setKind] = useState<ColdCallOutcomeKind | null>(null);
   const runs = useQuery({ queryKey: ['coldCalls', 'runs', sheetId], queryFn: () => api.coldCallRuns(sheetId) });
@@ -88,7 +90,7 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
                 {`${t(lang, 'iA_ccCallbacks')}: ${r.activeCallbacks}${r.overdueCallbacks > 0 ? ` · ${r.overdueCallbacks} ${t(lang, 'iA_ccOverdue')}` : ''}`}
               </Text>
               {r.overdueCallbacks > 0 ? <Pill label={t(lang, 'iA_ccOverdueCallbacks')} tone="accent" testID="cc-res-overdue" /> : null}
-              <Text testID="cc-res-unassigned">{`${t(lang, 'iA_ccUnassigned')}: ${r.unassigned}`}</Text>
+              {!solo ? <Text testID="cc-res-unassigned">{`${t(lang, 'iA_ccUnassigned')}: ${r.unassigned}`}</Text> : null}
               {r.run?.closed_at && r.atClose ? (
                 <Text variant="caption" testID="cc-res-at-close" style={{ color: colors.muted }}>
                   {`${t(lang, 'iA_ccAtClose')}: ${r.atClose.attempted} ${t(lang, 'iA_ccAttemptedLc')} · ${r.atClose.reached} ${t(lang, 'iA_ccReachedLc')}`}
@@ -121,7 +123,7 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
                         <View key={row.id} style={{ gap: spacing.xs }}>
                           <Text weight="bold">{row.name ?? t(lang, 'iA_ccNoName')}</Text>
                           <Text variant="caption" style={{ color: colors.muted }}>
-                            {`${row.logged_by ?? '—'} · ${dayText(lang, row.occurred_at)}`}
+                            {solo ? dayText(lang, row.occurred_at) : `${row.logged_by ?? '—'} · ${dayText(lang, row.occurred_at)}`}
                           </Text>
                         </View>
                       ))}
@@ -130,7 +132,7 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
                           {t(lang, 'iA_ccFirstN').replace('{n}', String(drill.data.rows.length)).replace('{total}', String(drill.data.total))}
                         </Text>
                       ) : null}
-                      {drill.data.callers.length > 0 ? (
+                      {!solo && drill.data.callers.length > 0 ? (
                         <Text variant="caption" style={{ color: colors.muted }}>
                           {drill.data.callers.map((c) => `${c.name}: ${c.count}`).join(' · ')}
                         </Text>
@@ -150,14 +152,16 @@ export function ColdCallResultsSheet({ sheetId, lang, onClose }: {
               </View>
             ) : null}
 
-            <View style={{ gap: spacing.xs }}>
-              <Text weight="bold">{t(lang, 'iA_ccWhoCalled')}</Text>
-              {r.callers.map((c) => (
-                <Text key={c.id ?? c.name ?? 'unknown'}>
-                  {`${c.name ?? '—'}: ${c.attempts} ${t(lang, 'iA_ccCalls')} · ${c.reached} ${t(lang, 'iA_ccReachedLc')} · ${c.leads} ${t(lang, 'iA_ccLeadsW')} · ${c.owners} ${t(lang, 'iA_ccOwnersW')} · ${c.units} ${t(lang, 'iA_ccUnitsW')}`}
-                </Text>
-              ))}
-            </View>
+            {!solo ? (
+              <View style={{ gap: spacing.xs }}>
+                <Text weight="bold">{t(lang, 'iA_ccWhoCalled')}</Text>
+                {r.callers.map((c) => (
+                  <Text key={c.id ?? c.name ?? 'unknown'}>
+                    {`${c.name ?? '—'}: ${c.attempts} ${t(lang, 'iA_ccCalls')} · ${c.reached} ${t(lang, 'iA_ccReachedLc')} · ${c.leads} ${t(lang, 'iA_ccLeadsW')} · ${c.owners} ${t(lang, 'iA_ccOwnersW')} · ${c.units} ${t(lang, 'iA_ccUnitsW')}`}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
           </>
         )}
         {runId === undefined && (compare.data?.runs.length ?? 0) >= 2 ? (

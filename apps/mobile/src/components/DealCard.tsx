@@ -24,8 +24,8 @@ const kindLabel = (x: Record<string, unknown>, lang: Lang) => t(lang, x.deal_typ
  * One deal: who and what, the commission with where its money stands, who closed it, then one main action.
  * `children` are the screen's edit controls (draft, correction, status).
  */
-export function DealCard({ deal: x, lang, date, shareView, onMoney, onLease, children }: {
-  deal: any; lang: Lang; date: string; shareView: boolean; onMoney?: () => void; onLease?: () => void; children?: React.ReactNode; // eslint-disable-line @typescript-eslint/no-explicit-any -- the server row is untyped
+export function DealCard({ deal: x, lang, date, shareView, solo = false, onMoney, onLease, children }: {
+  deal: any; lang: Lang; date: string; shareView: boolean; solo?: boolean; onMoney?: () => void; onLease?: () => void; children?: React.ReactNode; // eslint-disable-line @typescript-eslint/no-explicit-any -- the server row is untyped
 }) {
   const { colors } = useTheme();
   const ar = lang === 'ar';
@@ -62,7 +62,7 @@ export function DealCard({ deal: x, lang, date, shareView, onMoney, onLease, chi
         </AmountHero>
       ) : null}
       {str(x.price) ? <MoneyRow label={t(lang, 'dlPropertyPrice')} value={`${num(x.price)} ${t(lang, 'egp')}`} /> : null}
-      {x.closing_broker_name ? <PersonRow label={t(lang, 'dlCloser')} name={str(x.closing_broker_name)} avatarUrl={str(x.closingBrokerAvatarUrl) || null} /> : null}
+      {!solo && x.closing_broker_name ? <PersonRow label={t(lang, 'dlCloser')} name={str(x.closing_broker_name)} avatarUrl={str(x.closingBrokerAvatarUrl) || null} /> : null}
       {onMoney ? <Button label={t(lang, 'dealMoneyTitle')} onPress={onMoney} /> : null}
       {onLease ? <Button testID={`add-lease-${str(x.ref)}`} variant="secondary" label={t(lang, 'addLease')} onPress={onLease} /> : null}
       {children}

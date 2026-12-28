@@ -1,37 +1,33 @@
-import React, { useEffect, useId, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedProps,
-  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
+  withRepeat,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, G, Line, LinearGradient, Mask, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, G } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import type { Lang, SearchCredits } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { useRights } from '../rights';
-import { SPRING } from '../motion';
-import { creditRingPalette, useTheme, withAlpha } from '../theme';
+import { useTheme } from '../theme';
 
 const LANG_AR: Lang = 'ar';
 const LANG_EN: Lang = 'en';
-const STROKE = 7;
-const GAP = 4;
-/** Gap in points at each side where the two halves meet (or where a single partial ring ends). */
-const SEAM = 9;
+const STROKE = 3;
+const GAP = 3.5;
+/** Gap in points at each side where the two halves meet in split mode. */
+const SEAM = 8;
 /** The ring sits outside the button: this far past each edge. */
 const OUTSET = GAP + STROKE;
 const DEFAULT_SIZE = 48 + 2 * OUTSET;
-const FILL_MS = 900;
-const TICK_COUNT = 24;
+const FILL_MS = 750;
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedG = Animated.createAnimatedComponent(G);
@@ -59,29 +55,11 @@ function ratioOf(m: Meter | null | undefined): number {
   return m.limit && m.remaining !== null ? Math.max(0, Math.min(1, m.remaining / m.limit)) : 0;
 }
 
-type Level = 'ok' | 'warn' | 'low';
-
-function levelForRatio(ratio: number): Level {
-  if (ratio <= 0.15) return 'low';
-  if (ratio <= 0.4) return 'warn';
-  return 'ok';
-}
-
-function polar(cx: number, cy: number, r: number, deg: number): [number, number] {
-  const rad = (deg * Math.PI) / 180;
-  return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
-}
-
-/** Multi-stop jewel palette aligned to the active theme mode. */
-function ringStops(level: Level, dark: boolean): { stops: [string, string, string]; glow: string } {
-  return creditRingPalette(dark)[level];
-}
-
 /**
- * One luminous glass arc drawn as a dash along the circle's path, with a recessed groove track,
- * soft layered ambient halo (one-shot swell that settles quietly), and an inner specular highlight.
+ * Clean 3px hairline arc with smooth entry/update sweep and a gentle opacity pulse when low (<= 15%).
+ * Zero shadows, halos, ticks, or sheen.
  */
-function GlassArc({
+function HairlineArc({
   size,
   start,
   len,
@@ -89,9 +67,8 @@ function GlassArc({
   ratio,
   fromEnd = false,
   closed = false,
-  strokeId,
-  trackId,
-  glowColor,
+  color,
+  trackColor,
   reduced,
 }: {
   size: number;
@@ -101,92 +78,93 @@ function GlassArc({
   ratio: number;
   fromEnd?: boolean;
   closed?: boolean;
-  strokeId: string;
-  trackId: string;
-  glowColor: string;
+  color: string;
+  trackColor: string;
   reduced: boolean;
 }) {
-  const r = (size - STROKE - 2) / 2;
+  const r = (size - STROKE) / 2;
   const c = size / 2;
   const circ = Math.PI * 2 * r;
-  const fillProgress = useSharedValue(reduced ? 1 : 0);
-  const haloOpacity = useSharedValue(reduced ? 0.26 : 0);
+  const animatedRatio = useSharedValue(reduced ? ratio : 0);
+  const pulseOpacity = useSharedValue(1);
 
   useEffect(() => {
-    if (reduced) {
-      fillProgress.value = 1;
-      haloOpacity.value = 0.26;
+    animatedRatio.value = reduced ? ratio : withTiming(ratio, { duration: FILL_MS, easing: Easing.out(Easing.cubic) });
+  }, [ratio, reduced, animatedRatio]);
+
+  useEffect(() => {
+    if (!reduced && ratio > 0 && ratio <= 0.15) {
+      pulseOpacity.value = withRepeat(
+        withSequence(
+          withTiming(0.48, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
+          withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
+        ),
+        -1,
+        false,
+      );
       return;
     }
-    fillProgress.value = withDelay(180, withTiming(1, { duration: FILL_MS, easing: Easing.out(Easing.cubic) }));
-    // Halo swells once during the initial fill, then settles quietly to a subtle resting glow.
-    haloOpacity.value = withDelay(
-      120,
-      withSequence(
-        withTiming(0.62, { duration: 580, easing: Easing.out(Easing.cubic) }),
-        withTiming(0.26, { duration: 860, easing: Easing.inOut(Easing.cubic) }),
-      ),
-    );
-  }, [reduced, fillProgress, haloOpacity]);
+    pulseOpacity.value = withTiming(1, { duration: 200 });
+  }, [ratio, reduced, pulseOpacity]);
 
   const arcProps = useAnimatedProps(() => {
-    const filled = (closed ? circ + 0.5 : len) * ratio * fillProgress.value;
-    const from = fromEnd ? start + len - filled : start;
-    return { strokeDasharray: `${filled} ${circ}`, strokeDashoffset: -from };
-  });
-
-  const haloProps = useAnimatedProps(() => {
-    const filled = (closed ? circ + 0.5 : len) * ratio * fillProgress.value;
+    const filled = (closed ? circ + 0.5 : len) * animatedRatio.value;
     const from = fromEnd ? start + len - filled : start;
     return {
-      strokeDasharray: `${filled} ${circ}`,
+      strokeDasharray: `${Math.max(0, filled)} ${circ}`,
       strokeDashoffset: -from,
-      strokeOpacity: haloOpacity.value,
+      strokeOpacity: filled <= 0.05 ? 0 : pulseOpacity.value,
     };
   });
 
-  const highlightProps = useAnimatedProps(() => {
-    const filled = closed
-      ? (circ + 0.5) * ratio * fillProgress.value
-      : Math.max(0, len * ratio * fillProgress.value - 3);
-    const from = fromEnd ? start + len - filled - 1 : start + (closed ? 0 : 1.5);
-    return { strokeDasharray: `${filled} ${circ}`, strokeDashoffset: -from };
-  });
-
-  const base = { cx: c, cy: c, r, fill: 'none' as const, strokeLinecap: 'round' as const, rotation, originX: c, originY: c };
+  const base = { cx: c, cy: c, r, fill: 'none' as const, strokeWidth: STROKE, strokeLinecap: 'round' as const, rotation, originX: c, originY: c };
   const trackDash: [number, number] = closed ? [circ, 0] : [len, circ];
 
   return (
     <>
-      {/* Recessed groove track */}
-      <Circle {...base} stroke={`url(#${trackId})`} strokeWidth={STROKE + 2} strokeDasharray={trackDash} strokeDashoffset={-start} />
-      {ratio > 0 ? (
-        <>
-          {/* Soft layered ambient halo (one-shot bloom) */}
-          <AnimatedCircle {...base} stroke={glowColor} strokeWidth={STROKE + 5} animatedProps={haloProps} />
-          <AnimatedCircle {...base} stroke={glowColor} strokeWidth={STROKE + 2.5} animatedProps={haloProps} />
-          {/* Main multi-stop jewel gradient arc */}
-          <AnimatedCircle {...base} stroke={`url(#${strokeId})`} strokeWidth={STROKE} animatedProps={arcProps} />
-          {/* Glossy inner specular highlight */}
-          <AnimatedCircle {...base} stroke="rgba(255,255,255,0.46)" strokeWidth={1.25} animatedProps={highlightProps} />
-        </>
-      ) : null}
+      <Circle {...base} stroke={trackColor} strokeDasharray={trackDash} strokeDashoffset={-start} />
+      <AnimatedCircle {...base} stroke={color} animatedProps={arcProps} />
+    </>
+  );
+}
+
+/** Sleek rotating 3px hairline arc shown while credit balances are loading. */
+function LoadingRing({ size, color, trackColor, reduced }: { size: number; color: string; trackColor: string; reduced: boolean }) {
+  const r = (size - STROKE) / 2;
+  const c = size / 2;
+  const circ = Math.PI * 2 * r;
+  const spin = useSharedValue(0);
+
+  useEffect(() => {
+    if (reduced) {
+      spin.value = 0;
+      return;
+    }
+    spin.value = withRepeat(withTiming(360, { duration: 1000, easing: Easing.linear }), -1, false);
+  }, [reduced, spin]);
+
+  const spinProps = useAnimatedProps(() => ({ rotation: spin.value }));
+
+  return (
+    <>
+      <Circle cx={c} cy={c} r={r} fill="none" stroke={trackColor} strokeWidth={STROKE} />
+      <AnimatedG originX={c} originY={c} animatedProps={spinProps}>
+        <Circle cx={c} cy={c} r={r} fill="none" stroke={color} strokeWidth={STROKE} strokeLinecap="round" strokeDasharray={[circ * 0.28, circ]} />
+      </AnimatedG>
     </>
   );
 }
 
 /**
- * Credits ring around the voice/search button — Luminous Glass Halo + Dial.
- * Single-ring mode starts from the left side (9 o'clock) and closes seamlessly at 100%.
+ * Credits ring around the voice/search button — Clean Hairline (3px).
+ * Single-ring mode starts at 12 o'clock and sweeps clockwise.
  * A manager or owner who also has an agency meter sees two halves separated at 9 and 3 o'clock:
  * top half is personal credits, bottom half is the agency total.
  */
 export function SearchCreditRings({ data, loading = false, error = false, ar = false }: { data?: SearchCredits | null; loading?: boolean; error?: boolean; ar?: boolean }) {
-  const { scheme, colors } = useTheme();
-  const dark = scheme === 'dark';
+  const { colors } = useTheme();
   const rights = useRights();
   const reduced = useReducedMotion();
-  const uid = useId().replace(/:/g, '');
   const [size, setSize] = useState(DEFAULT_SIZE);
 
   const neutral = loading || error || !data;
@@ -196,53 +174,14 @@ export function SearchCreditRings({ data, loading = false, error = false, ar = f
 
   const pRatio = neutral ? 0 : ratioOf(personalMeter);
   const aRatio = ratioOf(agencyMeter);
-  const pPalette = ringStops(levelForRatio(pRatio), dark);
-  const aPalette = ringStops(levelForRatio(aRatio), dark);
+  const pColor = creditRatioColor(pRatio, colors);
+  const aColor = creditRatioColor(aRatio, colors);
   const closedFull = !split && !neutral && pRatio >= 1;
 
-  const r = (size - STROKE - 2) / 2;
+  const r = (size - STROKE) / 2;
   const c = size / 2;
   const circ = Math.PI * 2 * r;
-  const fullLen = closedFull ? circ : circ - SEAM;
   const halfLen = circ / 2 - SEAM;
-
-  // On mount the ring springs gently into place.
-  const land = useSharedValue(reduced ? 1 : 0);
-  // One-shot glossy sheen glides across the arc once after initial fill, then hides.
-  const sheenDeg = useSharedValue(reduced ? 180 : -180);
-  const sheenOpacity = useSharedValue(0);
-
-  useEffect(() => {
-    if (reduced) {
-      land.value = 1;
-      sheenOpacity.value = 0;
-      return;
-    }
-    land.value = withSpring(1, SPRING);
-    sheenDeg.value = withDelay(420, withTiming(180, { duration: 1100, easing: Easing.inOut(Easing.cubic) }));
-    sheenOpacity.value = withDelay(
-      420,
-      withSequence(
-        withTiming(0.86, { duration: 220, easing: Easing.out(Easing.cubic) }),
-        withTiming(0.55, { duration: 640, easing: Easing.linear }),
-        withTiming(0, { duration: 240, easing: Easing.in(Easing.cubic) }),
-      ),
-    );
-  }, [reduced, land, sheenDeg, sheenOpacity]);
-
-  const landStyle = useAnimatedStyle(() => ({
-    opacity: Math.min(1, land.value * 2),
-    transform: [
-      { translateX: 8 * (1 - land.value) },
-      { translateY: -8 * (1 - land.value) },
-      { scale: 1 + 0.2 * (1 - land.value) },
-    ],
-  }));
-
-  const sheenProps = useAnimatedProps(() => ({
-    rotation: sheenDeg.value,
-    opacity: sheenOpacity.value,
-  }));
 
   const lang: Lang = ar ? LANG_AR : LANG_EN;
   let accessibilityLabel: string;
@@ -260,138 +199,60 @@ export function SearchCreditRings({ data, loading = false, error = false, ar = f
     accessibilityLabel = `${pText}${aText}`;
   }
 
-  const ringPalette = creditRingPalette(dark);
-  const trackStart = ringPalette.trackStart;
-  const trackEnd = ringPalette.trackEnd;
-  const rimColor = dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.92)';
-  const tickColor = withAlpha(dark ? colors.logoGold : colors.primaryInk, dark ? 0.28 : 0.26);
-
-  const trackId = `${uid}-trk`;
-  const pGradId = `${uid}-pg`;
-  const aGradId = `${uid}-ag`;
-  const sheenId = `${uid}-sh`;
-  const maskId = `${uid}-mk`;
-
   return (
-    <Animated.View
+    <View
       testID="search-credit-rings"
       pointerEvents="none"
-      style={[styles.wrap, landStyle]}
+      style={styles.wrap}
       accessibilityLabel={accessibilityLabel}
       onLayout={(e) => setSize(e.nativeEvent.layout.width || DEFAULT_SIZE)}
     >
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <Defs>
-          <LinearGradient id={trackId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0%" stopColor={trackStart} />
-            <Stop offset="100%" stopColor={trackEnd} />
-          </LinearGradient>
-          <LinearGradient id={pGradId} x1="0%" y1="50%" x2="100%" y2="50%">
-            <Stop offset="0%" stopColor={pPalette.stops[0]} />
-            <Stop offset="48%" stopColor={pPalette.stops[1]} />
-            <Stop offset="100%" stopColor={pPalette.stops[2]} />
-          </LinearGradient>
-          <LinearGradient id={aGradId} x1="0%" y1="100%" x2="100%" y2="0%">
-            <Stop offset="0%" stopColor={aPalette.stops[0]} />
-            <Stop offset="50%" stopColor={aPalette.stops[1]} />
-            <Stop offset="100%" stopColor={aPalette.stops[2]} />
-          </LinearGradient>
-          <LinearGradient id={sheenId} x1="0%" y1="0%" x2="100%" y2="0%">
-            <Stop offset="0%" stopColor={ringPalette.specular} stopOpacity="0" />
-            <Stop offset="50%" stopColor={ringPalette.specular} stopOpacity="0.95" />
-            <Stop offset="100%" stopColor={ringPalette.specular} stopOpacity="0" />
-          </LinearGradient>
-          <Mask id={maskId}>
-            <Rect width={size} height={size} fill="black" />
-            {split ? (
-              <>
-                <Circle cx={c} cy={c} r={r} fill="none" stroke="white" strokeWidth={STROKE} strokeLinecap="round" strokeDasharray={[halfLen * pRatio, circ]} strokeDashoffset={-(circ / 2 + SEAM / 2)} />
-                <Circle cx={c} cy={c} r={r} fill="none" stroke="white" strokeWidth={STROKE} strokeLinecap="round" strokeDasharray={[halfLen * aRatio, circ]} strokeDashoffset={-(SEAM / 2 + halfLen - halfLen * aRatio)} />
-              </>
-            ) : (
-              <Circle
-                cx={c}
-                cy={c}
-                r={r}
-                fill="none"
-                stroke="white"
-                strokeWidth={STROKE}
-                strokeLinecap="round"
-                rotation={180}
-                originX={c}
-                originY={c}
-                strokeDasharray={[closedFull ? circ + 0.5 : fullLen * pRatio, circ]}
-              />
-            )}
-          </Mask>
-        </Defs>
-
-        {/* Subtle outer rim highlight & watch-dial ticks aligned to 9, 12, 3, 6 o'clock */}
-        <Circle cx={c} cy={c} r={r + STROKE / 2 + 0.8} fill="none" stroke={rimColor} strokeWidth={0.9} />
-        <G>
-          {Array.from({ length: TICK_COUNT }, (_, i) => {
-            const deg = 180 + (360 / TICK_COUNT) * i;
-            const major = i % 6 === 0;
-            const [x1, y1] = polar(c, c, r - STROKE / 2 - (major ? 2.6 : 2.1), deg);
-            const [x2, y2] = polar(c, c, r - STROKE / 2 - 0.6, deg);
-            return <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={tickColor} strokeWidth={major ? 1.2 : 0.75} strokeLinecap="round" />;
-          })}
-        </G>
-
-        {split ? (
+        {loading ? (
+          <LoadingRing size={size} color={colors.creditOk} trackColor={colors.border} reduced={reduced} />
+        ) : neutral ? (
+          <Circle cx={c} cy={c} r={r} fill="none" stroke={colors.border} strokeWidth={STROKE} />
+        ) : split ? (
           <>
-            {/* Top half: own credits, growing clockwise from the left (9 o'clock). */}
-            <GlassArc
+            {/* Top half: personal credits, growing clockwise from the left (9 o'clock). */}
+            <HairlineArc
               size={size}
               start={circ / 2 + SEAM / 2}
               len={halfLen}
               rotation={0}
               ratio={pRatio}
-              strokeId={pGradId}
-              trackId={trackId}
-              glowColor={pPalette.glow}
+              color={pColor}
+              trackColor={colors.border}
               reduced={reduced}
             />
-            {/* Bottom half: agency total, growing counter-clockwise from the left (9 o'clock). */}
-            <GlassArc
+            {/* Bottom half: agency total, growing clockwise from the right (3 o'clock). */}
+            <HairlineArc
               size={size}
               start={SEAM / 2}
               len={halfLen}
-              fromEnd
               rotation={0}
               ratio={aRatio}
-              strokeId={aGradId}
-              trackId={trackId}
-              glowColor={aPalette.glow}
+              color={aColor}
+              trackColor={colors.border}
               reduced={reduced}
             />
           </>
         ) : (
-          /* Single ring starts on the left side (9 o'clock) and closes seamlessly at 100%. */
-          <GlassArc
+          /* Single ring starts at 12 o'clock and sweeps clockwise. */
+          <HairlineArc
             size={size}
             start={0}
-            len={fullLen}
-            rotation={180}
+            len={circ}
+            rotation={-90}
             ratio={pRatio}
             closed={closedFull}
-            strokeId={pGradId}
-            trackId={trackId}
-            glowColor={pPalette.glow}
+            color={pColor}
+            trackColor={colors.border}
             reduced={reduced}
           />
         )}
-
-        {/* One-shot glossy sheen gliding across the filled arc */}
-        {!neutral && pRatio > 0 && !reduced ? (
-          <G mask={`url(#${maskId})`}>
-            <AnimatedG originX={c} originY={c} animatedProps={sheenProps}>
-              <Circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${sheenId})`} strokeWidth={STROKE + 1} strokeLinecap="round" strokeDasharray={[28, circ]} />
-            </AnimatedG>
-          </G>
-        ) : null}
       </Svg>
-    </Animated.View>
+    </View>
   );
 }
 

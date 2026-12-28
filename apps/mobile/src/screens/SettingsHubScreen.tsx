@@ -11,22 +11,19 @@ import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
 import { Button } from '../components/Button';
 import { AppSettings } from '../components/AppSettings';
-import { SampleCards } from '../components/SampleCards';
-import { sampleStop } from '../sample';
+import { sampleStop, useInSample } from '../sample';
 import { Card } from '../components/Card';
 import { Chips } from '../components/Chips';
 import { DeleteAgencySheet } from '../components/DeleteAgencySheet';
-import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
+import { Field } from '../components/Field';
+import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import { HubTabs, type HubTabItem } from '../components/HubTabs';
 import { toast } from '../components/Toast';
-import { APP_BUILD, APP_VERSION } from '../config';
 import { syncDirection } from '../direction';
 import { clearDraft } from '../draft';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { listsStore } from '../lists';
-import { isStaging } from '../config';
-import { switchServer } from '../switchServer';
 import { lockAvailable, useLock } from '../lock';
 import { clearLocalBiometric, disableBiometricSignIn, enableBiometricSignIn, getBiometricHint } from '../biometricAuth';
 import type { RootStackParams } from '../navigation';
@@ -35,21 +32,12 @@ import { stopPush } from '../push';
 import { openStoreSubscriptionManagement } from '../iap';
 import { meOptions } from '../queries';
 import { openAssistant } from '../searchLink';
-import { hasNavApp, useRightsState } from '../rights';
+import { hasNavApp, isSoloWorkspace, useRightsState } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { NotificationsScreen } from './NotificationsScreen';
 import { FxRatesScreen, UsageScreen } from './MoreScreens';
-import { ReportScreen } from './InsightsScreens';
 
-export type SettingsHubTab = 'app' | 'business' | 'notifications' | 'plan' | 'money' | 'support';
-
-const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
-  owner: { ar: 'مالك', en: 'Owner' },
-  manager: { ar: 'مدير', en: 'Manager' },
-  team_lead: { ar: 'تيم ليد', en: 'Team lead' },
-  broker: { ar: 'بروكر', en: 'Broker' },
-  data_entry: { ar: 'مدخل بيانات', en: 'Data entry' },
-};
+export type SettingsHubTab = 'app' | 'business' | 'notifications' | 'plan' | 'money';
 
 export function SettingsHubScreen() {
   const { colors, elev } = useTheme();
@@ -83,9 +71,9 @@ export function SettingsHubScreen() {
 
   const signedIn = useAuth((a) => a.status === 'signedIn');
   const me = useQuery(meOptions(signedIn));
+  const inSample = useInSample();
   const { rights, nav, workspace } = useRightsState();
-  const isSolo = workspace?.mode ? workspace.mode === 'solo' : Boolean(workspace?.solo);
-  const ts = me.data?.testSwitch ?? null;
+  const isSolo = isSoloWorkspace(workspace);
 
   const reopenSteps = async () => {
     try {
@@ -95,30 +83,6 @@ export function SettingsHubScreen() {
     } catch (e) {
       toast(errorText(e, lang), true);
     }
-  };
-
-  const switchRole = async (role: string) => {
-    await api.testRole(role).catch(() => {});
-    await queries.invalidateQueries();
-  };
-  const switchAct = async (user: string) => {
-    await api.testAct(user).catch(() => {});
-    await queries.invalidateQueries();
-  };
-
-  const [refreshAsk, setRefreshAsk] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const refreshSample = async () => {
-    setRefreshAsk(false);
-    setRefreshing(true);
-    // The whole set is loaded again, which can pass the usual 30 s limit of a write.
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 180_000);
-    await api.testRefresh(ctl.signal).catch(() => toast(t(lang, 'refreshSampleFailed')));
-    clearTimeout(timer);
-    queries.clear();
-    await queries.invalidateQueries();
-    setRefreshing(false);
   };
 
   const toggleLock = async (on: boolean) => {
@@ -155,46 +119,31 @@ export function SettingsHubScreen() {
   };
 
   const [deleteAsk, setDeleteAsk] = useState<ChoiceAsk | null>(null);
+  const [typedDelete, setTypedDelete] = useState<{ solo: boolean; requestOnly: boolean; storeProvider: 'app_store' | 'play_store' | null } | null>(null);
+  const [deleteWord, setDeleteWord] = useState('');
   const owner = rights.agencyOwner;
   const [agencyDelete, setAgencyDelete] = useState(false);
-  const confirmDelete = (solo: boolean, requestOnly: boolean, storeProvider?: 'app_store' | 'play_store' | null) => {
-    const baseBody = t(lang, requestOnly ? 'deleteAgencyBody' : solo ? 'deleteSoloBody' : 'deleteAccountBody');
-    const storeWarn = storeProvider
-      ? (lang === 'ar'
-        ? `\n\nتنبيه مهم: عندك اشتراك نشط في ${storeProvider === 'play_store' ? 'Google Play' : 'App Store'}. حذف الحساب مش هيلغي الاشتراك تلقائيًا — لازم تلغيه من إعدادات المتجر عشان متتحاسبش تاني.`
-        : `\n\nImportant: You have an active ${storeProvider === 'play_store' ? 'Google Play' : 'App Store'} subscription. Deleting your account does not cancel it automatically — cancel it in your store settings to stop future charges.`)
-      : '';
-    const actions: ChoiceAsk['actions'] = [{
-      label: t(lang, requestOnly ? 'deleteAgencyConfirm' : 'deleteAccountConfirm'),
-      variant: 'danger',
-      testID: 'delete-account-confirm',
-      onPress: async () => {
-        setBusy(true);
-        let scope: 'account' | 'agency' | null = null;
-        try {
-          scope = (await api.deleteAccount()).scope;
-        } catch {
-          toast(t(lang, 'deleteAccountFailed'));
-        } finally {
-          setBusy(false);
-        }
-        if (scope === 'agency') toast(t(lang, 'deleteAgencyDone'));
-        else if (scope === 'account') await out();
-      },
-    }];
-    if (storeProvider) {
-      actions.push({
-        label: lang === 'ar' ? 'إدارة اشتراك المتجر' : 'Manage store subscription',
-        variant: 'secondary',
-        testID: 'delete-manage-store-sub',
-        onPress: () => { void openStoreSubscriptionManagement(storeProvider); },
-      });
+  const requiredDeleteWord = lang === 'ar' ? 'حذف' : 'DELETE';
+  const deleteWordOk = ['DELETE', 'حذف'].includes(deleteWord.trim().toUpperCase());
+  const runTypedDelete = async () => {
+    if (!typedDelete || !deleteWordOk) return;
+    setBusy(true);
+    let scope: 'account' | 'agency' | null = null;
+    try {
+      scope = (await api.deleteAccount()).scope;
+    } catch {
+      toast(t(lang, 'deleteAccountFailed'));
+    } finally {
+      setBusy(false);
     }
-    setDeleteAsk({
-      title: t(lang, 'deleteAccountTitle'),
-      body: baseBody + storeWarn,
-      actions,
-    });
+    setTypedDelete(null);
+    setDeleteWord('');
+    if (scope === 'agency') toast(t(lang, 'deleteAgencyDone'));
+    else if (scope === 'account') await out();
+  };
+  const confirmDelete = (solo: boolean, requestOnly: boolean, storeProvider?: 'app_store' | 'play_store' | null) => {
+    setDeleteWord('');
+    setTypedDelete({ solo, requestOnly, storeProvider: storeProvider ?? null });
   };
   // The server says what deleting means now: a one-person account closes at once, an agency with a team needs a code.
   const askDelete = async () => {
@@ -270,7 +219,6 @@ export function SettingsHubScreen() {
     ...(rights.manager ? [{ id: 'business' as const, label: t(lang, isSolo ? 'hb_business' : 'hb_agency'), testID: 'hub-tab-business' }] : []),
     { id: 'notifications', label: t(lang, 'hb_notif'), testID: 'hub-tab-notifications' },
     ...(showPlanTab ? [{ id: 'plan' as const, label: t(lang, 'hb_plan'), testID: 'hub-tab-plan' }] : []),
-    { id: 'support', label: t(lang, 'hb_support'), testID: 'hub-tab-support' },
   ];
   const mappedTab: SettingsHubTab = tab === 'money' ? 'business' : tab;
   const activeTab: SettingsHubTab = tabs.some((x) => x.id === mappedTab) ? mappedTab : 'app';
@@ -349,17 +297,14 @@ export function SettingsHubScreen() {
               </View>
             ) : null}
 
+            {!inSample && me.data?.checklist && !me.data.checklist.open && !me.data.checklist.finished ? (
+              <Card testID="starter-reopen" onPress={() => { void reopenSteps(); }}>
+                <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'starterTitle')}</Text>
+                <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'starterSettings')}</Text>
+              </Card>
+            ) : null}
+
             <View style={{ marginTop: spacing.md }}>
-              <Button
-                testID="sign-out"
-                label={t(lang, 'signOut')}
-                onPress={out}
-                loading={busy}
-                variant="danger"
-                size="md"
-              />
-            </View>
-            <View style={{ marginTop: spacing.sm }}>
               <Button testID="sign-out-all" label={t(lang, 'signOutAll')} onPress={askSignOutAll} disabled={busy} variant="secondary" size="md" />
             </View>
             {!owner ? (
@@ -373,11 +318,56 @@ export function SettingsHubScreen() {
                 label={t(lang, 'deleteAccount')}
                 onPress={askDelete}
                 disabled={busy}
-                variant="quiet"
+                variant="danger"
                 size="md"
               />
             </View>
             <ChoiceSheet ask={deleteAsk} onClose={() => setDeleteAsk(null)} cancelLabel={t(lang, 'cancel')} testID="delete-account-sheet" />
+            <Sheet
+              visible={Boolean(typedDelete)}
+              onClose={() => { setTypedDelete(null); setDeleteWord(''); }}
+              title={t(lang, 'deleteAccountTitle')}
+              testID="delete-confirm-sheet"
+            >
+              <Text variant="bodySm" style={{ color: colors.muted }}>
+                {typedDelete
+                  ? t(lang, typedDelete.requestOnly ? 'deleteAgencyBody' : typedDelete.solo ? 'deleteSoloBody' : 'deleteAccountBody')
+                  : ''}
+                {typedDelete?.storeProvider
+                  ? (lang === 'ar'
+                    ? `\n\nتنبيه مهم: عندك اشتراك نشط في ${typedDelete.storeProvider === 'play_store' ? 'Google Play' : 'App Store'}. حذف الحساب مش هيلغي الاشتراك تلقائيًا — لازم تلغيه من إعدادات المتجر عشان متتحاسبش تاني.`
+                    : `\n\nImportant: You have an active ${typedDelete.storeProvider === 'play_store' ? 'Google Play' : 'App Store'} subscription. Deleting your account does not cancel it automatically — cancel it in your store settings to stop future charges.`)
+                  : ''}
+              </Text>
+              <Field
+                testID="delete-confirm-input"
+                label={lang === 'ar' ? `اكتب «${requiredDeleteWord}» للتأكيد` : `Type ${requiredDeleteWord} to confirm`}
+                value={deleteWord}
+                onChangeText={setDeleteWord}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                placeholder={requiredDeleteWord}
+                editable={!busy}
+              />
+              {typedDelete?.storeProvider ? (
+                <Button
+                  testID="delete-manage-store-sub"
+                  variant="secondary"
+                  label={lang === 'ar' ? 'إدارة اشتراك المتجر' : 'Manage store subscription'}
+                  onPress={() => { void openStoreSubscriptionManagement(typedDelete.storeProvider!); }}
+                  disabled={busy}
+                />
+              ) : null}
+              <Button
+                testID="delete-account-confirm"
+                variant="danger"
+                label={t(lang, typedDelete?.requestOnly ? 'deleteAgencyConfirm' : 'deleteAccountConfirm')}
+                onPress={() => { void runTypedDelete(); }}
+                loading={busy}
+                disabled={!deleteWordOk || busy}
+              />
+              <Button testID="delete-confirm-cancel" variant="quiet" label={t(lang, 'cancel')} onPress={() => { setTypedDelete(null); setDeleteWord(''); }} disabled={busy} />
+            </Sheet>
             <DeleteAgencySheet
               visible={agencyDelete}
               lang={lang}
@@ -399,42 +389,6 @@ export function SettingsHubScreen() {
         {activeTab === 'notifications' ? <NotificationsScreen /> : null}
 
         {activeTab === 'plan' ? <UsageScreen /> : null}
-
-        {activeTab === 'support' ? (
-          <ScrollView contentContainerStyle={styles.pad} style={{ backgroundColor: colors.bg }}>
-            {me.data?.checklist ? (
-              <Card testID="starter-reopen" onPress={() => { void reopenSteps(); }}>
-                <Text variant="body" weight="bold" style={{ color: colors.text }}>{t(lang, 'starterTitle')}</Text>
-                <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'starterSettings')}</Text>
-              </Card>
-            ) : null}
-            <SampleCards />
-            <ReportScreen />
-            {ts ? (
-              <View style={[styles.card, elev('md'), { borderColor: colors.border, backgroundColor: colors.card, marginTop: spacing.md }]} testID="test-switch">
-                <Text variant="bodySm" weight="bold" style={[styles.cardTitle, { color: colors.text }]}>{t(lang, 'hb_testSwitch')}</Text>
-                <Chips
-                  testID="test-role"
-                  value={ts.role}
-                  options={ts.roles.map((r) => ({ value: r, label: ROLE_LABELS[r]?.[lang] ?? r }))}
-                  onChange={(r) => { switchRole(r); }}
-                />
-                <Chips testID="test-act" value={ts.actingAs ?? 'me'} options={[{ value: 'me', label: t(lang, 'hb_testMe') }, ...(ts.people ?? []).map((p) => ({ value: p.id, label: p.name }))]} onChange={(u) => { switchAct(u); }} />
-                <Chips testID="test-server" value={ts.staging ? 'staging' : 'main'} options={[{ value: 'main', label: t(lang, 'serverMain') }, { value: 'staging', label: t(lang, 'serverStaging') }]} onChange={(v) => { if ((v === 'staging') !== isStaging()) void switchServer(v === 'staging', () => queries.clear()); }} />
-                {ts.staging ? <Button testID="test-refresh" size="sm" variant="secondary" label={t(lang, 'refreshSample')} loading={refreshing} onPress={() => setRefreshAsk(true)} /> : null}
-                {refreshAsk ? (
-                  <>
-                    <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'refreshSampleAsk')}</Text>
-                    <Button testID="test-refresh-yes" size="sm" variant="danger" label={t(lang, 'refreshSample')} loading={refreshing} onPress={() => { void refreshSample(); }} />
-                  </>
-                ) : null}
-              </View>
-            ) : null}
-            <Text testID="app-version" variant="caption" style={[styles.version, { color: colors.muted }]}>
-              {t(lang, 'appVersionLabel')}: {APP_VERSION} ({APP_BUILD})
-            </Text>
-          </ScrollView>
-        ) : null}
       </View>
     </View>
   );
@@ -442,9 +396,8 @@ export function SettingsHubScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pad: { padding: spacing.lg, gap: spacing.md },
+  pad: { padding: spacing.lg, paddingBottom: 96, gap: spacing.md },
   card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
   cardTitle: { marginTop: spacing.xs },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs },
-  version: { textAlign: 'center', marginTop: spacing.lg },
 });
