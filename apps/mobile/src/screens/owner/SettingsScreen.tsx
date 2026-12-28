@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { OWNER_KPIS, parseMoney, type Lang, type OwnerKpiId, type OwnerSettings, type OwnerTargets } from '@wehdathub/shared';
+import { OWNER_KPIS, parseMoney, type Lang, type OwnerKpiId, type OwnerSettings, type OwnerTargets, type OwnerWhatsAppUsage } from '@wehdathub/shared';
 import { api } from '../../api';
 import { currentLang } from '../../auth';
 import { AppText as Text } from '../../components/AppText';
@@ -60,6 +60,55 @@ function Targets({ targets, lang, save }: { targets: OwnerTargets; lang: Lang; s
   );
 }
 
+function nextMonthReset(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+}
+
+function WhatsAppUsageCard({
+  wa,
+  lang,
+  toggle,
+}: {
+  wa: OwnerWhatsAppUsage;
+  lang: Lang;
+  toggle: (id: string, label: string, value: boolean, set: (on: boolean) => Promise<unknown>) => React.ReactNode;
+}) {
+  const { colors } = useTheme();
+  const other = Math.max(0, wa.total - wa.loginCodes - wa.signupCodes - wa.welcomeMsgs);
+  const stopped = !wa.allowOverCap && wa.total >= wa.authCap;
+  const reset = nextMonthReset(wa.month);
+  const statusText = wa.total >= wa.warnAt
+    ? stopped
+      ? odt(lang, 'waStopped')
+      : wa.allowOverCap && wa.total >= wa.authCap
+        ? odt(lang, 'waPastFree')
+        : odt(lang, 'waNearLimit')
+    : null;
+  return (
+    <SectionCard testID="owner-whatsapp" title={odt(lang, 'waTitle')}>
+      {toggle('wa-enabled', odt(lang, 'waSwitch'), wa.enabled, (on) => api.platformWhatsappAuth({ enabled: on }))}
+      {toggle('wa-over-cap', odt(lang, 'waOverCap', { cap: wa.authCap }), wa.allowOverCap, (on) => api.platformWhatsappAuth({ allowOverCap: on }))}
+      <Text variant="body" style={{ color: colors.text }}>
+        {odt(lang, 'waUsed', { used: wa.total, free: wa.free })}
+      </Text>
+      <Muted>
+        {odt(lang, 'waBreakdown', { login: wa.loginCodes, signup: wa.signupCodes, welcome: wa.welcomeMsgs, other })}
+      </Muted>
+      <Muted>
+        {wa.allowOverCap
+          ? odt(lang, 'waResetOver', { date: reset })
+          : odt(lang, 'waResetCap', { authCap: wa.authCap, totalCap: wa.totalCap, date: reset })}
+      </Muted>
+      {statusText ? (
+        <Text variant="body" style={{ color: stopped ? colors.danger : colors.warn }}>
+          {statusText}
+        </Text>
+      ) : null}
+    </SectionCard>
+  );
+}
+
 /** What the owner decides for the whole app: who can sign up, how payments are read, the targets behind the colours, and which alerts arrive. */
 export const OwnerSettingsScreen = ownerOnly(function OwnerSettingsPage() {
   const { colors } = useTheme();
@@ -86,6 +135,7 @@ export const OwnerSettingsScreen = ownerOnly(function OwnerSettingsPage() {
               {pay ? toggle('sms', t(lang, 'mrBankSms'), pay.sms, (on) => api.platformPaymentChannels({ ...pay, sms: on })) : <Muted>{odt(lang, 'noData')}</Muted>}
               {pay ? toggle('telegram', t(lang, 'mrTgApproval'), pay.telegram, (on) => api.platformPaymentChannels({ ...pay, telegram: on })) : null}
             </SectionCard>
+            {d.whatsapp ? <WhatsAppUsageCard wa={d.whatsapp} lang={lang} toggle={toggle} /> : null}
             <Targets targets={d.targets} lang={lang} save={save} />
             <ServiceCard lang={lang} />
             <OwnerAlertsBox />

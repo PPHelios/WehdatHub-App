@@ -88,7 +88,26 @@ export interface OwnerProblem {
 export interface OwnerProblems { items: OwnerProblem[]; counts: { errors: number; reports: number; slow?: number } }
 
 export type OwnerTargets = Partial<Record<OwnerKpiId, number | null>>;
-export interface OwnerSettings { signupOpen: boolean; paymentChannels: { sms: boolean; telegram: boolean } | null; targets: OwnerTargets }
+export interface OwnerWhatsAppUsage {
+  month: string;
+  total: number;
+  auth: number;
+  loginCodes: number;
+  signupCodes: number;
+  welcomeMsgs: number;
+  enabled: boolean;
+  allowOverCap: boolean;
+  authCap: number;
+  totalCap: number;
+  free: number;
+  warnAt: number;
+}
+export interface OwnerSettings {
+  signupOpen: boolean;
+  paymentChannels: { sms: boolean; telegram: boolean } | null;
+  targets: OwnerTargets;
+  whatsapp?: OwnerWhatsAppUsage;
+}
 /** A paid plan until a day (YYYY-MM-DD) or for some months from today, or a free pilot. */
 export type OwnerPlanChange = { plan: string; /** Needed to cut time the agency already has; without it the server answers `shortens_paid_time`. */ shorten?: true } & ({ until: string } | { months: number } | { pilot: true });
 /** Months added to the paid time (1 to 36): with the whole EGP received, or as a gift that is never counted as revenue. */

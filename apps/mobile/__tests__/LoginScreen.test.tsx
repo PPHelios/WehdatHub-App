@@ -109,10 +109,10 @@ test('the language pill updates the sign-in description and a code message alrea
 
   await fireEvent.changeText(screen.getByTestId('phone-input'), '01012345678');
   await fireEvent.press(screen.getByTestId('send-code'));
-  expect(await screen.findByText('If this number is registered, the code reaches you on Telegram within a minute.')).toBeTruthy();
+  expect(await screen.findByText('If this number is registered, the code reaches you on Telegram within minutes.')).toBeTruthy();
 
   await fireEvent.press(screen.getByTestId('login-lang-ar'));
-  expect(screen.getByText('لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.')).toBeTruthy();
+  expect(screen.getByText('لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقايق.')).toBeTruthy();
   expect(screen.getByTestId('login-lang-ar').props.accessibilityState.selected).toBe(true);
   expect(screen.getByTestId('code-input')).toBeTruthy();
 });

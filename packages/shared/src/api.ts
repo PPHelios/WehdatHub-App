@@ -1935,6 +1935,7 @@ export function createApiClient(opts: ApiClientOptions) {
     platformSettings: (signal?: AbortSignal) => request<OwnerSettings>('GET', '/platform/settings', undefined, undefined, signal),
     /** Only the targets sent change; null clears one. */
     platformTargets: (body: OwnerTargets) => request<{ ok: true }>('POST', '/platform/targets', body),
+    platformWhatsappAuth: (body: { enabled?: boolean; allowOverCap?: boolean }) => request<{ ok: true }>('POST', '/platform/whatsapp-auth', body),
     platformAgencyTest: (id: string, on: boolean) => request<{ ok: true }>('POST', `/platform/agencies/${id}/test`, { on }),
     platformAgencySource: (id: string, source: SignupSource | null) => request<{ ok: true }>('POST', `/platform/agencies/${id}/source`, { source }),
     platformAgencyPlan: (id: string, body: OwnerPlanChange) => request<{ ok: true }>('POST', `/platform/agencies/${id}/plan`, body),
