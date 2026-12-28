@@ -46,7 +46,7 @@ test('solo mode shows Collections and hides internal broker payouts and handover
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await render(<QueryClientProvider client={client}><DealMoneySheet dealRef="D-0002" onClose={jest.fn()} /></QueryClientProvider>);
     expect(await screen.findByText('Collections')).toBeTruthy();
-    expect(screen.getByText('Collected')).toBeTruthy();
+    expect(await screen.findByText('Collected')).toBeTruthy();
     expect(screen.queryByText(/Reached the office/)).toBeNull();
     expect(screen.queryByText(/Mark paid/)).toBeNull();
     expect(screen.queryByText(/Confirm handover/)).toBeNull();
