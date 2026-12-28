@@ -19,6 +19,7 @@ import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { typed } from '../paymentForm';
 import { pf, py } from '../paymentText';
+import { plain, readPrice, withCommas } from '../readback';
 import { spacing, useTheme } from '../theme';
 import { ALL_TYPES } from '../unitOptions';
 import { useDebounced } from '../useDebounced';
@@ -48,6 +49,8 @@ export function BudgetFitScreen() {
   const q = useQuery({ queryKey: ['budgetFit', asked], queryFn: ({ signal }) => api.budgetFit(JSON.parse(asked), signal), enabled: Boolean(asked), placeholderData: keepPreviousData });
   const data = ready && asked ? q.data : undefined;
   const again = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
+  const keepOrPlain = (v: string) => (/[^\d.,٬\s٠-٩]/.test(v) ? v : plain(v));
+  const showMoney = (v: string) => (/[^\d.,٬\s٠-٩]/.test(v) ? v : withCommas(v));
   const toggle = (code: string) => setPicks((all) => (all.includes(code) ? all.filter((c) => c !== code) : all.length < MAX_PICKS ? [...all, code] : all));
 
   const card = (c: BudgetFitCard) => (
@@ -76,8 +79,8 @@ export function BudgetFitScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
-        <Field testID="fit-down" label={s.fitDown} value={down} onChangeText={again(setDown)} keyboardType="numbers-and-punctuation" invalid={downValue === null} />
-        <Field testID="fit-installment" label={s.fitInstallment} value={installment} onChangeText={again(setInstallment)} keyboardType="numbers-and-punctuation" invalid={installmentValue === null} />
+        <Field testID="fit-down" label={s.fitDown} value={showMoney(down)} onChangeText={(v) => again(setDown)(keepOrPlain(v))} hint={readPrice(down, lang)} keyboardType="numbers-and-punctuation" invalid={downValue === null} />
+        <Field testID="fit-installment" label={s.fitInstallment} value={showMoney(installment)} onChangeText={(v) => again(setInstallment)(keepOrPlain(v))} hint={readPrice(installment, lang)} keyboardType="numbers-and-punctuation" invalid={installmentValue === null} />
         <Chips<PaymentFrequency> testID="fit-frequency" value={frequency} onChange={again(setFrequency)} options={(['monthly', 'quarterly', 'semi_annual', 'annual'] as const).map((f) => ({ value: f, label: s[f] }))} />
         <Field testID="fit-years" label={s.fitYears} value={years} onChangeText={again(setYears)} keyboardType="numbers-and-punctuation" invalid={typed(years) === null} />
         <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{s.fitType}</Text>

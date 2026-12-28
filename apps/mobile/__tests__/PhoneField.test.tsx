@@ -10,6 +10,8 @@ test('the phone box shows the mobile note only after a wrong number is typed and
   await fireEvent(screen.getByTestId('p'), 'blur');
   expect(screen.getByTestId('field-hint').props.children).toContain('Mobile only');
   await rerender(<Box v="01012345678" />);
+  expect(screen.getByTestId('field-hint').props.children).toContain('✅ 0101 234 5678');
+  await rerender(<Box v="" />);
   expect(screen.queryByTestId('field-hint')).toBeNull();
 });
 

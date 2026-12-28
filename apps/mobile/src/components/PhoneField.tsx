@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { contactPhoneSchema } from '@wehdathub/shared';
+import { contactPhoneSchema, displayPhone } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
 import { Field } from './Field';
 import { phoneHelp } from '../readback';
@@ -15,7 +15,9 @@ export const phoneOk = (v: string | undefined) => !String(v ?? '').trim() || con
  */
 export function PhoneField({ lang, hint, invalid, onBlur, ...props }: Omit<FieldProps, 'keyboardType'> & { lang: Lang }) {
   const [left, setLeft] = useState(false);
-  const bad = Boolean(invalid) || (left && !phoneOk(props.value));
+  const raw = String(props.value ?? '').trim();
+  const bad = Boolean(invalid) || (left && !phoneOk(raw));
+  const valid = Boolean(raw) && !bad && phoneOk(raw);
   return (
     <Field
       {...props}
@@ -24,7 +26,7 @@ export function PhoneField({ lang, hint, invalid, onBlur, ...props }: Omit<Field
       autoComplete="tel"
       autoCorrect={false}
       invalid={bad}
-      hint={bad ? phoneHelp(lang) : hint}
+      hint={bad ? phoneHelp(lang) : valid ? `✅ ${displayPhone(raw)}` : hint}
       onBlur={(e) => { setLeft(true); onBlur?.(e); }}
     />
   );

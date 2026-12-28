@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { ApiLead, Lang, LeadRequestCriteria } from '@wehdathub/shared';
+import type { ApiLead, BoxPlace, Lang, LeadRequestCriteria } from '@wehdathub/shared';
 import { api } from '../api';
+import { syncPlaces } from '../placeList';
+import { useBoxItems } from '../useBoxItems';
+import { plain, readPrice, withCommas } from '../readback';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { t } from '../i18n';
 import { options, PROPERTY_TYPES } from '../unitOptions';
@@ -23,32 +26,25 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
   const hasCriteria = Boolean(value.place || value.type || value.types?.length || value.budget || value.bedrooms_min || value.bedrooms_max);
   const [open, setOpen] = useState(hasCriteria);
   const [preview, setPreview] = useState<{ total: number; summary: string; alertsEligible: boolean; usingDefaultFx: string[] } | null>(null);
-  const [placeSuggestions, setPlaceSuggestions] = useState<{ id: string; label: string; path: string }[]>([]);
   const seqRef = useRef(0);
-  const placeSeqRef = useRef(0);
   // The label just chosen from the list: asking for it again would only bring the list back.
   const pickedRef = useRef<string | null>(null);
   useEffect(() => { if (hasCriteria) setOpen(true); }, [hasCriteria]);
+  useEffect(() => { syncPlaces(true).catch(() => undefined); }, []);
 
-  useEffect(() => {
-    const q = (value.place ?? '').trim();
-    const seq = ++placeSeqRef.current; // before the returns, so a late answer is ignored
-    if (q.length < 2 || q === pickedRef.current) { setPlaceSuggestions([]); return; }
-    const timer = setTimeout(() => {
-      api.placeSuggest(q)
-        .then((res) => {
-          if (placeSeqRef.current !== seq) return;
-          const items = (res.items || []).slice(0, 6).map((it) => ({
-            id: `${it.kind}:${it.id}`,
-            label: (lang === 'ar' ? it.name_ar || it.name_en : it.name_en || it.name_ar) || '',
-            path: it.path || '',
-          })).filter((x) => x.label);
-          setPlaceSuggestions(items);
-        })
-        .catch(() => { if (placeSeqRef.current === seq) setPlaceSuggestions([]); });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [value.place, lang]);
+  const placeQuery = (value.place ?? '').trim();
+  const foundPlaces = useBoxItems(placeQuery === pickedRef.current ? '' : placeQuery, lang, false);
+  const placeSuggestions = placeQuery.length >= 2 && placeQuery !== pickedRef.current
+    ? foundPlaces
+        .filter((it): it is BoxPlace => it.kind !== 'feature')
+        .slice(0, 6)
+        .map((it) => ({
+          id: `${it.kind}:${it.id}`,
+          label: it.label || (lang === 'ar' ? it.name_ar || it.name_en : it.name_en || it.name_ar) || '',
+          path: it.path || '',
+        }))
+        .filter((x) => x.label)
+    : [];
 
   const selectedTypes = value.types?.length ? value.types : (value.type ? [value.type] : []);
   const toggleType = (key: string) => {
@@ -94,7 +90,7 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
         <View testID="request-place-list" style={[styles.list, elev('md'), { borderColor: colors.border, backgroundColor: colors.card }]}>
           {placeSuggestions.map((s) => (
             <PressableScale soft key={s.id} accessibilityRole="button" style={styles.opt}
-              onPress={() => { pickedRef.current = s.label.trim(); setPlaceSuggestions([]); onChange({ ...value, place: s.label }); }}>
+              onPress={() => { pickedRef.current = s.label.trim(); onChange({ ...value, place: s.label }); }}>
               <Text variant="body" weight="bold" style={{ color: colors.text }}>{s.label}</Text>
               {s.path ? <Text variant="bodySm" style={{ color: colors.muted }}>{s.path}</Text> : null}
             </PressableScale>
@@ -123,7 +119,8 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
       <Field testID="request-rooms-to" label={t(lang, 'requestRoomsTo')} value={value.bedrooms_max ?? ''}
         onChangeText={(bedrooms_max) => onChange({ ...value, bedrooms_max })} keyboardType="number-pad" maxLength={2} />
       <Field label={t(lang, tenant ? 'requestMaxRent' : 'requestMaxPurchase')}
-        value={value.budget ?? ''} onChangeText={(budget) => onChange({ ...value, budget })} keyboardType="number-pad" maxLength={12} />
+        value={withCommas(value.budget ?? '')} onChangeText={(budget) => onChange({ ...value, budget: plain(budget) })}
+        hint={readPrice(value.budget ?? '', lang)} keyboardType="number-pad" maxLength={16} />
       <Text>{t(lang, 'requestCurrency')}</Text>
       <Chips value={currency}
         options={['EGP', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))}

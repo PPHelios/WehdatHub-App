@@ -12,7 +12,7 @@ import { api } from '../src/api';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useRoute: () => ({ params: undefined }), useNavigation: () => ({ navigate: mockNavigate }) }));
-jest.mock('../src/api', () => ({ api: { placeSuggest: jest.fn(), previewLeadRequest: jest.fn(), leases: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { placeBox: jest.fn(), placeSuggest: jest.fn(), previewLeadRequest: jest.fn(), leases: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 
 test('a price takes Arabic digits and separators', () => {
@@ -27,26 +27,26 @@ test('the default rate note names no number', () => {
 
 function Request() {
   const [value, setValue] = useState<LeadRequestCriteria>({});
-  return <LeadRequestFields lang="en" tenant={false} expanded value={value} onChange={setValue} />;
+  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LeadRequestFields lang="en" tenant={false} expanded value={value} onChange={setValue} /></QueryClientProvider>;
 }
 
 test('a chosen or cleared place is not suggested again, and type chips say what is selected', async () => {
   jest.useFakeTimers();
   m.previewLeadRequest.mockResolvedValue({ empty: true });
   let late: (v: unknown) => void = () => undefined;
-  m.placeSuggest.mockResolvedValueOnce({ items: [{ id: '1', kind: 'compound', name_en: 'Mivida' }] })
+  m.placeBox.mockResolvedValueOnce({ items: [{ id: '1', kind: 'compound', name_en: 'Mivida' }] })
     .mockImplementation(() => new Promise((done) => { late = done; }));
   await render(<Request />);
   const chip = () => screen.getByRole('button', { name: 'Any type' });
   expect(chip().props.accessibilityState.selected).toBe(true);
   const place = screen.getByLabelText(t('en', 'requestPlace'));
   await fireEvent.changeText(place, 'Miv');
-  await act(async () => { jest.advanceTimersByTime(300); });
-  await fireEvent.press(screen.getByRole('button', { name: /Mivida/ }));
-  await act(async () => { jest.advanceTimersByTime(300); });
-  expect(m.placeSuggest).toHaveBeenCalledTimes(1);
+  await act(async () => { jest.advanceTimersByTime(200); });
+  await fireEvent.press(await screen.findByRole('button', { name: /Mivida/ }));
+  await act(async () => { jest.advanceTimersByTime(200); });
+  expect(m.placeBox).toHaveBeenCalledTimes(1);
   await fireEvent.changeText(place, 'Hyde');
-  await act(async () => { jest.advanceTimersByTime(300); });
+  await act(async () => { jest.advanceTimersByTime(200); });
   await fireEvent.changeText(place, '');
   await act(async () => { late({ items: [{ id: '2', kind: 'compound', name_en: 'Hyde Park' }] }); });
   expect(screen.queryByRole('button', { name: /Hyde Park/ })).toBeNull();
