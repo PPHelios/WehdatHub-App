@@ -26,6 +26,7 @@ import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
 import { SkeletonRow } from '../components/Skeleton';
 import { isSoloWorkspace, useRights, useRightsState } from '../rights';
+import { isSoloAccount } from '../soloAccount';
 import { teamOptions } from '../queries';
 import { ErrorView, Loading } from '../components/StateViews';
 import { dayText } from '../dates';
@@ -70,6 +71,7 @@ export function DealsScreen() {
     if (route.params?.showMoneyOverview) setShowMoneyOverview(true);
   }, [route.params?.showMoneyOverview]);
   const rights = useRights();
+  const solo = isSoloAccount();
   const broker = useAuth(s => s.broker);
   const [fix, setFix] = useState<Record<string, string>>({});
   const [draftSold, setDraftSold] = useState<Record<string, string>>({});
@@ -246,6 +248,7 @@ export function DealsScreen() {
         return (
         <View style={styles.dealItem}>
           <DealCard deal={x} lang={lang} date={dayText(lang, str(filters.closedOnly ? x.counted_at : x.closed_at))}
+            solo={solo}
             shareView={Boolean(filters.shareOnly) || !rights.manager && !rights.agencyOwner}
             onMoney={closingScope !== 'team' && !rights.dataEntry && ['signed', 'paid'].includes(str(x.status))
               ? () => setMoneyRef(`D-${String(x.ref).padStart(4, '0')}`) : undefined}

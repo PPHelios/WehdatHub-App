@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DealMoneyData } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
+import { isSoloAccount } from '../soloAccount';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { spacing, useTheme } from '../theme';
@@ -76,8 +77,8 @@ function BrokerShare({ row, allocation, canConfigure, start, l }: { row: Balance
 }
 
 /** One agreed commission (who pays it, in which currency): what is in, what is left, and who gets what. */
-function BalanceCard({ row, data, start, onDeveloperCollections, l }: {
-  row: Balance; data: DealMoneyData; start: Start; onDeveloperCollections?: () => void; l: Say;
+function BalanceCard({ row, data, start, onDeveloperCollections, l, solo }: {
+  row: Balance; data: DealMoneyData; start: Start; onDeveloperCollections?: () => void; l: Say; solo: boolean;
 }) {
   const left = BigInt(row.agreed_minor) - BigInt(row.collected_minor) - BigInt(row.with_brokers_minor || '0');
   const settled = row.outstanding_minor === '0';
@@ -85,7 +86,7 @@ function BalanceCard({ row, data, start, onDeveloperCollections, l }: {
     <SectionCard title={`${l('From', 'من')} ${payers(l).find((p) => p.value === row.payer)?.label ?? row.payer} · ${row.currency}`}
       action={<StatusLine tone={settled ? 'ok' : 'warn'} label={settled ? l('All received', 'اتحصّلت كلها') : l('Still due', 'لسه ماتحصلتش')} />}>
       <MoneyRow label={l('Agreed commission', 'العمولة المتفق عليها')} value={money(row.agreed_minor, row.currency)} />
-      <MoneyRow label={l('Reached the office', 'وصل الشركة')} value={money(row.collected_minor, row.currency)} tone="ok" />
+      <MoneyRow label={solo ? l('Collected', 'اتحصّل') : l('Reached the office', 'وصل الشركة')} value={money(row.collected_minor, row.currency)} tone="ok" />
       {row.with_brokers_minor !== '0' ? <MoneyRow label={l('Still with brokers', 'لسه مع البروكر')} value={money(row.with_brokers_minor, row.currency)} tone="warn" /> : null}
       <MoneyRow label={l('Left to collect', 'الباقي')} value={money(row.outstanding_minor, row.currency)} tone={settled ? 'muted' : 'warn'} />
       {row.due_on ? <MoneyRow label={l('Collection due', 'ميعاد التحصيل')} value={row.due_on} /> : null}
@@ -97,11 +98,11 @@ function BalanceCard({ row, data, start, onDeveloperCollections, l }: {
           <Button variant="quiet" size="sm" label={l('Postpone follow-up', 'أجّل المتابعة')} onPress={() => start('postpone', { balanceId: row.id })} />
           <Button variant="quiet" size="sm" label={l('Set due date', 'حدد ميعاد التحصيل')} onPress={() => start('set_due_date', { balanceId: row.id, dueOn: row.due_on ?? '' })} />
         </> : null}
-      {data.pending?.filter((entry) => entry.balance_id === row.id).map((entry) => (
+      {solo ? null : data.pending?.filter((entry) => entry.balance_id === row.id).map((entry) => (
         <Button key={entry.id} variant="secondary" label={`${l('Confirm handover', 'أكد الاستلام')} · ${entry.collector_name} · ${money(entry.remaining_minor, row.currency)}`}
           onPress={() => start('confirm', { entryId: entry.id, amount: decimal(entry.remaining_minor, row.currency) })} />
       ))}
-      {data.allocations?.filter((a) => a.balance_id === row.id).map((allocation) => (
+      {solo ? null : data.allocations?.filter((a) => a.balance_id === row.id).map((allocation) => (
         <BrokerShare key={allocation.broker_id} row={row} allocation={allocation} canConfigure={Boolean(data.canConfigure)} start={start} l={l} />
       ))}
       {row.external_minor !== '0' ? <Button variant="secondary" label={l('Pay external broker', 'ادفع للبروكر الخارجي')}
@@ -112,9 +113,9 @@ function BalanceCard({ row, data, start, onDeveloperCollections, l }: {
 }
 
 /** While recording a collection: each broker's part of the typed amount, at their rate. */
-function SharePreview({ row, amount, allocations, l }: { row?: Balance; amount: string; allocations: Allocation[]; l: Say }) {
+function SharePreview({ row, amount, allocations, l, solo }: { row?: Balance; amount: string; allocations: Allocation[]; l: Say; solo: boolean }) {
   const typed = Number(amount);
-  if (!row || !(typed > 0) || !Number(row.agreed_minor)) return null;
+  if (solo || !row || !(typed > 0) || !Number(row.agreed_minor)) return null;
   return <>
     {allocations.filter((a) => a.balance_id === row.id && a.earn_minor).map((a) => (
       <MoneyRow key={a.broker_id} label={`${l('Share of', 'نصيب')} ${a.name} (${Number(a.rate_pct)}%)`}
@@ -126,6 +127,7 @@ function SharePreview({ row, amount, allocations, l }: { row?: Balance; amount: 
 /** `first` opens the sheet on one step (such as { action: 'set_due_date' }) and closes it once that is saved or cancelled. */
 export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections, first }: { dealRef: string; onClose: () => void; onDeveloperCollections?: () => void; first?: Record<string, string> }) {
   const lang = currentLang();
+  const solo = isSoloAccount();
   const { colors } = useTheme();
   const l: Say = (en, ar) => lang === 'ar' ? ar : en;
   const qc = useQueryClient();
@@ -187,11 +189,11 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections, first
   /** Something agreed is still to come in (developer commissions are collected on their own page). */
   const owed = rows.some((row) => !row.commission_id && row.outstanding_minor !== '0');
   return (
-    <Sheet visible onClose={onClose} title={l('Commission money', 'تحصيل وصرف العمولة')}>
+    <Sheet visible onClose={onClose} title={solo ? l('Collections', 'التحصيل') : l('Commission money', 'تحصيل وصرف العمولة')}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         {q.isPending ? <Loading kind="lines" label={l('Loading', 'بنحمّل…')} /> : null}
         {q.isError ? <ErrorView message={errorText(q.error, lang)} retryLabel={l('Retry', 'حاول تاني')} onRetry={() => q.refetch()} /> : null}
-        {!form && q.data?.canConfigure ? <Text variant="bodySm" style={{ color: colors.muted }}>{l('The deal turns Collected by itself once every agreed amount reaches the office.', 'الصفقة بتبقى «اتحصّلت» لوحدها لما كل المبلغ المتفق عليه يوصل الشركة.')}</Text> : null}
+        {!form && q.data?.canConfigure ? <Text variant="bodySm" style={{ color: colors.muted }}>{solo ? l('The deal turns Collected by itself once every agreed amount is collected.', 'الصفقة بتبقى «اتحصّلت» لوحدها لما كل المبلغ المتفق عليه يتحصّل.') : l('The deal turns Collected by itself once every agreed amount reaches the office.', 'الصفقة بتبقى «اتحصّلت» لوحدها لما كل المبلغ المتفق عليه يوصل الشركة.')}</Text> : null}
         {!form && q.data?.canConfigure && owed ? <Button testID="money-receive-all" label={titles.receive_all} onPress={() => start('receive_all')} /> : null}
         {!form && q.data?.personal?.map((row) => (
           <SectionCard key={row.id} title={`${l('From', 'من')} ${payers(l).find((p) => p.value === row.payer)?.label ?? row.payer} · ${row.currency}`}>
@@ -235,20 +237,20 @@ export function DealMoneySheet({ dealRef, onClose, onDeveloperCollections, first
                       : field('amount', l('Amount', 'المبلغ'), true)}
             {form.action === 'set_due_date' && !form.balanceId ? <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'cmDueBoth')}</Text> : null}
             {form.action === 'collect'
-              ? <SharePreview row={rows.find((r) => r.id === form.balanceId)} amount={form.amount ?? ''} allocations={q.data?.allocations ?? []} l={l} /> : null}
+              ? <SharePreview solo={solo} row={rows.find((r) => r.id === form.balanceId)} amount={form.amount ?? ''} allocations={q.data?.allocations ?? []} l={l} /> : null}
             {error ? <Text accessibilityRole="alert" style={{ color: colors.badInk }}>{error}</Text> : null}
             <Button label={l('Save', 'حفظ')} loading={busy} onPress={save} />
             <Button label={l('Cancel', 'إلغاء')} variant="quiet" disabled={busy} onPress={() => (first ? onClose() : setForm(null))} />
           </SectionCard>
         ) : q.data ? rows.map((row) => (
-          <BalanceCard key={row.id} row={row} data={q.data} start={start} onDeveloperCollections={onDeveloperCollections} l={l} />
+          <BalanceCard key={row.id} row={row} data={q.data} start={start} onDeveloperCollections={onDeveloperCollections} l={l} solo={solo} />
         )) : null}
-        {!form && q.data?.canConfigure && q.data.developerCommissionId && !rows.some((row) => row.commission_id)
+        {!solo && !form && q.data?.canConfigure && q.data.developerCommissionId && !rows.some((row) => row.commission_id)
           ? <Button label={l('Enable developer commission payouts', 'اربط عمولة المطور بالصرف')} onPress={() => start('link_developer')} /> : null}
         {canAdd ? <Button variant={rows.length ? 'secondary' : 'primary'} label={titles.add_balance}
           onPress={() => start('add_balance', { currency: 'EGP', payer: 'client' })} /> : null}
         {!form && Boolean(q.data?.entries?.length) ? <Button variant="quiet"
-          label={showHistory ? l('Hide recent entries', 'اقفل سجل الحركات') : l('Correct a receipt or payout', 'صحّح تحصيل أو صرف')}
+          label={showHistory ? l('Hide recent entries', 'اقفل سجل الحركات') : solo && q.data?.entries?.every((entry) => entry.kind === 'collection') ? l('Correct a receipt', 'صحّح تحصيل') : l('Correct a receipt or payout', 'صحّح تحصيل أو صرف')}
           onPress={() => setShowHistory(!showHistory)} /> : null}
         {!form && showHistory ? q.data?.entries?.map((entry) => {
           const currency = rows.find((row) => row.id === entry.balance_id)?.currency;

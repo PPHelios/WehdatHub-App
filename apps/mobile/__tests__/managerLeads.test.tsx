@@ -8,7 +8,7 @@ import { api } from '../src/api';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../src/api', () => ({ api: { leads: jest.fn(), leadCounts: jest.fn(), team: jest.fn(), assignLead: jest.fn(), extractLead: jest.fn(), createLead: jest.fn() } }));
-jest.mock('../src/rights', () => ({ useRights: () => ({ manager: true }), useRightsState: () => ({ rights: { manager: true }, workspace: null }) }));
+jest.mock('../src/rights', () => ({ isSoloWorkspace: (ws?: { solo?: boolean; mode?: string } | null) => Boolean(ws?.solo || ws?.mode === 'solo'), useRights: () => ({ manager: true }), useRightsState: () => ({ rights: { manager: true }, workspace: null }) }));
 jest.mock('../src/layout', () => ({ ...jest.requireActual('../src/layout'), useColumns: () => 1, usePicked: (open: (id: string) => void) => ({ pair: false, picked: null, pick: open }) }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), replace: jest.fn() }), useRoute: () => ({ params: undefined }) }));
 const m = api as unknown as Record<string, jest.Mock>;

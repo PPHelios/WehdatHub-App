@@ -33,6 +33,7 @@ test('a one-person account is told everything goes, then closes at once', async 
   await show();
   await fireEvent.press(screen.getByTestId('delete-account'));
   expect(await screen.findByText(/all your data \(units, clients and deals\)/)).toBeTruthy();
+  await fireEvent.changeText(await screen.findByTestId('delete-confirm-input'), 'DELETE');
   await fireEvent.press(screen.getByTestId('delete-account-confirm'));
   await waitFor(() => expect(signedOut).toHaveBeenCalled());
   expect(m.deleteAccount).toHaveBeenCalledWith();
@@ -59,6 +60,7 @@ test('an older server keeps the plain request', async () => {
   m.deleteAccount.mockResolvedValue({ ok: true, scope: 'agency' });
   await show();
   await fireEvent.press(screen.getByTestId('delete-account'));
+  await fireEvent.changeText(await screen.findByTestId('delete-confirm-input'), 'DELETE');
   await fireEvent.press(await screen.findByTestId('delete-account-confirm'));
   await waitFor(() => expect(m.deleteAccount).toHaveBeenCalledTimes(1));
   expect(signedOut).not.toHaveBeenCalled();

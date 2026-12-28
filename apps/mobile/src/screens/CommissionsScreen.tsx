@@ -20,6 +20,7 @@ import { Field } from '../components/Field';
 import { KpiTile, SectionCard, UrgencyBadge } from '../components/SectionCard';
 import { SkeletonRow } from '../components/Skeleton';
 import { useRights } from '../rights';
+import { isSoloAccount } from '../soloAccount';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -35,6 +36,7 @@ import { styles } from './Deals.styles';
 
 export function MoneyOverview() {
   const lang = currentLang();
+  const solo = isSoloAccount();
   const { colors } = useTheme();
   const qc = useQueryClient();
   const [own, setOwn] = useState<{ deals: string; commission: string } | null>(null);
@@ -67,7 +69,7 @@ export function MoneyOverview() {
         deals: String(ownTarget.target_deals ?? ''), commission: String(ownTarget.target_commission ?? ''),
       })} /> : null}
       {defaults ? <>
-        {([['resale', 'dlResale'], ['rental', 'rent'], ['developer', 'dlDeveloper'], ['defaultRate', 'brokerEarningsRate']] as const)
+        {([['resale', 'dlResale'], ['rental', 'rent'], ['developer', 'dlDeveloper'], ...(solo ? [] : [['defaultRate', 'brokerEarningsRate'] as const])] as const)
           .map(([field, label]) => <Field key={field} label={t(lang, label)} value={defaults[field] ?? ''}
             onChangeText={(value) => setDefaults({ ...defaults, [field]: value })} />)}
         <Button label={t(lang, 'save')} loading={saving === 'defaults'} disabled={Boolean(saving)} onPress={async () => {
@@ -82,7 +84,7 @@ export function MoneyOverview() {
       </> : ownTarget && defaultsQuery.data ? <Button variant="secondary" label={t(lang, 'moneyCommissionDefaults')}
         onPress={() => setDefaults({ ...defaultsQuery.data.presets, defaultRate: defaultsQuery.data.defaultRate ?? '' })} /> : null}
       {([[received, t(lang, 'moneyAgencyCollections')], [paid, label],
-        [with_brokers, t(lang, scope === 'agency' ? 'moneyHeldByBrokers' : 'moneyHeldByYou')]] as const).map(([figure, title]) => {
+        ...(solo ? [] : [[with_brokers, t(lang, scope === 'agency' ? 'moneyHeldByBrokers' : 'moneyHeldByYou')] as const])] as const).map(([figure, title]) => {
         if (!figure?.original.length) return null;
         const foreign = figure.original.some((amount) => !amount.endsWith(' EGP'));
         return (
