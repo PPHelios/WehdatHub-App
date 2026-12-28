@@ -320,7 +320,10 @@ export function SettingsHubScreen() {
             {canLock || enabled || bioEnabled ? (
               <View style={[styles.card, elev('sm'), { borderColor: colors.border, backgroundColor: colors.card }]}>
                 <View style={styles.switchRow}>
-                  <Text style={[styles.flex, { color: colors.text }]}>{t(lang, 'lockSetting')}</Text>
+                  <View style={styles.flex}>
+                    <Text style={{ color: colors.text }}>{t(lang, 'lockSetting')}</Text>
+                    <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'lockSettingHint')}</Text>
+                  </View>
                   <BusySwitch
                     testID="lock-switch"
                     value={enabled}
