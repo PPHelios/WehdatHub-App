@@ -1,10 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type { Persister } from '@tanstack/react-query-persist-client';
 import { ApiClientError } from '@wehdathub/shared';
 import { track } from './analytics';
 import { api } from './api';
-import { currentLang, useAuth } from './auth';
+import { currentLang, sampleKey, useAuth } from './auth';
 import { beginBusy } from './busy';
 import { toast, useToastStore } from './components/Toast';
 import { errorText } from './errors';
@@ -69,6 +70,7 @@ export async function enterSample(): Promise<boolean> {
     if (!me.sample?.on) throw new Error('no sample');
     forgetOnScreen();
     useAuth.setState({ broker: me.broker, agencyName: me.agency.name });
+    AsyncStorage.setItem(sampleKey(), JSON.stringify({ own: { broker, agencyName }, broker: me.broker, agencyName: me.agency.name })).catch(() => undefined);
     client?.clear();
     client?.setQueryData(['me'], me);
     track('sample_open', { role: me.broker.role });
@@ -93,6 +95,7 @@ export async function enterSample(): Promise<boolean> {
 export function leaveSample(): void {
   const { own } = useAuth.getState();
   if (!own) return;
+  AsyncStorage.removeItem(sampleKey()).catch(() => undefined);
   // Emptied while still inside, so the sample is never written to the phone.
   client?.clear();
   forgetOnScreen();

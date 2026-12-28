@@ -102,6 +102,37 @@ test("the person's own unsaved unit is neither shown nor changed inside, and sig
   expect(await loadDraft()).toBeNull();
 });
 
+test('sample office persists across app restart until left', async () => {
+  (Keychain.getGenericPassword as jest.Mock).mockResolvedValueOnce({
+    username: 'session',
+    password: JSON.stringify({ token: 't', broker: real, agencyName: 'Mine' }),
+  });
+  expect(await enterSample()).toBe(true);
+  // Simulate app restart: clear in-memory state and restore.
+  useAuth.setState({ status: 'loading', token: null, broker: null, agencyName: null, own: null });
+  await useAuth.getState().restore();
+  expect(useAuth.getState()).toMatchObject({
+    status: 'signedIn',
+    broker: { id: 's1' },
+    agencyName: 'Sample office',
+    own: { broker: { id: 'b1' }, agencyName: 'Mine' },
+  });
+  // Leaving clears persistence so next restart opens real account.
+  leaveSample();
+  (Keychain.getGenericPassword as jest.Mock).mockResolvedValueOnce({
+    username: 'session',
+    password: JSON.stringify({ token: 't', broker: real, agencyName: 'Mine' }),
+  });
+  useAuth.setState({ status: 'loading', token: null, broker: null, agencyName: null, own: null });
+  await useAuth.getState().restore();
+  expect(useAuth.getState()).toMatchObject({
+    status: 'signedIn',
+    broker: { id: 'b1' },
+    agencyName: 'Mine',
+    own: null,
+  });
+});
+
 test('every page inside carries the bar, and its button goes back', async () => {
   await render(<SampleFrame topInset><Text>page</Text></SampleFrame>);
   expect(screen.queryByTestId('sample-bar')).toBeNull();

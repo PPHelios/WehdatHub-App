@@ -5,6 +5,7 @@ import { errorCodes, isErrorWithCode, pick, types } from '@react-native-document
 import { ApiClientError, type ColdCallSheet, type Lang, type UploadFile } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -21,6 +22,7 @@ export function ColdCallImportSheet({ lang, onClose, onImported }: {
   onImported: (sheet: ColdCallSheet) => void;
 }) {
   const { colors } = useTheme();
+  const solo = isSoloWorkspace(useRightsState().workspace);
   const label = (ar: string, en: string) => lang === 'ar' ? ar : en;
   const [title, setTitle] = useState('');
   const [source, setSource] = useState('');
@@ -73,9 +75,9 @@ export function ColdCallImportSheet({ lang, onClose, onImported }: {
             <Text>{label('أرقام فيها أخطاء', 'Invalid rows')} · {counts?.invalid ?? 0}</Text>
             {counts?.do_not_contact ? <Text>{label('ممنوع الاتصال (مستبعدة)', 'Do not contact (excluded)')} · {counts.do_not_contact}</Text> : null}
             {counts?.with_unit_details ? <Text>{label('فيها بيانات وحدة', 'With unit details')} · {counts.with_unit_details}</Text> : null}
-            <Text>{label('صفوف متوزعة من الملف', 'Rows assigned by the file')} · {step.assigned}</Text>
-            <Button label={label('استورد من غير توزيع', 'Import unassigned')} loading={apply.isPending && apply.variables?.unassigned} disabled={busy} onPress={() => apply.mutate({ id: step.id, unassigned: true, acceptChanges: changed })} />
-            {step.assigned > 0 ? <Button label={label('استورد ووزّع', 'Import & assign')} loading={apply.isPending && !apply.variables?.unassigned} disabled={busy} onPress={() => apply.mutate({ id: step.id, unassigned: false, acceptChanges: changed })} /> : null}
+            {!solo ? <Text>{label('صفوف متوزعة من الملف', 'Rows assigned by the file')} · {step.assigned}</Text> : null}
+            <Button label={solo ? label('استورد الشيت', 'Import sheet') : label('استورد من غير توزيع', 'Import unassigned')} loading={apply.isPending && apply.variables?.unassigned} disabled={busy} onPress={() => apply.mutate({ id: step.id, unassigned: true, acceptChanges: changed })} />
+            {!solo && step.assigned > 0 ? <Button label={label('استورد ووزّع', 'Import & assign')} loading={apply.isPending && !apply.variables?.unassigned} disabled={busy} onPress={() => apply.mutate({ id: step.id, unassigned: false, acceptChanges: changed })} /> : null}
             <Button label={label('ارجع للتعديل', 'Back to edit')} variant="secondary" disabled={busy} onPress={() => { preview.reset(); apply.reset(); }} />
           </>
         ) : (

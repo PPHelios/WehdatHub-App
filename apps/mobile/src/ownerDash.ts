@@ -38,7 +38,7 @@ export function monthText(lang: Lang, month: string): string {
 }
 
 const PLAN_NAMES: Record<string, Record<Lang, string>> = {
-  solo: { ar: 'سولو', en: 'Solo' }, team: { ar: 'فريق', en: 'Team' }, office: { ar: 'مكتب', en: 'Office' }, agency: { ar: 'شركة', en: 'Agency' },
+  solo: { ar: 'فريلانسر', en: 'Freelancer' }, team: { ar: 'فريق', en: 'Team' }, office: { ar: 'مكتب', en: 'Office' }, agency: { ar: 'شركة', en: 'Agency' },
   free: { ar: 'مجاني', en: 'Free' }, trial: { ar: 'تجربة', en: 'Trial' }, trial_team: { ar: 'تجربة فريق', en: 'Team trial' },
 };
 /** The plans the owner can give, smallest first. */

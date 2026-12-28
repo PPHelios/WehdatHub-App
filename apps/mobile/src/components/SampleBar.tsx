@@ -20,10 +20,10 @@ export function SampleFrame({ topInset, children }: { topInset: boolean; childre
   return (
     <>
       {on ? (
-        <Animated.View entering={enter()} testID="sample-bar" accessibilityRole="summary" style={[styles.bar, { backgroundColor: colors.primarySoft, borderBottomColor: colors.border, paddingTop: topInset ? insets.top : 0 }]}>
+        <Animated.View entering={enter()} testID="sample-bar" accessibilityRole="summary" style={[styles.bar, { backgroundColor: colors.badSoft, borderBottomColor: colors.danger, paddingTop: topInset ? insets.top : 0 }]}>
           <View style={styles.row}>
-            <Text variant="bodySm" weight="bold" style={[styles.text, { color: colors.primaryInk }]}>{t(lang, 'sampleBar')}</Text>
-            <Button testID="sample-leave" size="sm" variant="quiet" label={t(lang, 'sampleLeave')} onPress={leaveSample} />
+            <Text variant="bodySm" weight="bold" style={[styles.text, { color: colors.badInk }]}>{t(lang, 'sampleBar')}</Text>
+            <Button testID="sample-leave" size="sm" variant="critical" label={t(lang, 'sampleLeave')} onPress={leaveSample} />
           </View>
         </Animated.View>
       ) : null}
@@ -34,6 +34,6 @@ export function SampleFrame({ topInset, children }: { topInset: boolean; childre
 
 const styles = StyleSheet.create({
   bar: { borderBottomWidth: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, minHeight: 44 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, minHeight: 44 },
   text: { flex: 1 },
 });

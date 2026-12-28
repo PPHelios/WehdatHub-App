@@ -66,3 +66,26 @@ test('the enquiry list makes a lead with the phone and an optional broker, and h
   await waitFor(() => expect(m.assignEnquiry).toHaveBeenCalledWith('e1', { phone: '01012345678', brokerId: 'b1' }));
   expect(screen.queryByTestId('enquiry-assign-e2')).toBeNull();
 });
+
+test('portal enquiry cards use client_name, omit blank dash, localize status, show lead ref, and hide broker picker in solo', async () => {
+  const { PortalScreen } = jest.requireActual('../src/screens/DealsScreens') as typeof import('../src/screens/DealsScreens');
+  m.portalEnquiries = jest.fn().mockResolvedValue({ items: [
+    { id: 'e1', client_name: null, portal: 'Property Finder', unit_code: '', status: 'new', created_at: '2026-12-28T10:00:00Z' },
+    { id: 'e2', client_name: 'Nadia', portal: 'Bayut', unit_code: 'AQP-011', status: 'assigned', lead_ref: 12, assignee_name: 'Karim', merged: true },
+  ] });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc.setQueryData(['me'], { workspace: { solo: true, mode: 'solo' } });
+  await render(<QueryClientProvider client={qc}><PortalScreen /></QueryClientProvider>);
+  expect(await screen.findByText('Property Finder')).toBeTruthy();
+  expect(screen.queryByText(/— ·/)).toBeNull();
+  expect(screen.queryByText('new')).toBeNull();
+  expect(screen.getByText('مستني الرقم')).toBeTruthy();
+  expect(screen.queryByText('Nadia · Bayut')).toBeNull();
+  expect(screen.queryByTestId('enquiry-broker-e1')).toBeNull();
+  await fireEvent.press(screen.getByText('اتحوّلت لليد (1)'));
+  expect(await screen.findByText('Nadia · Bayut')).toBeTruthy();
+  expect(screen.queryByText('Property Finder')).toBeNull();
+  expect(screen.getByText('اتحوّل لليد')).toBeTruthy();
+  expect(screen.getByTestId('enquiry-done-e2').props.children).toContain('L-0012');
+  expect(screen.getByTestId('enquiry-done-e2').props.children).toContain('اتضاف لليد موجود');
+});

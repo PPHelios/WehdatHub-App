@@ -369,6 +369,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const next = q.data.nextAction;
   const stagePill = <Pill tone={stageTone(lead.stage)} label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />;
   const visibleStages = visibleLeadStages(workspace, { currentStage: lead.stage });
+  const isSolo = Boolean(workspace?.solo || workspace?.mode === 'solo');
   const stageOptions = visibleStages.map((s) => ({ value: s, label: stageLabel(lang, s) }));
 
   const phone = lead.phones[0];
@@ -394,11 +395,13 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           </View>
           {lead.name && lead.name !== lead.ref ? <Pill testID="lead-ref" label={lead.ref} copy="lead_ref" /> : null}
         </View>
-        <View style={styles.assignee}>
-          {lead.assignee ? <Avatar name={lead.assignee} uri={lead.assigneeAvatarUrl} size={28} hidden={hidesAvatar(lead.assigneeRole)} /> : null}
-          <Text testID="lead-assignee" variant="caption" style={[styles.flex, { color: colors.muted }]}>{t(lang, 'assignedTo')}: {lead.assigneeId && lead.assigneeId === meId ? t(lang, 'you') : lead.assignee ?? t(lang, 'unassigned')}</Text>
-          {lead.phones.length === 1 ? <PhoneText testID={`lead-phone-${phone}`} copyable value={phone} variant="bodySm" style={{ color: colors.text }} /> : null}
-        </View>
+        {!isSolo || lead.phones.length === 1 ? (
+          <View style={styles.assignee}>
+            {!isSolo && lead.assignee ? <Avatar name={lead.assignee} uri={lead.assigneeAvatarUrl} size={28} hidden={hidesAvatar(lead.assigneeRole)} /> : null}
+            {!isSolo ? <Text testID="lead-assignee" variant="caption" style={[styles.flex, { color: colors.muted }]}>{t(lang, 'assignedTo')}: {lead.assigneeId && lead.assigneeId === meId ? t(lang, 'you') : lead.assignee ?? t(lang, 'unassigned')}</Text> : null}
+            {lead.phones.length === 1 ? <PhoneText testID={`lead-phone-${phone}`} copyable value={phone} variant="bodySm" style={{ color: colors.text }} /> : null}
+          </View>
+        ) : null}
         {lastCallLine(lead, lang) ? <Text testID="lead-last-call" variant="caption" style={{ color: lead.lastCallOutcome === 'no_answer' ? colors.danger : colors.muted }}>{lastCallLine(lead, lang)}</Text> : null}
         {lead.phones.length > 1 ? lead.phones.map((to) => <ContactRow key={to} phone={to} kind="lead" lang={lang} />) : null}
       </View>
@@ -447,7 +450,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
               tone={q.data.nextAction.tone === 'muted' ? 'neutral' : q.data.nextAction.tone}
               label={q.data.nextAction.code === 'closed' ? (lang === 'ar' ? 'ملخص الإغلاق' : 'Closure') : (lang === 'ar' ? 'الخطوة الجاية' : 'Next action')}
             />
-            {q.data.nextAction.at ? <Text variant="caption" style={{ color: colors.muted }}>{new Date(q.data.nextAction.at).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text> : null}
+            {(q.data.nextAction.at ?? (next?.action === 'record_outcome' ? q.data.showingAt : null)) ? <Text variant="caption" style={{ color: colors.muted }}>{new Date((q.data.nextAction.at ?? q.data.showingAt)!).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text> : null}
           </View>
           <Text weight="bold" style={{ color: colors.text }}>{q.data.nextAction.title}</Text>
           {q.data.nextAction.reason ? <Text variant="bodySm" style={{ color: colors.muted }}>{q.data.nextAction.reason}</Text> : null}
@@ -459,6 +462,9 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
                 label={next.action === 'schedule_viewing' ? (lang === 'ar' ? 'حجز معاينة' : 'Schedule viewing') : (lang === 'ar' ? 'تحديد متابعة' : 'Schedule follow-up')}
                 onPress={() => openSchedule(next.action === 'schedule_viewing' ? 'viewing' : 'call')} />
             ) : null}
+          {canWork && !isClosed && next?.action === 'record_outcome' && q.data.showingAt ? (
+            <Button size="sm" variant="quiet" testID="lead-showing-cancel" label={t(lang, 'cancelShowing')} disabled={act.isPending} onPress={cancelShowing} />
+          ) : null}
           {addRequestButton}
         </View>
       ) : addRequestButton}
@@ -468,7 +474,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
           <Text variant="bodySm" style={{ color: colors.muted }}>{handoverNote}</Text>
         </View>
       ) : null}
-      {q.data.showingAt ? <View testID="lead-showing-time" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      {q.data.showingAt && next?.action !== 'record_outcome' ? <View testID="lead-showing-time" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'shShowingTime')}</Text>
         <Text style={{ color: colors.primaryInk }}>{new Date(q.data.showingAt).toLocaleString(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}</Text>
         {canCollaborate && !isClosed && Date.parse(q.data.showingAt) <= Date.now() ? showingButtons('lead-showing') : null}

@@ -213,14 +213,14 @@ test('a follow-up tile: split by broker, the whole list and an actions menu; req
     await fireEvent.press(screen.getByTestId('home-requests-all-approvals'));
     expect(mockNavigate).toHaveBeenCalledWith('Requests');
     expect(screen.queryByTestId('home-waiting-1h-ask')).toBeNull();
-    await fireEvent.press(screen.getByTestId('home-waiting-1h-menu'));
-    expect(screen.getByTestId('home-waiting-1h-ask')).toBeTruthy();
-    expect(screen.queryByTestId('home-all-clear')).toBeNull();
-    await fireEvent.press(screen.getByTestId('home-sheet-close'));
     await fireEvent.press(screen.getByTestId('home-metric-waiting'));
     expect(await screen.findByTestId('breakdown-b1')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('breakdown-all'));
     expect(mockNavigate).toHaveBeenCalledWith('LeadsList', expect.objectContaining({ queue: 'waiting-over-1h', label: 'First contact overdue' }));
+    // Without in-place lead actions, the report button runs directly instead of opening a one-button sheet.
+    await fireEvent.press(screen.getByTestId('home-waiting-1h-menu'));
+    expect(screen.queryByTestId('home-waiting-1h-ask')).toBeNull();
+    expect(screen.queryByTestId('home-all-clear')).toBeNull();
     await settle();
     await result.unmount();
   } finally {

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { metaSignedUp } from '@wehdathub/meta-events';
 import { PressableScale } from '../components/PressableScale';
 import { AppState, BackHandler, I18nManager, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { introPending, markIntroSeen } from '../firstVisit';
 import { enter } from '../motion';
@@ -63,6 +64,7 @@ function signupError(e: unknown, lang: Lang): string {
 
 export function LoginScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const signIn = useAuth((s) => s.signIn);
   const [langOverride, setLangOverride] = useState<Lang | null>(null);
   const savedLang = useAuth((s) => s.broker?.lang);
@@ -429,7 +431,7 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <HeaderWash rtl={LANG === 'ar'} fullScreen />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.body, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]} keyboardShouldPersistTaps="handled">
         <View style={styles.langRow}>
           <SegmentedControl
             testID="login-lang"

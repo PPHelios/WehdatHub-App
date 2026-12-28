@@ -10,6 +10,7 @@ import { AppText as Text } from './AppText';
 import { VoiceBar } from './VoiceBar';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { t } from '../i18n';
+import { isSoloAccount } from '../soloAccount';
 import { AR_LOCALE } from '@wehdathub/shared';
 
 const LOCALE_AR = AR_LOCALE;
@@ -20,15 +21,16 @@ const disappear = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 const reorder = LinearTransition.duration(240).reduceMotion(ReduceMotion.System);
 const units = ['DEMO-03', 'DEMO-01', 'DEMO-02', 'DEMO-04'];
 
-export function SearchPractice({ onClose }: { onClose: () => void }) {
+export function SearchPractice({ onClose, onOpenFxSettings }: { onClose: () => void; onOpenFxSettings?: () => void }) {
   const { colors } = useTheme();
   const broker = useAuth((s) => s.broker);
   const ar = broker?.lang !== 'en';
   const lang = ar ? 'ar' as const : 'en' as const;
   const number = (value: number) => value.toLocaleString(ar ? LOCALE_AR : LOCALE_EN);
+  const solo = isSoloAccount();
   const entry = broker?.role === 'data_entry';
   const team = broker?.role === 'team_lead';
-  const owner = broker?.role === 'owner';
+  const owner = !solo && broker?.role === 'owner';
   const manager = ['manager', 'admin'].includes(broker?.role ?? '');
   const question = entry ? t(lang, 'iB_sp01')
     : team ? t(lang, 'iB_sp02')
@@ -79,11 +81,18 @@ export function SearchPractice({ onClose }: { onClose: () => void }) {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <Text style={{ color: colors.muted }}>{t(lang, 'iB_sp13')}</Text>
-          <Button label={t(lang, 'iB_sp14')} onPress={leave} variant="quiet" size="sm" testID="practice-exit" />
+          <Button label={t(lang, 'iB_sp14')} onPress={leave} variant="secondary" size="sm" testID="practice-exit" />
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{t(lang, 'iB_sp15')}</Text>
         <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>{instruction}</Text>
-        {step === 0 ? <Text weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'iB_sp16')}</Text> : null}
+        {step === 0 ? (
+          <View style={styles.fxNote}>
+            <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, solo ? 'iB_sp16Solo' : 'iB_sp16')}</Text>
+            {(solo || owner || manager) && onOpenFxSettings ? (
+              <Button testID="practice-fx-settings" size="sm" variant="secondary" icon="settings" label={t(lang, 'fxSettingsBtn')} onPress={onOpenFxSettings} />
+            ) : null}
+          </View>
+        ) : null}
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {step === 0 ? <>
             {row('practice-example', question, () => { setHint(false); setText(question); })}
@@ -140,6 +149,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: typeScale.display.fontSize, fontWeight: '800' },
+  fxNote: { gap: spacing.xs, alignItems: 'flex-start' },
   panel: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
   row: { minHeight: 44, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   tap: { minHeight: 44, justifyContent: 'center' },

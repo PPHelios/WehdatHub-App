@@ -29,7 +29,7 @@ import { errorText } from '../errors';
 import { t } from '../i18n';
 import { enter, layout } from '../motion';
 import { RecordAnswer } from '../components/RecordAnswer';
-import { useRightsState } from '../rights';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { clientLang } from '../prefs';
 import type { RootStackParams } from '../navigation';
 import { sampleStop } from '../sample';
@@ -165,7 +165,7 @@ const daysLeftCairo = (v: unknown) => {
   return Math.max(0, Math.round((endDay - nowDay) / 86400000));
 };
 
-const meters = (a: Allowance, lang: Lang, warn: string, muted: string, showAgencyCredits: boolean, showUnits: boolean) => {
+const meters = (a: Allowance, lang: Lang, warn: string, muted: string, showAgencyCredits: boolean, showUnits: boolean, showSeats: boolean) => {
   const extraCredits = a.credits ? (Number(a.credits.bundles) || 0) + (Number(a.credits.grants) || 0) : 0;
   return (
   <>
@@ -173,7 +173,7 @@ const meters = (a: Allowance, lang: Lang, warn: string, muted: string, showAgenc
       <Meter testID="meter-credits" label={t(lang, 'mrCredits')} used={a.credits.used} limit={a.credits.limit} />
       <Text style={{ color: muted }}>{num(Math.max(0, a.credits.limit - a.credits.used))} {t(lang, 'mrRemaining')}{extraCredits > 0 ? ` · ${fill(t(lang, 'planExtraCredits'), { n: num(extraCredits) })}` : ''}</Text>
     </> : null}
-    {a.seats ? <Meter testID="meter-seats" label={t(lang, 'mrUsers')} used={a.seats.used} limit={a.seats.limit} /> : null}
+    {showSeats && a.seats ? <Meter testID="meter-seats" label={t(lang, 'mrUsers')} used={a.seats.used} limit={a.seats.limit} /> : null}
     {showUnits && a.units ? <>
       <Meter testID="meter-units" label={t(lang, 'mrUnitsMeter')} used={a.units.used} limit={a.units.limit} />
       {a.units.limit < UNLIMITED_UNITS ? <Text style={{ color: muted }}>{num(Math.max(0, a.units.limit - a.units.used))} {t(lang, 'mrRemaining')}</Text> : null}
@@ -368,7 +368,7 @@ export function UsageScreen() {
   const own = useAuth((s) => s.own);
   const meQ = useQuery({ ...meOptions(), enabled: rights.agencyOwner && !own });
   const agencyId = meQ.data?.agency?.id ?? '';
-  const isSolo = workspace?.mode ? workspace.mode === 'solo' : Boolean(workspace?.solo);
+  const isSolo = isSoloWorkspace(workspace);
   const qc = useQueryClient();
   const query = useQuery(usageOptions());
   const planQ = useQuery({ queryKey: ['plan'], queryFn: () => api.plan(), enabled: rights.manager || rights.agencyOwner });
@@ -404,7 +404,7 @@ export function UsageScreen() {
               </Panel>
             ) : null}
             <Panel testID="usage-credits">
-              {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo)}
+              {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo, !isSolo)}
             </Panel>
             {showSoloCard ? (
               <SoloSubscriptionCard allowance={effAllowance} agencyId={agencyId} />
@@ -413,7 +413,7 @@ export function UsageScreen() {
                 <Text style={{ color: colors.muted }}>{planT(lang, 'orgManaged')}</Text>
               </Panel>
             ) : null}
-            {d.ai ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} owner={rights.agencyOwner} onSaved={() => { qc.invalidateQueries({ queryKey: ['usage'] }); }} /> : null}
+            {d.ai && !isSolo ? <AiUsageCard ai={d.ai} ar={lang === 'ar'} owner={rights.agencyOwner} onSaved={() => { qc.invalidateQueries({ queryKey: ['usage'] }); }} /> : null}
             {rights.agencyOwner && !isSolo && plan ? (
               <BillingPermissionsCard
                 renew={Boolean(plan.managerCanRenewPlan)}

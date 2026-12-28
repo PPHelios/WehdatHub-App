@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiClientError } from '@wehdathub/shared';
+import { ApiClientError, visibleLeadStages } from '@wehdathub/shared';
 import type { LeadStage, LeadUpdateInput } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang } from '../auth';
 import { rowDate } from '../dates';
 import { errorText } from '../errors';
 import { stageLabel, t } from '../i18n';
+import { useRightsState } from '../rights';
 import { manyClients, newRequestId, type LeadCommand } from '../leadCommand';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
@@ -27,6 +28,7 @@ export type LeadAction = { id: string; text: string; command: LeadCommand | null
 /** The confirm card: nothing is saved before the broker presses Confirm. Missing parts are picked by tapping. */
 export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAction; onClose: () => void; onSearch: () => void }) {
   const lang = currentLang();
+  const { workspace } = useRightsState();
   const { colors } = useTheme();
   const qc = useQueryClient();
   const { text, command, forced } = action;
@@ -127,7 +129,7 @@ export function SearchLeadAction({ action, onClose, onSearch }: { action: LeadAc
         <Text style={{ color: colors.muted }}>{lead.ref}</Text>
         {byTaps ? <>
           <Text style={{ color: colors.muted }}>{t(lang, 'slaPickStage')}</Text>
-          <Chips<LeadStage> testID="sla-stage" options={STAGES.map((s) => ({ value: s, label: stageLabel(lang, s) }))} value={stage ?? ''} onChange={setStage} />
+          <Chips<LeadStage> testID="sla-stage" options={visibleLeadStages(workspace, { currentStage: stage ?? lead.stage }).filter((s): s is LeadStage => STAGES.includes(s)).map((s) => ({ value: s, label: stageLabel(lang, s) }))} value={stage ?? ''} onChange={setStage} />
           <Field testID="sla-note" label={t(lang, 'addNote')} value={noteText} onChangeText={setNote} multiline maxLength={1000} hint={noteText.length >= 1000 ? t(lang, 'noteAtMax') : undefined} />
         </> : null}
         {stage ? row(`${t(lang, 'stage')} · ${stageLabel(lang, lead.stage)} → ${stageLabel(lang, stage)}`) : null}

@@ -13,6 +13,7 @@ import { Button } from './Button';
 import { toast } from './Toast';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Card } from './Card';
@@ -48,6 +49,7 @@ export function ColdCallOutputCards({ data, lang }: { data?: HomeColdOutputs | n
 export function ColdCallOutputsScreen() {
   const params = useRoute<RouteProp<RootStackParams, 'ColdCallOutputs'>>().params;
   const lang = currentLang();
+  const solo = isSoloWorkspace(useRightsState().workspace);
   const q = useInfiniteQuery({
     queryKey: ['coldCalls', 'outputs', params],
     queryFn: ({ pageParam }) => api.coldCallOutputs(params, pageParam),
@@ -70,7 +72,7 @@ export function ColdCallOutputsScreen() {
     onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage && !q.isFetchNextPageError) void q.fetchNextPage(); }}
     renderItem={({ item }) => <Card style={{ padding: spacing.md, gap: spacing.xs }}>
       <Text weight="bold">{item.sheet}</Text>
-      <Text variant="caption">{format.format(new Date(item.occurred_at))}{item.broker ? ' · ' + item.broker : ''}</Text>
+      <Text variant="caption">{format.format(new Date(item.occurred_at))}{!solo && item.broker ? ' · ' + item.broker : ''}</Text>
     </Card>}
   />;
 }

@@ -9,6 +9,7 @@ import type { ApiBroker, LoginResult } from '@wehdathub/shared';
 
 // Staging keeps its own session, so switching server does not sign either one out.
 const service = () => (isStaging() ? 'wehdathub.session.staging' : 'wehdathub.session');
+export const sampleKey = () => (isStaging() ? 'wehdathub.sample.staging' : 'wehdathub.sample.v1');
 export const SAVED_LANG_KEY = 'wehdathub.lang';
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -17,7 +18,7 @@ interface AuthState {
   token: string | null;
   broker: ApiBroker | null;
   agencyName: string | null;
-  /** While someone looks around the sample office: who they really are. `broker` is then the sample person whose work is on screen. Never saved, so a reopened app is back in the real account. */
+  /** While someone looks around the sample office: who they really are. `broker` is then the sample person whose work is on screen. Saved separately from Keychain so reopening the app stays in the sample office until dismissed. */
   own: { broker: ApiBroker; agencyName: string | null } | null;
   restore: () => Promise<void>;
   signIn: (r: LoginResult) => Promise<void>;
@@ -44,7 +45,28 @@ export const useAuth = create<AuthState>((set, get) => ({
       const saved = await Keychain.getGenericPassword({ service: service() });
       if (saved) {
         const { token, broker, agencyName } = JSON.parse(saved.password);
-        if (token && broker) return set({ status: 'signedIn', token, broker, agencyName: agencyName ?? null });
+        if (token && broker) {
+          try {
+            const rawSample = await AsyncStorage.getItem(sampleKey());
+            if (rawSample) {
+              const savedSample = JSON.parse(rawSample) as { own?: { broker?: ApiBroker; agencyName?: string | null }; broker?: ApiBroker; agencyName?: string | null };
+              const ownBroker = savedSample?.own?.broker;
+              if (ownBroker && ownBroker.id === broker.id && savedSample.broker) {
+                return set({
+                  status: 'signedIn',
+                  token,
+                  broker: savedSample.broker,
+                  agencyName: savedSample.agencyName ?? null,
+                  own: { broker: ownBroker, agencyName: savedSample.own?.agencyName ?? null },
+                });
+              }
+              await AsyncStorage.removeItem(sampleKey()).catch(() => undefined);
+            }
+          } catch {
+            /* unreadable sample marker falls back to real account */
+          }
+          return set({ status: 'signedIn', token, broker, agencyName: agencyName ?? null, own: null });
+        }
       }
     } catch {
       /* unreadable storage reads as signed out */
@@ -57,6 +79,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       service: service(),
       accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
+    await AsyncStorage.removeItem(sampleKey()).catch(() => undefined);
     set({ status: 'signedIn', token: r.token, broker: r.broker, agencyName, own: null });
     AsyncStorage.setItem(SAVED_LANG_KEY, r.broker.lang).catch(() => undefined);
     track('sign_in');
@@ -100,6 +123,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     try { await AsyncStorage.removeMany((await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('wehdathub.thread.v1:'))); } catch { /* best effort */ }
     // The half-filled unit can hold the owner's phone; an expired session signs out here without the menu's clean-up.
     await clearDraft(true);
+    await AsyncStorage.removeItem(sampleKey()).catch(() => undefined);
     usePlanLock.getState().clear();
     set({ status: 'signedOut', token: null, broker: null, agencyName: null, own: null });
   },

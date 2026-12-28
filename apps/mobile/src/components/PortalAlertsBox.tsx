@@ -7,6 +7,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { errorText } from '../errors';
 import { t } from '../i18n';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { toast } from './Toast';
 
@@ -14,6 +15,8 @@ import { toast } from './Toast';
 export function PortalAlertsBox() {
   const { colors } = useTheme();
   const lang = useAuth((s) => s.broker?.lang) ?? 'ar';
+  const { workspace } = useRightsState();
+  const isSolo = isSoloWorkspace(workspace);
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['portal-alerts'], queryFn: () => api.portalAlerts() });
   if (!q.data) return null;
@@ -32,7 +35,7 @@ export function PortalAlertsBox() {
         <Text variant="body" weight="bold" style={[styles.flex, { color: colors.text }]}>{t(lang, 'portalAlertsTitle')}</Text>
         <BusySwitch testID="portal-alerts-switch" accessibilityLabel={t(lang, 'portalAlertsTitle')} value={q.data.on} onValueChange={save} />
       </View>
-      <Text style={{ color: colors.muted }}>{t(lang, 'portalAlertsHint')}</Text>
+      <Text style={{ color: colors.muted }}>{t(lang, isSolo ? 'portalAlertsHintSolo' : 'portalAlertsHint')}</Text>
     </View>
   );
 }

@@ -208,6 +208,20 @@ test('a past showing is completed as a showing, so an open call stays (5.2)', as
   await waitFor(() => expect(m.completeLeadFollowUp).toHaveBeenCalledWith('L-0001', 3, undefined, true, true));
 });
 
+test('when nextAction asks for the showing outcome, the separate showing card is not duplicated', async () => {
+  m.lead.mockResolvedValue({
+    lead,
+    timeline: [],
+    showingAt: '2026-01-01T10:00:00Z',
+    nextAction: { code: 'record_outcome', tone: 'warn', title: 'سجّل نتيجة المعاينة', action: 'record_outcome' },
+  });
+  await wrap();
+  expect(await screen.findByTestId('lead-next-showing-came')).toBeTruthy();
+  expect(screen.queryByTestId('lead-showing-time')).toBeNull();
+  expect(screen.queryByTestId('lead-showing-came')).toBeNull();
+  expect(screen.getByTestId('lead-showing-cancel')).toBeTruthy();
+});
+
 test.each([['yes', 1, 1], ['no', 0, 0]] as const)('back from WhatsApp, "%s" records %i confirmation (5.3)', async (_answer, button, times) => {
   m.leadSend.mockResolvedValue({ url: 'https://wa.me/1' });
   m.confirmUnitShare.mockResolvedValue({ ok: true });

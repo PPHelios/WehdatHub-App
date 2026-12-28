@@ -569,7 +569,7 @@ export function ReportScreen() {
       {msg ? <Text testID="report-msg" style={{ color: colors.text }}>{msg}</Text> : null}
       <Button testID="report-send" label={t(lang, 'ixSend')} onPress={send} />
       <View style={styles.boardHead}>
-        <Text selectable style={[styles.flex1, { color: colors.muted }]}>{t(lang, 'contactEmail')} support@wehdathub.com</Text>
+        <Text selectable style={[styles.flex1, { color: colors.muted }]}>{t(lang, 'contactEmail')} {ltr('support@wehdathub.com')}</Text>
         <CopyButton testID="support-email-copy" text="support@wehdathub.com" kind="support_email" />
       </View>
       <Text style={{ color: colors.muted }}>{t(lang, 'appVersionLabel')}: {APP_VERSION} ({APP_BUILD})</Text>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
@@ -20,7 +20,7 @@ import { clearDraft } from '../draft';
 import { t } from '../i18n';
 import { lockAvailable, useLock } from '../lock';
 import { disableBiometricSignIn, enableBiometricSignIn, getBiometricHint } from '../biometricAuth';
-import { hasNavApp, useRightsState } from '../rights';
+import { hasNavApp, isSoloWorkspace, useRightsState } from '../rights';
 import { meOptions } from '../queries';
 import { odt } from '../ownerDashText';
 import type { MoreScreenName } from '../roleNav';
@@ -28,7 +28,8 @@ import { familyRows, menuRows, moreSections, sectionIcon, sectionTarget } from '
 import { stopPush } from '../push';
 import { radius, spacing, useTheme } from '../theme';
 import { usePrefs } from '../prefs';
-import { API_BASE_URL, APP_BUILD, APP_VERSION } from '../config';
+import { APP_BUILD, APP_VERSION, isStaging } from '../config';
+import { switchServer } from '../switchServer';
 import { fixLabel } from '../hotUpdater';
 import { syncDirection } from '../direction';
 import { toast } from '../components/Toast';
@@ -136,7 +137,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
   const lang = broker?.lang ?? 'ar';
   const rtl = lang === 'ar';
   const { rights, nav, workspace, platformOwner } = useRightsState();
-  const isSolo = Boolean(workspace?.solo || workspace?.mode === 'solo');
+  const isSolo = isSoloWorkspace(workspace);
   const { enabled, enable, disable } = useLock();
   const [lockMsg, setLockMsg] = useState<string | null>(null);
   const [canLock, setCanLock] = useState(true);
@@ -193,8 +194,22 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
     }
   };
 
+  const [refreshAsk, setRefreshAsk] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshSample = async () => {
+    setRefreshAsk(false);
+    setRefreshing(true);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 180_000);
+    await api.testRefresh(ctl.signal).catch(() => toast(t(lang, 'refreshSampleFailed')));
+    clearTimeout(timer);
+    queries.clear();
+    await queries.invalidateQueries();
+    setRefreshing(false);
+  };
+
   const signOutButton = (
-    <Button testID="sign-out" label={t(lang, 'signOut')} onPress={out} loading={busy} variant="secondary" size={mode === 'menu' ? 'sm' : 'md'} />
+    <Button testID="sign-out" label={t(lang, 'signOut')} onPress={out} loading={busy} variant={mode === 'menu' ? 'danger' : 'secondary'} size={mode === 'menu' ? 'sm' : 'md'} />
   );
 
   const isManagerOrOwner = Boolean(rights.manager || rights.agencyOwner);
@@ -252,7 +267,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
                 testID={`more-${r.id}`}
                 icon={r.icon}
                 label={r.label[lang]}
-                hint={r.tabs.map((x) => x.label[lang]).join(' · ')}
+                hint={(r.id === 'settings' ? r.tabs.filter((x) => x.id !== 'report') : r.tabs).map((x) => x.label[lang]).join(' · ')}
                 rtl={rtl}
                 last={i === rows.length - 1}
                 onPress={() => {
@@ -389,11 +404,26 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
         </Card>
       ) : null}
 
+      {ts && mode === 'menu' ? (
+        <Card variant="elevated" testID="test-switch" style={styles.groupPad}>
+          <Text variant="bodySm" weight="bold" style={{ color: colors.text }}>{t(lang, 'hb_testSwitch')}</Text>
+          <Chips testID="test-role" value={ts.role} options={ts.roles.map((r) => ({ value: r, label: ROLE_LABELS[r]?.[lang] ?? r }))} onChange={(r) => { switchRole(r); }} />
+          <Chips testID="test-act" value={ts.actingAs ?? 'me'} options={[{ value: 'me', label: t(lang, 'hb_testMe') }, ...(ts.people ?? []).map((p) => ({ value: p.id, label: p.name }))]} onChange={(u) => { switchAct(u); }} />
+          <Chips testID="test-server" value={ts.staging ? 'staging' : 'main'} options={[{ value: 'main', label: t(lang, 'serverMain') }, { value: 'staging', label: t(lang, 'serverStaging') }]} onChange={(v) => { if ((v === 'staging') !== isStaging()) void switchServer(v === 'staging', () => queries.clear()); }} />
+          {ts.staging ? <Button testID="test-refresh" size="sm" variant="secondary" label={t(lang, 'refreshSample')} loading={refreshing} onPress={() => setRefreshAsk(true)} /> : null}
+          {refreshAsk ? (
+            <>
+              <Text variant="caption" style={{ color: colors.muted }}>{t(lang, 'refreshSampleAsk')}</Text>
+              <Button testID="test-refresh-yes" size="sm" variant="danger" label={t(lang, 'refreshSample')} loading={refreshing} onPress={() => { void refreshSample(); }} />
+            </>
+          ) : null}
+        </Card>
+      ) : null}
+
       {mode === 'menu' ? <SampleCards /> : null}
 
       <View style={styles.footer}>
         {mode === 'menu' ? <Button testID="more-support" size="sm" variant="secondary" label={lang === 'en' ? 'Support & Suggestions' : 'الدعم والاقتراحات'} onPress={() => { const { navigationRef } = require('../navigation') as { navigationRef: { isReady: () => boolean; navigate: (s: string) => void } }; if (navigationRef.isReady()) navigationRef.navigate('Support'); }} /> : null}
-        {mode === 'menu' ? <Button testID="more-guide" size="sm" variant="secondary" label={t(lang, 'guideFull')} onPress={() => { Linking.openURL(`${API_BASE_URL}/app/guide?lang=${lang}&app=1`).catch(() => undefined); }} /> : null}
         <Text variant="caption" testID="app-version" style={[styles.center, { color: colors.muted }]}>
           {t(lang, 'appVersionLabel')}: {[`${APP_VERSION} (${APP_BUILD})`, fixLabel()].filter(Boolean).join(' · ')}
         </Text>
@@ -406,7 +436,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  body: { padding: spacing.lg, gap: spacing.md },
+  body: { padding: spacing.lg, paddingBottom: 96, gap: spacing.md },
   profile: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -422,7 +452,7 @@ const styles = StyleSheet.create({
   group: { padding: 0, overflow: 'hidden' },
   groupPad: { padding: spacing.md, gap: spacing.sm },
   groupHead: { padding: spacing.md, gap: spacing.xs },
-  setRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md },
+  setRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   setRowSep: { borderBottomWidth: StyleSheet.hairlineWidth },
   switchRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md },
   start: { paddingHorizontal: spacing.xs },
@@ -431,5 +461,5 @@ const styles = StyleSheet.create({
   hubCard: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.md },
   iconCircle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   hubCopy: { flex: 1, gap: 2 },
-  footer: { marginTop: spacing.md, alignItems: 'center', gap: spacing.md },
+  footer: { marginTop: spacing.md, gap: spacing.md },
 });

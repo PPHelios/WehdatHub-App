@@ -19,7 +19,7 @@ import { FilterButton, FilterSheet } from '../components/FilterButton';
 import { FilterPicker, periodLabel, type PeriodChoice } from '../components/FilterPicker';
 import { LeadCard } from '../components/LeadCard';
 import { BulkAssign } from '../components/BulkAssign';
-import { useRights, useRightsState } from '../rights';
+import { isSoloWorkspace, useRights, useRightsState } from '../rights';
 import { SwipeRow } from '../components/SwipeRow';
 import { CoachMark } from '../components/CoachMark';
 import { tick } from '../haptics';
@@ -247,7 +247,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
           {(() => {
             const allowedStages = new Set(visibleLeadStages(workspace, { includeJunk: (tabCounts?.junk ?? 0) > 0 || tab === 'junk' }));
             const tabs = (params.tab && HOME_TABS.some(([value]) => value === params.tab) ? [...TABS, ...HOME_TABS] : TABS)
-              .filter(([v, k]) => !k.startsWith('st_') || allowedStages.has(v as LeadStage));
+              .filter(([v, k]) => (!k.startsWith('st_') || allowedStages.has(v as LeadStage)) && (v !== 'rotation' || !isSoloWorkspace(workspace) || tab === 'rotation'));
             return tabs.map(([v, k]) => (
               <FilterChip key={v} testID={`lead-filter-${v}`} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : `${TAB_ICON[v] ?? ''} ${t(lang, k)}`.trim()}
                 count={tabCounts?.[v] === undefined ? undefined : `(${tabCounts[v]})`} selected={!queue && v === tab} onPress={() => { setQueue(undefined); setTab(v); }} />

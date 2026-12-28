@@ -9,6 +9,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AR_LOCALE, type Lang, type LeadQueue, type LeadTab, type HomeAssistantContext, type HomeScope, type HomeTile, type HomeWindow, type SearchHomeData, type SearchHomePriority } from '@wehdathub/shared';
 import { api } from '../api';
 import { usageOptions } from '../queries';
+import { formatDaysLeft } from '../planText';
 import { isEmptyDraft, loadDraft } from '../draft';
 import { useAuth } from '../auth';
 import { t } from '../i18n';
@@ -312,9 +313,9 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       : (lang === 'ar' ? 'نبّه البروكر' : 'Nudge broker');
     return (
       <PressableScale soft testID={`${d.v.testID}-menu`} accessibilityRole="button" accessibilityLabel={`${label} · ${title}`}
-        onPress={() => setTileSheet({ title, hint, d })} style={[styles.tileFooter, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}>
+        onPress={canAct ? () => setTileSheet({ title, hint, d }) : () => askAbout(d.p, d.v)} style={[styles.tileFooter, { borderColor: colors.primaryText, backgroundColor: colors.primarySoft }]}>
         <Text variant="bodySm" style={[styles.footerLabel, { color: colors.primaryInk }]}>{label}</Text>
-        <Icon name="chevron-down" size={16} color={colors.primaryInk} />
+        {canAct ? <Icon name="chevron-down" size={16} color={colors.primaryInk} /> : <Chevron rtl={lang === 'ar'} color={colors.primaryInk} />}
       </PressableScale>
     );
   };
@@ -518,7 +519,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
         {trialDaysLeft !== null ? (
           <PressableScale soft testID="trial-status-pill" accessibilityRole="button" onPress={() => nav.navigate('Usage')} style={[styles.trialPill, { borderColor: colors.border, backgroundColor: colors.card }]}>
             <Text variant="caption" weight="bold" style={{ color: trialDaysLeft <= 3 ? colors.warn : colors.muted }}>
-              {`${t(lang, 'trialPill')} · ${n(trialDaysLeft)}${t(lang, 'sh_daysShort')}`}
+              {`${t(lang, 'trialPill')} · ${formatDaysLeft(lang, trialDaysLeft)}`}
             </Text>
           </PressableScale>
         ) : null}
@@ -647,7 +648,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
               ? (lang === 'ar' ? 'دي طلبات فشلت خلال آخر 24 ساعة. لو المشكلة مستمرة، تواصل مع الدعم.' : 'These submissions failed in the last 24 hours. Contact support if the issue continues.')
               : (lang === 'ar' ? 'لو الربط لسه واقف، تواصل مع دعم وحدات هب عشان يوصّل الصفحة تاني.' : 'If the connection is still down, contact Wehdat Hub support to reconnect the Page.')}</Text>
             <Button home label={lang === 'ar' ? 'تواصل مع الدعم' : 'Contact support'} onPress={() => {
-              setTileSheet(null); nav.navigate('SettingsHub', { initialTab: 'support' });
+              setTileSheet(null); nav.navigate('Support');
             }} />
           </> : null}
           {tileSheet?.request ? <RequestsPanel kind={tileSheet.request} lang={lang}

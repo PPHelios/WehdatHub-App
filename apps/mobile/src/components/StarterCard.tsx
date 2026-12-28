@@ -19,7 +19,7 @@ import { useTour } from '../tour';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
-import { Icon } from './Icon';
+import { Chevron, Icon } from './Icon';
 import { PressableScale } from './PressableScale';
 import { SectionCard } from './SectionCard';
 import { toast } from './Toast';
@@ -80,29 +80,39 @@ export function StarterCard() {
   return (
     <Animated.View entering={enter()} exiting={exit} layout={layout}>
       <SectionCard testID="starter-card" title={t(lang, 'starterTitle')} subtitle={list.finished ? t(lang, 'starterAllDone') : t(lang, 'starterBack')}
-        action={<Button testID="starter-dismiss" size="sm" variant="quiet" label={t(lang, 'starterDismiss')} onPress={hide} />}>
+        action={<Button testID="starter-dismiss" size="sm" variant="secondary" label={t(lang, 'starterDismiss')} onPress={hide} />}>
         <View style={styles.progress} accessible accessibilityLabel={count}>
           <View style={[styles.track, { backgroundColor: colors.border }]}>
             <View style={[styles.fill, { backgroundColor: colors.primary, width: `${Math.round(((list.done ?? 0) / Math.max(1, list.total ?? 1)) * 100)}%` }]} />
           </View>
           <Text variant="caption" weight="bold" style={{ color: colors.text }}>{count}</Text>
         </View>
-        {steps.map((s, i) => {
-          const next = s.id === list.next;
-          return (
-            <PressableScale soft key={s.id} testID={`starter-step-${s.id}`} accessibilityRole="button" accessibilityState={{ checked: s.done }} onPress={() => open(s)}
-              style={[styles.row, next && { backgroundColor: colors.primarySoft }]}>
-              <View style={[styles.mark, { borderColor: next ? colors.primary : colors.border }, s.done && { borderColor: colors.okSoft, backgroundColor: colors.okSoft }]}>
-                {s.done ? <Icon name="check" size={16} color={colors.okInk} /> : <Text variant="caption" weight="bold" style={{ color: next ? colors.primaryInk : colors.muted }}>{i + 1}</Text>}
-              </View>
-              <View style={styles.copy}>
-                <Text variant="body" weight={s.done ? 'regular' : 'bold'} style={{ color: s.done ? colors.muted : colors.text }}>{s.optional ? `${s.label} ${t(lang, 'starterOptional')}` : s.label}</Text>
-                {next ? <Text variant="bodySm" style={{ color: colors.muted }}>{s.why}</Text> : null}
-              </View>
-            </PressableScale>
-          );
-        })}
-        {canTour ? <Button testID="starter-tour" variant="quiet" label={t(lang, 'sampleTake')} onPress={() => { void useTour.getState().start(); }} /> : null}
+        <View style={[styles.list, { borderColor: colors.border }]}>
+          {steps.map((s, i) => {
+            const next = s.id === list.next;
+            const last = i === steps.length - 1;
+            return (
+              <PressableScale soft key={s.id} testID={`starter-step-${s.id}`} accessibilityRole="button" accessibilityState={{ checked: s.done }} onPress={() => open(s)}
+                style={[
+                  styles.row,
+                  !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+                  next && { backgroundColor: colors.primarySoft },
+                ]}>
+                <View style={[styles.mark, { borderColor: next ? colors.primary : colors.border }, s.done && { borderColor: colors.okSoft, backgroundColor: colors.okSoft }]}>
+                  {s.done ? <Icon name="check" size={14} color={colors.okInk} /> : <Text variant="caption" weight="bold" style={{ color: next ? colors.primaryInk : colors.muted }}>{i + 1}</Text>}
+                </View>
+                <View style={styles.copy}>
+                  <Text variant="bodySm" weight={s.done ? 'regular' : 'bold'} style={{ color: s.done ? colors.muted : next ? colors.primaryInk : colors.text }}>
+                    {s.optional ? `${s.label} ${t(lang, 'starterOptional')}` : s.label}
+                  </Text>
+                  {next ? <Text variant="caption" style={{ color: colors.muted }}>{s.why}</Text> : null}
+                </View>
+                <Chevron rtl={lang === 'ar'} color={next ? colors.primaryInk : colors.muted} />
+              </PressableScale>
+            );
+          })}
+        </View>
+        {canTour ? <Button testID="starter-tour" size="sm" variant="secondary" icon="help" label={t(lang, 'sampleTake')} onPress={() => { void useTour.getState().start(); }} /> : null}
       </SectionCard>
     </Animated.View>
   );
@@ -112,7 +122,8 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   track: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, paddingVertical: spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radius.md },
-  mark: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  list: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
+  mark: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, gap: 2 },
 });

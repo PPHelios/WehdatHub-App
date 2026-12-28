@@ -9,6 +9,7 @@ jest.mock('../src/api', () => ({ api: { usage: jest.fn(), plan: jest.fn(), updat
 const mockWorkspace = { current: { solo: false, mode: 'agency', tier: 'agency', members: 5 } as Record<string, unknown> };
 jest.mock('../src/rights', () => ({
   useRightsState: () => ({ rights: { manager: true, agencyOwner: true, team: true }, workspace: mockWorkspace.current, ready: true }),
+  isSoloWorkspace: (ws?: { mode?: string; solo?: boolean } | null) => ws?.mode === 'solo' || Boolean(ws?.solo),
 }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
 
