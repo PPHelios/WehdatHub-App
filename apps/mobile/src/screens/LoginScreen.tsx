@@ -607,12 +607,108 @@ export function LoginScreen() {
         {showSignInHint && mode === 'signup' ? (
           <Button testID="switch-to-signin-recovery" label={t(LANG, 'haveAccount')} onPress={() => { setMode('signin'); setStep('phone'); setShowSignInHint(false); setMessage(null); }} variant="secondary" />
         ) : null}
+        {mode === 'signin' && step === 'phone' ? <LoginHelpCard lang={LANG} /> : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
+function LoginHelpCard({ lang }: { lang: Lang }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const [helpPhone, setHelpPhone] = useState('');
+  const [helpEmail, setHelpEmail] = useState('');
+  const [helpBody, setHelpBody] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const copyDir = lang === 'en' ? styles.dirLtr : styles.dirRtl;
+
+  const submit = async () => {
+    setErr(null);
+    if (!helpPhone.trim() || !helpBody.trim()) {
+      setErr(t(lang, 'loginHelpRequired'));
+      return;
+    }
+    setSending(true);
+    try {
+      await api.supportCreatePublic({
+        phone: helpPhone.trim(),
+        email: helpEmail.trim() || undefined,
+        body: helpBody.trim(),
+        platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      });
+      setSent(true);
+      setHelpBody('');
+    } catch (e) {
+      setErr(errorText(e, lang));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <View testID="login-help-card" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
+      <Text style={[styles.hint, copyDir, { color: colors.muted }]}>
+        {t(lang, 'loginHelpHint')}
+      </Text>
+      {sent ? (
+        <Text testID="login-help-sent" style={[styles.hint, copyDir, { color: colors.ok }]}>
+          {t(lang, 'loginHelpSent')}
+        </Text>
+      ) : null}
+      {err ? <Text style={[styles.hint, copyDir, { color: colors.danger }]}>{err}</Text> : null}
+      <Button
+        testID="login-help-toggle"
+        variant="secondary"
+        size="sm"
+        label={t(lang, open ? 'loginHelpToggleClose' : 'loginHelpToggleOpen')}
+        onPress={() => { setOpen((v) => !v); setErr(null); }}
+      />
+      {open ? (
+        <View style={styles.form}>
+          <TextInput
+            testID="login-help-phone"
+            style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.bg }]}
+            value={helpPhone}
+            onChangeText={setHelpPhone}
+            keyboardType="phone-pad"
+            placeholder={t(lang, 'loginHelpPhonePh')}
+            placeholderTextColor={colors.muted}
+            editable={!sending}
+          />
+          <TextInput
+            testID="login-help-email"
+            style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.bg }]}
+            value={helpEmail}
+            onChangeText={setHelpEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            placeholder={t(lang, 'loginHelpEmailPh')}
+            placeholderTextColor={colors.muted}
+            editable={!sending}
+          />
+          <TextInput
+            testID="login-help-body"
+            style={[styles.input, styles.helpTextarea, { borderColor: colors.border, color: colors.text, backgroundColor: colors.bg }, copyDir]}
+            value={helpBody}
+            onChangeText={setHelpBody}
+            multiline
+            placeholder={t(lang, 'loginHelpBodyPh')}
+            placeholderTextColor={colors.muted}
+            editable={!sending}
+          />
+          <Button testID="login-help-submit" label={t(lang, 'loginHelpSubmit')} loading={sending} disabled={sending} onPress={submit} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  dirRtl: { textAlign: 'right' },
+  dirLtr: { textAlign: 'left' },
+  helpTextarea: { minHeight: 76, textAlignVertical: 'top', paddingVertical: spacing.sm },
   flex: { flex: 1 },
   langRow: { alignItems: 'flex-end', marginBottom: 0 },
   body: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },

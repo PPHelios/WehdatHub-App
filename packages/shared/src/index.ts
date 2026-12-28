@@ -9,4 +9,5 @@ export * from './chat';
 export * from './tokens';
 export * from './phone';
 export * from './ownerApi';
+export * from './supportApi';
 export * from './paymentMath';

@@ -25,12 +25,17 @@ export type Screen =
   | { name: 'Leases'; params: undefined }
   | { name: 'Sources'; params: undefined }
   | { name: 'ReviewList'; params: undefined }
+  | { name: 'SupportTicket'; params: { id: number } }
+  | { name: 'OwnerSupport'; params: undefined }
   | PaymentPlace
   | OwnerPlace;
 
 /** The screen an alert opens, from the address the server puts in it (a lead ref or a unit code). */
 export function screenFor(url: unknown): Screen | null {
   const s = typeof url === 'string' ? url : '';
+  const supportTicket = /\/app\/support\/(\d{1,12})(?:[/?#]|$)/.exec(s);
+  if (supportTicket) return { name: 'SupportTicket', params: { id: Number(supportTicket[1]) } };
+  if (/\/app\/owner\?[^#]*\btab=support\b/.test(s)) return { name: 'OwnerSupport', params: undefined };
   const owner = ownerPlace(s);
   if (owner) return owner;
   const payment = paymentPlace(s);
