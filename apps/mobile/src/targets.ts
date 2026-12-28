@@ -22,6 +22,7 @@ export const OPEN: Record<string, (nav: NativeStackNavigationProp<RootStackParam
   team_style: (nav) => nav.navigate('Team'),
   team_rules: (nav) => nav.navigate('AdminHub', { initialTab: 'rules' }),
   agency_logo: (nav) => nav.navigate('SettingsHub', { initialTab: 'business' }),
+  profile_photo: (nav) => nav.navigate('SettingsHub', { initialTab: 'app' }),
   agency_permissions: (nav) => nav.navigate('SettingsHub', { initialTab: 'business' }),
   plan_permissions: (nav) => nav.navigate('SettingsHub', { initialTab: 'plan' }),
   ai_credits: (nav) => nav.navigate('SettingsHub', { initialTab: 'plan' }),
