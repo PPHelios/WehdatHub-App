@@ -46,7 +46,7 @@ test('team trial: agency name is required, then Telegram opens the verify link a
   await fireEvent.press(screen.getByTestId('tier-team'));
   await fill('Kareem', '01012345678');
   await fireEvent.press(screen.getByTestId('signup-telegram'));
-  expect(await screen.findByText('اكتب اسم الشركة.')).toBeTruthy();
+  expect((await screen.findByTestId('signup-agency-error')).props.children).toBe('اكتب اسم الشركة.');
   expect(mockedApi.signup).not.toHaveBeenCalled();
 
   await fireEvent.changeText(screen.getByTestId('signup-agency'), 'Delta');
@@ -63,10 +63,10 @@ test('team trial: agency name is required, then Telegram opens the verify link a
 test('validation: empty name and bad phone are told plainly and nothing is sent', async () => {
   await openForm();
   await fireEvent.press(screen.getByTestId('signup-telegram'));
-  expect(await screen.findByText('اكتب اسمك.')).toBeTruthy();
+  expect((await screen.findByTestId('signup-name-error')).props.children).toBe('اكتب اسمك.');
   await fill('Kareem', '123');
   await fireEvent.press(screen.getByTestId('signup-telegram'));
-  expect(await screen.findByText('اكتب رقم موبايل صحيح.')).toBeTruthy();
+  expect((await screen.findByTestId('signup-phone-error')).props.children).toBe('اكتب رقم موبايل صحيح.');
   expect(mockedApi.signup).not.toHaveBeenCalled();
 });
 
