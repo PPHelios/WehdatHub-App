@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiClientError, PlanLockedError, TRIAL_PLAN, UNIT_WARN_PCT, createApiClient, isPlanLapsed, isPlanLocked, isPlanPayError, perMonthPrice, planPeriods } from './api';
+import { ApiClientError, LEAD_STAGES, PlanLockedError, SOLO_LEAD_STAGES, TRIAL_PLAN, UNIT_WARN_PCT, createApiClient, isPlanLapsed, isPlanLocked, isPlanPayError, perMonthPrice, planPeriods, visibleLeadStages } from './api';
 import { codeSchema, phoneSchema } from './validation';
 
 const reply = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -295,5 +295,27 @@ describe('ad studio calls', () => {
       ['POST /platform/agencies', { agency: 'Nile', ownerName: 'Ali', ownerPhone: '01001234567', plan: 'pilot14' }],
       ['POST /auth/signup', { name: 'Ali', phone: '01001234567', source: 'google', flow: 'code' }],
     ]);
+  });
+});
+
+describe('visibleLeadStages', () => {
+  const solo = { tier: 'solo' as const, mode: 'solo' as const, members: 1, solo: true, teamStyle: 'shared' as const, analytics: false };
+  const team = { tier: 'team' as const, mode: 'team' as const, members: 3, solo: false, teamStyle: 'shared' as const, analytics: false };
+  const agency = { tier: 'agency' as const, mode: 'agency' as const, members: 20, solo: false, teamStyle: 'structured' as const, analytics: true };
+
+  it('returns 6 stages for solo, adds junk when requested or current, preserves unexpected currentStage', () => {
+    expect(visibleLeadStages(solo)).toEqual(SOLO_LEAD_STAGES);
+    expect(visibleLeadStages(solo)).toEqual(['new', 'contacted', 'viewing', 'negotiation', 'won', 'lost']);
+    expect(visibleLeadStages(solo, { includeJunk: true })).toEqual([...SOLO_LEAD_STAGES, 'junk']);
+    expect(visibleLeadStages(solo, { currentStage: 'junk' })).toEqual([...SOLO_LEAD_STAGES, 'junk']);
+    expect(visibleLeadStages(solo, { currentStage: 'reservation' })).toEqual([...SOLO_LEAD_STAGES, 'reservation']);
+    expect(visibleLeadStages(solo, { includeJunk: true, currentStage: 'junk' })).toEqual([...SOLO_LEAD_STAGES, 'junk']);
+  });
+
+  it('returns all 10 stages for team, agency, or missing workspace', () => {
+    expect(visibleLeadStages(team)).toEqual(LEAD_STAGES);
+    expect(visibleLeadStages(agency)).toEqual(LEAD_STAGES);
+    expect(visibleLeadStages(null)).toEqual(LEAD_STAGES);
+    expect(visibleLeadStages(undefined)).toEqual(LEAD_STAGES);
   });
 });

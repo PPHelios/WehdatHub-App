@@ -7,7 +7,7 @@ import { tick } from '../haptics';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AR_LOCALE, ApiClientError, LEAD_STAGES } from '@wehdathub/shared';
+import { AR_LOCALE, ApiClientError, visibleLeadStages } from '@wehdathub/shared';
 import type { ApiLead, LeadDetail, LeadRequestCriteria, LeadStage } from '@wehdathub/shared';
 import { api } from '../api';
 import { teamOptions } from '../queries';
@@ -44,7 +44,7 @@ import { toast } from '../components/Toast';
 import { ShowingReason } from '../components/ShowingReason';
 import { eventText } from '../leadEvents';
 import type { RootStackParams } from '../navigation';
-import { useRights } from '../rights';
+import { useRights, useRightsState } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
@@ -240,6 +240,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [movedWa, setMovedWa] = useState<string | null>(null);
   const { guard, sheet: warningSheet } = useConfirmWarning(lang);
+  const { workspace } = useRightsState();
   const rights = useRights();
   const meId = useAuth((s) => s.broker?.id);
   /** Asks the server for a file (client data zip, calendar entry) and opens the phone's share sheet with it. */
@@ -367,7 +368,8 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
   ) : null;
   const next = q.data.nextAction;
   const stagePill = <Pill tone={stageTone(lead.stage)} label={stageLabel(lang, lead.stage)} testID="lead-profile-stage" />;
-  const stageOptions = LEAD_STAGES.map((s) => ({ value: s, label: stageLabel(lang, s) }));
+  const visibleStages = visibleLeadStages(workspace, { currentStage: lead.stage });
+  const stageOptions = visibleStages.map((s) => ({ value: s, label: stageLabel(lang, s) }));
 
   const phone = lead.phones[0];
   const openChat = (to: string) => { usage('whatsapp_tap', true, undefined, { kind: 'lead' }); Linking.openURL(`https://wa.me/${waNumber(to)}`).catch(() => undefined); };
@@ -428,7 +430,9 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
                   return <Button key={en} size="sm" variant="secondary" label={label} onPress={() => setLostReason(label)} />;
                 })}
               </View>
-              <Text variant="caption" style={{ color: colors.muted }}>{lang === 'ar' ? 'لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».' : "If they're just postponing, use 'Future opportunity' instead of 'Lost'."}</Text>
+              {visibleStages.includes('future_opportunity') ? (
+                <Text variant="caption" style={{ color: colors.muted }}>{lang === 'ar' ? 'لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».' : "If they're just postponing, use 'Future opportunity' instead of 'Lost'."}</Text>
+              ) : null}
               <Field label={t(lang, 'lostReason')} value={lostReason} onChangeText={setLostReason} />
               <Button label={t(lang, 'confirmLost')} onPress={markLost} />
             </View>

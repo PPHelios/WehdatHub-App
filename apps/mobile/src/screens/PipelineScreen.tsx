@@ -5,11 +5,12 @@ import { AppText as Text } from '../components/AppText';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { LEAD_STAGES } from '@wehdathub/shared';
+import { visibleLeadStages } from '@wehdathub/shared';
 import type { LeadTab } from '@wehdathub/shared';
 import { api } from '../api';
 import { teamOptions } from '../queries';
 import { currentLang } from '../auth';
+import { useRightsState } from '../rights';
 import { FilterPicker } from '../components/FilterPicker';
 import { ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
@@ -24,6 +25,7 @@ export function PipelineScreen() {
   const { colors, elev } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
+  const { workspace } = useRightsState();
   const [broker, setBroker] = useState('');
   const team = useQuery(teamOptions());
   const counts = useQuery({ queryKey: ['leads', 'counts', { broker }], queryFn: () => api.leadCounts(undefined, broker || undefined) });
@@ -50,7 +52,7 @@ export function PipelineScreen() {
           />
         </View>
       ) : null}
-      {LEAD_STAGES.map((s) => row(s, stageLabel(lang, s)))}
+      {visibleLeadStages(workspace, { includeJunk: (n.junk ?? 0) > 0 }).map((s) => row(s, stageLabel(lang, s)))}
       {EXTRA.map(([tab, key]) => row(tab, t(lang, key), tab !== 'no_next_step'))}
     </ScrollView>
   );

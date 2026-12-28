@@ -359,6 +359,13 @@ export type LeadCommandResponse =
 export interface LeadUpdateInput extends LeadChange { version: number; requestId?: string; text?: string; readToken?: string }
 export type LeadStage = 'new' | 'contacted' | 'interested' | 'viewing' | 'negotiation' | 'reservation' | 'won' | 'lost' | 'future_opportunity' | 'junk';
 export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'interested', 'viewing', 'negotiation', 'reservation', 'won', 'lost', 'future_opportunity', 'junk'];
+export const SOLO_LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'viewing', 'negotiation', 'won', 'lost'];
+export function visibleLeadStages(workspace: ApiWorkspace | null | undefined, opts?: { includeJunk?: boolean; currentStage?: LeadStage | null }): LeadStage[] {
+  if (!workspace || (workspace.tier !== 'solo' && workspace.mode !== 'solo')) return LEAD_STAGES;
+  const out: LeadStage[] = opts?.includeJunk ? [...SOLO_LEAD_STAGES, 'junk'] : [...SOLO_LEAD_STAGES];
+  if (opts?.currentStage && LEAD_STAGES.includes(opts.currentStage) && !out.includes(opts.currentStage)) out.push(opts.currentStage);
+  return out;
+}
 export type CallOutcome = 'answered' | 'no_answer' | 'busy' | 'interested' | 'not_interested' | 'wrong_number' | 'call_later';
 export type LeadMatchField = 'price_min' | 'price_max' | 'area_min' | 'area_max' | 'bedrooms_min';
 export type LeadMatchAdjustments = { requestId: string } & Partial<Record<LeadMatchField, string>>;

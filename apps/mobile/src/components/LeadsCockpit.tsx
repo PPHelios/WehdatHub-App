@@ -1,12 +1,12 @@
 import React from 'react';
 import { PressableScale } from './PressableScale';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
-import type { LeadTab } from '@wehdathub/shared';
-import type { Lang } from '@wehdathub/shared';
+import { visibleLeadStages } from '@wehdathub/shared';
+import type { LeadStage, LeadTab, Lang } from '@wehdathub/shared';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { stageLabel, t } from '../i18n';
-import { useRights } from '../rights';
+import { useRights, useRightsState } from '../rights';
 
 export type CockpitTone = 'neutral' | 'primary' | 'warn' | 'critical' | 'ok';
 
@@ -36,20 +36,30 @@ export function LeadsCockpit({
   onOpenOwners: () => void;
 }) {
   const { colors, elev } = useTheme();
+  const { workspace } = useRightsState();
   const rights = useRights();
   const n = (k: string) => counts?.[k] ?? 0;
+  const shownStages = new Set<LeadStage>(visibleLeadStages(workspace, { includeJunk: n('junk') > 0 }));
+
+  const stageTiles: CockpitTile[] = (
+    [
+      { key: 'new', tone: 'primary' },
+      { key: 'contacted', tone: 'primary' },
+      { key: 'interested', tone: 'primary' },
+      { key: 'viewing', tone: 'primary' },
+      { key: 'negotiation', tone: 'primary' },
+      { key: 'reservation', tone: 'primary' },
+      { key: 'won', tone: 'ok' },
+      { key: 'future_opportunity', tone: 'neutral' },
+      { key: 'lost', tone: 'neutral' },
+      { key: 'junk', tone: 'neutral' },
+    ] as const
+  )
+    .filter(({ key }) => shownStages.has(key))
+    .map(({ key, tone }) => ({ key, label: stageLabel(lang, key), count: n(key), tone, onPress: () => onSelectTab(key) }));
 
   const tiles: CockpitTile[] = [
-    { key: 'new', label: stageLabel(lang, 'new'), count: n('new'), tone: 'primary', onPress: () => onSelectTab('new') },
-    { key: 'contacted', label: stageLabel(lang, 'contacted'), count: n('contacted'), tone: 'primary', onPress: () => onSelectTab('contacted') },
-    { key: 'interested', label: stageLabel(lang, 'interested'), count: n('interested'), tone: 'primary', onPress: () => onSelectTab('interested') },
-    { key: 'viewing', label: stageLabel(lang, 'viewing'), count: n('viewing'), tone: 'primary', onPress: () => onSelectTab('viewing') },
-    { key: 'negotiation', label: stageLabel(lang, 'negotiation'), count: n('negotiation'), tone: 'primary', onPress: () => onSelectTab('negotiation') },
-    { key: 'reservation', label: stageLabel(lang, 'reservation'), count: n('reservation'), tone: 'primary', onPress: () => onSelectTab('reservation') },
-    { key: 'won', label: stageLabel(lang, 'won'), count: n('won'), tone: 'ok', onPress: () => onSelectTab('won') },
-    { key: 'future_opportunity', label: stageLabel(lang, 'future_opportunity'), count: n('future_opportunity'), tone: 'neutral', onPress: () => onSelectTab('future_opportunity') },
-    { key: 'lost', label: stageLabel(lang, 'lost'), count: n('lost'), tone: 'neutral', onPress: () => onSelectTab('lost') },
-    { key: 'junk', label: stageLabel(lang, 'junk'), count: n('junk'), tone: 'neutral', onPress: () => onSelectTab('junk') },
+    ...stageTiles,
     { key: 'overdue', label: t(lang, 'tabOverdue'), count: n('overdue'), tone: n('overdue') > 0 ? 'critical' : 'neutral', onPress: () => onSelectTab('overdue') },
     { key: 'due_today', label: t(lang, 'tabDue'), count: n('due_today'), tone: 'primary', onPress: () => onSelectTab('due_today') },
     { key: 'rotation', label: t(lang, 'tabRotation'), count: n('rotation'), tone: n('rotation') > 0 ? 'critical' : 'neutral', onPress: () => onSelectTab('rotation') },

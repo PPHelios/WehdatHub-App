@@ -5,8 +5,8 @@ import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { ApiLead, Lang, LeadQueue, LeadTab, LeadsPage } from '@wehdathub/shared';
-import { PlanLockedError } from '@wehdathub/shared';
+import type { ApiLead, Lang, LeadQueue, LeadStage, LeadTab, LeadsPage } from '@wehdathub/shared';
+import { PlanLockedError, visibleLeadStages } from '@wehdathub/shared';
 import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
 import { api } from '../api';
@@ -19,7 +19,7 @@ import { FilterButton, FilterSheet } from '../components/FilterButton';
 import { FilterPicker, periodLabel, type PeriodChoice } from '../components/FilterPicker';
 import { LeadCard } from '../components/LeadCard';
 import { BulkAssign } from '../components/BulkAssign';
-import { useRights } from '../rights';
+import { useRights, useRightsState } from '../rights';
 import { SwipeRow } from '../components/SwipeRow';
 import { CoachMark } from '../components/CoachMark';
 import { tick } from '../haptics';
@@ -80,6 +80,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const teamFilter = params.team;
   const queueFilter = queue;
   const [text, setText] = useState('');
+  const { workspace } = useRightsState();
   const rights = useRights();
   // Managers and team leads both distribute leads (the website allows the same).
   const manager = rights.manager || rights.teamLead;
@@ -243,10 +244,15 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
           {manager ? (
             <FilterChip testID="chip-unassigned" label={t(lang, 'unassigned')} selected={unassigned} onPress={() => setUnassigned((u) => !u)} />
           ) : null}
-          {(params.tab && HOME_TABS.some(([value]) => value === params.tab) ? [...TABS, ...HOME_TABS] : TABS).map(([v, k]) => (
-            <FilterChip key={v} testID={`lead-filter-${v}`} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : `${TAB_ICON[v] ?? ''} ${t(lang, k)}`.trim()}
-              count={tabCounts?.[v] === undefined ? undefined : `(${tabCounts[v]})`} selected={!queue && v === tab} onPress={() => { setQueue(undefined); setTab(v); }} />
-          ))}
+          {(() => {
+            const allowedStages = new Set(visibleLeadStages(workspace, { includeJunk: (tabCounts?.junk ?? 0) > 0 || tab === 'junk' }));
+            const tabs = (params.tab && HOME_TABS.some(([value]) => value === params.tab) ? [...TABS, ...HOME_TABS] : TABS)
+              .filter(([v, k]) => !k.startsWith('st_') || allowedStages.has(v as LeadStage));
+            return tabs.map(([v, k]) => (
+              <FilterChip key={v} testID={`lead-filter-${v}`} label={k.startsWith('st_') ? stageLabel(lang, k.slice(3)) : `${TAB_ICON[v] ?? ''} ${t(lang, k)}`.trim()}
+                count={tabCounts?.[v] === undefined ? undefined : `(${tabCounts[v]})`} selected={!queue && v === tab} onPress={() => { setQueue(undefined); setTab(v); }} />
+            ));
+          })()}
         </ScrollView>
       </View>
       {/* Only what is on now; the choices themselves are behind the filter button. */}
