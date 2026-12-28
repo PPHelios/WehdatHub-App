@@ -27,6 +27,7 @@ import { radius, spacing, typeScale, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 import { API_BASE_URL } from '../config';
 import { labelOf, odt } from '../ownerDashText';
+import { toastError } from '../components/Toast';
 
 /** How long a person waits for a code before the screen says why it may be missing. */
 const NO_CODE_MS = 30000;
@@ -35,11 +36,19 @@ const NO_CODE_MS = 30000;
 export function deviceLang(): Lang {
   try { return /^en/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'en' : 'ar'; } catch { return 'ar'; }
 }
+
+/** React Native flips textAlign ('left' = start, 'right' = end) when I18nManager.isRTL is true. */
+function copyDirectionFor(lang: Lang) {
+  return lang === 'ar'
+    ? { textAlign: (I18nManager.isRTL ? 'left' : 'right') as 'left' | 'right', writingDirection: 'rtl' as const }
+    : { textAlign: (I18nManager.isRTL ? 'right' : 'left') as 'left' | 'right', writingDirection: 'ltr' as const };
+}
 /** "How did you hear about us?": a friend's code is typed in its own box, so it is not a choice here. */
 const HEARD_FROM = SIGNUP_SOURCES.filter((s) => s !== 'referral');
 const TELEGRAM_STORE = Platform.OS === 'ios' ? 'https://apps.apple.com/app/telegram-messenger/id686449807' : 'https://play.google.com/store/apps/details?id=org.telegram.messenger';
 
 type TrialOptions = Awaited<ReturnType<typeof api.trialOptions>>;
+type SignupField = 'name' | 'agency' | 'phone' | 'email' | 'referral';
 
 /** Status or verify-error codes that end a WhatsApp request, with what to tell the person. */
 const WA_END: Record<string, StringKey> = {
@@ -113,6 +122,13 @@ export function LoginScreen() {
   const emailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const referralRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [message, setMessage] = useState<{ text: (lang: Lang) => string; bad: boolean } | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<SignupField, StringKey>>>({});
+  const clearFieldError = (field: SignupField) => setFieldErrors((prev) => {
+    if (!prev[field]) return prev;
+    const next = { ...prev };
+    delete next[field];
+    return next;
+  });
 
   // Restore last chosen/broker language after sign-out so Arabic doesn't flip back to English on EN phones.
   useEffect(() => {
@@ -296,10 +312,19 @@ export function LoginScreen() {
 
   const startSignup = async (channel: 'telegram' | 'whatsapp') => {
     const parsed = signupSchema.safeParse({ name, phone, email, agency: tier === 'team' ? agency : undefined, tier, channel, lang: LANG, referral });
-    if (!parsed.success || (tier === 'team' && !agency.trim())) {
-      const key = !name.trim() ? 'needName' : !phoneSchema.safeParse(phone).success ? 'badPhone' : tier === 'team' && !agency.trim() ? 'needAgency' : parsed.error?.issues.some((i) => i.path[0] === 'email') ? 'emailBad' : 'referralBad';
-      return setMessage({ text: (lang) => t(lang, key), bad: true });
+    const nextErrors: Partial<Record<SignupField, StringKey>> = {};
+    if (!name.trim()) nextErrors.name = 'needName';
+    if (tier === 'team' && !agency.trim()) nextErrors.agency = 'needAgency';
+    if (!phoneSchema.safeParse(phone).success) nextErrors.phone = 'badPhone';
+    if (!parsed.success && parsed.error.issues.some((i) => i.path[0] === 'email')) nextErrors.email = 'emailBad';
+    if (!parsed.success && parsed.error.issues.some((i) => i.path[0] === 'referral')) nextErrors.referral = 'referralBad';
+    if (Object.keys(nextErrors).length > 0 || !parsed.success) {
+      const firstKey = nextErrors.name ?? nextErrors.agency ?? nextErrors.phone ?? nextErrors.email ?? nextErrors.referral ?? 'referralBad';
+      setFieldErrors(nextErrors);
+      toastError(t(LANG, firstKey));
+      return setMessage({ text: (lang) => t(lang, firstKey), bad: true });
     }
+    setFieldErrors({});
     if (channel === 'telegram' && (await Linking.canOpenURL('tg://').catch(() => true)) === false) {
       setTgMissing(true);
       return setMessage(null);
@@ -421,10 +446,7 @@ export function LoginScreen() {
     }
   };
 
-  // React Native flips textAlign ('left' = start, 'right' = end) when I18nManager.isRTL is true.
-  const copyDirection = LANG === 'ar'
-    ? { textAlign: (I18nManager.isRTL ? 'left' : 'right') as 'left' | 'right', writingDirection: 'rtl' as const }
-    : { textAlign: (I18nManager.isRTL ? 'right' : 'left') as 'left' | 'right', writingDirection: 'ltr' as const };
+  const copyDirection = copyDirectionFor(LANG);
   const noCodeCard = (reason: StringKey) => (
     <View testID="no-code-help" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
       <Text style={[{ color: colors.text }, sx.fontWeight700, copyDirection]}>{t(LANG, 'noCodeTitle')}</Text>
@@ -433,9 +455,9 @@ export function LoginScreen() {
   );
   const input = [styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }];
   return (
-    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: insets.bottom }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <HeaderWash rtl={LANG === 'ar'} fullScreen />
-      <ScrollView contentContainerStyle={[styles.body, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={styles.langRow}>
           <SegmentedControl
             testID="login-lang"
@@ -521,22 +543,27 @@ export function LoginScreen() {
               </View>
             ) : null}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'yourName')}</Text>
-            <TextInput testID="signup-name" style={input} value={name} onChangeText={setName} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => (tier === 'team' ? agencyRef : phoneRef).current?.focus()} placeholder={t(LANG, 'yourName')} placeholderTextColor={colors.muted} editable={!busy} />
+            <TextInput testID="signup-name" style={[input, copyDirection, fieldErrors.name && { borderColor: colors.danger }]} value={name} onChangeText={(v) => { setName(v); clearFieldError('name'); if (message?.bad) setMessage(null); }} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => (tier === 'team' ? agencyRef : phoneRef).current?.focus()} placeholder={t(LANG, 'yourName')} placeholderTextColor={colors.muted} editable={!busy} />
+            {fieldErrors.name ? <Text testID="signup-name-error" style={[styles.hint, copyDirection, { color: colors.danger }]}>{t(LANG, fieldErrors.name)}</Text> : null}
             {tier === 'team' ? (
               <>
                 <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'agencyName')}</Text>
-                <TextInput ref={agencyRef} testID="signup-agency" style={input} value={agency} onChangeText={setAgency} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => phoneRef.current?.focus()} placeholder={t(LANG, 'agencyName')} placeholderTextColor={colors.muted} editable={!busy} />
+                <TextInput ref={agencyRef} testID="signup-agency" style={[input, copyDirection, fieldErrors.agency && { borderColor: colors.danger }]} value={agency} onChangeText={(v) => { setAgency(v); clearFieldError('agency'); if (message?.bad) setMessage(null); }} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => phoneRef.current?.focus()} placeholder={t(LANG, 'agencyName')} placeholderTextColor={colors.muted} editable={!busy} />
+                {fieldErrors.agency ? <Text testID="signup-agency-error" style={[styles.hint, copyDirection, { color: colors.danger }]}>{t(LANG, fieldErrors.agency)}</Text> : null}
               </>
             ) : null}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabelSignup')}</Text>
-            <TextInput ref={phoneRef} testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
+            <TextInput ref={phoneRef} testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr, fieldErrors.phone && { borderColor: colors.danger }]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); clearFieldError('phone'); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
+            {fieldErrors.phone ? <Text testID="signup-phone-error" style={[styles.hint, copyDirection, { color: colors.danger }]}>{t(LANG, fieldErrors.phone)}</Text> : null}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'emailLabel')}</Text>
-            <TextInput ref={emailRef} testID="signup-email" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={email} onChangeText={(v) => { setEmail(v); if (message?.bad) setMessage(null); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" returnKeyType={showReferral ? 'next' : 'done'} submitBehavior={showReferral ? 'submit' : 'blurAndSubmit'} onSubmitEditing={() => { if (showReferral) referralRef.current?.focus(); }} placeholder="name@example.com" placeholderTextColor={colors.muted} editable={!busy} />
+            <TextInput ref={emailRef} testID="signup-email" style={[input, sx.textAlignLeft_writingDirectionLtr, fieldErrors.email && { borderColor: colors.danger }]} value={email} onChangeText={(v) => { setEmail(v); clearFieldError('email'); if (message?.bad) setMessage(null); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" returnKeyType={showReferral ? 'next' : 'done'} submitBehavior={showReferral ? 'submit' : 'blurAndSubmit'} onSubmitEditing={() => { if (showReferral) referralRef.current?.focus(); }} placeholder="name@example.com" placeholderTextColor={colors.muted} editable={!busy} />
+            {fieldErrors.email ? <Text testID="signup-email-error" style={[styles.hint, copyDirection, { color: colors.danger }]}>{t(LANG, fieldErrors.email)}</Text> : null}
             <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'emailHint')}</Text>
             {showReferral ? (
               <>
                 <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'referralLabel')}</Text>
-                <TextInput ref={referralRef} testID="signup-referral" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={referral} onChangeText={(v) => { setReferral(v); if (message?.bad) setMessage(null); }} autoCapitalize="characters" autoCorrect={false} maxLength={6} returnKeyType="done" placeholder="ABC123" placeholderTextColor={colors.muted} editable={!busy} />
+                <TextInput ref={referralRef} testID="signup-referral" style={[input, sx.textAlignLeft_writingDirectionLtr, fieldErrors.referral && { borderColor: colors.danger }]} value={referral} onChangeText={(v) => { setReferral(v); clearFieldError('referral'); if (message?.bad) setMessage(null); }} autoCapitalize="characters" autoCorrect={false} maxLength={6} returnKeyType="done" placeholder="ABC123" placeholderTextColor={colors.muted} editable={!busy} />
+                {fieldErrors.referral ? <Text testID="signup-referral-error" style={[styles.hint, copyDirection, { color: colors.danger }]}>{t(LANG, fieldErrors.referral)}</Text> : null}
               </>
             ) : (
               <PressableScale soft testID="referral-toggle" onPress={() => setShowReferral(true)} hitSlop={8}>
@@ -544,7 +571,9 @@ export function LoginScreen() {
               </PressableScale>
             )}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{odt(LANG, 'heardAbout')}</Text>
-            <Chips<SignupSource> testID="signup-source" soft value={source} onChange={(v) => setSource(v === source ? '' : v)} disabled={busy} options={HEARD_FROM.map((v) => ({ value: v, label: labelOf(LANG, 'so', v) }))} />
+            <View style={LANG === 'ar' ? styles.flowRtl : styles.flowLtr}>
+              <Chips<SignupSource> testID="signup-source" soft value={source} onChange={(v) => setSource(v === source ? '' : v)} disabled={busy} options={HEARD_FROM.map((v) => ({ value: v, label: labelOf(LANG, 'so', v) }))} />
+            </View>
             {tgMissing ? (
               <View testID="tg-install-hint" style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
                 <Text style={[styles.hint, copyDirection, { color: colors.text }]}>{t(LANG, waOn ? 'tgInstallHint' : 'tgInstallOnly')}</Text>
@@ -561,7 +590,7 @@ export function LoginScreen() {
             {waOn ? <Button testID="signup-whatsapp" label={t(LANG, 'continueWhatsapp')} onPress={() => startSignup('whatsapp')} loading={busy} /> : null}
             {tgOn ? <Button testID="signup-telegram" label={t(LANG, 'continueTelegram')} onPress={() => startSignup('telegram')} {...(waOn ? { variant: 'secondary' as const, disabled: busy } : { loading: busy })} /> : null}
             {waOn || tgOn ? null : <Text testID="channels-off" style={[styles.hint, copyDirection, { color: colors.danger }]}>{t(LANG, 'channelsOff')}</Text>}
-            <Button testID="mode-signin" label={t(LANG, 'haveAccount')} onPress={() => { setMode('signin'); setMessage(null); }} variant="secondary" disabled={busy} />
+            <Button testID="mode-signin" label={t(LANG, 'haveAccount')} onPress={() => { setMode('signin'); setFieldErrors({}); setMessage(null); }} variant="secondary" disabled={busy} />
             {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={busy} /> : null}
           </View>
         ) : activeChannel === 'whatsapp' ? (
@@ -630,7 +659,7 @@ function LoginHelpCard({ lang }: { lang: Lang }) {
   const [err, setErr] = useState<string | null>(null);
   const helpEmailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const helpBodyRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const copyDir = lang === 'en' ? styles.dirLtr : styles.dirRtl;
+  const copyDir = copyDirectionFor(lang);
 
   const submit = async () => {
     setErr(null);
@@ -722,12 +751,12 @@ function LoginHelpCard({ lang }: { lang: Lang }) {
 }
 
 const styles = StyleSheet.create({
-  dirRtl: { textAlign: 'right' },
-  dirLtr: { textAlign: 'left' },
+  flowRtl: { direction: 'rtl' },
+  flowLtr: { direction: 'ltr' },
   helpTextarea: { minHeight: 76, textAlignVertical: 'top', paddingVertical: spacing.sm },
   flex: { flex: 1 },
   langRow: { alignItems: 'flex-end', marginBottom: 0 },
-  body: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg, gap: spacing.sm },
+  body: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg, paddingTop: spacing.xl, gap: spacing.sm },
   title: { textAlign: 'center', marginBottom: spacing.xs },
   form: { gap: spacing.sm },
   label: { fontSize: typeScale.bodySm.fontSize },
