@@ -392,6 +392,7 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
       {mode === 'menu' ? <SampleCards /> : null}
 
       <View style={styles.footer}>
+        {mode === 'menu' ? <Button testID="more-support" size="sm" variant="secondary" label={lang === 'en' ? 'Support & Suggestions' : 'الدعم والاقتراحات'} onPress={() => { const { navigationRef } = require('../navigation') as { navigationRef: { isReady: () => boolean; navigate: (s: string) => void } }; if (navigationRef.isReady()) navigationRef.navigate('Support'); }} /> : null}
         {mode === 'menu' ? <Button testID="more-guide" size="sm" variant="secondary" label={t(lang, 'guideFull')} onPress={() => { Linking.openURL(`${API_BASE_URL}/app/guide?lang=${lang}&app=1`).catch(() => undefined); }} /> : null}
         <Text variant="caption" testID="app-version" style={[styles.center, { color: colors.muted }]}>
           {t(lang, 'appVersionLabel')}: {[`${APP_VERSION} (${APP_BUILD})`, fixLabel()].filter(Boolean).join(' · ')}

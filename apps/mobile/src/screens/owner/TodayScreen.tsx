@@ -36,11 +36,31 @@ export const OwnerTodayScreen = ownerOnly(function OwnerToday() {
   const lang = currentLang();
   const navigate = useOwnerNav();
   const q = useQuery({ queryKey: ['platform', 'today'], queryFn: ({ signal }) => api.platformToday(signal) });
+  const supportQ = useQuery({ queryKey: ['platform', 'support', 'summary'], queryFn: ({ signal }) => api.platformSupportSummary(signal) });
   return (
     <OwnerPage q={q} testID="owner-today">
       {(d) => (
         <>
           <Approvals lang={lang} />
+          <SectionCard testID="owner-support-widget" title={lang === 'en' ? 'Support' : 'الدعم الفني'}>
+            <View style={ownerStyles.tiles}>
+              <KpiTile testID="support-kpi-unanswered" keepZero label={lang === 'en' ? 'Unanswered' : 'بدون رد'}
+                value={String(supportQ.data?.unanswered ?? 0)} tone={(supportQ.data?.unanswered ?? 0) > 0 ? 'warn' : 'ok'}
+                onPress={() => navigate('OwnerSupport')} />
+              <KpiTile testID="support-kpi-overdue" keepZero label={lang === 'en' ? 'Late (> 4h)' : 'متأخرة (+4س)'}
+                value={String(supportQ.data?.overdue ?? 0)} tone={(supportQ.data?.overdue ?? 0) > 0 ? 'critical' : 'ok'}
+                onPress={() => navigate('OwnerSupport')} />
+            </View>
+            {(supportQ.data?.recentOpen ?? []).length === 0 ? (
+              <Muted>{lang === 'en' ? 'No open tickets right now.' : 'مفيش تذاكر مفتوحة دلوقتي.'}</Muted>
+            ) : (
+              (supportQ.data?.recentOpen ?? []).map((t, i) => (
+                <LinkRow key={t.id} testID={`support-widget-ticket-${t.id}`} first={i === 0}
+                  title={`#${t.id} ${t.subject}`} value={t.overdue ? (lang === 'en' ? 'Late' : 'متأخرة') : ''}
+                  detail={t.agencyName || (lang === 'en' ? 'Login' : 'دخول')} onPress={() => navigate('OwnerSupport')} />
+              ))
+            )}
+          </SectionCard>
           <SectionCard testID="owner-needs" title={odt(lang, 'needsYou')}>
             {d.needs.length === 0 ? <Muted>{odt(lang, 'needsNone')}</Muted> : null}
             {d.needs.map((n, i) => (

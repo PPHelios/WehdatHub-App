@@ -22,6 +22,7 @@ export const OwnerMoreScreen = ownerOnly(function OwnerMore() {
   const navigate = useOwnerNav();
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={ownerStyles.page}>
+      <HomeRow testID="owner-more-OwnerSupport" icon="chat" title={lang === 'en' ? 'Support Desk' : 'الدعم الفني'} detail={lang === 'en' ? 'Tickets, labels, search, and trends' : 'التذاكر، الوسوم، البحث والرسوم البيانية'} onPress={() => navigate('OwnerSupport')} />
       {PAGES.map((p) => <HomeRow key={p.to} testID={`owner-more-${p.to}`} icon={p.icon} title={odt(lang, p.title)} detail={odt(lang, p.hint)} onPress={() => navigate(p.to)} />)}
       <HomeRow testID="work-as-broker" icon="key" title={odt(lang, 'workAsBroker')} detail={odt(lang, 'workAsBrokerHint')} onPress={() => workAsBroker(navigate)} />
     </ScrollView>

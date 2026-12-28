@@ -1,6 +1,7 @@
 // The app's JSON API (backend /api/v1): types and a small typed client, shared by the mobile app and the future website.
 import type { FeeDue, MaintenanceDue, PaymentFrequency, PaymentInput, PaymentOutcome, PaymentPlanInput, PaymentResale, PaymentResult } from './paymentMath';
 import type { NewAgencyPlan, OwnerApprovals, OwnerAgencies, OwnerAgencyFilter, OwnerAgencyInsight, OwnerDeletion, OwnerExtend, OwnerGrowth, OwnerMoney, OwnerService, OwnerPlanChange, OwnerProblemKind, OwnerProblems, OwnerProblemState, OwnerQuality, OwnerSettings, OwnerTargets, OwnerToday, SignupSource } from './ownerApi';
+import type { SupportAutocompleteItem, SupportCategory, SupportListResponse, SupportMessage, SupportStatus, SupportSummary, SupportTicket, SupportTicketDetail, SupportTrendPeriod, SupportTrends } from './supportApi';
 
 /** What a client made of a showing. */
 export const SHOWING_REASONS = ['liked', 'price', 'location', 'size', 'payment', 'offer'] as const;
@@ -2078,6 +2079,31 @@ export function createApiClient(opts: ApiClientOptions) {
     sendPaymentOffer: (id: string, commission?: string, currency?: string) => request<{ url: string; message: string; wa_url: string }>('POST', `/payment/offers/${encodeURIComponent(id)}/send`, commission === undefined ? {} : { commission, commission_currency: currency }),
     budgetFit: (q: BudgetFitQuery, signal?: AbortSignal) => request<BudgetFitResults>('GET', '/payment/fit', undefined, { ...q }, signal),
     unitAccessRequest: (code: string) => request<{ ok: true; already: boolean; access: 'granted' | 'pending' }>('POST', `/units/${encodeURIComponent(code)}/access-request`, {}),
+    // Support tickets (public login-page help, authenticated broker, and platform owner desk).
+    supportCreatePublic: (b: { phone: string; email?: string; subject?: string; body: string; platform?: 'android' | 'ios' | 'web' | 'login' }) =>
+      request<{ ok: true }>('POST', '/support/public', b),
+    supportList: (p: { status?: SupportStatus; limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+      request<SupportListResponse>('GET', '/support', undefined, { ...p }, signal),
+    supportCreate: (b: { subject?: string; category?: SupportCategory; body: string; platform?: 'android' | 'ios' | 'web'; appVersion?: string; attachmentBase64?: string; attachmentMime?: string }) =>
+      request<{ ok: true; ticket: SupportTicket }>('POST', '/support', b),
+    supportGet: (id: number | string, signal?: AbortSignal) =>
+      request<SupportTicketDetail>('GET', `/support/${encodeURIComponent(String(id))}`, undefined, undefined, signal),
+    supportReply: (id: number | string, b: { body: string; attachmentBase64?: string; attachmentMime?: string }) =>
+      request<{ ok: true; ticket: SupportTicket; message: SupportMessage }>('POST', `/support/${encodeURIComponent(String(id))}/reply`, b),
+    platformSupportSummary: (signal?: AbortSignal) =>
+      request<SupportSummary>('GET', '/platform/support/summary', undefined, undefined, signal),
+    platformSupportTrends: (period: SupportTrendPeriod, signal?: AbortSignal) =>
+      request<SupportTrends>('GET', '/platform/support/trends', undefined, { period }, signal),
+    platformSupportAutocomplete: (q: string, signal?: AbortSignal) =>
+      request<{ items: SupportAutocompleteItem[] }>('GET', '/platform/support/autocomplete', undefined, { q }, signal),
+    platformSupportList: (p: { status?: SupportStatus | 'all'; label?: string; q?: string; overdue?: boolean; limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+      request<SupportListResponse>('GET', '/platform/support', undefined, { status: p.status, label: p.label, q: p.q, overdue: p.overdue ? '1' : undefined, limit: p.limit, offset: p.offset }, signal),
+    platformSupportGet: (id: number | string, signal?: AbortSignal) =>
+      request<SupportTicketDetail>('GET', `/platform/support/${encodeURIComponent(String(id))}`, undefined, undefined, signal),
+    platformSupportReply: (id: number | string, b: { body: string; status?: SupportStatus }) =>
+      request<{ ok: true; ticket: SupportTicket; message: SupportMessage }>('POST', `/platform/support/${encodeURIComponent(String(id))}/reply`, b),
+    platformSupportUpdate: (id: number | string, b: { status?: SupportStatus; labels?: string[]; snoozedUntil?: string | null }) =>
+      request<{ ok: true; ticket: SupportTicket }>('PATCH', `/platform/support/${encodeURIComponent(String(id))}`, b),
   };
 }
 export type ApiClient = ReturnType<typeof createApiClient>;
