@@ -50,6 +50,22 @@ jest.mock('@callstack/liquid-glass', () => {
   return { __esModule: true, isLiquidGlassSupported: false, LiquidGlassView: View };
 });
 
+jest.mock('react-native-keyboard-controller', () => {
+  const React = require('react');
+  const { Text, View } = require('react-native');
+  const Toolbar = ({ children }) => React.createElement(View, { testID: 'keyboard-toolbar' }, children);
+  Toolbar.Prev = () => null;
+  Toolbar.Next = () => null;
+  Toolbar.Done = ({ text }) => (text ? React.createElement(Text, null, text) : null);
+  Toolbar.Content = ({ children }) => children ?? null;
+  Toolbar.Background = ({ children }) => children ?? null;
+  Toolbar.Group = ({ children }) => children ?? null;
+  return {
+    KeyboardProvider: ({ children }) => children,
+    KeyboardToolbar: Toolbar,
+  };
+});
+
 // Screens that open a Sheet need safe area values in tests.
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@dr.pogodin/react-native-fs', () => ({ unlink: jest.fn(async () => undefined), CachesDirectoryPath: '/cache' }));

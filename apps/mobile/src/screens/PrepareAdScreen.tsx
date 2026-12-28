@@ -183,7 +183,7 @@ export function PrepareAdScreen() {
   const canEditStyle = ad.canEditAgency && !ad.compoundPlaceId && routes.includes('Ads');
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
       <View style={[styles.info, { backgroundColor: colors.card }]}>
         <View style={styles.section}>
           <Text variant="bodySm" weight="bold" accessibilityRole="header" style={{ color: colors.text }}>{s.where}</Text>

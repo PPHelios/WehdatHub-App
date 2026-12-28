@@ -379,7 +379,7 @@ export function SettingsHubScreen() {
         ) : null}
 
         {activeTab === 'business' ? (
-          <ScrollView contentContainerStyle={styles.pad} style={{ backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={styles.pad} style={{ backgroundColor: colors.bg }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
             <AppSettings section="business" />
             {!isSolo ? <AppSettings section="permissions" /> : null}
             <FxRatesScreen embedded />

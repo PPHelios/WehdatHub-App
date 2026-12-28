@@ -512,7 +512,7 @@ export function AddUnitScreen() {
 
   return (
     <KeyboardLift style={[styles.screen, { backgroundColor: colors.bg }]}>
-      <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={[styles.content, saving && styles.locked]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets scrollEnabled={!dragging} pointerEvents={saving ? 'none' : 'auto'}>
+      <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={[styles.content, saving && styles.locked]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets scrollEnabled={!dragging} pointerEvents={saving ? 'none' : 'auto'}>
         {!editCode && !importId && canWhatsApp ? (
           <Button
             testID="add-from-whatsapp"

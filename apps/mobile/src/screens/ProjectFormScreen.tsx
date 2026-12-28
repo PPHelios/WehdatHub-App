@@ -183,7 +183,7 @@ export function ProjectFormScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.bg }]}>
-      <ScrollView ref={scroll} style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.content, saving && styles.locked]} keyboardShouldPersistTaps="handled" scrollEnabled={!dragging} pointerEvents={saving || !ready ? 'none' : 'auto'}>
+      <ScrollView ref={scroll} style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.content, saving && styles.locked]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets scrollEnabled={!dragging} pointerEvents={saving || !ready ? 'none' : 'auto'}>
         <Text style={{ color: colors.muted }}>{T.legend}</Text>
         {!editing ? (
           <View style={styles.steps} testID="step-bar">

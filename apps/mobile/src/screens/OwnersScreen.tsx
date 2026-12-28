@@ -246,7 +246,7 @@ export function OwnerScreen() {
     setMsg(r.nameRequested ? ot(lang, 'renameSent') : ot(lang, 'saved'));
   });
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
       <View testID="owner-profile" style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.identity}>
           <View style={styles.person}>

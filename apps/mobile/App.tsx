@@ -4,8 +4,10 @@ import { markIntroSeen } from './src/firstVisit';
 import { Alert, AppState, I18nManager, Linking, StatusBar, useColorScheme } from 'react-native';
 import { BusyProvider } from './src/busy';
 import { ToastHost, toast } from './src/components/Toast';
+import { KeypadDoneBar } from './src/components/KeypadDoneBar';
 import { KeyboardLift } from './src/components/KeyboardLift';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, focusManager } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
@@ -315,6 +317,7 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={sx.flex1}>
+    <KeyboardProvider>
     <SafeAreaProvider>
       <StatusBar barStyle={scheme === 'dark' && !opening ? 'light-content' : 'dark-content'} />
       {tooOld ? (
@@ -340,10 +343,12 @@ export default function App() {
           <BiometricOfferSheet />
           <StagingBar onMain={() => queries.clear()} />
           <ToastHost />
+          <KeypadDoneBar />
         </PersistQueryClientProvider>
       )}
       <Splash blocked={Boolean(tooOld) || (locked && status === 'signedIn')} onSpotScreen={onFirstPage} />
     </SafeAreaProvider>
+    </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }

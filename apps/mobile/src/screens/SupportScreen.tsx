@@ -93,6 +93,7 @@ export function SupportScreen() {
     try { await listQ.refetch(); } finally { setRefreshing(false); }
   };
 
+  const bodyRef = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   const canSend = body.trim().length > 0 && !createM.isPending;
 
   return (
@@ -101,6 +102,8 @@ export function SupportScreen() {
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.page}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       <SectionCard
@@ -132,6 +135,9 @@ export function SupportScreen() {
           value={subject}
           onChangeText={setSubject}
           maxLength={160}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => bodyRef.current?.focus()}
           placeholder={L(lang, 'مثلاً: مشكلة في إضافة صورة وحدة', 'e.g. Trouble uploading unit photo')}
           placeholderTextColor={colors.muted}
           style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.card }]}
@@ -139,6 +145,7 @@ export function SupportScreen() {
         />
         <Text variant="caption" style={{ color: colors.muted }}>{L(lang, 'التفاصيل', 'Details')}</Text>
         <TextInput
+          ref={bodyRef}
           testID="support-body-input"
           value={body}
           onChangeText={setBody}
@@ -286,6 +293,8 @@ export function SupportTicketScreen() {
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.page}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       <SectionCard title={`#${ticket.id} ${ticket.subject}`}>

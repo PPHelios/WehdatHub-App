@@ -2,7 +2,7 @@ import { track } from '../analytics';
 import React, { useEffect, useRef, useState } from 'react';
 import { timed } from '../usage';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { AppText as Text } from '../components/AppText';
+import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
@@ -42,6 +42,7 @@ export function NewLeadScreen() {
   const picked = useRoute<RouteProp<RootStackParams, 'NewLead'>>().params;
   // Kept from the first opening: coming back from the contact picker brings new params without it.
   const reviewItem = useRef(picked?.reviewItem).current;
+  const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const planState = usePlanState();
   // Owner and manager (not a solo workspace) choose who gets the new lead before saving.
   const me = useAuth((s) => s.broker);
@@ -165,7 +166,7 @@ export function NewLeadScreen() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
       <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <Button testID="from-contacts" size="sm" variant="secondary" label={t(lang, 'fromContacts')} onPress={() => nav.navigate('Contacts')} />
         <Field label={t(lang, 'pasteFrom')} value={paste} onChangeText={setPaste} multiline testID="lead-paste" placeholder={t(lang, 'pasteHint')} />
@@ -173,8 +174,8 @@ export function NewLeadScreen() {
         {notice ? <Text style={{ color: colors.primaryInk }}>{notice}</Text> : null}
       </View>
       <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.card }]}>
-        <Field label={t(lang, 'leadName')} value={name} onChangeText={setName} testID="lead-name" />
-        <PhoneField lang={lang} label={t(lang, 'leadPhone')} value={phone} onChangeText={setPhone} testID="lead-phone" />
+        <Field label={t(lang, 'leadName')} value={name} onChangeText={setName} testID="lead-name" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => phoneRef.current?.focus()} />
+        <PhoneField ref={phoneRef} lang={lang} label={t(lang, 'leadPhone')} value={phone} onChangeText={setPhone} testID="lead-phone" returnKeyType="done" />
         {extraPhones.map((p, i) => <PhoneField lang={lang} key={i} label={`${t(lang, 'leadPhone')} ${i + 2}`} value={p} onChangeText={(value) => setExtraPhones((phones) => phones.map((current, j) => i === j ? value : current))} testID={`lead-phone-${i + 2}`} />)}
         <Chips<ApiLead['kind']> options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k][lang === 'ar' ? 0 : 1] }))} value={kind} onChange={setKind} />
         {kind === 'buyer' || kind === 'tenant' ? <LeadRequestFields lang={lang} tenant={kind === 'tenant'} expanded value={requestCriteria} onChange={setRequestCriteria} /> : null}

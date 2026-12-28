@@ -75,7 +75,7 @@ export function BudgetFitScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
-      <ScrollView style={styles.flex} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ScrollView style={styles.flex} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
         <Field testID="fit-down" label={s.fitDown} value={down} onChangeText={again(setDown)} keyboardType="numbers-and-punctuation" invalid={downValue === null} />
         <Field testID="fit-installment" label={s.fitInstallment} value={installment} onChangeText={again(setInstallment)} keyboardType="numbers-and-punctuation" invalid={installmentValue === null} />
         <Chips<PaymentFrequency> testID="fit-frequency" value={frequency} onChange={again(setFrequency)} options={(['monthly', 'quarterly', 'semi_annual', 'annual'] as const).map((f) => ({ value: f, label: s[f] }))} />

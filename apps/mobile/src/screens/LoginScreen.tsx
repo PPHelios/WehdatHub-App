@@ -108,6 +108,10 @@ export function LoginScreen() {
     if (token) setCode('');
   }, []);
   const codeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const agencyRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const emailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const referralRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [message, setMessage] = useState<{ text: (lang: Lang) => string; bad: boolean } | null>(null);
 
   // Restore last chosen/broker language after sign-out so Arabic doesn't flip back to English on EN phones.
@@ -431,7 +435,7 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <HeaderWash rtl={LANG === 'ar'} fullScreen />
-      <ScrollView contentContainerStyle={[styles.body, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.body, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={styles.langRow}>
           <SegmentedControl
             testID="login-lang"
@@ -470,7 +474,7 @@ export function LoginScreen() {
         {intro ? null : step === 'phone' && mode === 'signin' ? (
           <View style={styles.form}>
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabel')}</Text>
-            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!anyBusy} />
+            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} onBlur={() => { if (phone.trim() && !phoneSchema.safeParse(phone).success) setMessage({ text: (lang) => t(lang, 'badPhone'), bad: true }); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" returnKeyType="go" onSubmitEditing={() => { if (waOn && !anyBusy) startWaLogin(); else if (tgOn && !anyBusy) requestCode(); }} placeholder="01012345678" placeholderTextColor={colors.muted} editable={!anyBusy} />
             <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, waOn ? 'phoneHintWa' : tgOn ? 'phoneHint' : 'channelsOff')}</Text>
             {bioAvailable ? <Button testID="signin-biometric" label={t(LANG, 'bioSignInBtn')} onPress={signInBio} loading={bioBusy} disabled={busy} /> : null}
             {waOn ? <Button testID="signin-whatsapp" label={t(LANG, 'waLoginLink')} onPress={startWaLogin} {...(bioAvailable ? { variant: 'secondary' as const, loading: busy, disabled: bioBusy } : { loading: busy, disabled: bioBusy })} /> : null}
@@ -517,22 +521,22 @@ export function LoginScreen() {
               </View>
             ) : null}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'yourName')}</Text>
-            <TextInput testID="signup-name" style={input} value={name} onChangeText={setName} placeholder={t(LANG, 'yourName')} placeholderTextColor={colors.muted} editable={!busy} />
+            <TextInput testID="signup-name" style={input} value={name} onChangeText={setName} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => (tier === 'team' ? agencyRef : phoneRef).current?.focus()} placeholder={t(LANG, 'yourName')} placeholderTextColor={colors.muted} editable={!busy} />
             {tier === 'team' ? (
               <>
                 <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'agencyName')}</Text>
-                <TextInput testID="signup-agency" style={input} value={agency} onChangeText={setAgency} placeholder={t(LANG, 'agencyName')} placeholderTextColor={colors.muted} editable={!busy} />
+                <TextInput ref={agencyRef} testID="signup-agency" style={input} value={agency} onChangeText={setAgency} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => phoneRef.current?.focus()} placeholder={t(LANG, 'agencyName')} placeholderTextColor={colors.muted} editable={!busy} />
               </>
             ) : null}
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'phoneLabelSignup')}</Text>
-            <TextInput testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
+            <TextInput ref={phoneRef} testID="phone-input" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={phone} onChangeText={(v) => { typed.current = true; setPhone(v); if (message?.bad) setMessage(null); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailRef.current?.focus()} placeholder="01012345678" placeholderTextColor={colors.muted} editable={!busy} />
             <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'emailLabel')}</Text>
-            <TextInput testID="signup-email" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={email} onChangeText={(v) => { setEmail(v); if (message?.bad) setMessage(null); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" placeholder="name@example.com" placeholderTextColor={colors.muted} editable={!busy} />
+            <TextInput ref={emailRef} testID="signup-email" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={email} onChangeText={(v) => { setEmail(v); if (message?.bad) setMessage(null); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" returnKeyType={showReferral ? 'next' : 'done'} submitBehavior={showReferral ? 'submit' : 'blurAndSubmit'} onSubmitEditing={() => { if (showReferral) referralRef.current?.focus(); }} placeholder="name@example.com" placeholderTextColor={colors.muted} editable={!busy} />
             <Text style={[styles.hint, copyDirection, { color: colors.muted }]}>{t(LANG, 'emailHint')}</Text>
             {showReferral ? (
               <>
                 <Text style={[styles.label, copyDirection, { color: colors.muted }]}>{t(LANG, 'referralLabel')}</Text>
-                <TextInput testID="signup-referral" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={referral} onChangeText={(v) => { setReferral(v); if (message?.bad) setMessage(null); }} autoCapitalize="characters" autoCorrect={false} maxLength={6} placeholder="ABC123" placeholderTextColor={colors.muted} editable={!busy} />
+                <TextInput ref={referralRef} testID="signup-referral" style={[input, sx.textAlignLeft_writingDirectionLtr]} value={referral} onChangeText={(v) => { setReferral(v); if (message?.bad) setMessage(null); }} autoCapitalize="characters" autoCorrect={false} maxLength={6} returnKeyType="done" placeholder="ABC123" placeholderTextColor={colors.muted} editable={!busy} />
               </>
             ) : (
               <PressableScale soft testID="referral-toggle" onPress={() => setShowReferral(true)} hitSlop={8}>
@@ -624,6 +628,8 @@ function LoginHelpCard({ lang }: { lang: Lang }) {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const helpEmailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const helpBodyRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const copyDir = lang === 'en' ? styles.dirLtr : styles.dirRtl;
 
   const submit = async () => {
@@ -675,22 +681,30 @@ function LoginHelpCard({ lang }: { lang: Lang }) {
             value={helpPhone}
             onChangeText={setHelpPhone}
             keyboardType="phone-pad"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => helpEmailRef.current?.focus()}
             placeholder={t(lang, 'loginHelpPhonePh')}
             placeholderTextColor={colors.muted}
             editable={!sending}
           />
           <TextInput
+            ref={helpEmailRef}
             testID="login-help-email"
             style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.bg }]}
             value={helpEmail}
             onChangeText={setHelpEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => helpBodyRef.current?.focus()}
             placeholder={t(lang, 'loginHelpEmailPh')}
             placeholderTextColor={colors.muted}
             editable={!sending}
           />
           <TextInput
+            ref={helpBodyRef}
             testID="login-help-body"
             style={[styles.input, styles.helpTextarea, { borderColor: colors.border, color: colors.text, backgroundColor: colors.bg }, copyDir]}
             value={helpBody}

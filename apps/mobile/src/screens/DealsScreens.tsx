@@ -400,7 +400,7 @@ export function PortalScreen() {
         const convertedItems = d.items.filter((x) => str(x.status) === 'assigned');
         const visibleItems = filter === 'pending' ? pendingItems : convertedItems;
         return (
-        <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'portalIntro')}</Text>
           {d.items.length > 0 ? (
             <Chips<'pending' | 'converted'>

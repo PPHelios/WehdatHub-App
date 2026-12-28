@@ -110,7 +110,7 @@ export function CompareScreen() {
     try { const r = await api.compare(codes.map((c) => c.trim()).filter(Boolean), clientLang(), params?.lead); setUrl(r.url); await qc.invalidateQueries({ queryKey: ['recentComparisons'] }); } catch (e) { setMsg(toastError(errorText(e, lang))); } finally { setBusy(false); }
   };
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
       <Text style={{ color: colors.muted }}>{t(lang, 'slMax')}</Text>
       {codes.map((c, i) => <Field key={i} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} autoCapitalize="characters" testID={`compare-code-${i}`} />)}
       {msg ? <Text testID="compare-msg" style={{ color: colors.danger }}>{msg}</Text> : null}
@@ -292,7 +292,7 @@ export function FxRatesScreen({ embedded = false }: { embedded?: boolean }) {
     <Gate q={query}>
       {(d) => {
         const form = <FxForm data={d} lang={lang} onSaved={() => { query.refetch(); }} />;
-        return embedded ? form : <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">{form}</ScrollView>;
+        return embedded ? form : <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>{form}</ScrollView>;
       }}
     </Gate>
   );

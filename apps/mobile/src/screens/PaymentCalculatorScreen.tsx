@@ -137,7 +137,7 @@ function Calculator({ source, units, types, picked, onPick, lead, online }: {
   return (
     <View ref={frame} collapsable={false} style={styles.flex} onLayout={() => frame.current?.measureInWindow?.((_x, y) => setTop(y))}>
       <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top}>
-        <ScrollView style={styles.flex} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView style={styles.flex} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {!online ? <StatusBanner tone="warn" testID="payment-offline" message={s.offline} /> : null}
           <Text variant="heading" accessibilityRole="header" style={{ color: colors.text }}>{title}</Text>
           {source.unit?.price ? <Text style={{ color: colors.muted }}>{money(lang, source.unit.price, source.unit.currency || 'EGP')}</Text> : null}
