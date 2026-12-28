@@ -19,7 +19,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { useRights } from '../rights';
 import { SPRING } from '../motion';
-import { useTheme, withAlpha } from '../theme';
+import { creditRingPalette, useTheme, withAlpha } from '../theme';
 
 const LANG_AR: Lang = 'ar';
 const LANG_EN: Lang = 'en';
@@ -74,14 +74,7 @@ function polar(cx: number, cy: number, r: number, deg: number): [number, number]
 
 /** Multi-stop jewel palette aligned to the active theme mode. */
 function ringStops(level: Level, dark: boolean): { stops: [string, string, string]; glow: string } {
-  if (dark) {
-    if (level === 'low') return { stops: ['#b91c1c', '#ef4444', '#fca5a5'], glow: '#ef4444' };
-    if (level === 'warn') return { stops: ['#d97706', '#f59e0b', '#fcd34d'], glow: '#f59e0b' };
-    return { stops: ['#10b981', '#34d399', '#6ee7b7'], glow: '#34d399' };
-  }
-  if (level === 'low') return { stops: ['#7f1d1d', '#b91c1c', '#e87166'], glow: '#dc2626' };
-  if (level === 'warn') return { stops: ['#92400e', '#c2610c', '#f59e0b'], glow: '#f59e0b' };
-  return { stops: ['#0a5c4b', '#0f766e', '#14b8a6'], glow: '#14b8a6' };
+  return creditRingPalette(dark)[level];
 }
 
 /**
@@ -267,8 +260,9 @@ export function SearchCreditRings({ data, loading = false, error = false, ar = f
     accessibilityLabel = `${pText}${aText}`;
   }
 
-  const trackStart = dark ? '#0b100e' : '#bfcfc8';
-  const trackEnd = dark ? '#26342e' : '#e8efec';
+  const ringPalette = creditRingPalette(dark);
+  const trackStart = ringPalette.trackStart;
+  const trackEnd = ringPalette.trackEnd;
   const rimColor = dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.92)';
   const tickColor = withAlpha(dark ? colors.logoGold : colors.primaryInk, dark ? 0.28 : 0.26);
 
@@ -303,9 +297,9 @@ export function SearchCreditRings({ data, loading = false, error = false, ar = f
             <Stop offset="100%" stopColor={aPalette.stops[2]} />
           </LinearGradient>
           <LinearGradient id={sheenId} x1="0%" y1="0%" x2="100%" y2="0%">
-            <Stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
-            <Stop offset="50%" stopColor="#ffffff" stopOpacity="0.95" />
-            <Stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+            <Stop offset="0%" stopColor={ringPalette.specular} stopOpacity="0" />
+            <Stop offset="50%" stopColor={ringPalette.specular} stopOpacity="0.95" />
+            <Stop offset="100%" stopColor={ringPalette.specular} stopOpacity="0" />
           </LinearGradient>
           <Mask id={maskId}>
             <Rect width={size} height={size} fill="black" />

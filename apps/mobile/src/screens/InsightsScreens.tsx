@@ -10,6 +10,7 @@ import { formatEgp, ltr, type CommissionView, type Lang } from '@wehdathub/share
 import type { RootStackParams } from '../navigation';
 import { api } from '../api';
 import { currentLang } from '../auth';
+import { isSoloAccount } from '../soloAccount';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { HeroMetricCard, VerticalBarChart } from '../components/Charts';
@@ -348,7 +349,7 @@ export function DashboardScreen({ embedded = false, ranking = false }: { embedde
       <SectionCard testID="dash-money" title={t(lang, personal ? 'dashTabMyEarnings' : 'dashTabMoney')} subtitle={d.commission ? t(lang, 'cmPeriodHint') : undefined}>
         {d.commission ? <>
           <CommissionNumbers data={d.commission} lang={lang} solo={personal} onPick={openMoney} />
-          {noRateText(d.commission, lang) ? <StatusBanner testID="cm-no-rate" tone="warn" message={noRateText(d.commission, lang)} /> : null}
+          {!personal && noRateText(d.commission, lang) ? <StatusBanner testID="cm-no-rate" tone="warn" message={noRateText(d.commission, lang)} /> : null}
           {openDeals ? <Button testID="money-counted" size="sm" variant="quiet" label={t(lang, 'cmCounted').replace('{n}', num(d.deals.n))} onPress={openDeals} /> : null}
         </> : null}
         {d.personalCommission?.original?.length ? (
@@ -515,9 +516,11 @@ export function WinLossScreen() {
       <SectionCard title={t(lang, 'ixWhyLost')}>
         {d.reasons.length ? d.reasons.map((r) => <StatRow key={r.key} label={reasonLabel(lang, r.key)} value={ltr(`${r.n} (${r.pct}%)`)} pct={r.pct} />) : <Text style={{ color: colors.muted }}>{t(lang, 'ixNoneShort')}</Text>}
       </SectionCard>
-      <SectionCard title={t(lang, 'ixPerBroker')}>
-        {d.brokers.map((g) => <StatRow key={g.key} label={g.name || '—'} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
-      </SectionCard>
+      {!isSoloAccount() ? (
+        <SectionCard title={t(lang, 'ixPerBroker')}>
+          {d.brokers.map((g) => <StatRow key={g.key} label={g.name || '—'} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
+        </SectionCard>
+      ) : null}
       <SectionCard title={t(lang, 'ixPerSource')}>
         {d.sources.map((g) => <StatRow key={g.key} label={sourceLabel(g.key, lang)} value={`${ltr(`${g.won}/${g.lost}`)} · ${rate(g.rate)}`} pct={g.rate ?? 0} />)}
       </SectionCard>

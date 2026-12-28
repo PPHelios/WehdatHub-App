@@ -25,7 +25,8 @@ export function CommissionNumbers({ data, lang, solo, view, onPick }: { data: Nu
       {shown.map((v) => {
         const foreign = Object.keys(data.summary[v] ?? {}).length > 1 && data.estimates[v] != null;
         const hint = [foreign ? `≈ ${formatMinor(`${data.estimates[v]}00`, 'EGP')}` : '', count(v) ? dealCount(lang, count(v)) : ''].filter(Boolean).join(' · ');
-        return <KpiTile key={v} keepZero testID={`cm-${v}`} label={t(lang, COMMISSION_LABEL[v])} value={amounts(data.summary[v])} hint={hint || undefined}
+        const label = solo && v === 'payout' ? t(lang, 'cmPayoutSolo') : solo && v === 'office' ? t(lang, 'cmOfficeSolo') : t(lang, COMMISSION_LABEL[v]);
+        return <KpiTile key={v} keepZero testID={`cm-${v}`} label={label} value={amounts(data.summary[v])} hint={hint || undefined}
           tone={tone(v)} selected={view ? v === view : undefined} onPress={() => onPick(v)} />;
       })}
     </View>

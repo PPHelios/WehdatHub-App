@@ -198,6 +198,27 @@ export function themeFor(scheme: Scheme) {
   };
 }
 
+/** Multi-stop jewel palette for the luminous credit ring around the Search button. */
+export function creditRingPalette(dark: boolean) {
+  return dark
+    ? {
+        ok: { stops: ['#10b981', '#34d399', '#6ee7b7'] as [string, string, string], glow: '#34d399' },
+        warn: { stops: ['#d97706', '#f59e0b', '#fcd34d'] as [string, string, string], glow: '#f59e0b' },
+        low: { stops: ['#b91c1c', '#ef4444', '#fca5a5'] as [string, string, string], glow: '#ef4444' },
+        trackStart: '#0b100e',
+        trackEnd: '#26342e',
+        specular: '#ffffff',
+      }
+    : {
+        ok: { stops: ['#0a5c4b', '#0f766e', '#14b8a6'] as [string, string, string], glow: '#14b8a6' },
+        warn: { stops: ['#92400e', '#c2610c', '#f59e0b'] as [string, string, string], glow: '#f59e0b' },
+        low: { stops: ['#7f1d1d', '#b91c1c', '#e87166'] as [string, string, string], glow: '#dc2626' },
+        trackStart: '#bfcfc8',
+        trackEnd: '#e8efec',
+        specular: '#ffffff',
+      };
+}
+
 export function useTheme() {
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   const appearance = usePrefs((s) => s.appearance);
