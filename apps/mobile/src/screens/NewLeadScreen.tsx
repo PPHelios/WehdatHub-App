@@ -1,7 +1,8 @@
 import { track } from '../analytics';
 import React, { useEffect, useRef, useState } from 'react';
 import { timed } from '../usage';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -166,7 +167,7 @@ export function NewLeadScreen() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
+    <KeyboardAwareScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" bottomOffset={spacing.xl + 48}>
       <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <Button testID="from-contacts" size="sm" variant="secondary" label={t(lang, 'fromContacts')} onPress={() => nav.navigate('Contacts')} />
         <Field label={t(lang, 'pasteFrom')} value={paste} onChangeText={setPaste} multiline testID="lead-paste" placeholder={t(lang, 'pasteHint')} />
@@ -203,7 +204,7 @@ export function NewLeadScreen() {
         // A choice closes the sheet first and then runs, so wait a tick to see whether one was made.
         if (leave) setTimeout(() => { if (onDismiss.current === leave) leave(); }, 0);
       }} cancelLabel={t(lang, 'cancel')} testID="lead-erased-sheet" />
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

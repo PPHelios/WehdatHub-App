@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Expandable } from './Expandable';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { ApiLead, Lang, LeadRequestCriteria } from '@wehdathub/shared';
 import { api } from '../api';
-import { spacing, typeScale, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { t } from '../i18n';
 import { options, PROPERTY_TYPES } from '../unitOptions';
 import { AppText as Text } from './AppText';
@@ -11,6 +10,7 @@ import { Button } from './Button';
 import { Chip } from './Chip';
 import { Chips } from './Chips';
 import { Field } from './Field';
+import { PressableScale } from './PressableScale';
 
 export function LeadRequestFields({ lang, tenant, value, onChange, expanded = false }: {
   lang: Lang;
@@ -19,11 +19,11 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
   value: LeadRequestCriteria;
   onChange: (criteria: LeadRequestCriteria) => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, elev } = useTheme();
   const hasCriteria = Boolean(value.place || value.type || value.types?.length || value.budget || value.bedrooms_min || value.bedrooms_max);
   const [open, setOpen] = useState(hasCriteria);
   const [preview, setPreview] = useState<{ total: number; summary: string; alertsEligible: boolean; usingDefaultFx: string[] } | null>(null);
-  const [placeSuggestions, setPlaceSuggestions] = useState<{ id: string; kind: string; label: string }[]>([]);
+  const [placeSuggestions, setPlaceSuggestions] = useState<{ id: string; label: string; path: string }[]>([]);
   const seqRef = useRef(0);
   const placeSeqRef = useRef(0);
   // The label just chosen from the list: asking for it again would only bring the list back.
@@ -40,8 +40,8 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
           if (placeSeqRef.current !== seq) return;
           const items = (res.items || []).slice(0, 6).map((it) => ({
             id: `${it.kind}:${it.id}`,
-            kind: it.kind,
             label: (lang === 'ar' ? it.name_ar || it.name_en : it.name_en || it.name_ar) || '',
+            path: it.path || '',
           })).filter((x) => x.label);
           setPlaceSuggestions(items);
         })
@@ -86,61 +86,72 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
 
   const currency = value.currency ?? 'EGP';
   const showDefaultFx = preview && currency !== 'EGP' && preview.usingDefaultFx.includes(currency);
+  const fields = (
+    <View style={{ gap: spacing.sm }}>
+      <Field label={t(lang, 'requestPlace')} value={value.place ?? ''}
+        onChangeText={(place) => { pickedRef.current = null; onChange({ ...value, place }); }} maxLength={120} />
+      {placeSuggestions.length > 0 ? (
+        <View testID="request-place-list" style={[styles.list, elev('md'), { borderColor: colors.border, backgroundColor: colors.card }]}>
+          {placeSuggestions.map((s) => (
+            <PressableScale soft key={s.id} accessibilityRole="button" style={styles.opt}
+              onPress={() => { pickedRef.current = s.label.trim(); setPlaceSuggestions([]); onChange({ ...value, place: s.label }); }}>
+              <Text variant="body" weight="bold" style={{ color: colors.text }}>{s.label}</Text>
+              {s.path ? <Text variant="bodySm" style={{ color: colors.muted }}>{s.path}</Text> : null}
+            </PressableScale>
+          ))}
+        </View>
+      ) : null}
+      <Text>{t(lang, 'requestUnitType')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+        {GROUPS.map((g) => {
+          const active = g.items.length > 0 && g.items.every((k) => selectedTypes.includes(k)) && selectedTypes.length === g.items.length;
+          return (
+            <Chip key={g.key} label={lang === 'ar' ? g.ar : g.en} selected={active} onPress={() => applyGroup(g.items)} />
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+        {[{ value: '', label: t(lang, 'requestAnyType') }, ...options(PROPERTY_TYPES, lang)].map((opt) => {
+          const active = opt.value === '' ? selectedTypes.length === 0 : selectedTypes.includes(opt.value);
+          return (
+            <Chip key={opt.value || '__any'} label={opt.label} selected={active} onPress={() => toggleType(opt.value)} />
+          );
+        })}
+      </View>
+      <Field testID="request-rooms-from" label={t(lang, 'requestRoomsFrom')} value={value.bedrooms_min ?? ''}
+        onChangeText={(bedrooms_min) => onChange({ ...value, bedrooms_min })} keyboardType="number-pad" maxLength={2} />
+      <Field testID="request-rooms-to" label={t(lang, 'requestRoomsTo')} value={value.bedrooms_max ?? ''}
+        onChangeText={(bedrooms_max) => onChange({ ...value, bedrooms_max })} keyboardType="number-pad" maxLength={2} />
+      <Field label={t(lang, tenant ? 'requestMaxRent' : 'requestMaxPurchase')}
+        value={value.budget ?? ''} onChangeText={(budget) => onChange({ ...value, budget })} keyboardType="number-pad" maxLength={12} />
+      <Text>{t(lang, 'requestCurrency')}</Text>
+      <Chips value={currency}
+        options={['EGP', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))}
+        onChange={(c) => onChange({ ...value, currency: c })} />
+      {preview ? (
+        <View style={{ gap: 2 }}>
+          <Text style={{ color: colors.text, fontSize: typeScale.bodySm.fontSize }}>
+            {`${preview.summary} · ${preview.total} ${t(lang, 'matchesN')}${showDefaultFx ? ` · ${t(lang, 'requestDefaultFx')}` : ''}`}
+          </Text>
+          <Text style={{ color: preview.alertsEligible ? colors.primaryInk : colors.muted, fontSize: typeScale.caption.fontSize }}>
+            {t(lang, preview.alertsEligible ? 'requestAlertsWillTurnOn' : 'requestAlertsBlockedShort')}
+          </Text>
+        </View>
+      ) : null}
+      <Text style={{ color: colors.muted, fontSize: typeScale.caption.fontSize }}>{t(lang, 'requestAlertRule')}</Text>
+    </View>
+  );
   return (
     <View style={{ gap: spacing.sm }}>
       {expanded
         ? <Text style={{ color: colors.text, fontWeight: '600' }}>{t(lang, 'leadRequestOptional')}</Text>
         : <Button variant="secondary" size="sm" onPress={() => setOpen(!open)} label={t(lang, 'leadRequestOptional')} />}
-      <Expandable open={open || expanded}><View style={{ gap: spacing.sm }}>
-        <Field label={t(lang, 'requestPlace')} value={value.place ?? ''}
-          onChangeText={(place) => { pickedRef.current = null; onChange({ ...value, place }); }} maxLength={120} />
-        {placeSuggestions.length > 0 ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-            {placeSuggestions.map((s) => (
-              <Chip key={s.id} label={`${s.kind === 'compound' ? '🏘 ' : s.kind === 'subzone' ? '📍 ' : '🗺 '}${s.label}`}
-                onPress={() => { pickedRef.current = s.label.trim(); setPlaceSuggestions([]); onChange({ ...value, place: s.label }); }} />
-            ))}
-          </View>
-        ) : null}
-        <Text>{t(lang, 'requestUnitType')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-          {GROUPS.map((g) => {
-            const active = g.items.length > 0 && g.items.every((k) => selectedTypes.includes(k)) && selectedTypes.length === g.items.length;
-            return (
-              <Chip key={g.key} label={lang === 'ar' ? g.ar : g.en} selected={active} onPress={() => applyGroup(g.items)} />
-            );
-          })}
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-          {[{ value: '', label: t(lang, 'requestAnyType') }, ...options(PROPERTY_TYPES, lang)].map((opt) => {
-            const active = opt.value === '' ? selectedTypes.length === 0 : selectedTypes.includes(opt.value);
-            return (
-              <Chip key={opt.value || '__any'} label={opt.label} selected={active} onPress={() => toggleType(opt.value)} />
-            );
-          })}
-        </View>
-        <Field testID="request-rooms-from" label={t(lang, 'requestRoomsFrom')} value={value.bedrooms_min ?? ''}
-          onChangeText={(bedrooms_min) => onChange({ ...value, bedrooms_min })} keyboardType="number-pad" maxLength={2} />
-        <Field testID="request-rooms-to" label={t(lang, 'requestRoomsTo')} value={value.bedrooms_max ?? ''}
-          onChangeText={(bedrooms_max) => onChange({ ...value, bedrooms_max })} keyboardType="number-pad" maxLength={2} />
-        <Field label={t(lang, tenant ? 'requestMaxRent' : 'requestMaxPurchase')}
-          value={value.budget ?? ''} onChangeText={(budget) => onChange({ ...value, budget })} keyboardType="number-pad" maxLength={12} />
-        <Text>{t(lang, 'requestCurrency')}</Text>
-        <Chips value={currency}
-          options={['EGP', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))}
-          onChange={(c) => onChange({ ...value, currency: c })} />
-        {preview ? (
-          <View style={{ gap: 2 }}>
-            <Text style={{ color: colors.text, fontSize: typeScale.bodySm.fontSize }}>
-              {`${preview.summary} · ${preview.total} ${t(lang, 'matchesN')}${showDefaultFx ? ` · ${t(lang, 'requestDefaultFx')}` : ''}`}
-            </Text>
-            <Text style={{ color: preview.alertsEligible ? colors.primaryInk : colors.muted, fontSize: typeScale.caption.fontSize }}>
-              {t(lang, preview.alertsEligible ? 'requestAlertsWillTurnOn' : 'requestAlertsBlockedShort')}
-            </Text>
-          </View>
-        ) : null}
-        <Text style={{ color: colors.muted, fontSize: typeScale.caption.fontSize }}>{t(lang, 'requestAlertRule')}</Text>
-      </View></Expandable>
+      {expanded || open ? fields : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  list: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  opt: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+});

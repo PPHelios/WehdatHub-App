@@ -52,7 +52,7 @@ jest.mock('@callstack/liquid-glass', () => {
 
 jest.mock('react-native-keyboard-controller', () => {
   const React = require('react');
-  const { Text, View } = require('react-native');
+  const { ScrollView, Text, View } = require('react-native');
   const Toolbar = ({ children }) => React.createElement(View, { testID: 'keyboard-toolbar' }, children);
   Toolbar.Prev = () => null;
   Toolbar.Next = () => null;
@@ -61,6 +61,7 @@ jest.mock('react-native-keyboard-controller', () => {
   Toolbar.Background = ({ children }) => children ?? null;
   Toolbar.Group = ({ children }) => children ?? null;
   return {
+    KeyboardAwareScrollView: ScrollView,
     KeyboardProvider: ({ children }) => children,
     KeyboardToolbar: Toolbar,
   };
