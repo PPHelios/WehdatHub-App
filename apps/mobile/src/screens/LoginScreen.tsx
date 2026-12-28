@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppText as Text, AppTextInput as TextInput } from '../components/AppText';
 import { ApiClientError, SIGNUP_SOURCES, codeSchema, phoneSchema, signupSchema } from '@wehdathub/shared';
 import { api } from '../api';
+import { reportSignupStart } from '../usage';
 import { track } from '../analytics';
 import { SAVED_LANG_KEY, useAuth } from '../auth';
 import { getBiometricHint, markBiometricPrompted, signInWithBiometric, useBiometricOffer, wasBiometricPrompted } from '../biometricAuth';
@@ -185,7 +186,7 @@ export function LoginScreen() {
     setMode(to);
     setStep('phone');
     setMessage(null);
-    if (to === 'signup') track('signup_started');
+    if (to === 'signup') { track('signup_started'); reportSignupStart(); }
   };
 
   useEffect(() => () => { waAttempt.current = null; }, []);
@@ -501,7 +502,7 @@ export function LoginScreen() {
             {bioAvailable ? <Button testID="signin-biometric" label={t(LANG, 'bioSignInBtn')} onPress={signInBio} loading={bioBusy} disabled={busy} /> : null}
             {waOn ? <Button testID="signin-whatsapp" label={t(LANG, 'waLoginLink')} onPress={startWaLogin} {...(bioAvailable ? { variant: 'secondary' as const, loading: busy, disabled: bioBusy } : { loading: busy, disabled: bioBusy })} /> : null}
             {tgOn ? <Button testID="send-code" label={t(LANG, 'sendCode')} onPress={requestCode} {...(waOn || bioAvailable ? { variant: 'secondary' as const, loading: busy, disabled: bioBusy } : { loading: busy, disabled: bioBusy })} /> : null}
-            {canSignup ? <Button testID="mode-signup" label={t(LANG, 'startTrial')} onPress={() => { setMode('signup'); setMessage(null); track('signup_started'); }} variant="secondary" disabled={anyBusy} /> : null}
+            {canSignup ? <Button testID="mode-signup" label={t(LANG, 'startTrial')} onPress={() => { setMode('signup'); setMessage(null); track('signup_started'); reportSignupStart(); }} variant="secondary" disabled={anyBusy} /> : null}
             {fromIntro ? <Button testID="intro-back" label={t(LANG, 'introBack')} onPress={() => { backToIntro(); }} variant="secondary" disabled={anyBusy} /> : null}
             {trialError ? (
               <View style={[styles.pitchCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
