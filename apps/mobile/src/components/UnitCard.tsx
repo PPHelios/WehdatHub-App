@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   tag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   chip: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 2 },
   moreChip: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 2, backgroundColor: 'transparent' },
-  chipText: { fontSize: typeScale.micro.fontSize, lineHeight: 16, fontWeight: '600' },
+  chipText: { fontSize: typeScale.micro.fontSize, lineHeight: typeScale.micro.lineHeight, fontWeight: '600' },
   num: { fontVariant: ['tabular-nums'] },
   facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.xs, marginTop: spacing.xs },
   fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

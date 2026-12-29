@@ -28,7 +28,10 @@ export function AppText({ style, variant, weight, maxFontSizeMultiplier = 1.5, r
   return <InText.Provider value><Text ref={ref} {...rest} maxFontSizeMultiplier={maxFontSizeMultiplier} style={withBrandFont(s)} /></InText.Provider>;
 }
 
-/** TextInput in the brand font, with the same text-size cap as AppText. */
+/** TextInput in the brand font, with the same text-size cap as AppText. Bundled Readex Pro uses descender -500 so Arabic descenders (ج ح خ ع غ ي) fit cleanly inside inputs. */
 export function AppTextInput({ style, maxFontSizeMultiplier = 1.5, ref, ...rest }: TextInputProps & { ref?: React.Ref<React.ComponentRef<typeof TextInput>> }) {
-  return <TextInput ref={ref} {...rest} maxFontSizeMultiplier={maxFontSizeMultiplier} style={withBrandFont(style)} />;
+  const flat = StyleSheet.flatten(style) ?? {};
+  const hasVertPad = flat.padding !== undefined || flat.paddingVertical !== undefined || flat.paddingTop !== undefined || flat.paddingBottom !== undefined;
+  const s = hasVertPad ? style : [{ paddingVertical: 6 }, style];
+  return <TextInput ref={ref} {...rest} maxFontSizeMultiplier={maxFontSizeMultiplier} style={withBrandFont(s)} />;
 }
