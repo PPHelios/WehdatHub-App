@@ -32,5 +32,7 @@ export const OPEN: Record<string, (nav: NativeStackNavigationProp<RootStackParam
   agency_permissions: (nav) => nav.navigate('SettingsHub', { initialTab: 'business' }),
   ai_credits: (nav) => nav.navigate('SettingsHub', { initialTab: 'plan' }),
   notifications_setup: (nav) => nav.navigate('SettingsHub', { initialTab: 'notifications' }),
+  map: (nav) => nav.navigate('MapList'),
+  support: (nav) => nav.navigate('Support'),
   telegram: (nav) => nav.navigate('ConnectTelegram'),
 };
