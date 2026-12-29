@@ -31,7 +31,7 @@ export function Field({ label, required, invalid, hint, ref, ...props }: { label
       <View style={[styles.ring, focus && !invalid && !emptyRequired && { backgroundColor: colors.primarySoft }]}>
       <TextInput ref={ref} accessibilityLabel={label} placeholderTextColor={colors.muted} {...props} onFocus={(e) => { setFocus(true); props.onFocus?.(e); }} onBlur={(e) => { setFocus(false); props.onBlur?.(e); }} editable={props.editable !== false && !busy} style={[styles.input, { color: colors.text, borderColor, backgroundColor: emptyRequired && !invalid ? colors.requiredField : colors.field }, props.multiline && styles.multi, alignOf(props.value ?? props.defaultValue, props.keyboardType === 'phone-pad' || props.textContentType === 'telephoneNumber'), props.style]} />
       </View>
-      {hint ? <Text testID="field-hint" style={[styles.label, { color: colors.accentText }]}>{`\u202A${hint}\u202C`}</Text> : null}
+      {hint ? <Text testID="field-hint" style={[styles.label, { color: colors.accentText }]}>{/[\u0600-\u06FF]/.test(hint) ? hint : `\u202A${hint}\u202C`}</Text> : null}
     </View>
   );
 }

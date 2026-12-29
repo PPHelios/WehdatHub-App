@@ -28,7 +28,7 @@ import { CommissionCard } from '../components/CommissionCard';
 import { CommissionMoney } from '../components/CommissionMoney';
 import { DeveloperCommissionActions } from '../components/DeveloperCommissionActions';
 import { enter, layout } from '../motion';
-import { plain, readPrice, withCommas } from '../readback';
+import { MoneyField } from '../components/MoneyField';
 import type { RootStackParams } from '../navigation';
 import { useTheme } from '../theme';
 import { toast } from '../components/Toast';
@@ -56,7 +56,7 @@ export function MoneyOverview() {
       {Number(target.commission) || target.target_commission ? <Text>{t(lang, 'brokerMonthlyCredit')} · {goal(target.commission, target.target_commission)}</Text> : null}
       {own ? <>
         <Field label={t(lang, 'brokerMonthlyDeals')} value={own.deals} onChangeText={(deals) => setOwn({ ...own, deals })} keyboardType="number-pad" />
-        <Field label={t(lang, 'brokerMonthlyCredit')} value={withCommas(own.commission)} onChangeText={(commission) => setOwn({ ...own, commission: plain(commission) })} hint={readPrice(own.commission, lang)} keyboardType="number-pad" />
+        <MoneyField label={t(lang, 'brokerMonthlyCredit')} value={own.commission} onChangeText={(commission) => setOwn({ ...own, commission })} lang={lang} />
         <Button label={t(lang, 'saveBrokerTarget')} loading={saving === 'target'} disabled={Boolean(saving)} onPress={async () => {
           setSaving('target');
           try {

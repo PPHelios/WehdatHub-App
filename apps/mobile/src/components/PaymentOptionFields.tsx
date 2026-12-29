@@ -8,6 +8,7 @@ import { AppText as Text } from './AppText';
 import { Chip } from './Chip';
 import { Chips } from './Chips';
 import { Field } from './Field';
+import { MoneyField } from './MoneyField';
 import { Section } from './Section';
 
 const FREQUENCIES = Object.keys(PAYMENT_STEP_MONTHS) as PaymentFrequency[];
@@ -23,10 +24,13 @@ export function PaymentOptionFields({ source, form, onChange, price, onPrice, pr
   const set = (patch: Partial<OptionForm>) => onChange({ ...form, ...patch });
   const setResale = (patch: Partial<ResaleForm>) => form.resale && set({ resale: { ...form.resale, ...patch } });
   const field = (id: string, label: string, value: string, change: (v: string) => void, placeholder?: string) => (
-    <Field testID={`pay-${id}`} label={label} value={value} onChangeText={change} placeholder={placeholder} keyboardType="numbers-and-punctuation" invalid={typed(value) === null} />
+    <Field testID={`pay-${id}`} label={label} value={value} onChangeText={change} placeholder={placeholder} keyboardType="decimal-pad" invalid={typed(value) === null} />
+  );
+  const moneyField = (id: string, label: string, value: string, change: (v: string) => void, placeholder?: string) => (
+    <MoneyField testID={`pay-${id}`} label={label} value={value} onChangeText={change} placeholder={placeholder} lang={lang} invalid={typed(value) === null} />
   );
   const heading = (label: string) => <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{label}</Text>;
-  const priceField = field('price', s.price, price, onPrice, source.unit?.price ? formatEgp(source.unit.price) : undefined);
+  const priceField = moneyField('price', s.price, price, onPrice, source.unit?.price ? formatEgp(source.unit.price) : undefined);
   const frequency = (
     <View style={styles.group}>
       {heading(s.frequency)}
@@ -38,9 +42,9 @@ export function PaymentOptionFields({ source, form, onChange, price, onPrice, pr
       {priceOnTop ? priceField : null}
       {form.resale ? (
         <>
-          {field('to-owner', s.toOwner, form.resale.toOwner, (v) => setResale({ toOwner: v }))}
-          {field('remaining', s.remaining, form.resale.remaining, (v) => setResale({ remaining: v }))}
-          {field('resale-installment', s.installmentValue, form.resale.installment, (v) => setResale({ installment: v }))}
+          {moneyField('to-owner', s.toOwner, form.resale.toOwner, (v) => setResale({ toOwner: v }))}
+          {moneyField('remaining', s.remaining, form.resale.remaining, (v) => setResale({ remaining: v }))}
+          {moneyField('resale-installment', s.installmentValue, form.resale.installment, (v) => setResale({ installment: v }))}
           {frequency}
         </>
       ) : (
@@ -51,7 +55,7 @@ export function PaymentOptionFields({ source, form, onChange, price, onPrice, pr
               options={[...source.plans.map((p) => ({ value: p.key, label: [p.name, p.phase].filter(Boolean).join(' · ') })), { value: CUSTOM, label: s.customPlan }]} />
           ) : null}
           {field('down-pct', s.downPct, form.downPct, (v) => set({ downPct: v, downAmount: '' }))}
-          {field('down-amount', s.downAmount, form.downAmount, (v) => set({ downAmount: v }))}
+          {moneyField('down-amount', s.downAmount, form.downAmount, (v) => set({ downAmount: v }))}
           {field('years', s.years, form.years, (v) => set({ years: v }))}
           {frequency}
         </>
@@ -59,8 +63,8 @@ export function PaymentOptionFields({ source, form, onChange, price, onPrice, pr
       <Section testID="pay-advanced" title={s.advanced} open={advanced} onToggle={setAdvanced}>
         {form.resale ? (
           <>
-            {field('transfer-fee', s.transferFee, form.resale.transferFee, (v) => setResale({ transferFee: v }))}
-            {field('club-fee', s.clubFee, form.resale.clubFee, (v) => setResale({ clubFee: v }))}
+            {moneyField('transfer-fee', s.transferFee, form.resale.transferFee, (v) => setResale({ transferFee: v }))}
+            {moneyField('club-fee', s.clubFee, form.resale.clubFee, (v) => setResale({ clubFee: v }))}
           </>
         ) : (
           <>

@@ -4,7 +4,7 @@ import type { ApiLead, BoxPlace, Lang, LeadRequestCriteria } from '@wehdathub/sh
 import { api } from '../api';
 import { syncPlaces } from '../placeList';
 import { useBoxItems } from '../useBoxItems';
-import { plain, readPrice, withCommas } from '../readback';
+import { MoneyField } from './MoneyField';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { t } from '../i18n';
 import { options, PROPERTY_TYPES } from '../unitOptions';
@@ -118,9 +118,9 @@ export function LeadRequestFields({ lang, tenant, value, onChange, expanded = fa
         onChangeText={(bedrooms_min) => onChange({ ...value, bedrooms_min })} keyboardType="number-pad" maxLength={2} />
       <Field testID="request-rooms-to" label={t(lang, 'requestRoomsTo')} value={value.bedrooms_max ?? ''}
         onChangeText={(bedrooms_max) => onChange({ ...value, bedrooms_max })} keyboardType="number-pad" maxLength={2} />
-      <Field label={t(lang, tenant ? 'requestMaxRent' : 'requestMaxPurchase')}
-        value={withCommas(value.budget ?? '')} onChangeText={(budget) => onChange({ ...value, budget: plain(budget) })}
-        hint={readPrice(value.budget ?? '', lang)} keyboardType="number-pad" maxLength={16} />
+      <MoneyField label={t(lang, tenant ? 'requestMaxRent' : 'requestMaxPurchase')}
+        value={value.budget ?? ''} onChangeText={(budget) => onChange({ ...value, budget })}
+        lang={lang} maxLength={16} />
       <Text>{t(lang, 'requestCurrency')}</Text>
       <Chips value={currency}
         options={['EGP', 'USD', 'EUR'].map((c) => ({ value: c, label: c }))}

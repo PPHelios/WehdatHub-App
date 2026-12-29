@@ -16,6 +16,7 @@ import { Sheet } from '../components/Sheet';
 import { Chips } from '../components/Chips';
 import { DeveloperBox } from '../components/DeveloperBox';
 import { Field } from '../components/Field';
+import { MoneyField } from '../components/MoneyField';
 import { ProjectPlaceBox } from '../components/ProjectPlaceBox';
 import { SortablePhotos } from '../components/SortablePhotos';
 import { SectionHead } from '../components/UnitSections';
@@ -28,7 +29,6 @@ import { MAX_PROJECT_PHOTOS, PROJECT_TYPES, STATUSES, STATUS_TEXT, applyRead, BE
 import type { ProjectFields } from '../projectRules';
 import { fill, pt } from '../projectText';
 import { CameraDenied, pickPhotos, takePhoto } from '../photos';
-import { plain, withCommas } from '../readback';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { ALL_TYPES, labelOf } from '../unitOptions';
 import { toast, toastError } from '../components/Toast';
@@ -228,7 +228,7 @@ export function ProjectFormScreen() {
             <SectionHead n={2} title={T.pStep2} hint={T.blankHint} />
             <Text style={[styles.h, { color: colors.text }]}>{T.status} {T.optional}</Text>
             <Chips<string> testID="pf-status" options={STATUSES.map((s) => ({ value: s, label: STATUS_TEXT[s][lang] }))} value={str(fields.status)} onChange={(v) => set('status', v)} />
-            {num('price_from', T.priceFromF, { keyboardType: 'number-pad', value: withCommas(str(fields.price_from)), onChangeText: (v: string) => set('price_from', plain(v)), placeholder: '2,000,000' })}
+            <MoneyField testID="pf-price_from" label={`${T.priceFromF} ${T.optional}`} value={str(fields.price_from)} onChangeText={(v) => set('price_from', v)} placeholder="2,000,000" />
             <View style={styles.row}>
               <View style={styles.flex}>{num('area_acres', T.areaAcres)}</View>
               <View style={styles.flex}>{num('down_pct_min', T.downMin)}</View>

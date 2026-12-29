@@ -9,7 +9,7 @@ import { currencyLabel } from '@wehdathub/shared';
 import type { Lang, UnitFields } from '@wehdathub/shared';
 import { ux } from '../unitExtraText';
 import { uf } from '../unitFormText';
-import { readArea, readPhone, readPrice, readSum, plain, withCommas } from '../readback';
+import { plain, readArea, readPhone, readSum } from '../readback';
 import { FINISHING, FURNISHING, PROPERTY_TYPES, options } from '../unitOptions';
 import { sizeShows } from '../unitRules';
 import { api } from '../api';
@@ -21,7 +21,7 @@ import { DateField } from './DayPicker';
 
 // The four sections of the add/edit unit form (docs/plans/unified-unit-box.md, section 5). The place box is in the first one.
 
-type FieldFn = (k: string, label: string, extra?: { phone?: boolean } & Record<string, unknown>) => React.ReactElement;
+type FieldFn = (k: string, label: string, extra?: { phone?: boolean; money?: boolean } & Record<string, unknown>) => React.ReactElement;
 export interface SectionProps {
   fields: UnitFields;
   set: (k: string, v: string | string[] | boolean | undefined) => void;
@@ -74,7 +74,7 @@ export function SizeSection({ fields, set, field, lang }: SectionProps) {
   const type = str(fields.property_type);
   return (
     <View style={styles.stack}>
-      {field('price_value', rent ? L.rentLabel : L.priceLabel, { keyboardType: 'numbers-and-punctuation', hint: readPrice(str(fields.price_value), lang), value: withCommas(str(fields.price_value)), onChangeText: (v: string) => set('price_value', plain(v)) })}
+      {field('price_value', rent ? L.rentLabel : L.priceLabel, { money: true })}
       <Label>{x.currency}</Label>
       <Chips options={['EGP', 'USD', 'EUR'].map((c) => ({ value: c, label: currencyLabel(c, lang) }))} value={str(fields.currency) || 'EGP'} onChange={(v) => set('currency', v === 'EGP' ? '' : v)} />
       {rent ? (
@@ -149,7 +149,7 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
       {primary ? <Chips options={[{ value: 'resale', label: t(lang, 'iC_resaleInst') }, { value: 'primary', label: t(lang, 'iC_primaryDev') }]} value="primary" onChange={(v) => set('market', v)} testID="f-market" /> : null}
       {primary ? (
         <View style={styles.stack}>
-          {field('cash_price', t(lang, 'iC_cashPrice'), { keyboardType: 'decimal-pad', hint: readPrice(str(fields.cash_price), lang), value: withCommas(str(fields.cash_price)), onChangeText: (v: string) => set('cash_price', plain(v)) })}
+          {field('cash_price', t(lang, 'iC_cashPrice'), { money: true })}
           <View style={styles.row}>
             <View style={styles.flex}>{field('maintenance_pct', x.maintPct, { keyboardType: 'decimal-pad' })}</View>
             <View style={styles.flex}>{field('maintenance_terms', x.maintTerms)}</View>
@@ -180,11 +180,11 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
           <Expandable open={payMode === 'inst'}>
             <View style={styles.stack}>
               <View style={styles.row}>
-                <View style={styles.flex}>{field('down_payment_value', L.paidCashShort, { keyboardType: 'numbers-and-punctuation', hint: readPrice(str(fields.down_payment_value), lang), value: withCommas(str(fields.down_payment_value)), onChangeText: (v: string) => set('down_payment_value', plain(v)) })}</View>
-                <View style={styles.flex}>{field('remaining_amount', t(lang, 'iC_remainingInst'), { keyboardType: 'numbers-and-punctuation', hint: readSum(str(fields.down_payment_value), str(fields.remaining_amount), lang) || readPrice(str(fields.remaining_amount), lang), value: withCommas(str(fields.remaining_amount)), onChangeText: (v: string) => set('remaining_amount', plain(v)) })}</View>
+                <View style={styles.flex}>{field('down_payment_value', L.paidCashShort, { money: true })}</View>
+                <View style={styles.flex}>{field('remaining_amount', t(lang, 'iC_remainingInst'), { money: true, hint: readSum(str(fields.down_payment_value), str(fields.remaining_amount), lang) || undefined })}</View>
               </View>
               <View style={styles.row}>
-                <View style={styles.flex}>{field('installment_value', x.installment, { keyboardType: 'decimal-pad', hint: readPrice(str(fields.installment_value), lang), value: withCommas(str(fields.installment_value)), onChangeText: (v: string) => set('installment_value', plain(v)) })}</View>
+                <View style={styles.flex}>{field('installment_value', x.installment, { money: true })}</View>
                 <View style={styles.flex}><DateField testID="unit-installments_end" lang={lang} label={x.last} value={str(fields.installments_end)} onChange={(v) => set('installments_end', v)} /></View>
               </View>
               <Label>{x.freq}</Label>

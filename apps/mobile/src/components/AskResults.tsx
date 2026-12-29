@@ -10,12 +10,12 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { numberOf } from '../projectRules';
 import { fill, pt } from '../projectText';
-import { plain, withCommas } from '../readback';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
 import { Button } from './Button';
 import { Chips } from './Chips';
 import { Field } from './Field';
+import { MoneyField } from './MoneyField';
 import { EmptyView, ErrorView, Loading } from './StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -97,7 +97,7 @@ export function AskResults({ q, onOpenProject, showStatus = false, initial, hide
     try { await api.askReport(id, note.trim()); setReport('done'); } catch (e) { const again = e instanceof ApiClientError && e.status === 409; setReport(again ? 'again' : 'open'); if (!again) setReportError(errorText(e, lang)); }
   };
   const box = (k: Range, label: string) => (
-    <View style={styles.flex} key={k}><Field testID={`ask-${k}`} label={label} value={withCommas(range[k])} onChangeText={(v) => { setRange({ ...range, [k]: plain(v) }); reset(); }} onEndEditing={() => log('filter', k)} keyboardType="number-pad" /></View>
+    <View style={styles.flex} key={k}><MoneyField testID={`ask-${k}`} label={label} value={range[k]} onChangeText={(v) => { setRange({ ...range, [k]: v }); reset(); }} onEndEditing={() => log('filter', k)} /></View>
   );
   return (
     <View testID="ask-results" style={styles.wrap}>

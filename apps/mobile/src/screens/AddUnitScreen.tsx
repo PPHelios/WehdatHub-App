@@ -19,6 +19,7 @@ import { Sheet } from '../components/Sheet';
 import { useRights } from '../rights';
 import { Chips } from '../components/Chips';
 import { Field } from '../components/Field';
+import { MoneyField } from '../components/MoneyField';
 import { PhoneField } from '../components/PhoneField';
 import { UnitBox, PASTE_MIN } from '../components/UnitBox';
 import { resolvePatch } from '../unitBoxRules';
@@ -164,10 +165,10 @@ export function AddUnitScreen() {
   const saveDisabled = !ready || reviewing || saving;
   const saveBlocked = allBlockers.length > 0 || Boolean(review?.warnings.length && !ack);
   const missing = (k: string) => allBlockers.some((b) => b.field === k || BLOCKER_OF[k]?.includes(b.field));
-  const field = (k: string, label: string, extra: { phone?: boolean } & Record<string, unknown> = {}) => {
-    const { phone, ...rest } = extra;
+  const field = (k: string, label: string, extra: { phone?: boolean; money?: boolean } & Record<string, unknown> = {}) => {
+    const { phone, money, ...rest } = extra;
     const common = { testID: `f-${k}`, label, value: str(fields[k]), onChangeText: (v: string) => set(k, v), required: REQUIRED.includes(k), invalid: failedCheck && missing(k), ...rest };
-    return phone ? <PhoneField key={k} lang={lang} {...common} /> : <Field key={k} {...common} />;
+    return phone ? <PhoneField key={k} lang={lang} {...common} /> : money ? <MoneyField key={k} lang={lang} {...common} /> : <Field key={k} {...common} />;
   };
 
   const draftLabels = (f: UnitFields) => ({

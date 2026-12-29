@@ -155,8 +155,8 @@ test('the budget search asks once both numbers are typed, and picks go to the co
   expect(screen.getByTestId('fit-down').props.value).toBe('10,000,000');
   await fireEvent.changeText(screen.getByTestId('fit-down'), '500000');
   expect(m.budgetFit).not.toHaveBeenCalled();
-  await fireEvent.changeText(screen.getByTestId('fit-installment'), '40k');
-  expect(screen.getByTestId('fit-installment').props.value).toBe('40k');
+  await fireEvent.changeText(screen.getByTestId('fit-installment'), '40000');
+  expect(screen.getByTestId('fit-installment').props.value).toBe('40,000');
   await fireEvent.press(await screen.findByTestId('fit-pick-A-1'));
   await fireEvent.press(screen.getByTestId('fit-compare'));
   expect(mockNavigate).toHaveBeenCalledWith('Compare', { codes: ['A-1'], lead: 'L-0001' });

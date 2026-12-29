@@ -13,7 +13,6 @@ import { Button } from '../components/Button';
 import { CatalogueBox } from '../components/CatalogueBox';
 import { CatalogueForms } from '../components/CatalogueForms';
 import { Chips } from '../components/Chips';
-import { Field } from '../components/Field';
 import { PhotoGallery, useGalleryHeight } from '../components/PhotoGallery';
 import { ProjectFiles } from '../components/ProjectFiles';
 import { ProjectGallery } from '../components/ProjectGallery';
@@ -33,7 +32,7 @@ import type { RootStackParams } from '../navigation';
 import { EMPTY_SEARCH, STATUS_TEXT, deliveryOf, isFiltered, moneyShort, numberOf } from '../projectRules';
 import type { CatalogueSearch } from '../projectRules';
 import { pt } from '../projectText';
-import { plain, withCommas } from '../readback';
+import { MoneyField } from '../components/MoneyField';
 import { MAX_WIDTH, Columns, useColumns, useRoomWidth } from '../layout';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
@@ -85,7 +84,7 @@ export function ProjectsScreen() {
       <View style={styles.filters}>
         <Text style={[{ color: colors.muted }, sx.fontWeight600]}>{T.bedrooms}</Text>
         <Chips<string> animateFilter testID="catalogue-bed" options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: String(n) }))} value={search.bed ? String(search.bed) : ''} onChange={(v) => setSearch({ ...search, bed: search.bed === Number(v) ? undefined : Number(v) })} />
-        <Field testID="catalogue-max" label={T.priceUpTo} value={withCommas(search.max ?? '')} onChangeText={(v) => setSearch({ ...search, max: plain(v) })} keyboardType="number-pad" placeholder="5,000,000" />
+        <MoneyField testID="catalogue-max" label={T.priceUpTo} value={search.max ?? ''} onChangeText={(v) => setSearch({ ...search, max: v })} placeholder="5,000,000" />
         {filtered ? <Button testID="catalogue-clear" variant="secondary" label={T.clear} onPress={() => setSearch(EMPTY_SEARCH)} /> : null}
       </View>
       <Gate q={query}>
