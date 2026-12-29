@@ -10,10 +10,14 @@ test('EmptyView has an icon and a primary action that runs', async () => {
   expect(onAction).toHaveBeenCalledTimes(1);
 });
 
-test('the type refuses an EmptyView without an action or an icon', () => {
+test('EmptyView can omit the action when there is no next step', async () => {
+  await render(<EmptyView title="Nothing" icon="units" />);
+  expect(screen.getByTestId('empty-icon')).toBeTruthy();
+  expect(screen.queryByTestId('empty-action')).toBeNull();
+});
+
+test('the type refuses an EmptyView without an icon', () => {
   const never = (_: React.ReactElement) => undefined;
-  // @ts-expect-error actionLabel and onAction are required
-  never(<EmptyView title="x" icon="units" />);
   // @ts-expect-error icon is required
   never(<EmptyView title="x" actionLabel="Go" onAction={() => undefined} />);
 });

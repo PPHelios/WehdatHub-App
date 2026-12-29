@@ -122,9 +122,9 @@ export function ColdCallsScreen() {
               <EmptyView
                 icon="phone"
                 title={t(lang, 'cc_emptySheets')}
-                actionLabel={canUpload ? (lang === 'ar' ? 'ضيف شيت' : 'Add sheet') : t(lang, status !== 'all' ? 'tabAll' : 'retry')}
+                actionLabel={canUpload ? (lang === 'ar' ? 'ضيف شيت' : 'Add sheet') : status !== 'all' ? t(lang, 'tabAll') : undefined}
                 actionVariant={canUpload ? 'primary' : 'secondary'}
-                onAction={canUpload ? () => setShowImport(true) : status !== 'all' ? () => setStatus('all') : () => { q.refetch(); }}
+                onAction={canUpload ? () => setShowImport(true) : status !== 'all' ? () => setStatus('all') : undefined}
               />
             }
           />

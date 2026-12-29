@@ -51,18 +51,21 @@ export function ErrorView({ message, retryLabel, onRetry, altLabel, onAlt }: { m
   );
 }
 
-/** An empty list always has an icon and a way forward: a primary action is required. */
-export function EmptyView({ title, hint, actionLabel, onAction, actionVariant = 'secondary', icon, secondaryAction }: { title: string; hint?: string; actionLabel: string; onAction: () => void; actionVariant?: 'primary' | 'secondary'; icon: IconName; secondaryAction?: { label: string; onPress: () => void } }) {
+/** An empty list always has an icon, and an action when the user has a next step. */
+export function EmptyView({ title, hint, actionLabel, onAction, actionVariant = 'secondary', icon, secondaryAction }: { title: string; hint?: string; actionLabel?: string; onAction?: () => void; actionVariant?: 'primary' | 'secondary'; icon: IconName; secondaryAction?: { label: string; onPress: () => void } }) {
   const { colors } = useTheme();
+  const hasAction = Boolean(actionLabel && onAction);
   return (
     <Animated.View entering={enter()} style={styles.center}>
       <View testID="empty-icon" style={[styles.iconCircle, { backgroundColor: colors.primarySoft }]}><Icon name={icon} color={colors.primaryInk} size={28} /></View>
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       {hint ? <Text style={[styles.text, { color: colors.muted }]}>{hint}</Text> : null}
-      <View style={styles.actions}>
-        <Button testID="empty-action" label={actionLabel} onPress={onAction} variant={actionVariant} />
-        {secondaryAction ? <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant="quiet" /> : null}
-      </View>
+      {hasAction || secondaryAction ? (
+        <View style={styles.actions}>
+          {hasAction && actionLabel && onAction ? <Button testID="empty-action" label={actionLabel} onPress={onAction} variant={actionVariant} /> : null}
+          {secondaryAction ? <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant="quiet" /> : null}
+        </View>
+      ) : null}
     </Animated.View>
   );
 }
