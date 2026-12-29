@@ -38,16 +38,26 @@ test('a picked campaign is sent with the lead', async () => {
   await waitFor(() => expect(api.createLead).toHaveBeenCalledWith(expect.objectContaining({ campaignId: 'c1' })));
 });
 
-test('a lead opened from the review list takes its item with it, also to the portal enquiry screen', async () => {
-  mockParams = { paste: 'Ahmed 01012345678', reviewItem: 'r1' };
+test('a portal enquiry opened from the review list auto-reads on open and takes its item to the portal enquiry screen', async () => {
+  const portalMsg = 'You have received a new enquiry on Nawy.\nProperty Link: https://www.nawy.com/p/123456';
+  mockParams = { paste: portalMsg, reviewItem: 'r1' };
   (api.createLead as jest.Mock).mockResolvedValue({ outcome: 'created', lead: { ref: 'L-0003' } });
   (api.extractLead as jest.Mock).mockResolvedValueOnce({ portal: true, enquiry: { portal: 'Nawy' }, phones: [] });
   await render(<QueryClientProvider client={new QueryClient()}><NewLeadScreen /></QueryClientProvider>);
-  await fireEvent.press(screen.getByTestId('lead-fill'));
-  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('PortalEnquiry', { message: 'Ahmed 01012345678', enquiry: { portal: 'Nawy' }, reviewItem: 'r1' }));
+  await waitFor(() => expect(api.extractLead).toHaveBeenCalledWith(portalMsg));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('PortalEnquiry', { message: portalMsg, enquiry: { portal: 'Nawy' }, reviewItem: 'r1' }));
   await fireEvent.changeText(screen.getByTestId('lead-phone'), '01012345678');
   await fireEvent.press(screen.getByTestId('lead-save'));
   await waitFor(() => expect(api.createLead).toHaveBeenCalledWith(expect.objectContaining({ reviewItem: 'r1' })));
+  mockParams = undefined;
+});
+
+test('a non-portal message opened from the review list does not auto-read on mount', async () => {
+  (api.extractLead as jest.Mock).mockClear();
+  mockParams = { paste: 'Ahmed 01012345678', reviewItem: 'r2' };
+  await render(<QueryClientProvider client={new QueryClient()}><NewLeadScreen /></QueryClientProvider>);
+  await new Promise<void>((r) => { setTimeout(r, 20); });
+  expect(api.extractLead).not.toHaveBeenCalled();
   mockParams = undefined;
 });
 

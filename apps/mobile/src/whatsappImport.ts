@@ -64,6 +64,8 @@ export interface ImportPost {
   savedCode?: string;
   /** Stable id of the post (sender, time, wording) used to remember what was decided about it across imports. */
   pfp?: string;
+  /** Review list item this post came from (cleared on save). */
+  reviewItemId?: string;
 }
 
 /** Posts ready for the list. `dir` is where the photos were unpacked (a folder path without a trailing slash). Photos not in the zip are dropped. */

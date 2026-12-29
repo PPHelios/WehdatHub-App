@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { PressableScale } from '../components/PressableScale';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -10,16 +10,18 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
-import { ApiClientError, PlanLockedError } from '@wehdathub/shared';
+import { ApiClientError, ChatMatch, PlanLockedError } from '@wehdathub/shared';
+import { QueryClientContext } from '@tanstack/react-query';
 import { usePlanLock } from '../planLock';
 import { usePlanState } from '../planState';
-import type { ChatPlanPost, CodeState, UnitFields, UploadFile } from '@wehdathub/shared';
+import type { ChatPlanPost, CodeState, ReviewListItem, UnitFields, UploadFile } from '@wehdathub/shared';
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
 import { Button } from '../components/Button';
 import { enter, layout } from '../motion';
 import type { RootStackParams } from '../navigation';
 import { toggleKeep } from '../photos';
+import { KEEP } from '../whatsappImport';
 import { uploadPhoto } from '../photoUpload';
 import { withRetries } from '../retry';
 import { compressAhead, compressPhotos, inLanes, UPLOAD_LANES } from '../compress';
@@ -71,8 +73,10 @@ export function WhatsAppImportScreen() {
   const [barH, setBarH] = useState(0);
   const [toolsOpen, setToolsOpen] = useState(false);
   const route = useRoute<RouteProp<RootStackParams, 'WhatsAppImport'>>();
+  const qc = useContext(QueryClientContext);
   const rights = useRights();
-  const allowed = rights.manager || rights.agencyOwner || rights.dataEntry;
+  const routeReviewItems = route.params?.reviewItems;
+  const allowed = Boolean(routeReviewItems?.length ? rights.addUnits : (rights.manager || rights.agencyOwner || rights.dataEntry));
   const brokerId = String(useAuth.getState().broker?.id ?? 'me');
   const planState = usePlanState();
   useEffect(() => {
@@ -310,6 +314,79 @@ export function WhatsAppImportScreen() {
     }
   };
 
+  const loadReviewItems = useCallback(async (items: ReviewListItem[]) => {
+    setError(null);
+    setPhase('reading');
+    setPct(stagePct('codes', 0));
+    goStage('codes');
+    const posts: ImportPost[] = items.map((item, i) => ({
+      id: item.id,
+      reviewItemId: item.id,
+      post: {
+        i,
+        sender: null,
+        at: item.createdAt,
+        text: item.text,
+        orig: item.text,
+        code: ChatMatch.postCode(item.text),
+        files: item.photos.map((ph, k) => ({ name: ph.key, i: k, at: item.createdAt })),
+        over: 0,
+        videos: 0,
+        verify: false,
+      },
+      photos: item.photos.map((ph, k) => ({ uri: ph.url, name: ph.key, type: 'image/jpeg', key: ph.key, ...(k >= KEEP ? { notKept: true } : {}) })),
+      picked: true,
+      state: 'idle',
+    }));
+    const wanted = [...new Set(posts.map((p) => p.post.code).filter(Boolean))] as string[];
+    let codeMap: Record<string, CodeState> | null = {};
+    let codeState: 'checking' | 'done' | 'failed' = 'done';
+    setCodeStatus('checking');
+    if (wanted.length) {
+      try {
+        const rc = await api.codeCheck(wanted);
+        codeMap = rc.codes;
+        setCodes(rc.codes);
+        setCodeStatus('done');
+      } catch {
+        codeMap = null;
+        codeState = 'failed';
+        setCodes(null);
+        setCodeStatus('failed');
+      }
+    } else {
+      setCodes({});
+      setCodeStatus('done');
+    }
+    try {
+      const rd = await api.chatRead(posts.map((p) => p.post.text));
+      rd.posts.forEach((rp, k) => { if (posts[k]) { posts[k].fields = withTextPhoneOnly(rp.fields, posts[k].post.orig || posts[k].post.text); posts[k].missing = rp.missing; } });
+      setReadFailed(false);
+    } catch {
+      setReadFailed(true);
+    }
+    const plans = await planPosts((b) => api.chatPlan(b), posts);
+    plans.forEach((a, k) => { posts[k] = withPlan(posts[k], a); });
+    if (unmounted.current) return;
+    setPct(100);
+    setResult(null);
+    setPriorSaved([]);
+    setMemCount(0);
+    setForgotNote(null);
+    setShowPrior(false);
+    setMoreOpen({});
+    setEarlierN(0);
+    setList(withDefaultTicks(posts, posts.map((_, i) => codeBadge(posts, i, codeMap, codeState))));
+    setPhase('review');
+  }, []);
+
+  // Forwarded WhatsApp review items open straight in the batch review screen (no zip, no AI credits).
+  useEffect(() => {
+    if (started.current || !allowed || !routeReviewItems?.length) return;
+    started.current = true;
+    void loadReviewItems(routeReviewItems);
+  }, [allowed, loadReviewItems, routeReviewItems]);
+
   // A zip shared from WhatsApp is opened at once (the period is chosen next).
   useEffect(() => {
     if (started.current || !allowed || !route.params?.zip) return;
@@ -320,8 +397,12 @@ export function WhatsAppImportScreen() {
   // An edited post that was saved in the add-unit screen comes back here marked as added.
   useEffect(() => {
     const s = route.params?.saved;
-    if (s) { patchPost(s.id, { state: 'saved', savedCode: s.code, note: undefined, missing: undefined }); usage('wa_import_edit', true, undefined, { outcome: 'saved' }); }
-  }, [route.params?.saved, patchPost]);
+    if (s) {
+      patchPost(s.id, { state: 'saved', savedCode: s.code, note: undefined, missing: undefined });
+      if (routeReviewItems?.length) void qc?.invalidateQueries({ queryKey: ['reviewList'] });
+      usage('wa_import_edit', true, undefined, { outcome: 'saved' });
+    }
+  }, [route.params?.saved, patchPost, qc, routeReviewItems?.length]);
 
   const choose = async () => {
     try {
@@ -455,7 +536,7 @@ export function WhatsAppImportScreen() {
   const edit = (p: ImportPost, badge: CodeBadge) => {
     usage('wa_import_edit', true, undefined, { kind: badge.kind, missing: p.missing?.length ?? 0 });
     const ordered = [...keptOf(p), ...p.photos.filter((x) => x.notKept)];
-    nav.push('AddUnit', { text: p.post.orig || p.post.text, photos: ordered, fresh: true, noAi: true, fields: p.fields, ...(p.post.code ? { code: p.post.code } : {}), importId: p.id, ...(badge.kind === 'update' ? { edit: badge.code } : {}) });
+    nav.push('AddUnit', { text: p.post.orig || p.post.text, photos: ordered, fresh: true, noAi: true, fields: p.fields, ...(p.post.code ? { code: p.post.code } : {}), importId: p.id, ...(p.reviewItemId ? { reviewItem: p.reviewItemId } : {}), ...(badge.kind === 'update' ? { edit: badge.code } : {}) });
   };
 
   /** The post's save key: made once and kept on the post until it is saved, so a retry reuses it. */
@@ -488,15 +569,19 @@ export function WhatsAppImportScreen() {
     let keys: string[] | undefined;
     let legacy: UploadFile[] = [];
     if (kept.length) {
-      try {
-        keys = await uploadAll(kept);
-      } catch (e) {
-        if (e instanceof ApiClientError && (e.status === 404 || e.status === 405)) { keys = undefined; legacy = await compressPhotos(kept); }
-        else { patchPost(p.id, { state: 'needs_edit', note: W.noteUploadFailed }); return 'needs_edit'; }
+      if (kept.every((f) => f.key)) keys = kept.map((f) => f.key!);
+      else {
+        try {
+          keys = await uploadAll(kept);
+        } catch (e) {
+          if (e instanceof ApiClientError && (e.status === 404 || e.status === 405)) { keys = undefined; legacy = await compressPhotos(kept); }
+          else { patchPost(p.id, { state: 'needs_edit', note: W.noteUploadFailed }); return 'needs_edit'; }
+        }
       }
     }
     const chatPost = info?.fingerprint && p.pfp ? { chatFp: info.fingerprint, postFp: p.pfp } : undefined;
-    const res = await withSaveCheck(api.createUnit(body, legacy, key, keys, undefined, chatPost), () => api.unitSaveStatus(key));
+    const res = await withSaveCheck(api.createUnit(body, legacy, key, keys, undefined, chatPost, p.reviewItemId), () => api.unitSaveStatus(key));
+    if (p.reviewItemId) void qc?.invalidateQueries({ queryKey: ['reviewList'] });
     if ('photosFailed' in res && res.photosFailed > 0) photoFails.current.push(res.code);
     patchPost(p.id, { state: 'saved', savedCode: (res as { code: string }).code, note: undefined, missing: undefined });
     return 'saved';
@@ -540,7 +625,7 @@ export function WhatsAppImportScreen() {
     }
     if (kept.length) {
       try {
-        const keys = await uploadAll(kept);
+        const keys = kept.every((f) => f.key) ? kept.map((f) => f.key!) : await uploadAll(kept);
         const photoKey = newSaveKey();
         await withRetries(() => api.unitPhotos(code, { photoKeys: keys, saveKey: photoKey }));
         await saveAttached(brokerId, info?.fingerprint ?? '', code, kept.map((f) => f.name));
@@ -548,6 +633,10 @@ export function WhatsAppImportScreen() {
         // The unit is saved; its photos can be added from the unit. The result says so (never silent).
         photoFails.current.push(code);
       }
+    }
+    if (p.reviewItemId) {
+      await api.reviewDone(p.reviewItemId).catch(() => undefined);
+      void qc?.invalidateQueries({ queryKey: ['reviewList'] });
     }
     patchPost(p.id, { state: 'saved', savedCode: code, note: undefined, missing: undefined });
     return 'saved';

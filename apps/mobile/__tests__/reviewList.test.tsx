@@ -46,7 +46,7 @@ test('an item opens as a unit with its text and photos, or as a lead with its te
   expect(screen.queryByTestId('review-lead-b')).toBeNull();
 });
 
-test('the number to forward to shows only while the server gives one', async () => {
+test('the number to forward to shows only while the server gives one, with copy and rules hint', async () => {
   await wrap();
   await screen.findByTestId('review-unit-a');
   expect(screen.queryByTestId('review-forward')).toBeNull();
@@ -54,6 +54,9 @@ test('the number to forward to shows only while the server gives one', async () 
   m.reviewList.mockResolvedValue({ items: [], forwardTo: '+201099990000' });
   await wrap();
   expect(await screen.findByTestId('review-forward')).toHaveTextContent(/\+201099990000/);
+  expect(screen.getByTestId('review-forward-copy')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('review-forward-rules'));
+  expect(await screen.findByTestId('review-rules-sheet')).toBeTruthy();
 });
 
 test('data entry gets no lead button', async () => {

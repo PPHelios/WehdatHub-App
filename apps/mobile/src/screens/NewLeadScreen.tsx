@@ -34,6 +34,9 @@ const KINDS: ApiLead['kind'][] = ['buyer', 'tenant', 'seller', 'landlord'];
 /** The "leave unassigned" choice in the assignee chips (a broker id is never this). */
 const NO_ASSIGNEE = '__none__';
 const KIND_LABEL: Record<ApiLead['kind'], [string, string]> = { buyer: ['مشتري', 'Buyer'], tenant: ['مستأجر', 'Tenant'], seller: ['بائع', 'Seller'], landlord: ['مؤجر', 'Landlord'] };
+const isPortalEnquiry = (s: string) =>
+  /(?:new\s+enquiry\s+on|استفسار\s+جديد\s+(?:على|من|في))\s+(bayut|dubizzle|nawy|property\s*finder|بيوت|دوبيزل|ناوي|بروبرتي\s*فايندر)(?=\s|$|[.,!])/i.test(s)
+  && /https?:\/\/[^\s<>"']+/i.test(s);
 
 export function NewLeadScreen() {
   const { colors } = useTheme();
@@ -83,6 +86,7 @@ export function NewLeadScreen() {
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   // Where to go if the "reopen?" sheet is closed without a choice: the lead is already saved.
   const onDismiss = useRef<(() => void) | null>(null);
+  const autoFilled = useRef(false);
 
   const fill = async () => {
     setFilling(true);
@@ -108,6 +112,12 @@ export function NewLeadScreen() {
       setFilling(false);
     }
   };
+
+  useEffect(() => {
+    if (autoFilled.current || !picked?.paste?.trim() || !isPortalEnquiry(picked.paste)) return;
+    autoFilled.current = true;
+    void fill();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (allowErased = false) => {
     if (saving) return;

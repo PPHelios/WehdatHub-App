@@ -8,7 +8,7 @@ const durationNumbers: Partial<Record<Lang, Intl.NumberFormat>> = {};
 export function rowDate(lang: Lang, value: string | Date): string {
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return 'Invalid Date';
-  const f = (formats[lang] ??= new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }));
+  const f = (formats[lang] ??= new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' }));
   return f.format(d);
 }
 
