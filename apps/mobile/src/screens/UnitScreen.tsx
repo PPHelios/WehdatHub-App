@@ -242,7 +242,14 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     }
   };
   const [msgOpen, setMsgOpen] = useState(false);
+  const [askOwnerOpen, setAskOwnerOpen] = useState(false);
   const [more, setMore] = useState<ChoiceAsk | null>(null);
+  const ownerConfirm = useQuery({
+    queryKey: ['unit', unitCode, 'owner-confirm'],
+    queryFn: () => api.ownerConfirm(unitCode),
+    retry: false,
+    enabled: unit.isSuccess && unit.data.status === 'active' && !unit.data.isPrimary,
+  });
   // The agency logo can go on the photos only when the agency has one (GET /me).
   const hasLogo = Boolean(useQuery(meOptions()).data?.agency.logoUrl);
   const sendMessage = async (text: string, logo: boolean) => {
@@ -350,12 +357,12 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   // A sheet opens after the one before it has gone: iPhone cannot show both.
   const afterSheet = (open: () => void) => () => { setTimeout(open, DURATION.base + 50); };
   const active = u.status === 'active';
-  const canCalculate = active && u.dealType !== 'rent';
+  const canCalculate = active && u.dealType !== 'rent' && (!u.isResale || hasInstallments);
   const planLabel = u.isResale ? py(lang).plan : py(lang).calculator;
   const openCalculator = () => nav.navigate('PaymentCalculator', { unit: u.code });
   const openMore = () => setMore({ title: t(lang, 'more'), actions: [
     ...(rights.leads && active ? [{ testID: 'unit-send-to-lead', label: t(lang, 'unitToLead'), onPress: afterSheet(() => { setRecipient(null); setPickLead(true); }) }] : []),
-    { testID: 'more-share-unit', label: t(lang, 'shareUnit'), onPress: afterSheet(() => setMsgOpen(true)) },
+    ...(active && !u.isPrimary && ownerConfirm.data?.can ? [{ testID: 'more-ask-owner', label: t(lang, 'ocAsk'), onPress: afterSheet(() => setAskOwnerOpen(true)) }] : []),
     ...(canCalculate ? [{ testID: 'more-calculator', label: planLabel, onPress: openCalculator }] : []),
     ...(!rights.dataEntry && active ? [{ testID: 'unit-prepare-ad', label: adt(lang).prepare, onPress: () => nav.navigate('PrepareAd', { code: u.code }) }] : []),
     ...(u.canEdit ? [{ testID: 'more-edit-unit', label: t(lang, 'editUnit'), onPress: editUnit }] : []),
@@ -431,7 +438,8 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         {hidden === 'pending' ? <Text testID="access-pending" style={{ color: colors.muted }}>{t(lang, 'accessPending')}</Text> : null}
         {hidden === 'ask' ? <Button testID="request-access" variant="secondary" label={t(lang, 'requestAccess')} loading={asking} onPress={requestAccess} /> : null}
         <SectionGroup testID="unit-rows">
-          {active && !u.isPrimary ? <OwnerConfirm code={u.code} /> : null}
+          {active && !u.isPrimary ? <OwnerConfirm code={u.code} mode="pending" /> : null}
+          {active ? <Button testID="share-link" icon="link" variant="secondary" label={t(lang, 'shareLink')} onPress={openClientLink} /> : null}
           {paymentFacts.length ? <Section testID="sec-payment" title={t(lang, 'unitPayPlan')} value={`${paymentFacts[0].label} ${paymentFacts[0].value}`}>
             <View testID="unit-payment" style={styles.section}>
               {paymentFacts.map(({ label, value }) => (
@@ -497,13 +505,19 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             <Button variant="secondary" label={t(lang, 'cancel')} disabled={leadSharing} onPress={() => setPickLead(false)} />
           </ScrollView>
         </Sheet>
+        <Sheet visible={askOwnerOpen} onClose={() => setAskOwnerOpen(false)} testID="ask-owner-sheet" title={t(lang, 'ocAsk')}>
+          <View style={styles.section}>
+            <OwnerConfirm code={u.code} mode="controls" />
+            <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setAskOwnerOpen(false)} />
+          </View>
+        </Sheet>
         <ClientLinkModal headline={routeParams?.firstLink ? t(lang, 'firstLinkHeadline') : undefined} visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} />
         <ShareMessageModal visible={msgOpen} code={u.code} startLang={clientLang()} lang={lang} hasLogo={hasLogo} onSend={sendMessage} onCancel={() => setMsgOpen(false)} />
         <ChoiceSheet ask={more} onClose={() => setMore(null)} cancelLabel={t(lang, 'cancel')} testID="unit-more-sheet" />
       </View>
     </ScrollView>
     <ActionDock testID="unit-dock">
-      {active ? <Button testID="share-link" icon="link" label={t(lang, 'dockSend')} onPress={openClientLink} /> : u.canEdit ? <Button testID="dock-edit-unit" icon="edit" label={t(lang, 'editUnit')} onPress={editUnit} /> : null}
+      {active ? <Button testID="dock-whatsapp" icon="chat" label={t(lang, 'dockWhatsapp')} onPress={() => setMsgOpen(true)} /> : u.canEdit ? <Button testID="dock-edit-unit" icon="edit" label={t(lang, 'editUnit')} onPress={editUnit} /> : null}
       <Button testID="unit-more" variant="secondary" label={t(lang, 'more')} onPress={openMore} />
     </ActionDock>
     </View>
