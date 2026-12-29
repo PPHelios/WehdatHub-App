@@ -96,7 +96,7 @@ test('warnings show the marked parts, and refresh after typing', async () => {
   await waitFor(() => expect(screen.queryByTestId('ad-warnings')).toBeNull());
 });
 
-test('Share sends the picked photos and the text through the share sheet, with the token, and copies nothing', async () => {
+test('Share sends the picked photos and the text through the share sheet, with the token, and copies the text first', async () => {
   mocked.unitAd.mockResolvedValue(post());
   await wrap(<PrepareAdScreen />);
   await waitFor(() => expect(screen.getByTestId('ad-share')).toBeTruthy());
@@ -106,7 +106,7 @@ test('Share sends the picked photos and the text through the share sheet, with t
   expect(asGlobal.fetch).toHaveBeenCalledWith(`${API_BASE_URL}/api/v1/units/A-1/ad/photos/p2?fit=square`, { headers: { Authorization: 'Bearer tok' } });
   expect(asGlobal.fetch).toHaveBeenCalledTimes(1);
   expect(shareOpen.mock.calls[0][0].message).toBe('شقة في ميفيدا');
-  expect(Clipboard.setString).not.toHaveBeenCalled();
+  expect(Clipboard.setString).toHaveBeenCalledWith('شقة في ميفيدا');
 });
 
 test('the compound link shows for managers when the unit has a compound', async () => {

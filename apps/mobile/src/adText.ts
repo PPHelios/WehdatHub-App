@@ -9,6 +9,7 @@ export const AD_PLATFORMS: AdPlatform[] = ['facebook', 'instagram', 'whatsapp', 
 export const AD_LANGS: AdLang[] = ['ar', 'en', 'both'];
 export const AD_PRICES: AdPrice[] = ['show', 'request', 'down'];
 export const AD_CONTACTS: AdContact[] = ['me', 'whatsapp', 'agency', 'none'];
+export const adContactsFor = (solo: boolean): AdContact[] => (solo ? AD_CONTACTS.filter((c) => c !== 'agency') : AD_CONTACTS);
 
 const PLATFORM: Record<AdPlatform, Pair> = { facebook: ['فيسبوك', 'Facebook'], instagram: ['إنستجرام', 'Instagram'], whatsapp: ['حالة واتساب', 'WhatsApp status'], dubizzle: ['دوبيزل', 'Dubizzle'], portal: ['مواقع العقارات', 'Property portals'] };
 const LANGS: Record<AdLang, Pair> = { ar: ['عربي', 'Arabic'], en: ['إنجليزي', 'English'], both: ['الاتنين', 'Both'] };
@@ -68,10 +69,11 @@ const S = {
     logo: 'لوجو الشركة على الصور', hooks: 'جملة جذب (من بيانات الوحدة)', noLogo: 'لسه مفيش لوجو للشركة: الصور هتطلع من غيره.',
     logoSettings: 'لوجو الشركة: المكان والحجم', logoMissing: 'ما قدرناش نضيف لوجو الشركة على الصور.', textKept: 'النص اللي عدّلته محفوظ.', useNewText: 'استخدم النص الجديد', addLogo: 'رفع اللوجو', changeLogo: 'غيّر اللوجو', logoOwnerOnly: 'صاحب الشركة بس يقدر يرفع اللوجو. اطلب منه يضيفه.',
     adText: 'نص الإعلان (عدّل براحتك)', adTextShort: 'نص الإعلان', adTitle: 'العنوان', adDescription: 'الوصف (عدّل براحتك)', descShort: 'الوصف',
-    copyTitle: '📋 انسخ العنوان', copyDescription: '📋 انسخ الوصف', copyText: '📋 انسخ النص',
+    copyTitle: '📋 انسخ العنوان', copyDescription: '📋 انسخ الوصف', copyBoth: '📋 انسخ العنوان والوصف', copyText: '📋 انسخ النص',
     warnTitle: '⚠️ راجع الأجزاء المعلّمة قبل النشر (مجرد تنبيه):',
     photos: (n: number) => `اختار الصور (أول صورة هي الغلاف، الحد ${n})`, noPhotos: 'مفيش صور للوحدة دي.', pickOne: 'اختار صورة واحدة على الأقل.', maxPhotos: (n: number) => `الحد ${n} صور.`,
-    photo: (n: number) => `صورة ${n}`, cover: 'الغلاف',
+    photo: (n: number) => `صورة ${n}`, cover: 'الغلاف', makeCover: 'غلاف', coverSet: 'تم تحديث صورة الغلاف.',
+    textCopiedShare: 'النص اتنسخ: الصقه تحت الصور لو مش ظاهر.',
     share: '📤 شارك الصور والنص', save: '⬇️ احفظ الصور', saved: 'الصور اتحفظت في المعرض.', saveFailed: 'الصور ماتحفظتش. جرب تاني.',
     editCompound: '✏️ عدّل وصف الكمبوند لشركتك', editStyle: '✏️ شكل الإعلان',
     ads: 'الإعلانات', adsHint: 'الإعدادات دي بتظهر في «جهّز إعلان» لكل البروكرز في الشركة.', tabCompounds: 'الكمبوندات', tabStyle: 'شكل الإعلان', tabLogo: 'اللوجو على الصور',
@@ -94,10 +96,11 @@ const S = {
     logo: 'Agency logo on photos', hooks: "Hook (from the unit's data)", noLogo: 'No agency logo yet: photos go without it.',
     logoSettings: 'Agency logo: place and size', logoMissing: 'The agency logo could not be added to the photos.', textKept: 'Your edited text is kept.', useNewText: 'Use the new text', addLogo: 'Upload logo', changeLogo: 'Change the logo', logoOwnerOnly: 'Only the agency owner can upload the logo. Ask them to add it.',
     adText: 'Ad text (edit freely)', adTextShort: 'Ad text', adTitle: 'Title', adDescription: 'Description (edit freely)', descShort: 'Description',
-    copyTitle: '📋 Copy title', copyDescription: '📋 Copy description', copyText: '📋 Copy text',
+    copyTitle: '📋 Copy title', copyDescription: '📋 Copy description', copyBoth: '📋 Copy title & description', copyText: '📋 Copy text',
     warnTitle: '⚠️ Check the marked parts before posting (a warning only):',
     photos: (n: number) => `Pick the photos (the first is the cover, up to ${n})`, noPhotos: 'This unit has no photos.', pickOne: 'Pick at least one photo.', maxPhotos: (n: number) => `Up to ${n} photos.`,
-    photo: (n: number) => `Photo ${n}`, cover: 'Cover',
+    photo: (n: number) => `Photo ${n}`, cover: 'Cover', makeCover: 'Cover', coverSet: 'Cover photo updated.',
+    textCopiedShare: 'Text copied: paste it under the photos if missing.',
     share: '📤 Share photos and text', save: '⬇️ Save photos', saved: 'The photos are saved to your gallery.', saveFailed: 'The photos were not saved. Try again.',
     editCompound: '✏️ Edit the compound text for your agency', editStyle: '✏️ Ad style',
     ads: 'Ads', adsHint: 'These settings shape Prepare ad for every broker in the agency.', tabCompounds: 'Compounds', tabStyle: 'Ad style', tabLogo: 'Logo on photos',

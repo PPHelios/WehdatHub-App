@@ -182,6 +182,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   // The owner's number comes only when the agency's privacy rules let this broker see it; otherwise the buttons stay hidden.
   const contact = useQuery({ queryKey: ['unit', unitCode, 'contact'], queryFn: () => api.unitContact(unitCode), retry: false, enabled: unit.isSuccess });
   const [flyer, setFlyer] = useState<string | null>(null);
+  const [flyerSheetOpen, setFlyerSheetOpen] = useState(false);
   // One flyer is made at a time: while one is being made, every flyer button is disabled and only the chosen one spins.
   const [flyerBusy, setFlyerBusy] = useState<FlyerKind | null>(null);
   const [sharingFlyer, setSharingFlyer] = useState(false);
@@ -361,10 +362,9 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const planLabel = u.isResale ? py(lang).plan : py(lang).calculator;
   const openCalculator = () => nav.navigate('PaymentCalculator', { unit: u.code });
   const openMore = () => setMore({ title: t(lang, 'more'), actions: [
-    ...(rights.leads && active ? [{ testID: 'unit-send-to-lead', label: t(lang, 'unitToLead'), onPress: afterSheet(() => { setRecipient(null); setPickLead(true); }) }] : []),
     ...(active && !u.isPrimary && ownerConfirm.data?.can ? [{ testID: 'more-ask-owner', label: t(lang, 'ocAsk'), onPress: afterSheet(() => setAskOwnerOpen(true)) }] : []),
     ...(canCalculate ? [{ testID: 'more-calculator', label: planLabel, onPress: openCalculator }] : []),
-    ...(!rights.dataEntry && active ? [{ testID: 'unit-prepare-ad', label: adt(lang).prepare, onPress: () => nav.navigate('PrepareAd', { code: u.code }) }] : []),
+    ...(active ? [{ testID: 'more-flyer', label: t(lang, 'unitFlyersTitle'), onPress: afterSheet(() => setFlyerSheetOpen(true)) }] : []),
     ...(u.canEdit ? [{ testID: 'more-edit-unit', label: t(lang, 'editUnit'), onPress: editUnit }] : []),
   ] });
   const openClientLink = () => { setClientErr(null); setPickClient(true); };
@@ -437,9 +437,20 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         ) : null}
         {hidden === 'pending' ? <Text testID="access-pending" style={{ color: colors.muted }}>{t(lang, 'accessPending')}</Text> : null}
         {hidden === 'ask' ? <Button testID="request-access" variant="secondary" label={t(lang, 'requestAccess')} loading={asking} onPress={requestAccess} /> : null}
+        {active ? (
+          <View testID="unit-quick-actions" style={styles.quickActions}>
+            {!rights.dataEntry ? (
+              <View style={styles.quickAction}>
+                <Button testID="unit-prepare-ad" home size="sm" variant="secondary" icon="share" label={adt(lang).prepare} onPress={() => nav.navigate('PrepareAd', { code: u.code })} />
+              </View>
+            ) : null}
+            <View style={styles.quickAction}>
+              <Button testID="unit-share-whatsapp" home size="sm" variant="secondary" icon="chat" label={t(lang, 'dockWhatsapp')} onPress={() => setMsgOpen(true)} />
+            </View>
+          </View>
+        ) : null}
         <SectionGroup testID="unit-rows">
           {active && !u.isPrimary ? <OwnerConfirm code={u.code} mode="pending" /> : null}
-          {active ? <Button testID="share-link" icon="link" variant="secondary" label={t(lang, 'shareLink')} onPress={openClientLink} /> : null}
           {paymentFacts.length ? <Section testID="sec-payment" title={t(lang, 'unitPayPlan')} value={`${paymentFacts[0].label} ${paymentFacts[0].value}`}>
             <View testID="unit-payment" style={styles.section}>
               {paymentFacts.map(({ label, value }) => (
@@ -461,13 +472,6 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           </Section> : null}
           {/* A lease can belong to someone who doesn't edit the unit; the server decides who reads it. */}
           <UnitPrivateForms code={u.code} prefill={routeParams?.lease} noLease={u.dealType === 'sale' && !routeParams?.lease} leaseOnly={!(u.canManagePrivate ?? u.canEdit)} />
-          {active ? <Section testID="unit-flyers" title={t(lang, 'unitFlyersTitle')}>
-            <Button testID="flyer" home icon="card" variant="secondary" label={t(lang, 'unitFlyerBranded')} loading={flyerBusy === 'dark'} disabled={flyerBusy !== null} onPress={() => makeFlyer('dark')} />
-            <View style={styles.flyerVariants}>
-              <View style={styles.flyerOption}><Button size="sm" testID="flyer-light" home icon="sun" variant="quiet" label={t(lang, 'unitFlyerLight')} loading={flyerBusy === 'light'} disabled={flyerBusy !== null} onPress={() => makeFlyer('light')} /></View>
-              <View style={styles.flyerOption}><Button size="sm" testID="flyer-nobrand" home icon="copy" variant="quiet" label={t(lang, 'flyerNoBrand')} loading={flyerBusy === 'nobrand'} disabled={flyerBusy !== null} onPress={() => makeFlyer('nobrand')} /></View>
-            </View>
-          </Section> : null}
           {u.internalFiles?.length ? (
             <Section testID="internal-files" title={lang === 'ar' ? 'ملفات داخلية' : 'Internal files'}>
               <Text variant="caption" style={{ color: colors.muted }}>
@@ -511,13 +515,23 @@ export function UnitScreen({ code }: { code?: string } = {}) {
             <Button variant="secondary" label={t(lang, 'cancel')} onPress={() => setAskOwnerOpen(false)} />
           </View>
         </Sheet>
-        <ClientLinkModal headline={routeParams?.firstLink ? t(lang, 'firstLinkHeadline') : undefined} visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} />
+        <Sheet visible={flyerSheetOpen} onClose={() => { if (flyerBusy === null) setFlyerSheetOpen(false); }} locked={flyerBusy !== null} testID="unit-flyer-sheet" title={t(lang, 'unitFlyersTitle')}>
+          <View style={styles.section}>
+            <Button testID="flyer" home icon="card" variant="secondary" label={t(lang, 'unitFlyerBranded')} loading={flyerBusy === 'dark'} disabled={flyerBusy !== null} onPress={async () => { await makeFlyer('dark'); setFlyerSheetOpen(false); }} />
+            <View style={styles.flyerVariants}>
+              <View style={styles.flyerOption}><Button size="sm" testID="flyer-light" home icon="sun" variant="quiet" label={t(lang, 'unitFlyerLight')} loading={flyerBusy === 'light'} disabled={flyerBusy !== null} onPress={async () => { await makeFlyer('light'); setFlyerSheetOpen(false); }} /></View>
+              <View style={styles.flyerOption}><Button size="sm" testID="flyer-nobrand" home icon="copy" variant="quiet" label={t(lang, 'flyerNoBrand')} loading={flyerBusy === 'nobrand'} disabled={flyerBusy !== null} onPress={async () => { await makeFlyer('nobrand'); setFlyerSheetOpen(false); }} /></View>
+            </View>
+            <Button variant="secondary" label={t(lang, 'cancel')} disabled={flyerBusy !== null} onPress={() => setFlyerSheetOpen(false)} />
+          </View>
+        </Sheet>
+        <ClientLinkModal headline={routeParams?.firstLink ? t(lang, 'firstLinkHeadline') : undefined} visible={pickClient} busy={sharing} error={clientErr} onSubmit={shareLink} onCancel={() => setPickClient(false)} onPickLead={rights.leads && active ? () => { setPickClient(false); afterSheet(() => { setRecipient(null); setPickLead(true); })(); } : undefined} />
         <ShareMessageModal visible={msgOpen} code={u.code} startLang={clientLang()} lang={lang} hasLogo={hasLogo} onSend={sendMessage} onCancel={() => setMsgOpen(false)} />
         <ChoiceSheet ask={more} onClose={() => setMore(null)} cancelLabel={t(lang, 'cancel')} testID="unit-more-sheet" />
       </View>
     </ScrollView>
     <ActionDock testID="unit-dock">
-      {active ? <Button testID="dock-whatsapp" icon="chat" label={t(lang, 'dockWhatsapp')} onPress={() => setMsgOpen(true)} /> : u.canEdit ? <Button testID="dock-edit-unit" icon="edit" label={t(lang, 'editUnit')} onPress={editUnit} /> : null}
+      {active ? <Button testID="share-link" icon="link" label={t(lang, 'shareLink')} onPress={openClientLink} /> : u.canEdit ? <Button testID="dock-edit-unit" icon="edit" label={t(lang, 'editUnit')} onPress={editUnit} /> : null}
       <Button testID="unit-more" variant="secondary" label={t(lang, 'more')} onPress={openMore} />
     </ActionDock>
     </View>
@@ -547,6 +561,8 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   owner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderWidth: 1, borderRadius: radius.lg },
   ownerText: { flex: 1, alignItems: 'flex-start' },
+  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  quickAction: { flex: 1, minWidth: 136 },
   place: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   caption: { fontSize: typeScale.caption.fontSize },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },

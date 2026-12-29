@@ -9,7 +9,8 @@ import type { AdContact, AdLang, AdOptions, AdPlatform, AdPrice, AdWarning, Unit
 import { api } from '../api';
 import { currentLang, useAuth } from '../auth';
 import { authHeaders } from '../sample';
-import { AD_CONTACTS, AD_LANGS, AD_PLATFORMS, AD_PRICES, adContactName, adLangName, adPlatformName, adPriceName, adt } from '../adText';
+import { AD_LANGS, AD_PLATFORMS, AD_PRICES, adContactName, adContactsFor, adLangName, adPlatformName, adPriceName, adt } from '../adText';
+import { isSoloAccount } from '../soloAccount';
 import { AppText as Text } from '../components/AppText';
 import { AdWarnings } from '../components/AdWarnings';
 import { BusySwitch } from '../components/BusySwitch';
@@ -127,8 +128,19 @@ export function PrepareAdScreen() {
     if (cur.length >= ad.maxPhotos) { toast(s.maxPhotos(ad.maxPhotos), true); return cur; }
     return [...cur, id];
   });
+  const makeCover = (id: string) => {
+    setPicked((p) => {
+      const rest = (p ?? []).filter((x) => x !== id);
+      return [id, ...rest].slice(0, ad.maxPhotos);
+    });
+    toast(s.coverSet);
+  };
   const share = async () => {
     if (!urls.length) return toast(s.pickOne, true);
+    if (mainText.trim()) {
+      copy(mainText, 'ad_text');
+      toast(s.textCopiedShare);
+    }
     setBusy('share');
     try {
       if ((await sharePhotos(urls, mainText, 'ad_share', { ...meta, photos: urls.length }, headers)) === 'failed') toast(t(lang, 'shareFailed'), true);
@@ -199,7 +211,7 @@ export function PrepareAdScreen() {
         </View>
         <View style={styles.section}>
           <Text variant="caption" style={{ color: colors.muted }}>{s.contact}</Text>
-          <Chips<AdContact> testID="ad-contact" options={AD_CONTACTS.map((k) => ({ value: k, label: adContactName(k, lang) }))} value={opts.contact ?? ad.options.contact} onChange={(v) => pick('contact', v)} />
+          <Chips<AdContact> testID="ad-contact" options={adContactsFor(isSoloAccount()).map((k) => ({ value: k, label: adContactName(k, lang) }))} value={opts.contact ?? ad.options.contact} onChange={(v) => pick('contact', v)} />
         </View>
         <View style={styles.row}>
           <Text style={[styles.flex, { color: colors.text }]}>{s.logo}</Text>
@@ -240,6 +252,10 @@ export function PrepareAdScreen() {
             <Button testID={`ad-copy-title-${p.lang}`} variant="secondary" size="sm" label={s.copyTitle} onPress={() => copyPart(texts[`title_${p.lang}`] ?? '', 'ad_title', `title_${p.lang}`)} />
             <Field label={s.adDescription} multiline {...field(`text_${p.lang}`)} />
             <Button testID={`ad-copy-description-${p.lang}`} variant="secondary" size="sm" label={s.copyDescription} onPress={() => copyPart(texts[`text_${p.lang}`] ?? '', 'ad_description', `text_${p.lang}`)} />
+            <Button testID={`ad-copy-both-${p.lang}`} variant="quiet" size="sm" label={s.copyBoth} onPress={() => {
+              const combined = [texts[`title_${p.lang}`]?.trim(), texts[`text_${p.lang}`]?.trim()].filter(Boolean).join('\n\n');
+              copyPart(combined, 'ad_description', `both_${p.lang}`);
+            }} />
           </View>
         ))}
 
@@ -254,6 +270,11 @@ export function PrepareAdScreen() {
                     style={[styles.tile, { borderColor: n >= 0 ? colors.primaryInk : colors.border }]}>
                     <Image source={{ uri: photoUrl(p.url), headers }} style={[styles.img, n < 0 && styles.dim]} />
                     {n >= 0 ? <View style={[styles.badge, { backgroundColor: colors.primaryInk }]}><Text variant="caption" weight="bold" style={{ color: colors.onPrimary }}>{n === 0 ? '★ 1' : String(n + 1)}</Text></View> : null}
+                    {n > 0 ? (
+                      <PressableScale soft testID={`ad-cover-${p.id}`} accessibilityRole="button" accessibilityLabel={s.makeCover} onPress={() => makeCover(p.id)} style={[styles.coverBtn, { backgroundColor: colors.card }]}>
+                        <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{s.makeCover}</Text>
+                      </PressableScale>
+                    ) : null}
                   </PressableScale>
                 );
               })}
@@ -281,4 +302,5 @@ const styles = StyleSheet.create({
   img: { width: '100%', height: '100%' },
   dim: { opacity: 0.5 },
   badge: { position: 'absolute', top: spacing.xs, start: spacing.xs, borderRadius: radius.sm, paddingHorizontal: spacing.xs + 2, paddingVertical: 1 },
+  coverBtn: { position: 'absolute', bottom: spacing.xs, end: spacing.xs, borderRadius: radius.sm, paddingHorizontal: spacing.xs + 2, paddingVertical: 1 },
 });
