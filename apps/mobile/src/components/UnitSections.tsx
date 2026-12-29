@@ -106,14 +106,36 @@ export function SizeSection({ fields, set, field, lang }: SectionProps) {
 
 /** Section 3: delivery and payment. Off for a rental. The payment tabs (resale or primary) set the market, as on the website. */
 export function DeliverySection({ fields, set, field, lang }: SectionProps) {
+  const L = uf(lang);
   const x = ux(lang);
-  const ready = fields.is_ready === '1';
   const primary = fields.market === 'primary';
   const { colors } = useTheme();
+  const hasDeliveryDate = Boolean(str(fields.delivery_year) || str(fields.delivery_quarter));
+  const hasInst = Boolean(str(fields.down_payment_value) || str(fields.remaining_amount) || str(fields.installment_value) || str(fields.installments_end) || str(fields.payment_frequency));
+  const [delMode, setDelMode] = React.useState<'ready' | 'later' | ''>(() => (fields.is_ready === '1' ? 'ready' : hasDeliveryDate ? 'later' : ''));
+  const [payMode, setPayMode] = React.useState<'cash' | 'inst' | ''>(() => (hasInst ? 'inst' : ''));
+  // Sync open state when loaded/extracted values appear after mount.
+  React.useEffect(() => {
+    if (fields.is_ready === '1') setDelMode('ready');
+    else if (hasDeliveryDate) setDelMode('later');
+  }, [fields.is_ready, hasDeliveryDate]);
+  React.useEffect(() => {
+    if (hasInst) setPayMode('inst');
+  }, [hasInst]);
   return (
     <View style={styles.stack}>
-      <SwitchRow label={t(lang, 'iC_readyMove')} value={ready} onChange={(v) => set('is_ready', v ? '1' : '')} testID="f-is_ready" />
-      {ready ? null : (
+      <Label>{L.deliveryChoice}</Label>
+      <Chips
+        options={[{ value: 'ready', label: t(lang, 'iC_readyMove') }, { value: 'later', label: L.deliveryLater }]}
+        value={delMode}
+        onChange={(v) => {
+          const next = v as 'ready' | 'later' | '';
+          setDelMode(next);
+          set('is_ready', next === 'ready' ? '1' : '');
+        }}
+        testID="f-is_ready"
+      />
+      <Expandable open={delMode === 'later'}>
         <View style={styles.row}>
           <View style={styles.flex}>{field('delivery_year', t(lang, 'iC_deliveryYear'), { keyboardType: 'number-pad' })}</View>
           <View style={styles.flex}>
@@ -121,8 +143,8 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
             <Chips options={['1', '2', '3', '4'].map((q) => ({ value: q, label: `Q${q}` }))} value={str(fields.delivery_quarter)} onChange={(v) => set('delivery_quarter', v)} />
           </View>
         </View>
-      )}
-      <Label>{x.payment}</Label>
+      </Expandable>
+      <Label>{primary ? x.payment : L.payChoice}</Label>
       {/* New primary units are not added: the resale/primary choice shows only for a unit that already is primary. */}
       {primary ? <Chips options={[{ value: 'resale', label: t(lang, 'iC_resaleInst') }, { value: 'primary', label: t(lang, 'iC_primaryDev') }]} value="primary" onChange={(v) => set('market', v)} testID="f-market" /> : null}
       {primary ? (
@@ -149,16 +171,26 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
         </View>
       ) : (
         <View style={styles.stack}>
-          <View style={styles.row}>
-            <View style={styles.flex}>{field('down_payment_value', t(lang, 'iC_paidCash'), { keyboardType: 'numbers-and-punctuation', hint: readPrice(str(fields.down_payment_value), lang), value: withCommas(str(fields.down_payment_value)), onChangeText: (v: string) => set('down_payment_value', plain(v)) })}</View>
-            <View style={styles.flex}>{field('remaining_amount', t(lang, 'iC_remainingInst'), { keyboardType: 'numbers-and-punctuation', hint: readSum(str(fields.down_payment_value), str(fields.remaining_amount), lang) || readPrice(str(fields.remaining_amount), lang), value: withCommas(str(fields.remaining_amount)), onChangeText: (v: string) => set('remaining_amount', plain(v)) })}</View>
-          </View>
-          <View style={styles.row}>
-            <View style={styles.flex}>{field('installment_value', x.installment, { keyboardType: 'decimal-pad', hint: readPrice(str(fields.installment_value), lang), value: withCommas(str(fields.installment_value)), onChangeText: (v: string) => set('installment_value', plain(v)) })}</View>
-            <View style={styles.flex}><DateField testID="unit-installments_end" lang={lang} label={x.last} value={str(fields.installments_end)} onChange={(v) => set('installments_end', v)} /></View>
-          </View>
-          <Label>{x.freq}</Label>
-          <Chips options={FREQUENCIES.map((f) => ({ value: f.value, label: lang === 'en' ? f.en : f.ar }))} value={str(fields.payment_frequency) as never} onChange={(v) => set('payment_frequency', v)} />
+          <Chips
+            options={[{ value: 'cash', label: L.payCash }, { value: 'inst', label: L.payInst }]}
+            value={payMode}
+            onChange={(v) => setPayMode(v as 'cash' | 'inst' | '')}
+            testID="f-pay_mode"
+          />
+          <Expandable open={payMode === 'inst'}>
+            <View style={styles.stack}>
+              <View style={styles.row}>
+                <View style={styles.flex}>{field('down_payment_value', L.paidCashShort, { keyboardType: 'numbers-and-punctuation', hint: readPrice(str(fields.down_payment_value), lang), value: withCommas(str(fields.down_payment_value)), onChangeText: (v: string) => set('down_payment_value', plain(v)) })}</View>
+                <View style={styles.flex}>{field('remaining_amount', t(lang, 'iC_remainingInst'), { keyboardType: 'numbers-and-punctuation', hint: readSum(str(fields.down_payment_value), str(fields.remaining_amount), lang) || readPrice(str(fields.remaining_amount), lang), value: withCommas(str(fields.remaining_amount)), onChangeText: (v: string) => set('remaining_amount', plain(v)) })}</View>
+              </View>
+              <View style={styles.row}>
+                <View style={styles.flex}>{field('installment_value', x.installment, { keyboardType: 'decimal-pad', hint: readPrice(str(fields.installment_value), lang), value: withCommas(str(fields.installment_value)), onChangeText: (v: string) => set('installment_value', plain(v)) })}</View>
+                <View style={styles.flex}><DateField testID="unit-installments_end" lang={lang} label={x.last} value={str(fields.installments_end)} onChange={(v) => set('installments_end', v)} /></View>
+              </View>
+              <Label>{x.freq}</Label>
+              <Chips options={FREQUENCIES.map((f) => ({ value: f.value, label: lang === 'en' ? f.en : f.ar }))} value={str(fields.payment_frequency) as never} onChange={(v) => set('payment_frequency', v)} />
+            </View>
+          </Expandable>
         </View>
       )}
     </View>
@@ -166,7 +198,7 @@ export function DeliverySection({ fields, set, field, lang }: SectionProps) {
 }
 
 /** Section 4: the owner and the notes (never shown to clients), and the client description. */
-export function OwnerSection({ fields, set, field, lang, expanded, onDescribeAgain }: SectionProps & { expanded: boolean; onDescribeAgain: () => void }) {
+export function OwnerSection({ fields, set, field, lang, expanded }: SectionProps & { expanded: boolean }) {
   const L = uf(lang);
   const x = ux(lang);
   const [more, setMore] = React.useState(expanded);
@@ -213,11 +245,9 @@ export function OwnerSection({ fields, set, field, lang, expanded, onDescribeAga
         </View>
       </Expandable>
       {field('notes', t(lang, 'iC_notes'), { multiline: true })}
-      {/* Written from the unit's fields until the broker types in it; "write it again" takes the draft back. */}
-      {field('clean_summary', L.description, { multiline: true, testID: 'clean-summary' })}
-      <PressableScale soft accessibilityRole="button" testID="describe-again" onPress={onDescribeAgain} style={styles.more}>
-        <Text style={[{ color: colors.primaryInk }, sx.fontWeight700]}>{L.describeAgain}</Text>
-      </PressableScale>
+      {/* Auto-generated from the unit's fields (read-only so it never disagrees with search) + optional client extras. */}
+      {field('clean_summary', L.description, { multiline: true, editable: false, testID: 'clean-summary', style: { backgroundColor: colors.cardSubtle, color: colors.muted } })}
+      {field('description_extra', L.descExtra, { multiline: true, maxLength: 300, placeholder: L.descExtraPh, testID: 'description-extra' })}
     </View>
   );
 }

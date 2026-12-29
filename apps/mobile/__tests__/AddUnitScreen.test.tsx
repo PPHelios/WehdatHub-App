@@ -146,7 +146,11 @@ test('a sale shows all form sections on one page without section shortcuts', asy
   await wrap();
   expect(screen.queryByTestId('step-next')).toBeNull();
   expect(screen.getByTestId('f-price_value')).toBeTruthy(); // size and price
-  expect(screen.getByTestId('f-delivery_year')).toBeTruthy(); // a sale has delivery and payment
+  expect(screen.getByTestId('f-is_ready')).toBeTruthy(); // a sale has delivery and payment choices
+  expect(screen.getByTestId('f-pay_mode')).toBeTruthy();
+  expect(screen.queryByTestId('f-delivery_year')).toBeNull(); // delivery year expands on "Later delivery"
+  fireEvent.press(screen.getByRole('button', { name: 'تسليم لاحق' }));
+  await waitFor(() => expect(screen.getByTestId('f-delivery_year')).toBeTruthy());
   expect(screen.queryByTestId('jump-3')).toBeNull();
   expect(screen.getByTestId('f-owner_phone')).toBeTruthy(); // owner
 });

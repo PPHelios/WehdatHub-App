@@ -41,7 +41,7 @@ import { tick } from '../haptics';
 import { track } from '../analytics';
 import { VoiceBar } from '../components/VoiceBar';
 import { featureChip } from '../featureLabels';
-import { draftText, isAutoDraft } from '../unitDraft';
+import { draftText } from '../unitDraft';
 import { uf } from '../unitFormText';
 import { sendable, stepOf, stepsFor, withImpliedFeatures } from '../unitRules';
 import type { Step } from '../unitRules';
@@ -131,8 +131,6 @@ export function AddUnitScreen() {
   const scroll = useRef<ScrollViewInstance>(null);
   const anchors = useRef<Partial<Record<Step, number>>>({});
   const photosY = useRef(0);
-  // The client description follows the fields while it is empty or still the draft (web: unitFields.js).
-  const descAuto = useRef(true);
 
   const patch = (p: UnitFields) => {
     dirty.current = true;
@@ -153,7 +151,6 @@ export function AddUnitScreen() {
     } catch { /* Manual entry remains available. */ }
   };
   const set = (k: string, v: UnitFields[string]) => {
-    if (k === 'clean_summary') descAuto.current = isAutoDraft(String(v ?? ''));
     patch({ [k]: v });
   };
   // A studio, shop, office or land has no bedrooms.
@@ -180,16 +177,15 @@ export function AddUnitScreen() {
     furnishing: labelOf(FURNISHING, str(f.furnishing), lang) ?? '',
     features: featureKeys(f).map((k) => featureChip(k, lang).label),
   });
+  // Client description is always built from the unit fields plus the optional extras note (never disagrees with search).
   useEffect(() => {
-    if (!ready || !descAuto.current) return;
-    const text = draftText(fields, draftLabels(fields), lang === 'en');
+    if (!ready) return;
+    const base = draftText(fields, draftLabels(fields), lang === 'en');
+    const extra = str(fields.description_extra).trim();
+    const text = [base, extra].filter(Boolean).join(' ');
     if (text !== str(fields.clean_summary)) setFields((f) => ({ ...f, clean_summary: text }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, ready, lang]);
-  const writeDraftAgain = () => {
-    descAuto.current = true;
-    patch({ clean_summary: draftText(fields, draftLabels(fields), lang === 'en') });
-  };
 
   // Fill from a message and/or a voice note. What the form already says is sent along and kept.
   const runFill = useCallback(async (o: { describe?: string; voice?: UploadFile }) => {
@@ -221,7 +217,6 @@ export function AddUnitScreen() {
           const [r, u] = await Promise.all([api.unitEditFields(editCode), api.unit(editCode)]);
           loaded = true;
           setFields(unphoneName({ ...r.fields, code: r.code }));
-          descAuto.current = isAutoDraft(str(r.fields.clean_summary));
           setVersion(r.version);
           setPhotos(u.images.map((i) => ({ uri: i.url, name: i.id, type: EXISTING })));
           originalIds.current = u.images.map((i) => i.id);
@@ -241,7 +236,6 @@ export function AddUnitScreen() {
       const d = await loadDraft();
       if (!fresh && d && !isEmptyDraft(d)) {
         setFields(d.fields);
-        descAuto.current = isAutoDraft(str(d.fields.clean_summary));
         setDescribe(d.describe);
         setPhotos(d.photos);
         setNotice(t(lang, 'draftRestored'));
@@ -499,7 +493,6 @@ export function AddUnitScreen() {
     await clearDraft();
     pasteRead.current++;
     setFields({ listing_type: 'sale' });
-    descAuto.current = true;
     setDescribe('');
     setPhotos([]);
     setDupAck(false);
@@ -574,7 +567,7 @@ export function AddUnitScreen() {
 
         <View style={panel} {...anchor(4)}>
           <SectionHead title={L.step4} />
-          <OwnerSection fields={fields} set={set} field={field} lang={lang} expanded={Boolean(fields.commission || fields.co_broker || fields.unit_no || fields.address || fields.pin)} onDescribeAgain={writeDraftAgain} />
+          <OwnerSection fields={fields} set={set} field={field} lang={lang} expanded={Boolean(fields.commission || fields.co_broker || fields.unit_no || fields.address || fields.pin)} />
 
           <Text onLayout={(e) => { photosY.current = e.nativeEvent.layout.y; }} style={[styles.h, { color: colors.text }]}>{t(lang, 'photosTitle')} ({kept.length}/{MAX_PHOTOS})</Text>
           <View style={styles.row}>

@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { AppText as Text } from './AppText';
@@ -13,6 +13,7 @@ import { t } from '../i18n';
 import { moveKept } from '../photos';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { SmartImage } from './SmartImage';
+import { Icon } from './Icon';
 import { sx } from '../sharedStyles';
 
 const ROW = 76;
@@ -46,8 +47,9 @@ export function SortablePhotos({ photos, onChange, onDragging, removeLabel, onRe
   live.current = { photos, onChange, onDragging };
 
   const order = photos.map((p) => p.uri).join('|'); // upload progress changes `photos` mid-drag; only a reorder may reset the drag
-  // The new order is on screen: drop the drag offsets in the same frame so nothing snaps back.
+  // The new order is on screen: cancel any in-flight shift and drop offsets atomically so nothing snaps back for a frame.
   useLayoutEffect(() => {
+    cancelAnimation(dy);
     from.value = -1;
     to.value = -1;
     dy.value = 0;
@@ -106,22 +108,28 @@ export function SortablePhotos({ photos, onChange, onDragging, removeLabel, onRe
             </GestureDetector>
             )}
           >
-            <SmartImage uri={p.uri} style={styles.thumb} />
-            <Text style={[styles.pos, { color: colors.text }]}>{i === 0 ? '★ 1' : String(i + 1)}</Text>
-            {p.failed ? (
-              <Pressable testID={`photo-retry-${i}`} accessibilityRole="button" accessibilityLabel={t(lang, 'retryPhoto')} onPress={() => onRetry?.(p.uri)} style={styles.remove}><Text style={[{ color: colors.danger }, sx.fontWeight700]}>↻</Text></Pressable>
-            ) : p.key ? (
-              <Text testID={`photo-done-${i}`} accessibilityLabel={t(lang, 'photoUploaded')} style={[{ color: colors.accentText }, sx.fontWeight700]}>✓</Text>
-            ) : p.pct !== undefined ? (
-              <Text testID={`photo-pct-${i}`} style={[{ color: colors.muted }, sx.fontWeight700]}>{p.pct}%</Text>
-            ) : null}
+            <View style={styles.thumbWrap}>
+              <SmartImage uri={p.uri} style={styles.thumb} />
+              <View style={[styles.badge, { backgroundColor: i === 0 ? colors.primary : colors.cardSubtle }]}>
+                <Text style={[styles.badgeText, { color: i === 0 ? colors.onPrimary : colors.text }]}>{i === 0 ? '★ 1' : String(i + 1)}</Text>
+              </View>
+            </View>
+            <View style={styles.status}>
+              {p.failed ? (
+                <Pressable testID={`photo-retry-${i}`} accessibilityRole="button" accessibilityLabel={t(lang, 'retryPhoto')} onPress={() => onRetry?.(p.uri)} style={styles.action}><Text style={[{ color: colors.danger }, sx.fontWeight700]}>↻</Text></Pressable>
+              ) : p.key ? (
+                <Text testID={`photo-done-${i}`} accessibilityLabel={t(lang, 'photoUploaded')} style={[{ color: colors.accentText }, sx.fontWeight700]}>✓</Text>
+              ) : p.pct !== undefined ? (
+                <Text testID={`photo-pct-${i}`} style={[{ color: colors.muted }, sx.fontWeight700]}>{p.pct}%</Text>
+              ) : null}
+            </View>
             {onToggle && p.type !== 'existing' ? (
-              <Pressable testID={`photo-keep-${i}`} accessibilityRole="button" onPress={() => onToggle(p.uri)} style={styles.remove}>
-                <Text style={{ color: p.notKept ? colors.muted : colors.accentText, fontWeight: '700' }}>{p.notKept ? skipLabel : keepLabel}</Text>
+              <Pressable testID={`photo-keep-${i}`} accessibilityRole="button" onPress={() => onToggle(p.uri)} style={styles.action}>
+                <Text numberOfLines={1} style={{ color: p.notKept ? colors.muted : colors.accentText, fontWeight: '700' }}>{p.notKept ? skipLabel : keepLabel}</Text>
               </Pressable>
             ) : null}
-            <Pressable testID={`photo-remove-${i}`} accessibilityRole="button" onPress={() => onChange(photos.filter((_x, j) => j !== i))} style={styles.remove}>
-              <Text style={[{ color: colors.danger }, sx.fontWeight700]}>{removeLabel}</Text>
+            <Pressable testID={`photo-remove-${i}`} accessibilityRole="button" accessibilityLabel={removeLabel} onPress={() => onChange(photos.filter((_x, j) => j !== i))} style={styles.trashBtn}>
+              <Icon name="trash" color={colors.danger} size={18} />
             </Pressable>
           </DragRow>
         );
@@ -171,13 +179,15 @@ function DragRow({ index, dy, from, to, reduced, count, testID, style, onBegin, 
     .onFinalize(() => {
       if (from.value !== index) return;
       const slot = to.value;
-      dy.value = withTiming((slot - index) * ROW, { duration: ms }, () => scheduleOnRN(onEnd, slot));
+      dy.value = withTiming((slot - index) * ROW, { duration: ms }, (finished) => {
+        if (finished) scheduleOnRN(onEnd, slot);
+      });
     });
   const moveStyle = useAnimatedStyle(() => {
     const f = from.value;
     if (f < 0) return { transform: [{ translateY: 0 }, { scale: 1 }], zIndex: 0, elevation: 0, shadowOpacity: 0 };
     if (f === index) {
-      return { transform: [{ translateY: dy.value }, { scale: reduced ? 1 : withTiming(1.03, { duration: 120 }) }], zIndex: 10, elevation: 6, shadowOpacity: 0.25 };
+      return { transform: [{ translateY: dy.value }, { scale: reduced ? 1 : withTiming(1.02, { duration: 120 }) }], zIndex: 10, elevation: 4, shadowOpacity: 0.2 };
     }
     return { transform: [{ translateY: withTiming(shiftFor(index, f, to.value, ROW), { duration: ms }) }, { scale: 1 }], zIndex: 0, elevation: 0, shadowOpacity: 0 };
   });
@@ -191,10 +201,14 @@ function DragRow({ index, dy, from, to, reduced, count, testID, style, onBegin, 
 
 const styles = StyleSheet.create({
   lift: { shadowColor: 'black', shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
-  row: { height: ROW - 8, marginVertical: 4, borderWidth: 1, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', paddingEnd: spacing.md, gap: spacing.md },
-  handle: { width: 52, height: '100%', alignItems: 'center', justifyContent: 'center' },
+  row: { height: ROW - 8, marginVertical: 4, borderWidth: 1, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', paddingEnd: spacing.sm, gap: spacing.sm },
+  handle: { width: 44, height: '100%', alignItems: 'center', justifyContent: 'center' },
   grip: { fontSize: typeScale.title.fontSize, fontWeight: '800' },
-  thumb: { width: 56, height: 56, borderRadius: radius.sm },
-  pos: { flex: 1, fontSize: typeScale.body.fontSize, fontWeight: '700' },
-  remove: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  thumbWrap: { width: 56, height: 56, borderRadius: radius.sm, overflow: 'hidden' },
+  thumb: { width: 56, height: 56 },
+  badge: { position: 'absolute', bottom: 2, start: 2, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
+  badgeText: { fontSize: typeScale.micro.fontSize, fontWeight: '700', lineHeight: typeScale.micro.lineHeight },
+  status: { flex: 1, minWidth: 24, alignItems: 'center', justifyContent: 'center' },
+  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
+  trashBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

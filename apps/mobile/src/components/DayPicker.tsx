@@ -3,7 +3,7 @@ import { PressableScale } from './PressableScale';
 import { StyleSheet, View } from 'react-native';
 import { AR_LOCALE } from '@wehdathub/shared';
 import type { Lang } from '@wehdathub/shared';
-import { radius, spacing, useTheme } from '../theme';
+import { radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Icon } from './Icon';
 
@@ -128,10 +128,10 @@ export function DateField({ label, value, onChange, lang, min, max, required, te
 }
 
 const styles = StyleSheet.create({
-  box: { gap: spacing.sm },
+  box: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   fill: { flex: 1 },
-  label: { fontWeight: '600' },
+  label: { fontSize: typeScale.bodySm.fontSize, fontWeight: '600' },
   button: { borderWidth: 1, borderRadius: radius.md, minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.md },
   calendar: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
