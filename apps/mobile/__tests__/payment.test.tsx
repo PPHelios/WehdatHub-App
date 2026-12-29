@@ -151,9 +151,12 @@ test('the budget search asks once both numbers are typed, and picks go to the co
   mockParams = { lead: 'L-0001' };
   m.budgetFit.mockResolvedValue({ fits: [{ code: 'A-1', title: 'Flat A', price: 4e6, currency: 'EGP', option: 'p1', result: { down: 4e5, installment: 112500, monthly: 37500, installments: 32, first12: 0 }, over: null }], near: [], total: 1 });
   await show(<BudgetFitScreen />);
+  await fireEvent.changeText(screen.getByTestId('fit-down'), '1/0000000');
+  expect(screen.getByTestId('fit-down').props.value).toBe('10,000,000');
   await fireEvent.changeText(screen.getByTestId('fit-down'), '500000');
   expect(m.budgetFit).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByTestId('fit-installment'), '40k');
+  expect(screen.getByTestId('fit-installment').props.value).toBe('40k');
   await fireEvent.press(await screen.findByTestId('fit-pick-A-1'));
   await fireEvent.press(screen.getByTestId('fit-compare'));
   expect(mockNavigate).toHaveBeenCalledWith('Compare', { codes: ['A-1'], lead: 'L-0001' });
@@ -173,7 +176,7 @@ test('a resale unit is its fixed plan by name; missing numbers stop the send and
 test('the payment offers tab renders the list inline instead of a button', async () => {
   mockParams = { section: 'deals', initialItem: 'payment-offers' };
   m.paymentOffers.mockResolvedValue({ items: [], total: 0, waiting: 0 });
-  await show(<HubPages rows={[{ id: 'payment-offers', icon: 'card', screen: 'PaymentOffers', label: { ar: 'عروض السداد', en: 'Payment offers' } }]} first="payment-offers" testID="section-hub-deals" />);
+  await show(<HubPages rows={[{ id: 'payment-offers', icon: 'card', screen: 'PaymentOffers', label: { ar: 'خطط السداد للعميل', en: 'Payment plans' } }]} first="payment-offers" testID="section-hub-deals" />);
   expect(await screen.findByTestId('offers-filter')).toBeTruthy();
   expect(screen.queryByTestId('hub-open-payment-offers')).toBeNull();
 });

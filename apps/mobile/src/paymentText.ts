@@ -3,7 +3,7 @@ import { arCount, type Lang, type PaymentError, type PaymentMissing, type Paymen
 // Words of the payment calculator, payment offers and the budget search. Same wording as the website; Egyptian Arabic first.
 const TEXT = {
   ar: {
-    calculator: 'حاسبة السداد', offer: 'عرض سداد', offers: 'عروض السداد', budgetFit: 'حسب ميزانية الليد',
+    calculator: 'حاسبة السداد', offer: 'عرض سداد', offers: 'خطط السداد للعميل', budgetFit: 'حسب ميزانية الليد',
     plans: 'أنظمة السداد', customPlan: 'نظام تاني', option: 'اختيار {n}', addOption: 'قارن باختيار تاني', removeOption: 'شيل الاختيار ده',
     price: 'السعر', downPct: 'المقدم %', downAmount: 'أو المقدم بالمبلغ', years: 'سنين التقسيط', frequency: 'دورية القسط',
     advanced: 'تفاصيل أكتر', deliveryPct: 'دفعة الاستلام %', discount: 'الخصم %', fees: 'مصاريف إضافية', maintenance: 'وديعة الصيانة %',
@@ -30,7 +30,7 @@ const TEXT = {
     overDown: 'المقدم أعلى بـ {v}', overMonthly: 'الشهري أعلى بـ {v}', pick: 'اختيار', picked: 'متعلّم عليها', compare: 'اعمل لينك المقارنة ({n})', max5: 'لحد 5 وحدات.',
   },
   en: {
-    calculator: 'Payment calculator', offer: 'Payment offer', offers: 'Payment offers', budgetFit: "By client's budget",
+    calculator: 'Payment calculator', offer: 'Payment offer', offers: 'Payment plans', budgetFit: "By client's budget",
     plans: 'Payment plans', customPlan: 'Custom', option: 'Option {n}', addOption: 'Compare another option', removeOption: 'Remove this option',
     price: 'Price', downPct: 'Down payment %', downAmount: 'Or down payment amount', years: 'Installment years', frequency: 'Installment frequency',
     advanced: 'More details', deliveryPct: 'Payment at delivery %', discount: 'Discount %', fees: 'Extra fees', maintenance: 'Maintenance deposit %',
