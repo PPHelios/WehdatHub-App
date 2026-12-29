@@ -34,7 +34,8 @@ import type { RootStackParams } from '../navigation';
 import { Split, useColumns, usePicked } from '../layout';
 import { LeadScreen } from './LeadScreen';
 import { ChoiceSheet, type ChoiceAsk } from '../components/Sheet';
-import { SegmentedControl } from '../components/Charts';
+import { Icon } from '../components/Icon';
+import { PressableScale } from '../components/PressableScale';
 import { LeadsCockpit } from '../components/LeadsCockpit';
 import { radius, spacing, useTheme } from '../theme';
 import { useDebounced } from '../useDebounced';
@@ -197,27 +198,31 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   const creatorName = filterMeta.data?.creators?.find((c) => c.id === creatorFilter)?.name ?? '';
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
-      <View style={styles.viewToggleRow}>
-        <SegmentedControl<'grid' | 'list'>
-          testID="leads-view-switch"
-          value={viewMode ?? 'list'}
-          onChange={changeViewMode}
-          options={[
-            { value: 'grid', label: t(lang, 'leadsViewGrid') },
-            { value: 'list', label: t(lang, 'leadsViewList') },
-          ]}
-        />
-      </View>
       {viewMode === null ? null : viewMode === 'grid' ? (
-        <LeadsCockpit
-          lang={lang}
-          counts={tabCounts}
-          refreshing={list.isRefetching}
-          onRefresh={() => { queries.invalidateQueries({ queryKey: ['leads', 'counts'] }); }}
-          onSelectTab={(nextTab) => { setTab(nextTab); setViewMode('list'); }}
-          onOpenColdCalls={() => nav.navigate('ColdCalls')}
-          onOpenOwners={() => nav.navigate('Owners')}
-        />
+        <>
+          <View style={styles.gridHeader}>
+            <PressableScale
+              soft
+              testID="leads-view-switch"
+              accessibilityRole="button"
+              accessibilityLabel={t(lang, 'leadsViewList')}
+              onPress={() => changeViewMode('list')}
+              style={[styles.gridToggleBtn, { backgroundColor: colors.card, borderColor: colors.fieldBorder }]}
+            >
+              <Icon name="more" size={18} color={colors.primaryInk} />
+              <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, 'leadsViewList')}</Text>
+            </PressableScale>
+          </View>
+          <LeadsCockpit
+            lang={lang}
+            counts={tabCounts}
+            refreshing={list.isRefetching}
+            onRefresh={() => { queries.invalidateQueries({ queryKey: ['leads', 'counts'] }); }}
+            onSelectTab={(nextTab) => { setTab(nextTab); setViewMode('list'); }}
+            onOpenColdCalls={() => nav.navigate('ColdCalls')}
+            onOpenOwners={() => nav.navigate('Owners')}
+          />
+        </>
       ) : (
       <>
       <View style={styles.search}>
@@ -232,6 +237,28 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         containerStyle={styles.flex}
       />
       <FilterButton testID="leads-filters" count={Number(Boolean(sourceFilter)) + Number(Boolean(creatorFilter))} onPress={() => setShowFilters(true)} />
+      {manager && !selecting ? (
+        <PressableScale
+          soft
+          testID="select-leads"
+          accessibilityRole="button"
+          accessibilityLabel={t(lang, 'selectLeads')}
+          onPress={() => setSelecting(true)}
+          style={[styles.iconButton, { backgroundColor: colors.card, borderColor: colors.fieldBorder }]}
+        >
+          <Icon name="check" size={20} color={colors.primaryInk} />
+        </PressableScale>
+      ) : null}
+      <PressableScale
+        soft
+        testID="leads-view-switch"
+        accessibilityRole="button"
+        accessibilityLabel={t(lang, 'leadsViewGrid')}
+        onPress={() => changeViewMode('grid')}
+        style={[styles.iconButton, { backgroundColor: colors.card, borderColor: colors.fieldBorder }]}
+      >
+        <Icon name="dashboard" size={20} color={colors.primaryInk} />
+      </PressableScale>
       </View>
       <FilterSheet visible={showFilters} onClose={() => setShowFilters(false)} onClear={sourceFilter || creatorFilter ? () => { setSourceFilter(''); setCreatorFilter(''); } : undefined} testID="leads-filter-sheet">
           <FilterPicker
@@ -262,7 +289,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
         </View>
       </Sheet>
       <View style={styles.chipsBox}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.chips, styles.chipsAlign]}>
           {manager ? (
             <FilterChip testID="chip-unassigned" label={t(lang, 'unassigned')} selected={unassigned} onPress={() => setUnassigned((u) => !u)} />
           ) : null}
@@ -282,7 +309,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       </View>
       {/* Only what is on now; the choices themselves are behind the filter button. */}
       {queue || params.label || period || sourceFilter || creatorFilter ? <View style={styles.pickersBox}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.chips, styles.chipsAlign]}>
           {/* What was tapped to get here (card title, broker name), so the list says what it holds. */}
           {queue ? <FilterChip removable testID="lead-filter-queue" selected label={queueLabel} accessibilityLabel={`${queueLabel} · ${t(lang, 'clear')}`} onPress={() => setQueue(undefined)} />
             : params.label ? <Tag testID="lead-filter-label" tone="brand" label={params.label} /> : null}
@@ -307,6 +334,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
             keyExtractor={(l) => l.ref}
             renderItem={renderItem}
             extraData={listExtra}
+            contentContainerStyle={styles.listContent}
             onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
             onEndReachedThreshold={0.6}
             refreshing={list.isRefetching && !list.isFetchingNextPage}
@@ -316,19 +344,12 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
           />
         )}
       </View>
-      <View style={[styles.actions, { backgroundColor: colors.bg, borderColor: colors.border }]}>
-        {selecting ? (
-          <>
-            <View style={styles.flex}><Button testID="assign-selected" size="sm" label={`${t(lang, 'assignTo')} (${Object.keys(sel).length})`} disabled={!Object.keys(sel).length} onPress={() => setAssigning(true)} /></View>
-            <Button testID="select-done" size="sm" variant="secondary" label={t(lang, 'doneSelect')} onPress={() => { setSelecting(false); setSel({}); }} />
-          </>
-        ) : (
-          <>
-            <View style={styles.flex}><Button testID="new-lead" size="sm" label={t(lang, 'newLead')} onPress={onNewLead} /></View>
-            {manager ? <Button testID="select-leads" size="sm" variant="secondary" label={t(lang, 'selectLeads')} onPress={() => setSelecting(true)} /> : null}
-          </>
-        )}
-      </View>
+      {selecting ? (
+        <View style={[styles.actions, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+          <View style={styles.flex}><Button testID="assign-selected" size="sm" label={`${t(lang, 'assignTo')} (${Object.keys(sel).length})`} disabled={!Object.keys(sel).length} onPress={() => setAssigning(true)} /></View>
+          <Button testID="select-done" size="sm" variant="secondary" label={t(lang, 'doneSelect')} onPress={() => { setSelecting(false); setSel({}); }} />
+        </View>
+      ) : null}
       </>
       )}
       <ChoiceSheet ask={quickAsk} onClose={() => setQuickAsk(null)} cancelLabel={t(lang, 'cancel')} testID="lead-quick-sheet" />
@@ -351,12 +372,16 @@ const LeadItem = memo(function LeadItemView({ coach, lead, lang, picked, onPress
 });
 
 const styles = StyleSheet.create({
-  viewToggleRow: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  gridHeader: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  gridToggleBtn: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, borderWidth: 1, borderRadius: radius.md },
   flex: { flex: 1 },
-  search: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginVertical: spacing.md },
-  chipsBox: { height: 48 },
-  pickersBox: { height: 44, marginTop: spacing.sm, marginBottom: spacing.xs },
+  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.sm, marginBottom: spacing.sm },
+  iconButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.md },
+  chipsBox: { paddingBottom: spacing.sm },
+  pickersBox: { paddingBottom: spacing.xs },
   chips: { gap: spacing.xs, paddingHorizontal: spacing.lg },
+  chipsAlign: { alignItems: 'center' },
+  listContent: { paddingTop: spacing.xs, paddingBottom: 100 },
   cardSlot: { marginHorizontal: spacing.lg, marginBottom: spacing.sm, borderRadius: radius.card, overflow: 'hidden' },
   footer: { padding: spacing.lg },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },

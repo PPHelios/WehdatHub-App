@@ -290,14 +290,14 @@ function TabsScreen() {
   const headerRight = useCallback(() => (
     <View style={sx.flexDirectionRow_alignItemsCenter}>
       {canQuickAdd ? (
-        <PressableScale soft testID="header-quick-add" accessibilityRole="button" accessibilityLabel={t(lang, 'quickAddTitle')} hitSlop={8} onPress={openQuickAdd} style={{ padding: 8 }}>
-          <Icon name="plus" color={text} size={22} />
+        <PressableScale soft testID="header-quick-add" accessibilityRole="button" accessibilityLabel={t(lang, 'quickAddTitle')} hitSlop={8} onPress={openQuickAdd} style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, marginHorizontal: 4 }}>
+          <Icon name="plus" color={colors.onPrimary} size={20} />
         </PressableScale>
       ) : null}
       <NotificationBell onPress={openInbox} />
       {hasMoreTab ? null : <MenuButton onPress={openMoreMenu} />}
     </View>
-  ), [canQuickAdd, hasMoreTab, lang, openQuickAdd, text]);
+  ), [canQuickAdd, colors.onPrimary, colors.primary, hasMoreTab, lang, openQuickAdd]);
   const screenOptions = useMemo<BottomTabNavigationOptions>(() => ({
     headerTitleAlign: 'center',
     headerBackground: () => <HeaderWash rtl={lang === 'ar'} />,
