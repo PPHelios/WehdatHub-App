@@ -45,14 +45,14 @@ const unitPrice = (item: MapUnit, lang: Lang) => formatUnitPrice(item.price, {
 
 /** One unit in a compound's list on the map. */
 function MapUnitRow({ item, lang, onOpen }: { item: MapUnit; lang: Lang; onOpen: (code: string) => void }) {
-  const { colors } = useTheme();
+  const { colors, elev } = useTheme();
   const type = labelOf(ALL_TYPES, item.propertyType, lang);
   const price = unitPrice(item, lang);
   const photo = item.thumb || item.photo;
   const glide = usePhotoGlide(`unit:${item.code}`, item.photo || photo);
   return (
-    <PressableScale soft accessibilityRole="button" onPress={() => { glide.remember(); onOpen(item.code); }} style={[styles.row, { borderColor: colors.border }]}>
-      {photo ? <SmartImage testID="map-thumb" uri={photo} style={styles.thumb} sharedTag={glide.tag} /> : <View style={[styles.thumb, styles.placeholder, { backgroundColor: colors.cardSubtle }]}><Icon name="units" color={colors.muted} size={23} /></View>}
+    <PressableScale soft accessibilityRole="button" onPress={() => { glide.remember(); onOpen(item.code); }} style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }, elev('sm')]}>
+      {photo ? <SmartImage testID="map-thumb" uri={photo} style={[styles.thumb, { borderColor: colors.border }]} sharedTag={glide.tag} /> : <View style={[styles.thumb, styles.placeholder, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}><Icon name="units" color={colors.muted} size={23} /></View>}
       <View style={styles.rowText}>
         {item.title ? <Text variant="bodySm" weight="bold" style={{ color: colors.text }} numberOfLines={2}>{item.title}</Text> : null}
         <View style={styles.chips}>
@@ -229,9 +229,9 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
           </ScrollView>
         ) : null}
         {picked && !panel && !searching ? (
-          <View style={[styles.overlay, styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }, elev('lg')]} testID="map-sheet">
+          <View style={[styles.overlay, styles.sheet, { backgroundColor: colors.bg, borderColor: colors.border }, elev('lg')]} testID="map-sheet">
             <View style={[styles.sheetHead, { direction: wantsRtl(lang) ? 'rtl' : 'ltr' }]}>
-              {!expanded && previewPhoto ? <SmartImage key={previewPhoto} uri={previewPhoto} style={styles.thumb} /> : null}
+              {!expanded && previewPhoto ? <SmartImage key={previewPhoto} uri={previewPhoto} style={[styles.thumb, { borderColor: colors.border }]} /> : null}
               <View style={[styles.previewText, !expanded && Boolean(previewPhoto) && styles.previewTextWithPhoto]}>
                 <Text variant="bodySm" weight="bold" accessibilityRole="header" style={{ color: colors.text }} numberOfLines={2}>{picked.name}</Text>
                 {count != null ? <Text variant="micro" style={{ color: colors.muted }}>{`${count} ${t(lang, 'mapAvailable')}`}{selectedPin?.district ? ` · ${selectedPin.district}` : ''}</Text> : null}
@@ -253,6 +253,7 @@ export function MapScreen({ embedded = false }: { embedded?: boolean } = {}) {
             ) : (
               <FlatList
                 style={styles.unitList}
+                contentContainerStyle={styles.unitListContent}
                 data={units.data.items}
                 keyExtractor={(u) => u.code}
                 ListEmptyComponent={<Text style={{ color: colors.muted }}>{t(lang, 'noUnitsHere')}</Text>}
@@ -293,13 +294,14 @@ const styles = StyleSheet.create({
   previewText: { flex: 1, minWidth: 0, gap: 2 },
   previewTextWithPhoto: { marginStart: spacing.xs },
   previewClose: { alignSelf: 'flex-start', marginTop: -spacing.xs },
-  row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  row: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   rowText: { flex: 1, gap: spacing.xs },
-  thumb: { width: 62, height: 62, borderRadius: radius.sm },
+  thumb: { width: 62, height: 62, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
   placeholder: { justifyContent: 'center', alignItems: 'center' },
   close: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   viewButton: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   viewPill: { borderRadius: 999, paddingHorizontal: MAP_INSET, paddingVertical: spacing.xs + 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   unitList: { flexShrink: 1 },
+  unitListContent: { gap: spacing.sm },
 });
