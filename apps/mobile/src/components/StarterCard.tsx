@@ -69,7 +69,7 @@ export function StarterCard() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['me'] });
   const open = (s: ApiChecklistStep) => {
     if (s.seen && !s.done) api.checklist('seen', s.id).then(refresh).catch(() => undefined);
-    OPEN[s.target](nav);
+    OPEN[s.target](nav, { unitCode: s.unitCode });
   };
   const hide = () => {
     qc.setQueryData<{ checklist?: ApiChecklist }>(['me'], (me) => (me ? { ...me, checklist: { open: false } } : me));

@@ -30,6 +30,7 @@ import { LeadPaymentCard } from '../components/LeadPaymentCard';
 import { Sheet } from '../components/Sheet';
 import { usage, useScreenLoad } from '../usage';
 import { LeadActions } from '../components/LeadActions';
+import { LeadHelpAskRow, LeadHelpBanner } from '../components/LeadHelpSection';
 import { LeadRequestFields } from '../components/LeadRequestFields';
 import { ViewingForm } from '../components/ViewingForm';
 import { ErrorView, Loading } from '../components/StateViews';
@@ -413,6 +414,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       <View style={styles.panes} onLayout={(e) => { panesY.current = e.nativeEvent.layout.y; }}>
       {message ? <Text testID="lead-message" style={{ color: colors.danger }}>{message}</Text> : null}
       {pane('summary', () => <>
+      {!isSolo ? <LeadHelpBanner lead={lead} lang={lang} onUpdated={() => { void qc.invalidateQueries({ queryKey: ['lead', lead.ref] }); }} /> : null}
       <SectionGroup testID="lead-stage-panel">
         {canCollaborate ? (
         <Section testID="sec-stage" title={t(lang, 'stage')} value={stagePill} open={stageOpen} onToggle={setStageOpen}>
@@ -521,6 +523,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       {Boolean(q.data.showingAt) ? <Button testID="lead-calendar" variant="secondary" label={t(lang, 'addToCalendar')} onPress={() => shareFile(() => api.leadCalendar(lead.ref), 'noOpenViewing')} /> : null}
       </>) : null}
       {(canCollaborate && !isClosed) || canAssign || rights.agencyOwner || canManage ? <SectionGroup testID="lead-rows">
+        {!isSolo && canWork && !isClosed ? <LeadHelpAskRow lead={lead} lang={lang} onUpdated={() => { void qc.invalidateQueries({ queryKey: ['lead', lead.ref] }); }} /> : null}
         {canCollaborate && !isClosed ? <Section testID="sec-note" title={t(lang, 'addNote')}>
           <Field label={t(lang, 'addNote')} value={note} onChangeText={setNote} multiline />
           <Button testID="lead-note" size="sm" variant="secondary" label={t(lang, 'save')} loading={busyAction === 'note'} disabled={act.isPending} onPress={async () => { if (await run((l) => api.leadNote(l.ref, l.version, note), 'note')) setNote(''); }} />

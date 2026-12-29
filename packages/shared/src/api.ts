@@ -48,9 +48,15 @@ export interface ApiBroker { id: string; name: string; role: string; lang: Lang;
 export interface ApiAgency { id: string; name: string; slug: string; logoUrl: string | null }
 /** Present only for the test number: its roles, its own role, and whether it may view NCH (read only). */
 /** One first step: what it says and where it opens (the app maps `target` to a screen). `seen`: opening it is what ticks it. */
-export interface ApiChecklistStep { id: string; label: string; why: string; target: string; done: boolean; optional?: boolean; seen?: boolean }
+export interface ApiChecklistStep { id: string; label: string; why: string; target: string; unitCode?: string; done: boolean; optional?: boolean; seen?: boolean }
 /** The first steps for this person; the server ticks them from their work. Closed ones carry no steps, except the answer that says they were just finished. */
 export interface ApiChecklist { open: boolean; reopened?: boolean; steps?: ApiChecklistStep[]; done?: number; total?: number; next?: string | null; finished?: boolean }
+/** One daily unused-feature tip shown on Home after First Steps closes. */
+export interface ApiTip { id: string; title: string; body: string; target: string | null; href: string | null; unitCode?: string }
+export interface ApiTipsState { open: boolean; paused: boolean; skips: number; items: ApiTip[]; index: number }
+/** One open "Ask for help" request on a lead. */
+export interface ApiLeadHelpRequest { id: string; note: string; to: 'team_lead' | 'manager' | 'owner'; by: string | null; mine: boolean; at: string }
+export interface ApiOpenLeadRequest { id: string; ref: string; name: string | null; note: string; to: 'team_lead' | 'manager' | 'owner'; by: string | null; at: string }
 /** One stop of the sample office tour: what to say, and the page it opens. */
 export interface ApiTourStep { id: string; title: string; text: string; target: string; href: string }
 
@@ -1570,9 +1576,18 @@ export function createApiClient(opts: ApiClientOptions) {
     /** The owner of an agency with a team: sends the code that confirms the deletion. */
     sendDeletionCode: () => request<{ ok: true; requestId: string; codeMinutes: number }>('POST', '/me/delete/code', {}),
     deleteAccount: (proof?: { code: string; requestId: string }) => request<{ ok: true; scope: 'account' | 'agency'; confirmed?: boolean }>('POST', '/me/delete', { confirm: 'DELETE', ...proof }),
-    me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; checklist?: ApiChecklist; /** The sample office: `available` when it can be opened, `on` while its data is what the calls read. Missing on an older server. */ sample?: { on: boolean; available: boolean }; /** The tour of the sample office, sent only while it is on; the words are already in the person's language. */ tour?: ApiTourStep[]; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
+    me: (signal?: AbortSignal) => request<{ broker: ApiBroker; workspace?: ApiWorkspace | null; inviteRoles?: string[]; onboarding?: { hasUnit: boolean; hasSharedLink: boolean; telegramConnected: boolean; hasAsked?: boolean; hasPhotos?: boolean }; checklist?: ApiChecklist; tips?: ApiTipsState; /** The sample office: `available` when it can be opened, `on` while its data is what the calls read. Missing on an older server. */ sample?: { on: boolean; available: boolean }; /** The tour of the sample office, sent only while it is on; the words are already in the person's language. */ tour?: ApiTourStep[]; agency: ApiAgency; rights: Rights; nav?: Nav; expiresAt: string; testSwitch: ApiTestSwitch | null; platformOwner?: boolean }>('GET', '/me', undefined, undefined, signal),
     /** The first steps list: hide it, bring it back on Home, or tick a step that opening its page completes. */
     checklist: (action: 'close' | 'open' | 'seen', step?: string) => request<{ ok: true }>('POST', '/me/checklist', { action, step }),
+    /** Daily unused-feature tips: got_it | try | dismiss | reopen. */
+    tips: (action: 'got_it' | 'try' | 'dismiss' | 'reopen', tip?: string) => request<{ ok: true; paused: boolean; skips: number }>('POST', '/me/tips', { action, tip }),
+    /** Ask manager / owner / team lead for help on a lead. */
+    leadHelpRequests: (ref: string) => request<{ items: ApiLeadHelpRequest[] }>('GET', `/leads/${encodeURIComponent(ref)}/requests`),
+    leadAskHelp: (ref: string, version: number, to: 'team_lead' | 'manager' | 'owner', text: string) =>
+      request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/request`, { version, to, text }),
+    leadHandleHelp: (ref: string, version: number, reply?: string) =>
+      request<{ lead: ApiLead; closed: number }>('POST', `/leads/${encodeURIComponent(ref)}/request/handle`, { version, reply }),
+    openLeadHelpRequests: () => request<{ items: ApiOpenLeadRequest[] }>('GET', '/requests'),
     testRole: (role: string) => request<{ ok: true; role: string }>('POST', '/test-role', { role }),
     testAct: (user: string) => request<{ ok: true }>('POST', '/test-act', { user }),
     testRefresh: (signal?: AbortSignal) => request<{ ok: true; refreshedAt: string | null }>('POST', '/test-refresh', undefined, undefined, signal),

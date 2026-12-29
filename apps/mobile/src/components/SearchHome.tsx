@@ -37,6 +37,7 @@ import { ChoiceSheet, Sheet, type ChoiceAsk } from './Sheet';
 import { ChoiceButton } from './AssistantCards';
 import { OldUnitActions } from './TodayCards';
 import { StarterCard } from './StarterCard';
+import { DailyTipCard } from './DailyTipCard';
 import { HomeLeadActions, hasLeadActions } from './HomeLeadActions';
 import { allClearLine, formatPriority, nextStepForRole, type PriorityView } from '../assistant/priorityCopy';
 import { TodayDetails } from './TodayDetails';
@@ -534,6 +535,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       ) : null}
       {!all ? invitation : null}
       {!all ? <StarterCard /> : null}
+      {!all ? <DailyTipCard /> : null}
       {!all && entry && data ? <Button home variant={expiredLeases > 0 ? 'critical' : 'secondary'} icon="key" testID="home-entry-leases"
         label={expiredLeases + soonLeases > 0 ? `${lang === 'ar' ? 'عقود محتاجة متابعة' : 'Leases to follow up'} (${n(expiredLeases + soonLeases)})` : t(lang, 'leasesTitle')} onPress={() => nav.navigate('Leases')} /> : null}
       {!all && entry && data?.unitsAdded ? <HeroMetricCard

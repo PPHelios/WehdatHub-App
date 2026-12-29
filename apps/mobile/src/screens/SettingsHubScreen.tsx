@@ -303,6 +303,14 @@ export function SettingsHubScreen() {
                 <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'starterSettings')}</Text>
               </Card>
             ) : null}
+            {!inSample && me.data?.tips?.paused ? (
+              <Card testID="tips-reopen" onPress={() => {
+                api.tips('reopen').then(() => queries.invalidateQueries({ queryKey: ['me'] })).then(() => toast(lang === 'ar' ? 'نصائح اليوم رجعت على الرئيسية' : 'Daily tips are back on Home')).catch((e) => toast(errorText(e, lang), true));
+              }}>
+                <Text variant="body" weight="bold" style={{ color: colors.text }}>{lang === 'ar' ? 'نصائح اليوم' : 'Daily tips'}</Text>
+                <Text variant="bodySm" style={{ color: colors.muted }}>{lang === 'ar' ? 'رجّع النصائح اليومية على الرئيسية.' : 'Put daily tips back on Home.'}</Text>
+              </Card>
+            ) : null}
 
             <View style={{ marginTop: spacing.md }}>
               <Button testID="sign-out-all" label={t(lang, 'signOutAll')} onPress={askSignOutAll} disabled={busy} variant="secondary" size="md" />

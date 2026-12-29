@@ -2,7 +2,7 @@ import { track } from '../analytics';
 import { PressableScale } from '../components/PressableScale';
 import { ActionDock } from '../components/ActionDock';
 import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { timed, usage, useScreenLoad } from '../usage';
 import { UnitLifecycle } from '../components/UnitLifecycle';
 import { UnitPrivateForms } from '../components/UnitPrivateForms';
@@ -171,6 +171,13 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const routeParams = useRoute<NativeStackScreenProps<RootStackParams, 'Unit'>['route']>().params;
+  const [highlightShare, setHighlightShare] = useState(routeParams?.highlight === 'share');
+  useEffect(() => {
+    if (routeParams?.highlight !== 'share') return undefined;
+    setHighlightShare(true);
+    const timer = setTimeout(() => setHighlightShare(false), 4500);
+    return () => clearTimeout(timer);
+  }, [routeParams?.highlight]);
   const routeCode = routeParams?.code;
   const unitCode = code ?? routeCode ?? '';
   const unit = useQuery({ queryKey: ['unit', unitCode], queryFn: () => api.unit(unitCode) });
@@ -438,7 +445,13 @@ export function UnitScreen({ code }: { code?: string } = {}) {
         {hidden === 'pending' ? <Text testID="access-pending" style={{ color: colors.muted }}>{t(lang, 'accessPending')}</Text> : null}
         {hidden === 'ask' ? <Button testID="request-access" variant="secondary" label={t(lang, 'requestAccess')} loading={asking} onPress={requestAccess} /> : null}
         {active ? (
-          <View testID="unit-quick-actions" style={styles.quickActions}>
+          <View
+            testID="unit-quick-actions"
+            style={[
+              styles.quickActions,
+              highlightShare && { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderWidth: 1.5, borderRadius: radius.md, padding: spacing.xs },
+            ]}
+          >
             {!rights.dataEntry ? (
               <View style={styles.quickAction}>
                 <Button testID="unit-prepare-ad" home size="sm" variant="secondary" icon="share" label={adt(lang).prepare} onPress={() => nav.navigate('PrepareAd', { code: u.code })} />

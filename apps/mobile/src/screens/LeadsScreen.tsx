@@ -14,6 +14,8 @@ import { currentLang } from '../auth';
 import { Button } from '../components/Button';
 import { SearchBar } from '../components/SearchBar';
 import { FilterChip } from '../components/FilterChip';
+import { Sheet } from '../components/Sheet';
+import { AppText as Text } from '../components/AppText';
 import { Tag } from '../components/Tag';
 import { FilterButton, FilterSheet } from '../components/FilterButton';
 import { FilterPicker, periodLabel, type PeriodChoice } from '../components/FilterPicker';
@@ -85,6 +87,14 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
   // Managers and team leads both distribute leads (the website allows the same).
   const manager = rights.manager || rights.teamLead;
   const [unassigned, setUnassigned] = useState(params.broker === 'none');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const openHelp = useQuery({
+    queryKey: ['open-help-requests'],
+    queryFn: () => api.openLeadHelpRequests(),
+    enabled: Boolean(manager && !isSoloWorkspace(workspace)),
+    staleTime: 30_000,
+  });
+  const helpItems = openHelp.data?.items ?? [];
   const [sourceFilter, setSourceFilter] = useState(params.source ?? '');
   const [creatorFilter, setCreatorFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -239,10 +249,25 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
             onChange={setCreatorFilter}
           />
       </FilterSheet>
+      <Sheet visible={helpOpen} onClose={() => setHelpOpen(false)} testID="needs-help-sheet" title={lang === 'ar' ? 'محتاجين قراري' : 'Needs my action'}>
+        <View style={{ gap: spacing.sm }}>
+          {helpItems.map((r) => (
+            <View key={r.id} style={{ padding: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: 12, gap: 4 }}>
+              <Text variant="body" weight="bold" style={{ color: colors.text }}>{r.name || r.ref}</Text>
+              <Text variant="bodySm" style={{ color: colors.text }}>{r.note}</Text>
+              <Text variant="caption" style={{ color: colors.muted }}>{r.by || ''}</Text>
+              <Button size="sm" variant="secondary" label={lang === 'ar' ? 'افتح الليد' : 'Open lead'} onPress={() => { setHelpOpen(false); nav.navigate('Lead', { ref: r.ref }); }} />
+            </View>
+          ))}
+        </View>
+      </Sheet>
       <View style={styles.chipsBox}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {manager ? (
             <FilterChip testID="chip-unassigned" label={t(lang, 'unassigned')} selected={unassigned} onPress={() => setUnassigned((u) => !u)} />
+          ) : null}
+          {helpItems.length > 0 ? (
+            <FilterChip testID="chip-needs-help" label={lang === 'ar' ? 'محتاجين قراري' : 'Needs my action'} count={`(${helpItems.length})`} selected={helpOpen} onPress={() => setHelpOpen(true)} />
           ) : null}
           {(() => {
             const allowedStages = new Set(visibleLeadStages(workspace, { includeJunk: (tabCounts?.junk ?? 0) > 0 || tab === 'junk' }));
