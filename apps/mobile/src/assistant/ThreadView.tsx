@@ -116,5 +116,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   newButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 36, paddingHorizontal: spacing.md, borderWidth: 1, borderRadius: 999 },
-  content: { padding: spacing.lg, paddingBottom: 130, gap: spacing.xl },
+  content: { padding: spacing.lg, paddingBottom: 170, gap: spacing.xl },
 });

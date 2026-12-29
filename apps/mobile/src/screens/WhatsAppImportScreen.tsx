@@ -180,7 +180,12 @@ export function WhatsAppImportScreen() {
       noRecord.current = false;
       setInfo(o.info);
       setLastImportAt(remembered.lastImportAt);
-      setKind(remembered.lastImportAt ? 'last' : '30');
+      const defaultKind: SinceKind = remembered.lastImportAt
+        ? 'last'
+        : o.info.lastAt !== null && Date.now() - o.info.lastAt > 30 * 86400 * 1000
+          ? 'all'
+          : '30';
+      setKind(defaultKind);
       setRangeError(null);
       setPhase('range');
     } catch (e) {

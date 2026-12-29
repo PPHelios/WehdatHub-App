@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { startUsage, usage } from './src/usage';
 import { markIntroSeen } from './src/firstVisit';
-import { Alert, AppState, I18nManager, Linking, StatusBar, useColorScheme } from 'react-native';
+import { AppState, I18nManager, Linking, StatusBar, useColorScheme } from 'react-native';
 import { BusyProvider } from './src/busy';
 import { ToastHost, toast } from './src/components/Toast';
 import { KeypadDoneBar } from './src/components/KeypadDoneBar';
@@ -102,7 +102,7 @@ export default function App() {
   // The layout direction follows the app language; a change only shows after the app is reopened.
   const lang = useAuth((s) => s.broker?.lang);
   useEffect(() => {
-    if (status === 'signedIn' && lang && syncDirection(lang)) Alert.alert(t(lang, 'restartForLayout'));
+    if (status === 'signedIn' && lang && syncDirection(lang)) toast(t(lang, 'restartForLayout'));
     // A restored or new session means this install has been used: the first-visit choices never show again.
     if (status === 'signedIn') markIntroSeen();
   }, [status, lang]);

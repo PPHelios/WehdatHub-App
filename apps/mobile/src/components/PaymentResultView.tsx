@@ -14,7 +14,7 @@ export const money = (lang: Lang, amount: number, currency: string) => `${format
 export const installmentsLine = (lang: Lang, r: { installments: number; installment: number }, currency: string) =>
   `\u2066${r.installments} × ${formatEgp(r.installment)}\u2069 ${currencyLabel(currency, lang)}`;
 export const first12Line = (lang: Lang, r: PaymentResult) =>
-  r.first12.missing.length ? pf(lang, 'atLeast', { v: money(lang, r.first12.total, r.currency) }) : money(lang, r.first12.total, r.currency);
+  r.first12.missing.length && !r.rows.some((row) => row.kind === 'cash') ? pf(lang, 'atLeast', { v: money(lang, r.first12.total, r.currency) }) : money(lang, r.first12.total, r.currency);
 
 const when = (lang: Lang, row: PaymentRow) => (row.date ? dayText(lang, row.date) : py(lang)[row.kind === 'delivery' || row.kind === 'maintenance' ? 'atDeliveryUndated' : 'noDate']);
 

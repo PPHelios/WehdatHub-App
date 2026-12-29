@@ -532,7 +532,7 @@ export function AddUnitScreen() {
 
         <View style={panel} {...anchor(1)}>
           <SectionHead title={L.step1} />
-          <Field testID="describe" label={importId ? (lang === 'en' ? '💬 Original message (to compare with the fields below)' : '💬 الرسالة الأصلية (للمقارنة مع البيانات تحت)') : t(lang, 'describePlaceholder')} value={describe} onChangeText={onDescribe} multiline />
+          <Field testID="describe" label={importId ? (lang === 'en' ? '💬 Original message (to compare with the fields below)' : '💬 الرسالة الأصلية (للمقارنة مع البيانات تحت)') : t(lang, 'describePlaceholder')} value={describe} onChangeText={onDescribe} multiline style={importId ? { maxHeight: 160 } : undefined} />
           {importId ? null : (
             <>
               <Button testID="fill" label={`${t(lang, 'fillBtn')} (${lang === 'ar' ? '١ رصيد' : '1 credit'})`} onPress={() => runFill({ describe })} disabled={!describe.trim()} />

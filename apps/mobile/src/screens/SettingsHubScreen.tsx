@@ -19,7 +19,6 @@ import { Field } from '../components/Field';
 import { ChoiceSheet, Sheet, type ChoiceAsk } from '../components/Sheet';
 import { HubTabs, type HubTabItem } from '../components/HubTabs';
 import { toast } from '../components/Toast';
-import { syncDirection } from '../direction';
 import { clearDraft } from '../draft';
 import { errorText } from '../errors';
 import { t } from '../i18n';
@@ -55,7 +54,6 @@ export function SettingsHubScreen() {
     if (sampleStop()) return;
     await api.setLang(l).catch(() => undefined);
     await setLang(l);
-    if (syncDirection(l)) toast(t(l, 'restartForLayout'));
   };
 
   const [busy, setBusy] = useState(false);

@@ -29,7 +29,7 @@ export const styles = StyleSheet.create({
   hit: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   box: { width: 26, height: 26, borderWidth: 2, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   headerBox: { gap: spacing.md, marginBottom: spacing.md },
-  moreChip: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  moreChip: { borderWidth: 1, alignItems: 'center', justifyContent: 'center', minWidth: 76, flexShrink: 0 },
   strip: { gap: spacing.sm, paddingVertical: spacing.sm },
   photos: { gap: spacing.xs },
   thumb: { width: 76, height: 76, borderRadius: radius.md },

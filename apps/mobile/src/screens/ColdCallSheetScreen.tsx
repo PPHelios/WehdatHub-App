@@ -68,7 +68,7 @@ export function ColdCallSheetScreen() {
   const [noteRow, setNoteRow] = useState<ColdCallRow | null>(null);
   const [inlineNote, setInlineNote] = useState('');
   const [undoRow, setUndoRow] = useState<ColdCallRow | null>(null);
-  const [undoDnc, setUndoDnc] = useState(false);
+  const [undoKind, setUndoKind] = useState<'wrong' | 'dnc' | 'no_answer'>('wrong');
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   // Calling: the row to log an outcome for after Call, and a row kept open by "Save and stay" / the unit question.
   const [logRow, setLogRow] = useState<ColdCallRow | null>(null);
@@ -162,7 +162,7 @@ export function ColdCallSheetScreen() {
       setCallbackRow(null);
       applyRowUpdate(res.row);
       setUndoRow(res.undoable ? res.row : null);
-      setUndoDnc(res.undoKind === 'dnc');
+      setUndoKind(res.undoKind === 'dnc' ? 'dnc' : res.undoKind === 'no_answer' ? 'no_answer' : 'wrong');
       setLogRow(null);
       setStayRow(null);
       if (res.callbackCancelled) toast(t(lang, 'cc_callbackCancelled'), true);
@@ -387,18 +387,22 @@ export function ColdCallSheetScreen() {
         onConvertOwner={(row, stay) => convertOwnerMut.mutate({ row, ...(stay ? { stay } : {}) })}
         onOpenLead={(ref) => nav.navigate('Lead', { ref })}
         onMore={setMoreRow}
+        onAssignRow={(row) => setAssignTarget({ kind: 'row', row })}
       />
     ),
     [brokers.length, calling, convertOwnerMut, isDataEntry, lang, nav, openCallback, openConvert, rights.manager, sheet?.sheet_kind, solo, statusMut, unblockMut],
   );
 
+  React.useLayoutEffect(() => {
+    nav.setOptions({ title: sheet?.title || route.params?.title || t(lang, 'coldCalls') });
+  }, [lang, nav, route.params?.title, sheet?.title]);
+
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <View style={[styles.topBar, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
-        {sheet?.title ? <Text weight="bold">{sheet.title}</Text> : null}
         {sheet ? <View style={styles.topRow}>
           <View style={styles.flex}>
-            <Text variant="caption" style={{ color: colors.muted }}>{sheet.source_label} · {t(lang, 'cc_unworked')} ({counts?.unworked ?? 0})</Text>
+            <Text variant="caption" style={{ color: colors.muted }}>{lang === 'ar' && sheet.source_label === 'Cold Call' ? 'قائمة مكالمات' : sheet.source_label} · {t(lang, 'cc_unworked')} ({counts?.unworked ?? 0})</Text>
           </View>
           {(rights.manager || sheet.canManage) ? <Button home testID="cc-sheet-menu" size="sm" variant="secondary" label={t(lang, 'cc_manageSheet')} onPress={() => setSheetMenu(true)} /> : null}
         </View> : null}
@@ -419,7 +423,7 @@ export function ColdCallSheetScreen() {
         {undoRow ? (
           <View testID="cc-undo-banner" style={[styles.errorBanner, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
             <Icon name="alert" color={colors.text} size={16} />
-            <Text variant="caption" style={[styles.flex, { color: colors.text }]}>{t(lang, undoDnc ? 'cc_dncSaved' : 'cc_wrongSaved')}</Text>
+            <Text variant="caption" style={[styles.flex, { color: colors.text }]}>{t(lang, undoKind === 'dnc' ? 'cc_dncSaved' : undoKind === 'no_answer' ? 'cc_noAnswerSaved' : 'cc_wrongSaved')}</Text>
             <Button testID="cc-undo" size="sm" variant="secondary" label={t(lang, 'cc_undo')} loading={undoMut.isPending} onPress={() => undoMut.mutate(undoRow)} />
           </View>
         ) : null}
@@ -560,6 +564,7 @@ export function ColdCallSheetScreen() {
       />
       <AssignSheet
         assignTarget={assignTarget}
+        sheetRowCount={allRowsCount}
         lang={lang}
         brokers={brokers}
         assignPending={assignRowMut.isPending || assignSheetMut.isPending}

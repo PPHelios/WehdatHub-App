@@ -497,7 +497,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       options={scopes.map((s) => ({ value: s, label: t(lang, s === 'agency' ? 'scopeAgency' : s === 'team' ? 'scopeTeam' : 'scopeMe') }))} />
   ) : null;
   const ready = !all && !loading && !failed;
-  const restTitle = attention ? `${t(lang, 'hxAttention')} · ${attention.scopeName}` : t(lang, 'sh_rightNow');
+  const restTitle = attention ? (scopes.length > 1 ? `${t(lang, 'hxAttention')} · ${attention.scopeName}` : t(lang, 'hxAttention')) : t(lang, 'sh_rightNow');
   const titles: Record<SectionId, string | null> = {
     today: todayShown ? t(lang, 'sh_secToday') : null,
     urgent: ready && sections.urgent.length ? t(lang, 'pc_urgent') : null,

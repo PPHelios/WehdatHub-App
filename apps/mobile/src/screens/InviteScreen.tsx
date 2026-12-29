@@ -83,7 +83,7 @@ export function InviteScreen() {
       <Field label={ot(lang, 'inviteName')} value={name} onChangeText={setName} testID="invite-name" />
       <PhoneField lang={lang} label={ot(lang, 'invitePhone')} value={phone} onChangeText={setPhone} testID="invite-phone" />
       <Chips<Role> testID="invite-role" options={roles} value={role} onChange={setRole} />
-      <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'لغة رسايل البوت' : 'Bot message language'}</Text>
+      <Text style={{ color: colors.muted }}>{lang === 'ar' ? 'لغة التطبيق والرسايل' : 'App & message language'}</Text>
       <Chips<'ar' | 'en'> testID="invite-lang" options={[{ value: 'ar', label: 'عربي' }, { value: 'en', label: 'English' }]} value={botLang} onChange={setBotLang} />
       {msg ? <View style={styles.row}><Text testID="invite-msg" selectable style={[styles.flex, { color: colors.text }]}>{msg}</Text>{url ? <CopyButton testID="invite-copy" text={url} kind="invite" /> : null}</View> : null}
       {share ? <Button testID="invite-share" variant="secondary" label={lang === 'ar' ? 'ابعت الدعوة' : 'Share the invite'} onPress={() => { if (!sampleStop()) Share.share({ message: share }).catch(() => {}); }} /> : null}

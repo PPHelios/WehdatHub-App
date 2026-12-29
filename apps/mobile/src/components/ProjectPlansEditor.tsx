@@ -76,7 +76,7 @@ export function ProjectPlansEditor({ projectId, phases, plans, lang, onChanged }
       {plans.map((p) => (
         <View key={s(p.id)} style={styles.row}>
           <View style={styles.flex}>
-            <Text style={{ color: colors.text }}>{s(p.name)} · {s(p.down_payment_pct)}% · {s(p.years)}</Text>
+            <Text style={{ color: colors.text }}>{s(p.name)} · {s(p.down_payment_pct)}% · {s(p.years)} {lang === 'ar' ? 'سنين' : 'yrs'}</Text>
             {p.exception_status === 'needs_approval' ? <Text variant="caption" style={{ color: colors.danger }}>{t(lang, 'ppNeedsApproval')}</Text> : null}
           </View>
           {p.exception_status === 'needs_approval' ? <Button testID={`plan-approve-${s(p.id)}`} size="sm" label={t(lang, 'ppApprove')} disabled={busy} onPress={() => { run(() => api.approvePlan(projectId, s(p.id)), () => undefined); }} /> : null}

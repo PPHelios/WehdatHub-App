@@ -139,7 +139,7 @@ export function AppSettings({ section = 'all' }: { section?: AppSettingsSection 
               </PressableScale>
             </View>
             {me?.avatarUrl ? <Button testID="avatar-remove" size="sm" variant="secondary" label={t(lang, 'avatarRemove')} onPress={removeAvatar} /> : null}
-            {!hidesAvatar(me?.role) ? <Text variant="caption" style={{ color: colors.muted, textAlign: 'center' }}>{t(lang, 'avatarHint')}</Text> : null}
+            {!hidesAvatar(me?.role) ? <Text variant="caption" style={[styles.flex, { color: colors.muted }]}>{t(lang, 'avatarHint')}</Text> : null}
           </View>
           <Text style={[styles.h, { color: colors.text }]}>⚙️ {t(lang, 'myDefaults')}</Text>
           <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]} testID="quiet-section">

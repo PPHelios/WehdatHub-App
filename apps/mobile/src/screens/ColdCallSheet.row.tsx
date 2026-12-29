@@ -37,6 +37,7 @@ export function ColdCallRowCard({
   onConvertOwner,
   onOpenLead,
   onMore,
+  onAssignRow,
 }: {
   item: ColdCallRow;
   lang: Lang;
@@ -58,6 +59,7 @@ export function ColdCallRowCard({
   onConvertOwner: (row: ColdCallRow, stay?: boolean) => void;
   onOpenLead: (ref: string) => void;
   onMore: (row: ColdCallRow) => void;
+  onAssignRow?: (row: ColdCallRow) => void;
 }) {
   const { colors, elev } = useTheme();
   const statusLocked = ['converted', 'existing_lead', 'need_unit', 'unit_collected'].includes(item.status);
@@ -93,10 +95,24 @@ export function ColdCallRowCard({
           <Pill label={t(lang, STATUS_KEY[item.status])} tone={STATUS_TONE[item.status]} />
         </View>
         {!solo ? (
-          <View style={styles.person}>
-            {item.assignee_name ? <Avatar name={item.assignee_name} uri={item.assignee_avatar_url} hidden={item.assignee_avatar_hidden} size={28} /> : null}
-            <Text variant="caption" style={{ color: colors.muted }}>{item.assignee_name ?? t(lang, 'unassigned')}</Text>
-          </View>
+          item.canAssign && !statusLocked && brokersCount > 0 && onAssignRow ? (
+            <PressableScale
+              soft
+              testID={`cc-assignee-tap-${item.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${t(lang, 'assignTo')} ${item.assignee_name ?? t(lang, 'unassigned')}`}
+              onPress={() => onAssignRow(item)}
+              style={styles.person}
+            >
+              {item.assignee_name ? <Avatar name={item.assignee_name} uri={item.assignee_avatar_url} hidden={item.assignee_avatar_hidden} size={28} /> : null}
+              <Text variant="caption" weight="bold" style={{ color: item.assignee_name ? colors.text : colors.primaryInk }}>{item.assignee_name ?? t(lang, 'unassigned')}</Text>
+            </PressableScale>
+          ) : (
+            <View style={styles.person}>
+              {item.assignee_name ? <Avatar name={item.assignee_name} uri={item.assignee_avatar_url} hidden={item.assignee_avatar_hidden} size={28} /> : null}
+              <Text variant="caption" style={{ color: colors.muted }}>{item.assignee_name ?? t(lang, 'unassigned')}</Text>
+            </View>
+          )
         ) : null}
         {item.status === 'call_back' && item.callback_at ? (
           <Pill label={`${t(lang, 'cc_call_back')}: ${rowDate(lang, item.callback_at)}`} tone="warn" />

@@ -1618,7 +1618,7 @@ export function createApiClient(opts: ApiClientOptions) {
       form.append('file', file as unknown as Blob);
       form.append('title', title);
       form.append('sourceLabel', sourceLabel);
-      return request<{ id: string; counts: Record<string, number>; assigned: number }>('POST', '/cold-calls/import', form);
+      return request<{ id: string; counts: Record<string, number> & { repeated?: number }; assigned: number }>('POST', '/cold-calls/import', form);
     },
     applyColdCallImport: (id: string, unassigned: boolean, acceptChanges = false) => request<{ sheet: ColdCallSheet }>('POST', `/cold-calls/import/${encodeURIComponent(id)}/apply`, { unassigned, ...(acceptChanges ? { acceptChanges } : {}) }),
     coldCallRuns: (sheetId: string) => request<{ runs: ColdCallRun[] }>('GET', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/runs`),
@@ -1631,8 +1631,8 @@ export function createApiClient(opts: ApiClientOptions) {
     archiveColdCallSheet: (sheetId: string, archived: boolean, version?: number) => request<{ ok: true; sheet: ColdCallSheet }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/archive`, { archived, ...(version !== undefined ? { version } : {}) }),
     assignColdCallSheet: (sheetId: string, assigneeId: string | null, version?: number) => request<{ ok: true; sheet: ColdCallSheet; count: number }>('POST', `/cold-calls/sheets/${encodeURIComponent(sheetId)}/assign`, { assigneeId, ...(version !== undefined ? { version } : {}) }),
     assignColdCallRow: (rowId: string, assigneeId: string | null, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/assign`, { assigneeId, version }),
-    updateColdCallStatus: (rowId: string, body: { status: ColdCallStatus; notes?: string; callbackAt?: string; phoneSlot?: 1 | 2; version: number }) => request<{ ok: true; row: ColdCallRow; undoable?: boolean; undoKind?: 'dnc'; callbackCancelled?: boolean; otherSheets?: number }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/status`, body),
-    /** Undoes the last wrong-number or do-not-contact mark on a row. */
+    updateColdCallStatus: (rowId: string, body: { status: ColdCallStatus; notes?: string; callbackAt?: string; phoneSlot?: 1 | 2; version: number }) => request<{ ok: true; row: ColdCallRow; undoable?: boolean; undoKind?: 'dnc' | 'no_answer'; callbackCancelled?: boolean; otherSheets?: number }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/status`, body),
+    /** Undoes the last wrong-number, do-not-contact, or no-answer mark on a row. */
     undoColdCallMark: (rowId: string, version: number) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/undo`, { version }),
     /** Manager only: lifts do-not-contact from the row's numbers. */
     unblockColdCallRow: (rowId: string) => request<{ ok: true; row: ColdCallRow }>('POST', `/cold-calls/rows/${encodeURIComponent(rowId)}/unblock`, {}),

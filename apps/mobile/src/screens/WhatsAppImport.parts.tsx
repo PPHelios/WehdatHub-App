@@ -96,7 +96,7 @@ export const PostCard = memo(function PostCardView({ p, badge, open, moreOpen, l
   const kind = kindOf(p, badge);
   const changes = changesOf(p, badge);
   const label = p.post.code ?? p.id;
-  const blockNote = p.blocker === 'other_unit' ? W.noteOtherUnit : p.blocker === 'older' ? W.noteOlder : p.blocker === 'invalid' ? W.noteInvalid : p.blocker === 'forbidden' ? W.noteForbidden : p.blocker === 'compare_failed' || (badge.kind === 'update' && !p.plan) ? W.noteCompare : null;
+  const blockNote = p.blocker === 'other_unit' ? W.noteOtherUnit : p.blocker === 'older' ? W.noteOlder : p.blocker === 'invalid' ? (missingFor(p).length ? null : W.noteInvalid) : p.blocker === 'forbidden' ? W.noteForbidden : p.blocker === 'compare_failed' || (badge.kind === 'update' && !p.plan) ? W.noteCompare : null;
   return (
     <Card testID={`wa-post-${p.id}`} variant="accent" accentColor={missingFor(p).length ? colors.danger : colors.border} style={styles.card}>
       <View style={styles.row}>
@@ -164,7 +164,7 @@ function BadgeLine({ W, badge, colors, willChange }: { W: ReturnType<typeof wi>;
   // The code check only says the unit exists; the refresh icon shows only when the server's plan says the post really changes it.
   const [text, color, icon]: [string, string, IconName?] =
     badge.kind === 'update' ? [`${fill(W.badgeUpdate, { c: badge.code })}${badge.photos ? ` · ${fill(W.badgeHas, { n: badge.photos })}` : ''}`, willChange ? colors.accent : colors.muted, willChange ? 'refresh' : 'check']
-    : badge.kind === 'new' ? [fill(W.badgeNew, { c: badge.code }), colors.text, 'plus']
+    : badge.kind === 'new' ? [fill(W.badgeNew, { c: badge.code }), colors.text]
     : badge.kind === 'taken' ? [W.badgeTaken, colors.danger, 'ban']
     : badge.kind === 'dup' ? [fill(W.badgeDup, { n: badge.of }), colors.danger, 'alert']
     : badge.kind === 'checking' ? [W.badgeChecking, colors.muted]

@@ -266,7 +266,7 @@ export function CallbackSheet({
     <Sheet visible={Boolean(callbackRow)} onClose={onClose} title={t(lang, 'cc_callbackWhen')} testID="cc-callback-modal">
       <View style={styles.modalBody}>
         <DayPicker testID="cc-cb-day" today={cairoToday()} value={cbDay} onChange={onChangeDay} lang={lang} />
-        <Chips testID="cc-cb-hour" options={CB_HOURS.map((h) => ({ value: String(h), label: `${h}:00` }))} value={String(cbHour)} onChange={(v) => onChangeHour(Number(v))} />
+        <Chips testID="cc-cb-hour" options={CB_HOURS.map((h) => ({ value: String(h), label: lang === 'ar' ? (h < 12 ? `${h} ص` : h === 12 ? '12 م' : `${h - 12} م`) : (h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`) }))} value={String(cbHour)} onChange={(v) => onChangeHour(Number(v))} />
         <Field label={t(lang, 'cc_notesPh')} value={cbNotes} onChangeText={onChangeNotes} multiline />
         <Button
           testID="cc-cb-save"
@@ -286,6 +286,7 @@ export function CallbackSheet({
 
 export function AssignSheet({
   assignTarget,
+  sheetRowCount,
   lang,
   brokers,
   assignPending,
@@ -294,6 +295,7 @@ export function AssignSheet({
   onAssign,
 }: {
   assignTarget: AssignTarget;
+  sheetRowCount?: number;
   lang: Lang;
   brokers: { id: string; name: string }[];
   assignPending: boolean;
@@ -301,9 +303,19 @@ export function AssignSheet({
   onClose: () => void;
   onAssign: (target: NonNullable<AssignTarget>, assigneeId: string | null) => void;
 }) {
+  const { colors } = useTheme();
+  const isSheet = assignTarget?.kind === 'sheet';
+  const title = isSheet ? (lang === 'ar' ? 'توزيع الشيت بالكامل' : 'Assign entire sheet') : t(lang, 'assignTo');
   return (
-    <Sheet visible={Boolean(assignTarget)} onClose={onClose} title={t(lang, 'assignTo')} testID="cc-assign-modal">
+    <Sheet visible={Boolean(assignTarget)} onClose={onClose} title={title} testID="cc-assign-modal">
       <ScrollView style={styles.pickerScroll} contentContainerStyle={styles.modalBody}>
+        {isSheet ? (
+          <Text variant="caption" weight="bold" style={{ color: colors.danger }}>
+            {lang === 'ar'
+              ? `هيتم توزيع كل الأرقام (${sheetRowCount ?? 0}) في الشيت على البروكر اللي هتختاره واستبدال أي توزيع حالي.`
+              : `This will assign all ${sheetRowCount ?? 0} rows in this sheet to the chosen broker and replace existing assignments.`}
+          </Text>
+        ) : null}
         <Button
           variant="secondary"
           label={t(lang, 'unassigned')}
