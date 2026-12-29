@@ -1931,7 +1931,7 @@ export function createApiClient(opts: ApiClientOptions) {
     updateBillingPermissions: (body: { managerCanRenewPlan?: boolean; managerCanBuyCredits?: boolean }) => request<{ ok: true; permissions: { managerCanRenewPlan: boolean; managerCanBuyCredits: boolean } }>('POST', '/agency/billing-permissions', body),
     creditRequest: (credits: number, note: string) => request<{ ok: true }>('POST', '/plan/credit-request', { credits, note }),
     searchCredits: () => request<SearchCredits>('GET', '/search/credits'),
-    usage: (signal?: AbortSignal) => request<{ allowance: PlanAllowance; ai?: AiUsage }>('GET', '/usage', undefined, undefined, signal),
+    usage: (signal?: AbortSignal) => request<{ allowance: PlanAllowance; ai?: AiUsage; creditActions?: { action: string; label_ar: string; label_en: string; credits: number }[] }>('GET', '/usage', undefined, undefined, signal),
     saveAiLimits: (body: { mode: 'pool' | 'per_user'; defaultCredits: string; overrides: Record<string, string> }) => request<{ ai: AiUsage }>('POST', '/usage/ai-limits', body),
     setManagersCanEditAi: (allowed: boolean) => request<{ ai: AiUsage }>('POST', '/usage/ai-limits/managers', { allowed }),
     fx: () => request<{ rates: Record<string, string | null>; missing: string[] }>('GET', '/fx'),

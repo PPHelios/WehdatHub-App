@@ -181,7 +181,7 @@ export function NewLeadScreen() {
       <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <Button testID="from-contacts" size="sm" variant="secondary" label={t(lang, 'fromContacts')} onPress={() => nav.navigate('Contacts')} />
         <Field label={t(lang, 'pasteFrom')} value={paste} onChangeText={setPaste} multiline testID="lead-paste" placeholder={t(lang, 'pasteHint')} />
-        <Button testID="lead-fill" size="sm" variant="secondary" label={t(lang, 'pasteFill')} onPress={fill} disabled={filling || !paste.trim()} />
+        <Button testID="lead-fill" size="sm" variant="secondary" label={`${t(lang, 'pasteFill')} (${lang === 'ar' ? '١ رصيد' : '1 credit'})`} onPress={fill} disabled={filling || !paste.trim()} />
         {notice ? <Text style={{ color: colors.primaryInk }}>{notice}</Text> : null}
       </View>
       <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.card }]}>

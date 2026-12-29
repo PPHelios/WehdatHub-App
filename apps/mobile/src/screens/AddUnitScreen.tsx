@@ -535,8 +535,8 @@ export function AddUnitScreen() {
           <Field testID="describe" label={importId ? (lang === 'en' ? '💬 Original message (to compare with the fields below)' : '💬 الرسالة الأصلية (للمقارنة مع البيانات تحت)') : t(lang, 'describePlaceholder')} value={describe} onChangeText={onDescribe} multiline />
           {importId ? null : (
             <>
-              <Button testID="fill" label={t(lang, 'fillBtn')} onPress={() => runFill({ describe })} disabled={!describe.trim()} />
-              <VoiceBar compact id="unit" label={t(lang, 'micUnit')} onFile={onVoice} onError={setError} />
+              <Button testID="fill" label={`${t(lang, 'fillBtn')} (${lang === 'ar' ? '١ رصيد' : '1 credit'})`} onPress={() => runFill({ describe })} disabled={!describe.trim()} />
+              <VoiceBar compact id="unit" label={`${t(lang, 'micUnit')} (${lang === 'ar' ? '٣ رصيد' : '3 credits'})`} onFile={onVoice} onError={setError} />
             </>
           )}
           {notice ? (

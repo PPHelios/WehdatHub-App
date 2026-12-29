@@ -19,6 +19,7 @@ import { SoloSubscriptionCard } from '../components/SoloSubscriptionCard';
 import { Button } from '../components/Button';
 import { Chips } from '../components/Chips';
 import { Card } from '../components/Card';
+import { PressableScale } from '../components/PressableScale';
 import { ChoiceSheet } from '../components/Sheet';
 import { Field } from '../components/Field';
 import { GrowBar } from '../components/charts/BarBreakdown';
@@ -359,6 +360,40 @@ function BillingPermissionsCard({ renew, credits, lang, onSaved }: { renew: bool
   );
 }
 
+function CreditCostsCard({ actions, lang }: { actions: { action: string; label_ar: string; label_en: string; credits: number }[]; lang: Lang }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const ar = lang === 'ar';
+  return (
+    <Panel testID="usage-credit-costs">
+      <PressableScale
+        testID="usage-credit-costs-toggle"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)}
+        style={styles.row}
+      >
+        <Text variant="body" weight="bold" style={{ color: colors.text }}>
+          {t(lang, 'creditCostsTitle')}
+        </Text>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+      </PressableScale>
+      {open ? (
+        <View style={styles.gap}>
+          {actions.map((a) => (
+            <View key={a.action} testID={`credit-cost-${a.action}`} style={[styles.row, styles.sep, { borderTopColor: colors.border }]}>
+              <Text style={[styles.shrink, { color: colors.text }]}>{ar ? a.label_ar : a.label_en}</Text>
+              <Text weight="bold" style={{ color: colors.text }}>
+                {num(a.credits)} {t(lang, a.credits === 1 ? 'creditUnitOne' : 'creditUnitMany')}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </Panel>
+  );
+}
+
 /** My usage and limits. Managers and the owner also see the agency's plan (name, source, until). No prices or payment here: paying is on the website only (store rules). */
 export function UsageScreen() {
   const { colors } = useTheme();
@@ -406,6 +441,7 @@ export function UsageScreen() {
             <Panel testID="usage-credits">
               {meters(d.allowance, lang, colors.warn, colors.muted, rights.manager || rights.agencyOwner, rights.manager || rights.agencyOwner || isSolo, !isSolo)}
             </Panel>
+            {d.creditActions?.length ? <CreditCostsCard actions={d.creditActions} lang={lang} /> : null}
             {showSoloCard ? (
               <SoloSubscriptionCard allowance={effAllowance} agencyId={agencyId} />
             ) : (rights.manager || rights.agencyOwner) && !isSolo ? (
