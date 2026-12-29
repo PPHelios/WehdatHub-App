@@ -27,7 +27,7 @@ RCT_EXPORT_METHOD(getPending:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromis
     if (!path) continue;
     [files addObject:@{ @"uri": [[NSURL fileURLWithPath:path] absoluteString], @"mimeType": f[@"mimeType"] ?: @"", @"name": f[@"name"] ?: @"" }];
   }
-  resolve(@{ @"text": raw[@"text"] ?: [NSNull null], @"files": files });
+  resolve(@{ @"text": raw[@"text"] ?: [NSNull null], @"files": files, @"tooBig": raw[@"tooBig"] ?: @NO });
 }
 
 RCT_EXPORT_METHOD(clear:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject) {

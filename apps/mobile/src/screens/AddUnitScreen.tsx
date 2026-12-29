@@ -188,12 +188,12 @@ export function AddUnitScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, ready, lang]);
 
-  // Fill from a message and/or a voice note. What the form already says is sent along and kept.
-  const runFill = useCallback(async (o: { describe?: string; voice?: UploadFile }) => {
+  // Fill from a message and/or voice note(s). What the form already says is sent along and kept.
+  const runFill = useCallback(async (o: { describe?: string; voice?: UploadFile; voices?: UploadFile[] }) => {
     setError(null);
     setNotice(null);
     try {
-      const r = await api.extractUnit({ describe: o.describe, voice: o.voice, fields: sendable(fields) });
+      const r = await api.extractUnit({ describe: o.describe, voice: o.voice, voices: o.voices, fields: sendable(fields) });
       setFields((f) => withImpliedFeatures({ ...f, ...Object.fromEntries(Object.entries(r.fields).filter(([, v]) => v !== '' && v !== undefined && v !== null)) }));
       setNotice(t(lang, 'filled'));
     } catch (e) {
@@ -251,7 +251,7 @@ export function AddUnitScreen() {
       if (s?.fields) { const sf = unphoneName(s.fields as UnitFields); patch(Object.fromEntries(Object.entries(sf).filter(([, v]) => v !== '' && v !== undefined && v !== null))); setNotice(L.boxFromText); }
       if (s?.code && !s.fields?.code && !s.edit) patch({ code: s.code });
       else if (s?.noAi && s.text) void fillFromPaste(s.text);
-      else if (s?.text || s?.voice) await runFill({ describe: s.text, voice: s.voice });
+      else if (s?.text || s?.voices?.length) await runFill({ describe: s.text, voices: s.voices });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

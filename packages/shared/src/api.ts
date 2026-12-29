@@ -1737,11 +1737,12 @@ export function createApiClient(opts: ApiClientOptions) {
       request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/merge`, { other, confirm, ...choices }),
     leadErase: (ref: string, confirm: string) => request<{ ok: true }>('POST', `/leads/${encodeURIComponent(ref)}/erase`, { confirm }),
     leadNote: (ref: string, version: number, text: string) => request<{ lead: ApiLead }>('POST', `/leads/${encodeURIComponent(ref)}/note`, { version, text }),
-    /** Reads a pasted/shared message and/or a voice note into the add-unit fields. Nothing is saved. */
-    extractUnit: (o: { describe?: string; voice?: UploadFile; fields?: UnitFields }) => {
+    /** Reads a pasted/shared message and/or up to 2 voice notes into the add-unit fields. Nothing is saved. */
+    extractUnit: (o: { describe?: string; voice?: UploadFile; voices?: UploadFile[]; fields?: UnitFields }) => {
       const form = new FormData();
       if (o.describe) form.append('describe', o.describe);
-      if (o.voice) form.append('voice', o.voice as unknown as Blob);
+      const voices = o.voices?.length ? o.voices : o.voice ? [o.voice] : [];
+      for (const v of voices) form.append('voice', v as unknown as Blob);
       if (o.fields) form.append('fields', JSON.stringify(o.fields));
       return request<{ fields: UnitFields }>('POST', '/units/extract', form);
     },

@@ -21,10 +21,12 @@ describe('classifyShare with odd input', () => {
     expect(out?.photos).toBeUndefined();
   });
 
-  test('an upper-case type is read, and a voice note keeps only the first', () => {
-    const out = classifyShare({ files: [{ uri: 'u1', mimeType: 'IMAGE/JPEG' }, { uri: 'u2', mimeType: 'audio/opus' }, { uri: 'u3', mimeType: 'audio/ogg' }] });
+  test('an upper-case type is read, and voice notes keep up to 2', () => {
+    const out = classifyShare({ files: [{ uri: 'u1', mimeType: 'IMAGE/JPEG' }, { uri: 'u2', mimeType: 'audio/opus' }, { uri: 'u3', mimeType: 'audio/ogg' }, { uri: 'u4', mimeType: 'audio/mp4' }] });
     expect(out?.photos).toHaveLength(1);
-    expect(out?.voice).toMatchObject({ uri: 'u2', type: 'audio/ogg' });
+    expect(out?.voices).toHaveLength(2);
+    expect(out?.voices?.[0]).toMatchObject({ uri: 'u2', type: 'audio/ogg' });
+    expect(out?.voices?.[1]).toMatchObject({ uri: 'u3', type: 'audio/ogg' });
   });
 
   test('a share with text and a photo keeps both; a script in the text is only text', () => {
@@ -59,17 +61,23 @@ describe('classifyShare: WhatsApp chat zip routing', () => {
     expect(out?.photos).toHaveLength(1);
   });
 
-  test('a zip with text gives a zip, which App.tsx checks first, so Add unit is not chosen', () => {
-    const out = classifyShare({ text: 'hello', files: [{ uri: 'file:///c', mimeType: 'application/zip', name: 'WhatsApp Chat with Sam.zip' }] });
-    expect(out?.zip?.uri).toBe('file:///c');
-    expect(out?.text).toBe('hello');
-    expect(out?.photos).toBeUndefined();
+  test('a zip with text, photos or voice drops everything else and keeps only the zip', () => {
+    const out = classifyShare({
+      text: 'hello',
+      tooBig: true,
+      files: [
+        { uri: 'p', mimeType: 'image/jpeg', name: 'a.jpg' },
+        { uri: 'v', mimeType: 'audio/ogg', name: 'PTT.opus' },
+        { uri: 'file:///c', mimeType: 'application/zip', name: 'WhatsApp Chat with Sam.zip' },
+      ],
+    });
+    expect(out).toEqual({ zip: { uri: 'file:///c', name: 'WhatsApp Chat with Sam.zip', type: 'application/zip' }, tooBig: true });
   });
 
   test('a photo and a voice note give no zip', () => {
     const out = classifyShare({ files: [{ uri: 'p', mimeType: 'image/jpeg', name: 'a.jpg' }, { uri: 'v', mimeType: 'audio/ogg', name: 'PTT-1.opus' }] });
     expect(out?.zip).toBeUndefined();
     expect(out?.photos).toHaveLength(1);
-    expect(out?.voice?.uri).toBe('v');
+    expect(out?.voices?.[0]?.uri).toBe('v');
   });
 });

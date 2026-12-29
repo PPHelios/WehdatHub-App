@@ -3,9 +3,9 @@ import type { ChatPlanChange, ChatPlanInput, ChatPlanPost, ChatPost, CodeState, 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { SinceKind } from './usage';
 
-/** A unit keeps 15 photos; a post offers up to 60 to choose from (same numbers as the add-unit screen and the website). */
+/** A unit keeps 15 photos; a post offers up to 30 to choose from (same numbers as the add-unit screen and the website). */
 export const KEEP = 15;
-export const POOL = 60;
+export const POOL = 30;
 /** A zip bigger than this is refused up front (the photos are unpacked into the phone's cache). */
 export const MAX_ZIP_BYTES = 1024 * 1024 * 1024;
 
@@ -43,7 +43,7 @@ export type PostBlocker = 'compare_failed' | 'other_unit' | 'older' | 'invalid' 
 export interface ImportPost {
   id: string;
   post: ChatPost;
-  /** Every photo of the post (up to 60), the first 15 kept; the person moves, keeps or drops them. */
+  /** Every photo of the post (up to 30), the first 15 kept; the person moves, keeps or drops them. */
   photos: UploadFile[];
   picked: boolean;
   /** Thrown out of this import by the person (never touches a saved unit): it vanishes from the list and counts, and can be restored. */

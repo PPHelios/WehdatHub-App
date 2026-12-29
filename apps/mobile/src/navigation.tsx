@@ -183,7 +183,7 @@ import { sx } from './sharedStyles';
 import type { PeriodChoice } from './components/FilterPicker';
 
 export type AddUnitParams = {
-  text?: string; photos?: UploadFile[]; voice?: UploadFile;
+  text?: string; photos?: UploadFile[]; voices?: UploadFile[];
   /** Code of the unit to edit; the screen then edits instead of adding. */ edit?: string;
   /** With edit: the section to open at (1 place, 2 size and price, 4 owner and photos; 'photos' the photos themselves). */ at?: 1 | 2 | 'photos';
   /** Opened from the WhatsApp import: start empty (the person's own saved draft is left alone), and when saved go back to the import list. */ fresh?: boolean; importId?: string; coldCallRowId?: string; /** Opened from the review list (with fresh): saving takes this item off it. */ reviewItem?: string;

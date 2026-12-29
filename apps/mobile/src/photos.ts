@@ -6,7 +6,7 @@ import { moveItem } from '@wehdathub/shared';
 import type { UploadFile } from '@wehdathub/shared';
 
 export const MAX_PHOTOS = 15; // kept per unit
-export const MAX_POOL = 60; // picked per unit; only the kept ones are uploaded, and only when Save is pressed
+export const MAX_POOL = 30; // picked per unit; only the kept ones are uploaded, and only when Save is pressed
 // Phones shrink the photo before upload (about 1.6 MB instead of 6+): saves mobile data and time. The server resizes again.
 const OPTIONS = { mediaType: 'photo' as const, maxWidth: 1600, maxHeight: 1600, quality: 0.8 as const };
 
@@ -41,7 +41,7 @@ export async function takePhoto(): Promise<UploadFile[]> {
   return toFiles(got);
 }
 
-/** New photos join the list (up to 60). Those beyond the 15 kept start as "not kept": the broker chooses which to keep. */
+/** New photos join the list (up to 30). Those beyond the 15 kept start as "not kept": the broker chooses which to keep. */
 export function addPicked(prev: UploadFile[], got: UploadFile[]): UploadFile[] {
   let kept = prev.filter((x) => !x.notKept).length;
   const next = got.map((g) => {

@@ -136,22 +136,29 @@ export default function App() {
   useEffect(() => {
     if (status !== 'signedIn') return;
     const take = (s: SharedItems) => {
+      if (s.tooBig) toast(t(useAuth.getState().broker?.lang === 'en' ? 'en' : 'ar', 'shareTooBig'), true);
+      if (!s.zip && !s.voices?.length && !s.text && !s.photos?.length) return;
       // A WhatsApp chat export (a zip) opens the import screen. An old server without the review list still gets Add unit.
-      if (s.zip) usage('wa_import_share', true);
+      if (s.zip) { usage('wa_import_share', true); usage('share_in', true, undefined, { kind: 'zip' }); }
       const go = () => (s.zip ? navigationRef.navigate('WhatsAppImport', { zip: s.zip }) : navigationRef.navigate('AddUnit', s));
       const open = (fn: () => void) => whenNavReady(fn);
       const keepOrOpen = () => {
-        if (s.zip || s.voice || (!s.text && !s.photos?.length)) return open(go);
-        const ask = (nav?: Nav) => open(hasNavApp(nav, 'ReviewList') ? () => navigationRef.navigate('ReviewList', { share: s }) : go);
+        if (s.zip) return open(go);
+        if (s.voices?.length || (!s.text && !s.photos?.length)) { usage('share_in', true, undefined, { kind: s.voices?.length ? 'voice' : 'unit' }); return open(go); }
+        const ask = (nav?: Nav) => {
+          const toReview = hasNavApp(nav, 'ReviewList');
+          usage('share_in', true, undefined, { kind: toReview ? 'review' : 'unit' });
+          open(toReview ? () => navigationRef.navigate('ReviewList', { share: s }) : go);
+        };
         return queries.fetchQuery(meOptions()).then((m) => ask(m.nav)).catch(() => ask(queries.getQueryData(meOptions().queryKey)?.nav));
       };
       // Text only, shared by a manager or the owner: a portal enquiry (Bayut, Dubizzle, Nawy) opens its own screen.
       const rights = queries.getQueryData(meOptions().queryKey)?.rights;
       const text = s.text;
-      if (text && !s.zip && !s.photos?.length && !s.voice && (rights?.manager || rights?.agencyOwner)) {
+      if (text && !s.zip && !s.photos?.length && !s.voices?.length && (rights?.manager || rights?.agencyOwner)) {
         api.readPortalEnquiry(text)
-          .then((r) => open(() => navigationRef.navigate('PortalEnquiry', { message: text, enquiry: { portal: r.portal, name: r.name, link: r.link, listingNo: r.listingNo } })))
-          .catch(keepOrOpen);
+          .then((r) => { usage('share_in', true, undefined, { kind: 'portal' }); open(() => navigationRef.navigate('PortalEnquiry', { message: text, enquiry: { portal: r.portal, name: r.name, link: r.link, listingNo: r.listingNo } })); })
+          .catch(() => { void keepOrOpen(); });
         return;
       }
       void keepOrOpen();

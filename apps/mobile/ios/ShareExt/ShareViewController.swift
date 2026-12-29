@@ -5,8 +5,19 @@ import UniformTypeIdentifiers
 /// App Group folder the app reads, and opens the app. Nothing is sent anywhere from here.
 class ShareViewController: UIViewController {
   private let groupId = "group.com.wehdathub"
+  private let maxItems = 30
+  private let maxZipBytes = 1024 * 1024 * 1024
+  private let maxPhotoBytes = 25 * 1024 * 1024
+  private let maxVoiceBytes = 3 * 1024 * 1024
   private var files: [[String: String]] = []
   private var text: String?
+  private var tooBig = false
+
+  private func maxBytes(mime: String, ext: String) -> Int {
+    if ext == "zip" || mime.contains("zip") { return maxZipBytes }
+    if mime.hasPrefix("audio/") || ["opus", "ogg", "m4a", "mp3", "wav", "aac"].contains(ext) { return maxVoiceBytes }
+    return maxPhotoBytes
+  }
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -30,54 +41,72 @@ class ShareViewController: UIViewController {
     guard let dir = folder() else { return finish() }
     // A new share replaces the old one.
     (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil))?.forEach { try? FileManager.default.removeItem(at: $0) }
-    let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
-    let group = DispatchGroup()
-    let lock = NSLock()
-    for (i, p) in providers.prefix(15).enumerated() {
-      let types: [(String, String)] = [(UTType.image.identifier, "image/jpeg"), (UTType.audio.identifier, "audio/mp4"), (UTType.fileURL.identifier, "application/octet-stream"), (UTType.plainText.identifier, "text/plain")]
-      guard let match = types.first(where: { p.hasItemConformingToTypeIdentifier($0.0) }) else { continue }
-      group.enter()
-      p.loadItem(forTypeIdentifier: match.0, options: nil) { item, _ in
-        defer { group.leave() }
-        if match.1 == "text/plain" {
-          if let s = item as? String { lock.lock(); self.text = ((self.text ?? "") + "\n" + s).trimmingCharacters(in: .whitespacesAndNewlines); lock.unlock() }
-          return
-        }
-        var data: Data?
-        var name = "shared_\(i)"
-        var mime = match.1
-        if let url = item as? URL {
-          name = url.lastPathComponent
-          let ext = url.pathExtension.lowercased()
-          if let t = UTType(filenameExtension: ext), let m = t.preferredMIMEType { mime = m }
-          if ext == "opus" || ext == "ogg" { mime = "audio/ogg" }
-          // A file is copied, never read into memory: a WhatsApp chat export (a zip with photos) can be hundreds of MB, far more than a share extension may hold.
-          let copy = dir.appendingPathComponent("\(i)_\(name.replacingOccurrences(of: "/", with: "_"))")
-          // The same 1 GB limit as Android.
-          let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-          if bytes <= 1024 * 1024 * 1024, (try? FileManager.default.copyItem(at: url, to: copy)) != nil {
-            lock.lock(); self.files.append(["path": copy.path, "mimeType": ext == "zip" ? "application/zip" : mime, "name": name]); lock.unlock()
-          }
-          return
-        } else if let img = item as? UIImage {
-          data = img.jpegData(compressionQuality: 0.85)
-          name = "shared_\(i).jpg"
-        } else if let d = item as? Data {
-          data = d
-        }
-        guard let bytes = data else { return }
-        let target = dir.appendingPathComponent("\(i)_\(name.replacingOccurrences(of: "/", with: "_"))")
-        do {
-          try bytes.write(to: target)
-          lock.lock(); self.files.append(["path": target.path, "mimeType": mime, "name": name]); lock.unlock()
-        } catch {}
-      }
+    let providers = Array((extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }.prefix(maxItems))
+    processNext(0, providers: providers, dir: dir)
+  }
+
+  /// Processes one attachment at a time so peak memory stays flat even for in-memory images and order is preserved.
+  private func processNext(_ i: Int, providers: [NSItemProvider], dir: URL) {
+    guard i < providers.count else {
+      save(dir)
+      return
     }
-    group.notify(queue: .main) { self.save(dir) }
+    let p = providers[i]
+    let types: [(String, String)] = [(UTType.image.identifier, "image/jpeg"), (UTType.audio.identifier, "audio/mp4"), (UTType.fileURL.identifier, "application/octet-stream"), (UTType.plainText.identifier, "text/plain")]
+    guard let match = types.first(where: { p.hasItemConformingToTypeIdentifier($0.0) }) else {
+      processNext(i + 1, providers: providers, dir: dir)
+      return
+    }
+    let advance = { DispatchQueue.main.async { self.processNext(i + 1, providers: providers, dir: dir) } }
+    p.loadItem(forTypeIdentifier: match.0, options: nil) { item, _ in
+      defer { advance() }
+      if match.1 == "text/plain" {
+        if let s = item as? String {
+          self.text = ((self.text ?? "") + "\n" + s).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return
+      }
+      var data: Data?
+      var name = "shared_\(i)"
+      var mime = match.1
+      if let url = item as? URL {
+        name = url.lastPathComponent
+        let ext = url.pathExtension.lowercased()
+        if let t = UTType(filenameExtension: ext), let m = t.preferredMIMEType { mime = m }
+        if ext == "opus" || ext == "ogg" { mime = "audio/ogg" }
+        // A file is copied, never read into memory: a WhatsApp chat export (a zip with photos) can be hundreds of MB, far more than a share extension may hold.
+        let copy = dir.appendingPathComponent("\(i)_\(name.replacingOccurrences(of: "/", with: "_"))")
+        let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        if bytes > self.maxBytes(mime: mime, ext: ext) {
+          self.tooBig = true
+          return
+        }
+        if (try? FileManager.default.copyItem(at: url, to: copy)) != nil {
+          self.files.append(["path": copy.path, "mimeType": ext == "zip" ? "application/zip" : mime, "name": name])
+        }
+        return
+      } else if let img = item as? UIImage {
+        data = img.jpegData(compressionQuality: 0.85)
+        name = "shared_\(i).jpg"
+      } else if let d = item as? Data {
+        data = d
+      }
+      guard let bytes = data else { return }
+      let ext = (name as NSString).pathExtension.lowercased()
+      if bytes.count > self.maxBytes(mime: mime, ext: ext) {
+        self.tooBig = true
+        return
+      }
+      let target = dir.appendingPathComponent("\(i)_\(name.replacingOccurrences(of: "/", with: "_"))")
+      do {
+        try bytes.write(to: target)
+        self.files.append(["path": target.path, "mimeType": mime, "name": name])
+      } catch {}
+    }
   }
 
   private func save(_ dir: URL) {
-    var payload: [String: Any] = ["files": files]
+    var payload: [String: Any] = ["files": files, "tooBig": tooBig]
     if let t = text { payload["text"] = t }
     if let json = try? JSONSerialization.data(withJSONObject: payload) {
       try? json.write(to: dir.appendingPathComponent("pending.json"))

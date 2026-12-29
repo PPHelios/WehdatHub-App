@@ -9,7 +9,7 @@ import * as Keychain from 'react-native-keychain';
 test('shared photos, a WhatsApp voice note and text are sorted for Add unit', () => {
   const s = classifyShare({ text: ' شقة ', files: [{ uri: 'file:///a.jpg', mimeType: 'image/jpeg' }, { uri: 'file:///v.opus', mimeType: 'audio/opus', name: 'PTT.opus' }, { uri: 'file:///x.pdf', mimeType: 'application/pdf' }] });
   expect(s?.photos).toHaveLength(1);
-  expect(s?.voice).toMatchObject({ uri: 'file:///v.opus', type: 'audio/ogg' });
+  expect(s?.voices).toEqual([{ uri: 'file:///v.opus', name: 'PTT.opus', type: 'audio/ogg' }]);
   expect(s?.text).toBe('شقة');
   expect(classifyShare({ files: [] })).toBeNull();
   expect(classifyShare(null)).toBeNull();

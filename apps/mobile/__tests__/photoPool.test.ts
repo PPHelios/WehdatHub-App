@@ -4,8 +4,8 @@ import { MAX_PHOTOS, MAX_POOL, addPicked, moveKept, toggleKeep } from '../src/ph
 const photo = (n: number): UploadFile => ({ uri: `file:///${n}.jpg`, name: `${n}.jpg`, type: 'image/jpeg' });
 const many = (n: number, from = 0) => Array.from({ length: n }, (_x, i) => photo(from + i));
 
-test('up to 60 photos are picked and only the first 15 start as kept', () => {
-  const list = addPicked([], many(70));
+test('up to 30 photos are picked and only the first 15 start as kept', () => {
+  const list = addPicked([], many(40));
   expect(list).toHaveLength(MAX_POOL);
   expect(list.filter((p) => !p.notKept)).toHaveLength(MAX_PHOTOS);
   expect(list[MAX_PHOTOS].notKept).toBe(true);

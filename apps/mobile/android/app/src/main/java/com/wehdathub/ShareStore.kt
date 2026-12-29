@@ -16,12 +16,32 @@ object ShareStore {
 
   @Volatile var text: String? = null
   @Volatile var files: List<Item> = emptyList()
-  /** True when a shared file was refused for being over [MAX_BYTES] (JS says so in words). */
+  /** True when a shared file was refused for being over its type limit (JS says so in words). */
   @Volatile var tooBig: Boolean = false
 
-  private const val MAX_BYTES = 1024L * 1024 * 1024
+  private const val MAX_ZIP_BYTES = 1024L * 1024 * 1024
+  private const val MAX_PHOTO_BYTES = 25L * 1024 * 1024
+  private const val MAX_VOICE_BYTES = 3L * 1024 * 1024
+  private const val MAX_ITEMS = 30
   private val executor = Executors.newSingleThreadExecutor()
   private val pendingCount = AtomicInteger(0)
+
+  private fun maxBytesFor(mime: String, name: String): Long = when {
+    mime.contains("zip", ignoreCase = true) || name.endsWith(".zip", ignoreCase = true) -> MAX_ZIP_BYTES
+    mime.startsWith("audio/", ignoreCase = true) || Regex("\\.(opus|ogg|m4a|mp3|wav|aac)$", RegexOption.IGNORE_CASE).containsMatchIn(name) -> MAX_VOICE_BYTES
+    else -> MAX_PHOTO_BYTES
+  }
+
+  private fun copyLimitFor(mimeHint: String?, uri: Uri): Long {
+    val hint = (mimeHint ?: "").lowercase()
+    val seg = Uri.decode(uri.lastPathSegment ?: "")
+    return when {
+      hint.contains("zip") || seg.endsWith(".zip", ignoreCase = true) -> MAX_ZIP_BYTES
+      hint.startsWith("audio/") -> MAX_VOICE_BYTES
+      hint.startsWith("image/") -> MAX_PHOTO_BYTES
+      else -> MAX_ZIP_BYTES // generic hint (e.g. octet-stream) may be a WhatsApp chat zip; exact limit checked after copy
+    }
+  }
 
   /** True while a share is still being copied in the background; JS waits and asks again. */
   val pending: Boolean get() = pendingCount.get() > 0
@@ -75,13 +95,13 @@ object ShareStore {
     (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
     else intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)) ?: emptyList()
 
-  /** Copies the shared file into [target]; the read is inside try so a revoked or missing grant is logged, not thrown. */
-  private fun copyTo(context: Context, uri: Uri, target: File): Boolean =
+  /** Copies the shared file into [target]; returns true if ok, false if over [maxBytes], null if missing or unreadable. */
+  private fun copyTo(context: Context, uri: Uri, target: File, maxBytes: Long): Boolean? =
     try {
       val input = context.contentResolver.openInputStream(uri)
       if (input == null) {
         Log.w("ShareStore", "openInputStream returned null for $uri")
-        false
+        null
       } else {
         // The size a provider claims may be missing or wrong, so the bytes are counted too.
         var total = 0L
@@ -89,19 +109,19 @@ object ShareStore {
           target.outputStream().use { out ->
             val buf = ByteArray(64 * 1024)
             var n = i.read(buf)
-            while (n >= 0 && total <= MAX_BYTES) {
+            while (n >= 0 && total <= maxBytes) {
               out.write(buf, 0, n)
               total += n
               n = i.read(buf)
             }
           }
         }
-        if (total > MAX_BYTES) target.delete()
-        total <= MAX_BYTES
+        if (total > maxBytes) target.delete()
+        total <= maxBytes
       }
     } catch (e: Exception) {
       Log.w("ShareStore", "could not read shared file $uri", e)
-      false
+      null
     }
 
   /**
@@ -150,17 +170,20 @@ object ShareStore {
     dir.listFiles()?.forEach { it.delete() }
     val copied = ArrayList<Item>()
     var big = false
-    uris.take(15).forEachIndexed { i, uri ->
+    uris.take(MAX_ITEMS).forEachIndexed { i, uri ->
       try {
+        val preLimit = copyLimitFor(mimeHint, uri)
         // Size first (a provider call, but it only reads metadata); a file over the limit is never copied.
         val size = sizeOf(context, uri)
-        if (size > MAX_BYTES) {
+        if (size > preLimit) {
           big = true
           return@forEachIndexed
         }
         // Open and copy FIRST: WhatsApp's provider gives a short-lived URI ("File expired"), so no other provider call may come before the read.
         val target = File(dir, "${System.currentTimeMillis()}_${i}_shared.tmp")
-        if (!copyTo(context, uri, target)) {
+        val copiedOk = copyTo(context, uri, target, preLimit)
+        if (copiedOk != true) {
+          if (copiedOk == false) big = true
           target.delete()
           return@forEachIndexed
         }
@@ -170,9 +193,15 @@ object ShareStore {
         val zip = isZip(target) || name.endsWith(".zip", ignoreCase = true) || mime.contains("zip", ignoreCase = true)
         val outMime = if (zip) "application/zip" else mime.ifEmpty { "application/octet-stream" }
         if (zip && !name.endsWith(".zip", ignoreCase = true)) name += ".zip"
+        val limit = maxBytesFor(outMime, name)
+        if (target.length() > limit) {
+          target.delete()
+          big = true
+          return@forEachIndexed
+        }
         val final = File(dir, "${System.currentTimeMillis()}_${i}_${name.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
         val kept = if (target.renameTo(final)) final else target
-        if (kept.length() > MAX_BYTES) {
+        if (kept.length() > limit) {
           kept.delete()
           big = true
           return@forEachIndexed
