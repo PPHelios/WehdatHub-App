@@ -1,5 +1,5 @@
 import { latinDigits } from '@wehdathub/shared';
-import type { UnitFields } from '@wehdathub/shared';
+import type { Lang, UnitFields } from '@wehdathub/shared';
 
 // The add/edit unit rules, the same as the website (web/static/unitFields.js) and the server's field table (domain/fieldRules.js).
 // Copied here because the app works offline; if the server's table changes, change it here too.
@@ -70,3 +70,25 @@ export const stepOf = (field: string): Step => STEP_OF[field] ?? 4;
 
 /** A typed price with Arabic digits and thousands separators; NaN when it is not a number. */
 export const priceNumber = (text: string): number => Number(latinDigits(text).replace(/٫/g, '.').replace(/[,،٬\s]/g, ''));
+
+/** Compact floor badge for icon rows ("4", "أرضي" / "Ground", "بدروم" / "Basement"); null for villas or empty floor. */
+export function floorFact(
+  unit: { propertyType?: string | null; floor?: number | string | null },
+  lang: Lang,
+): { icon: 'stairs'; text: string; label: string } | null {
+  const type = String(unit.propertyType ?? '').toLowerCase().replace(/[\s_-]/g, '');
+  if (type === 'standalone' || VILLA_LIKE.some((v) => v.replace(/[\s_-]/g, '') === type)) return null;
+  const raw = unit.floor;
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  const n = Number(s);
+  const en = lang === 'en';
+  if (Number.isFinite(n)) {
+    if (n === 0) return { icon: 'stairs', text: en ? 'Ground' : 'أرضي', label: en ? 'Ground floor' : 'الدور الأرضي' };
+    if (n < 0) return { icon: 'stairs', text: en ? 'Basement' : 'بدروم', label: en ? 'Basement' : 'البدروم' };
+    return { icon: 'stairs', text: String(n), label: en ? `Floor ${n}` : `الدور ${n}` };
+  }
+  const clean = s.replace(/^(?:الدور|Floor)\s*/i, '').trim() || s;
+  return { icon: 'stairs', text: clean, label: en ? `Floor ${clean}` : `الدور ${clean}` };
+}

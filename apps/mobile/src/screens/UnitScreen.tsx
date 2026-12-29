@@ -48,6 +48,7 @@ import { errorText } from '../errors';
 import { t } from '../i18n';
 import { featureChip } from '../featureLabels';
 import { ALL_TYPES, FINISHING, FURNISHING, labelOf } from '../unitOptions';
+import { floorFact } from '../unitRules';
 import type { RootStackParams } from '../navigation';
 import { wantsRtl } from '../direction';
 import { radius, spacing, typeScale, useTheme, withAlpha } from '../theme';
@@ -318,10 +319,12 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     rentPeriod: u.rentPeriod,
     fallbackText: u.priceText,
   });
+  const floor = floorFact(u, lang);
   const facts: { label: string; value: string | null; icon: IconName }[] = [
     { label: t(lang, 'fBedrooms'), value: u.bedrooms == null ? null : String(u.bedrooms), icon: 'bed' },
     { label: t(lang, 'fBathrooms'), value: u.bathrooms == null ? null : String(u.bathrooms), icon: 'bath' },
     { label: t(lang, 'fArea'), value: u.area == null ? null : `${Math.round(u.area)} ${t(lang, 'areaUnit')}`, icon: 'area' },
+    ...(floor ? [{ label: floor.label, value: floor.text, icon: floor.icon }] : []),
   ];
   const availableFacts = facts.filter((fact) => fact.value !== null);
   const hasInstallments = Boolean(u.downPayment || u.installmentYears || u.installmentValue);

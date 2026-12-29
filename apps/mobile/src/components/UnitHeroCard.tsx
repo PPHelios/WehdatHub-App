@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ApiUnitListItem, Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
+import { floorFact } from '../unitRules';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Icon } from './Icon';
@@ -30,10 +31,12 @@ export function UnitHeroCard({ unit, lang, onPress, onShare, onSave, reasons, ph
   const place = [unit.district, unit.city].filter((p, i, all) => p && all.findIndex((x) => x?.toLowerCase() === p.toLowerCase()) === i).join(' · ');
   // per m² is an EGP-sale figure: rentals and USD/EUR units would show a wrong number.
   const perSqm = unit.dealType === 'sale' && (!unit.currency || unit.currency.toUpperCase() === 'EGP') && unit.price !== null && unit.area ? Math.round(unit.price / unit.area).toLocaleString('en-US') : null;
+  const floor = floorFact(unit, lang);
   const facts = [
-    unit.bedrooms !== null ? { icon: 'bed' as const, text: String(unit.bedrooms) } : null,
-    unit.bathrooms !== null ? { icon: 'bath' as const, text: String(unit.bathrooms) } : null,
-    unit.area !== null ? { icon: 'area' as const, text: `${Math.round(unit.area)} ${t(lang, 'sqm')}` } : null,
+    unit.bedrooms !== null ? { icon: 'bed' as const, text: String(unit.bedrooms), label: `${unit.bedrooms} ${t(lang, 'beds')}` } : null,
+    unit.bathrooms !== null ? { icon: 'bath' as const, text: String(unit.bathrooms), label: `${unit.bathrooms} ${t(lang, 'baths')}` } : null,
+    unit.area !== null ? { icon: 'area' as const, text: `${Math.round(unit.area)} ${t(lang, 'sqm')}`, label: `${Math.round(unit.area)} ${t(lang, 'sqm')}` } : null,
+    floor,
   ].filter((x): x is NonNullable<typeof x> => x !== null);
 
   return (
@@ -59,7 +62,7 @@ export function UnitHeroCard({ unit, lang, onPress, onShare, onSave, reasons, ph
           {facts.length ? (
             <View style={styles.facts}>
               {facts.map((f) => (
-                <View key={f.icon} style={styles.fact}>
+                <View key={f.icon} accessible accessibilityLabel={f.label} style={styles.fact}>
                   <Icon name={f.icon} color={colors.muted} size={16} />
                   <Text variant="bodySm" style={{ color: colors.text }}>{f.text}</Text>
                 </View>

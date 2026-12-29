@@ -6,6 +6,7 @@ import type { ApiUnit, ApiUnitListItem, Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
 import { featureChip } from '../featureLabels';
 import { ALL_TYPES, FINISHING, FURNISHING, labelOf } from '../unitOptions';
+import { floorFact } from '../unitRules';
 import { radius, spacing, typeScale, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Chip } from './Chip';
@@ -183,6 +184,7 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
     unit.bedrooms !== null ? { icon: 'bed' as const, text: String(unit.bedrooms), label: `${unit.bedrooms} ${t(lang, 'beds')}` } : null,
     unit.bathrooms !== null ? { icon: 'bath' as const, text: String(unit.bathrooms), label: `${unit.bathrooms} ${t(lang, 'baths')}` } : null,
     unit.area !== null ? { icon: 'area' as const, text: `${Math.round(unit.area)} ${t(lang, 'sqm')}`, label: `${Math.round(unit.area)} ${t(lang, 'sqm')}` } : null,
+    floorFact(unit, lang),
   ].filter((x): x is NonNullable<typeof x> => x !== null);
   const shown = (reasons ?? []).slice(0, 2);
   const typeLabel = unit.propertyType ? labelOf(ALL_TYPES, unit.propertyType, lang) : null;

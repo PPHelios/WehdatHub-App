@@ -82,7 +82,7 @@ export interface ApiUnit {
   city: string | null;
   finishing: string | null;
   furnishing: string | null;
-  floor: string | null;
+  floor: number | string | null;
   isReady: boolean | null;
   delivery: { year: number; quarter: number | null } | null;
   downPayment: number | null;
