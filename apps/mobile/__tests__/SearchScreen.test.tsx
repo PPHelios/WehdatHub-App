@@ -427,6 +427,55 @@ test.each([
   }
 });
 
+test('practice hides the FX hint, makes command examples clickable, and scopes them by role', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'practice-cmd', role: 'broker', name: 'Broker', lang: 'en' } });
+  try {
+    const result = await wrap();
+    await fireEvent.press(await screen.findByTestId('practice-start'));
+    expect(screen.queryByTestId('practice-fx-settings')).toBeNull();
+    expect(screen.queryByText(/55 EGP/)).toBeNull();
+    expect(screen.getByTestId('practice-source-badge')).toBeTruthy();
+    expect(screen.getByText('Demo data')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Move Mona to showing'));
+    await fireEvent.press(screen.getByTestId('practice-go'));
+    expect(await screen.findByTestId('practice-command-preview')).toBeTruthy();
+    expect(mocked.search).not.toHaveBeenCalled();
+    expect(mocked.ask).not.toHaveBeenCalled();
+    await result.unmount();
+
+    useAuth.setState({ broker: { id: 'practice-owner-cmd', role: 'owner', name: 'Owner', lang: 'en' } });
+    const ownerResult = await wrap();
+    await fireEvent.press(await screen.findByTestId('practice-start'));
+    expect(screen.queryByTestId('command-examples')).toBeNull();
+    await ownerResult.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
+test('practice uses real lead data when available and distinguishes live vs demo', async () => {
+  const previous = useAuth.getState().broker;
+  useAuth.setState({ broker: { id: 'practice-live', role: 'broker', name: 'Broker', lang: 'en' } });
+  jest.mocked(api.leads).mockResolvedValueOnce({
+    items: [{ ref: 'L-0077', name: 'Ahmed Nabil', phones: ['201000000001'], stage: 'new', assignedTo: null, updatedAt: null } as unknown as import('@wehdathub/shared').ApiLead],
+    more: false, total: 1, offset: 0, limit: 20,
+  });
+  try {
+    const result = await wrap();
+    await fireEvent.press(await screen.findByTestId('practice-start'));
+    expect(await screen.findByText('Your live data')).toBeTruthy();
+    expect(screen.getByText('Find options for Ahmed Nabil')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Move Ahmed Nabil to showing'));
+    await fireEvent.press(screen.getByTestId('practice-go'));
+    await waitFor(() => expect(screen.queryByTestId('search-practice')).toBeNull());
+    expect(screen.getByTestId('search-input').props.value).toBe('Move Ahmed Nabil to showing');
+    await result.unmount();
+  } finally {
+    useAuth.setState({ broker: previous });
+  }
+});
+
 test('Search home shows the original Today tasks automatically and keeps its composer', async () => {
   jest.mocked(api.today).mockResolvedValueOnce({
     counts: { followUpsToday: 1, viewings: 0, newLeads: 0 },

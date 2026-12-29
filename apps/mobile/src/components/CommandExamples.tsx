@@ -8,12 +8,12 @@ import { spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 
 /** "Lead commands": what to type or say. With `onPick`, tapping one puts it in the box (nothing is sent). */
-export function CommandExamples({ lang, onPick }: { lang: Lang; onPick?: (text: string) => void }) {
+export function CommandExamples({ lang, name, onPick }: { lang: Lang; name?: string; onPick?: (text: string) => void }) {
   const { colors } = useTheme();
   return (
     <View testID="command-examples" style={styles.box}>
       <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'slaCommands')}</Text>
-      {commandExamples(lang).map((example) => onPick
+      {commandExamples(lang, name).map((example) => onPick
         ? <PressableScale soft key={example} accessibilityRole="button" onPress={() => onPick(example)} style={styles.tap}><Text style={{ color: colors.primaryInk }}>{example}</Text></PressableScale>
         : <Text key={example} style={{ color: colors.text }}>{example}</Text>)}
     </View>

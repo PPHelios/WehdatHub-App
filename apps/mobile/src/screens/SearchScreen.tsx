@@ -342,7 +342,7 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
     setReport(r.kind);
   };
 
-  if (practicing) return <SearchPractice onClose={() => { Keyboard.dismiss(); setPracticing(false); }} onOpenFxSettings={() => { Keyboard.dismiss(); setPracticing(false); nav.navigate('SettingsHub', { initialTab: 'business' }); }} />;
+  if (practicing) return <SearchPractice onClose={() => { Keyboard.dismiss(); setPracticing(false); }} onRunLive={(query, fillOnly) => { Keyboard.dismiss(); setPracticing(false); if (fillOnly) fillFresh(query, 'auto'); else askFresh(query, 'auto'); }} />;
 
   const home = (
     <SearchHome scrollRef={homeScrollRef} onScrollY={followScroll} onHomeContext={setHomeContext} leadWindow={homeWindow} setLeadWindow={setHomeWindow} scope={homeScope} setScope={setHomeScope} openQueue={(queue) => openHomeReport('leads', queue)} onTryPrompt={(prompt) => askFresh(prompt, 'auto')}

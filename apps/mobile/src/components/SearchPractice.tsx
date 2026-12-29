@@ -3,9 +3,11 @@ import { PressableScale } from './PressableScale';
 import { BackHandler, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, StretchInY, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { track } from '../analytics';
-import { currentLang, useAuth } from '../auth';
+import { api } from '../api';
+import { useAuth } from '../auth';
 import { Button } from './Button';
 import { CommandExamples } from './CommandExamples';
+import { commandExamples } from '../leadCommand';
 import { AppText as Text } from './AppText';
 import { VoiceBar } from './VoiceBar';
 import { radius, spacing, typeScale, useTheme } from '../theme';
@@ -21,7 +23,7 @@ const disappear = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 const reorder = LinearTransition.duration(240).reduceMotion(ReduceMotion.System);
 const units = ['DEMO-03', 'DEMO-01', 'DEMO-02', 'DEMO-04'];
 
-export function SearchPractice({ onClose, onOpenFxSettings }: { onClose: () => void; onOpenFxSettings?: () => void }) {
+export function SearchPractice({ onClose, onRunLive }: { onClose: () => void; onRunLive?: (query: string, fillOnly?: boolean) => void }) {
   const { colors } = useTheme();
   const broker = useAuth((s) => s.broker);
   const ar = broker?.lang !== 'en';
@@ -32,12 +34,44 @@ export function SearchPractice({ onClose, onOpenFxSettings }: { onClose: () => v
   const team = broker?.role === 'team_lead';
   const owner = !solo && broker?.role === 'owner';
   const manager = ['manager', 'admin'].includes(broker?.role ?? '');
+  const [liveData, setLiveData] = useState<{ ready: boolean; leadName?: string }>({ ready: false });
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        if (entry) {
+          const res = await api.overdueUnits?.(0);
+          if (active && ((res?.total ?? 0) > 0 || (res?.items?.length ?? 0) > 0)) setLiveData({ ready: true });
+        } else if (owner) {
+          const res = await api.deals?.(undefined, 0, { summary: true });
+          if (active && ((res?.items?.length ?? 0) > 0 || (res?.dealSummary?.deals ?? 0) > 0)) setLiveData({ ready: true });
+        } else {
+          const res = await api.leads?.();
+          const leadName = res?.items?.find((item) => item.name?.trim())?.name?.trim();
+          const hasLeads = (res?.total ?? 0) > 0 || (res?.items?.length ?? 0) > 0;
+          if (active && hasLeads && (team || manager || leadName)) {
+            setLiveData({ ready: true, leadName });
+          }
+        }
+      } catch {
+        // Fall back quietly to demo data when the check fails.
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [entry, owner, team, manager]);
+
+  const isLive = liveData.ready;
+  const liveLeadName = liveData.leadName;
   const question = entry ? t(lang, 'iB_sp01')
     : team ? t(lang, 'iB_sp02')
       : owner ? t(lang, 'iB_sp03')
         : manager ? t(lang, 'iB_sp04')
-        : t(lang, 'iB_sp05');
+          : (isLive && liveLeadName ? t(lang, 'iB_spLiveLeadPrompt').replace('{name}', liveLeadName) : t(lang, 'iB_sp05'));
+  const showCommands = !entry && !owner;
+  const commands = commandExamples(lang, isLive ? liveLeadName : undefined);
   const [step, setStep] = useState(0);
+  const [mode, setMode] = useState<'main' | 'command'>('main');
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<string>();
   const [hint, setHint] = useState(false);
@@ -54,12 +88,33 @@ export function SearchPractice({ onClose, onOpenFxSettings }: { onClose: () => v
 
   const submit = () => {
     if (step !== 0) return;
-    if (text.trim().toLocaleLowerCase() !== question.toLocaleLowerCase()) {
-      setHint(true);
+    const trimmed = text.trim().toLocaleLowerCase();
+    if (trimmed === question.toLocaleLowerCase()) {
+      if (isLive && onRunLive) {
+        track('practice_completed');
+        Keyboard.dismiss();
+        onRunLive(question, false);
+        return;
+      }
+      setMode('main');
+      Keyboard.dismiss();
+      setStep(1);
       return;
     }
-    Keyboard.dismiss();
-    setStep(1);
+    if (showCommands && commands.some((c) => c.toLocaleLowerCase() === trimmed)) {
+      if (isLive && onRunLive) {
+        track('practice_completed');
+        Keyboard.dismiss();
+        onRunLive(text.trim(), true);
+        return;
+      }
+      setMode('command');
+      setPicked(text.trim());
+      Keyboard.dismiss();
+      setStep(2);
+      return;
+    }
+    setHint(true);
   };
   const instruction = step === 0
     ? t(lang, 'iB_sp06')
@@ -80,23 +135,34 @@ export function SearchPractice({ onClose, onOpenFxSettings }: { onClose: () => v
     <View testID="search-practice" style={[styles.screen, { backgroundColor: colors.bg }]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Text style={{ color: colors.muted }}>{t(lang, 'iB_sp13')}</Text>
+          <View
+            testID="practice-source-badge"
+            accessibilityLabel={t(lang, isLive ? 'iB_spLiveBadge' : 'iB_spDemoBadge')}
+            style={[
+              styles.badge,
+              isLive
+                ? { backgroundColor: colors.primarySoft, borderColor: colors.primary }
+                : { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text variant="bodySm" weight="bold" style={{ color: isLive ? colors.primaryInk : colors.muted }}>
+              {t(lang, isLive ? 'iB_spLiveBadge' : 'iB_spDemoBadge')}
+            </Text>
+          </View>
           <Button label={t(lang, 'iB_sp14')} onPress={leave} variant="secondary" size="sm" testID="practice-exit" />
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{t(lang, 'iB_sp15')}</Text>
+        <Text variant="bodySm" testID="practice-source-hint" style={{ color: colors.muted }}>
+          {t(lang, isLive ? 'iB_spLiveHint' : 'iB_spDemoHint')}
+        </Text>
         <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>{instruction}</Text>
-        {step === 0 ? (
-          <View style={styles.fxNote}>
-            <Text variant="bodySm" weight="bold" style={{ color: colors.primaryInk }}>{t(lang, solo ? 'iB_sp16Solo' : 'iB_sp16')}</Text>
-            {(solo || owner || manager) && onOpenFxSettings ? (
-              <Button testID="practice-fx-settings" size="sm" variant="secondary" icon="settings" label={t(lang, 'fxSettingsBtn')} onPress={onOpenFxSettings} />
-            ) : null}
-          </View>
-        ) : null}
         <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {step === 0 ? <>
             {row('practice-example', question, () => { setHint(false); setText(question); })}
             {hint ? <Text accessibilityLiveRegion="polite" style={{ color: colors.muted }}>{t(lang, 'iB_sp17')}</Text> : null}
+          </> : step === 2 && mode === 'command' ? <>
+            {picked ? row('practice-command-picked', picked) : null}
+            <Text accessibilityLiveRegion="polite" testID="practice-command-preview" style={{ color: colors.muted }}>{t(lang, 'iB_spCmdPreview')}</Text>
           </> : entry ? <>
             <Text accessibilityLiveRegion="polite" testID="practice-unit-count" style={{ color: colors.text }}>{t(lang, 'iB_sp18')} · {number(step === 1 ? 4 : 3)}</Text>
             {(step === 1 ? units.slice(0, 3) : units.slice(1)).map((unit) => row(unit, unit))}
@@ -131,7 +197,7 @@ export function SearchPractice({ onClose, onOpenFxSettings }: { onClose: () => v
             {row('practice-requirements', t(lang, 'iB_sp27'))}
             {row('practice-match', 'DEMO-01')}
           </>}
-          {step === 0 && !entry ? <CommandExamples lang={currentLang()} /> : null}
+          {step === 0 && showCommands ? <CommandExamples lang={lang} name={isLive ? liveLeadName : undefined} onPick={(example) => { setHint(false); setText(example); }} /> : null}
           {step === 2 ? <Button label={t(lang, 'iB_sp28')} onPress={onClose} testID="practice-done" /> : null}
         </View>
       </ScrollView>
@@ -148,8 +214,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  badge: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   title: { fontSize: typeScale.display.fontSize, fontWeight: '800' },
-  fxNote: { gap: spacing.xs, alignItems: 'flex-start' },
   panel: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
   row: { minHeight: 44, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   tap: { minHeight: 44, justifyContent: 'center' },
