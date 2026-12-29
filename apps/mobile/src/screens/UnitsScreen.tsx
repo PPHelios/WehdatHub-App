@@ -14,7 +14,7 @@ import { api } from '../api';
 import { currentLang } from '../auth';
 import { enterSample, useSampleAvailable } from '../sample';
 import { EmptyView, ErrorView, Loading, PickHint } from '../components/StateViews';
-import { Button } from '../components/Button';
+import { Icon } from '../components/Icon';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { Chips } from '../components/Chips';
 import { FilterButton, FilterSheet } from '../components/FilterButton';
@@ -146,6 +146,24 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
         containerStyle={styles.flex}
       />
       <FilterButton testID="units-filters" count={filterCount} onPress={() => setShowFilters(true)} />
+      {rights.addUnits ? (
+        <PressableScale
+          soft
+          testID="add-unit"
+          accessibilityRole="button"
+          accessibilityLabel={t(lang, 'addUnit')}
+          onPress={() => {
+            if (planState.phase === 'readonly') {
+              usePlanLock.getState().show(new PlanLockedError('plan_readonly'));
+              return;
+            }
+            nav.navigate('AddUnit');
+          }}
+          style={[styles.addButton, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+        >
+          <Icon name="plus" size={20} color={colors.onPrimary} />
+        </PressableScale>
+      ) : null}
       </View>
       <FilterSheet visible={showFilters} onClose={() => setShowFilters(false)} onClear={filtered ? clearAll : undefined} testID="units-filter-sheet">
         <Chips animateFilter testID="f-deal" options={DEALS.map((d) => ({ value: d.value, label: lang === 'ar' ? d.ar : d.en }))} value={deal} onChange={toggle(setDeal, deal)} />
@@ -233,6 +251,7 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
           data={items}
           keyExtractor={(u) => u.id}
           renderItem={renderItem}
+          contentContainerStyle={styles.listContent}
           onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
           onEndReachedThreshold={0.6}
           refreshing={list.isRefetching && !list.isFetchingNextPage}
@@ -241,21 +260,6 @@ function UnitsList({ onOpen, single = false }: { onOpen: (code: string) => void;
           ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator style={styles.footer} color={colors.primaryInk} /> : list.isError ? <ErrorView message={errorText(list.error, lang)} retryLabel={t(lang, 'retry')} onRetry={() => list.fetchNextPage()} /> : null}
         />
       )}
-      {rights.addUnits ? (
-        <View style={styles.add}>
-          <Button
-            testID="add-unit"
-            label={t(lang, 'addUnit')}
-            onPress={() => {
-              if (planState.phase === 'readonly') {
-                usePlanLock.getState().show(new PlanLockedError('plan_readonly'));
-                return;
-              }
-              nav.navigate('AddUnit');
-            }}
-          />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -265,13 +269,14 @@ const styles = StyleSheet.create({
   oldStrip: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   flex: { flex: 1 },
   searching: { position: 'absolute', top: spacing.lg + 14, end: spacing.lg + 14 },
-  statusBox: { height: 44, marginBottom: spacing.md },
-  statusRow: { gap: spacing.sm, paddingHorizontal: spacing.lg },
-  search: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.lg, marginVertical: spacing.md },
+  statusBox: { paddingBottom: spacing.sm },
+  statusRow: { alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.sm, marginBottom: spacing.sm },
+  addButton: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.md },
+  listContent: { paddingTop: spacing.xs, paddingBottom: 100 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   chipsRow: { flexDirection: 'row', gap: spacing.sm },
   search2: { minHeight: 44, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, fontSize: typeScale.body.fontSize },
   suggest: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
   footer: { padding: spacing.lg },
-  add: { padding: spacing.lg },
 });
