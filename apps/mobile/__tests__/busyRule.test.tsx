@@ -85,6 +85,7 @@ describe('the busy rule reaches fields, switches, rows and every write', () => {
     const api = createApiClient({ baseUrl: 'https://x.test', getToken: () => 't', fetchImpl, onWrite });
     await api.me().catch(() => undefined); // a read
     await api.registerDevice('tok', 'android'); // a background write
+    await api.previewLeadRequest({ kind: 'buyer', requestCriteria: { place: 'Mivida' } }); // a live preview must not lock inputs or close the keyboard
     await api.testRole('broker'); // a write
     expect(starts).toEqual(['POST /test-role']);
     expect(ended).toBe(1);
