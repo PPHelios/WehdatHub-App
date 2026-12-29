@@ -49,8 +49,9 @@ export function BudgetFitScreen() {
   const q = useQuery({ queryKey: ['budgetFit', asked], queryFn: ({ signal }) => api.budgetFit(JSON.parse(asked), signal), enabled: Boolean(asked), placeholderData: keepPreviousData });
   const data = ready && asked ? q.data : undefined;
   const again = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
-  const keepOrPlain = (v: string) => (/[^\d.,٬\s٠-٩]/.test(v) ? v : plain(v));
-  const showMoney = (v: string) => (/[^\d.,٬\s٠-٩]/.test(v) ? v : withCommas(v));
+  const hasLetter = (v: string) => /[a-z\u0621-\u064A]/i.test(v);
+  const keepOrPlain = (v: string) => (hasLetter(v) ? v : plain(v));
+  const showMoney = (v: string) => (hasLetter(v) ? v : withCommas(v));
   const toggle = (code: string) => setPicks((all) => (all.includes(code) ? all.filter((c) => c !== code) : all.length < MAX_PICKS ? [...all, code] : all));
 
   const card = (c: BudgetFitCard) => (

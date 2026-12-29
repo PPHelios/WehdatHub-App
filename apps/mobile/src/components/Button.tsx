@@ -29,10 +29,12 @@ interface Props {
   home?: boolean;
   /** The icon above a small label, for three actions side by side (ActionDock). */
   stacked?: boolean;
+  /** Share width and match sibling height inside a row. */
+  fill?: boolean;
 }
 
 /** Every button shows a spinner while its action runs and ignores taps until it ends (no double submits). */
-export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress, icon, expanded, home, stacked }: Props) {
+export function Button({ label, onPress, loading = false, disabled = false, variant = 'primary', size = 'md', testID, progress, icon, expanded, home, stacked, fill: flexFill }: Props) {
   const { colors, elev, fills } = useTheme();
   const busy = useRef(false);
   const alive = useRef(true);
@@ -87,6 +89,7 @@ export function Button({ label, onPress, loading = false, disabled = false, vari
         variant === 'primary' && !home && fills.action,
         home && styles.home,
         stacked && styles.stacked,
+        flexFill && styles.flex,
         home && variant === 'secondary' && { backgroundColor: colors.card },
       ]}
     >
@@ -102,6 +105,7 @@ const styles = StyleSheet.create({
   base: { maxWidth: MAX_WIDTH, overflow: 'hidden', borderRadius: buttonRadius, borderWidth: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   home: { borderRadius: radius.md, paddingHorizontal: spacing.sm, gap: spacing.xs },
   stacked: { flexDirection: 'column', minHeight: buttonHeight.lg, gap: 2, paddingHorizontal: spacing.xs },
+  flex: { flex: 1 },
   secondaryLabel: { fontWeight: '400' },
   label: { flexShrink: 1, fontSize: typeScale.body.fontSize, fontWeight: '700', textAlign: 'center', paddingHorizontal: 2 },
   fill: { position: 'absolute', start: 0, top: 0, bottom: 0, opacity: 0.22 },
