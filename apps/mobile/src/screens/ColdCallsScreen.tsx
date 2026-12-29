@@ -85,6 +85,8 @@ export function ColdCallsScreen() {
     [colors, elev, lang, openSheet],
   );
 
+  const canUpload = !!q.data?.pages[0]?.canUpload;
+
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <View style={styles.header}>
@@ -98,7 +100,7 @@ export function ColdCallsScreen() {
           value={status}
           onChange={setStatus}
         />
-        {q.data?.pages[0]?.canUpload ? <Button label={lang === 'ar' ? 'ضيف شيت' : 'Add sheet'} onPress={() => setShowImport(true)} /> : null}
+        {canUpload && sheets.length > 0 ? <Button label={lang === 'ar' ? 'ضيف شيت' : 'Add sheet'} onPress={() => setShowImport(true)} /> : null}
       </View>
 
       {showImport ? <ColdCallImportSheet lang={lang} onClose={() => setShowImport(false)} onImported={(sheet) => { setShowImport(false); void q.refetch(); openSheet(sheet); }} /> : null}
@@ -120,9 +122,9 @@ export function ColdCallsScreen() {
               <EmptyView
                 icon="phone"
                 title={t(lang, 'cc_emptySheets')}
-                hint={t(lang, 'cc_emptySheetsHint')}
-                actionLabel={t(lang, 'retry')}
-                onAction={() => { q.refetch(); }}
+                actionLabel={canUpload ? (lang === 'ar' ? 'ضيف شيت' : 'Add sheet') : t(lang, status !== 'all' ? 'tabAll' : 'retry')}
+                actionVariant={canUpload ? 'primary' : 'secondary'}
+                onAction={canUpload ? () => setShowImport(true) : status !== 'all' ? () => setStatus('all') : () => { q.refetch(); }}
               />
             }
           />
@@ -134,7 +136,7 @@ export function ColdCallsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs, gap: spacing.xs },
+  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm, gap: spacing.md },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   card: {
     flexDirection: 'row',
