@@ -5,6 +5,7 @@ import type { ApiLead, Lang } from '@wehdathub/shared';
 import { api } from '../api';
 import { errorText } from '../errors';
 import { t } from '../i18n';
+import { useRights } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Button } from './Button';
@@ -76,6 +77,7 @@ export function LeadHelpBanner({ lead, lang, onUpdated }: { lead: ApiLead; lang:
 /** Collapsed "Ask for help" row inside Summary's action group, opening a compact request sheet. */
 export function LeadHelpAskRow({ lead, lang, onUpdated }: { lead: ApiLead; lang: Lang; onUpdated: () => void }) {
   const qc = useQueryClient();
+  const rights = useRights();
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState<Recipient>('manager');
   const [text, setText] = useState('');
@@ -113,7 +115,7 @@ export function LeadHelpAskRow({ lead, lang, onUpdated }: { lead: ApiLead; lang:
   return (
     <>
       <Section testID="sec-ask-help" title={t(lang, 'helpAsk')}>
-        <Button testID="lead-ask-help-open" size="sm" variant="secondary" label={t(lang, 'helpAskManager')} onPress={() => setOpen(true)} />
+        <Button testID="lead-ask-help-open" size="sm" variant="secondary" label={rights.agencyOwner ? (lang === 'ar' ? 'اطلب متابعة من الفريق' : 'Ask team for help') : t(lang, 'helpAskManager')} onPress={() => setOpen(true)} />
       </Section>
       <Sheet visible={open} onClose={() => setOpen(false)} locked={busy} testID="lead-help-sheet" title={t(lang, 'helpAsk')}>
         <View style={styles.sheet}>

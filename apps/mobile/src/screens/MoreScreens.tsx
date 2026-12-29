@@ -57,6 +57,19 @@ function Gate<T>({ q, children }: { q: { isPending: boolean; isError: boolean; e
   return children(q.data);
 }
 
+const LIB_STATUS_AR: Record<string, string> = {
+  'Off-Plan Launch': 'طرح جديد',
+  'Active Handover': 'جاري التسليم',
+  Delivering: 'تحت التسليم',
+  'Under Construction': 'تحت الإنشاء',
+};
+const isAsciiHeavy = (s: string) => {
+  const letters = s.replace(/[^A-Za-z\u0600-\u06FF]/g, '');
+  if (!letters) return false;
+  const latin = letters.replace(/[^A-Za-z]/g, '').length;
+  return latin / letters.length > 0.6;
+};
+
 /** The shared project library: managers search published projects and copy one into their own. */
 export function LibraryScreen() {
   const { colors } = useTheme();
@@ -89,7 +102,7 @@ export function LibraryScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'libIntro')}</Text>
-      <Field label={t(lang, 'libSearch')} placeholder={t(lang, 'libSearch')} value={q} onChangeText={onSearchChange} testID="library-search" />
+      <Field label="" placeholder={t(lang, 'libSearch')} value={q} onChangeText={onSearchChange} testID="library-search" />
       <Gate q={query}>
         {(d) => (
           <View style={styles.gap}>
@@ -112,7 +125,8 @@ export function LibraryScreen() {
             ) : (
               d.items.map((g, i) => {
                 const id = str(g.id);
-                const status = str(g.status);
+                const rawStatus = str(g.status);
+                const status = lang === 'ar' ? (LIB_STATUS_AR[rawStatus] ?? rawStatus) : rawStatus;
                 const meta = [
                   str(g.developer),
                   str(g.region),
@@ -120,9 +134,24 @@ export function LibraryScreen() {
                   g.area_acres ? `${str(g.area_acres)} ${t(lang, 'libFeddan')}` : '',
                 ].filter(Boolean).join(' · ');
                 const facts = str(g.facts);
+                const imageUrl = str(g.image_url || g.cover_url);
+                const metaLtr = lang === 'ar' && isAsciiHeavy(meta);
+                const factsLtr = lang === 'ar' && isAsciiHeavy(facts);
                 return (
                   <Animated.View key={id} entering={enter(Math.min(i, 8))} layout={layout}>
                     <Panel testID={`lib-${id}`}>
+                      {imageUrl ? (
+                        <View style={[styles.libPlaceholder, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+                          <Icon name="building" size={28} color={colors.primaryInk} />
+                        </View>
+                      ) : (
+                        <View style={[styles.libPlaceholder, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+                          <Icon name="building" size={28} color={colors.primaryInk} />
+                          <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }} numberOfLines={1}>
+                            {str(g.developer) || str(g.name)}
+                          </Text>
+                        </View>
+                      )}
                       <View style={styles.libHead}>
                         <Text variant="body" weight="bold" style={[styles.flex, styles.shrink, { color: colors.text }]}>{str(g.name)}</Text>
                         {status ? (
@@ -131,8 +160,8 @@ export function LibraryScreen() {
                           </View>
                         ) : null}
                       </View>
-                      {meta ? <Text variant="bodySm" style={{ color: colors.muted }}>{meta}</Text> : null}
-                      {facts ? <Text variant="bodySm" style={{ color: colors.text }}>{facts}</Text> : null}
+                      {meta ? <Text variant="bodySm" style={{ color: colors.muted, ...(metaLtr ? { textAlign: 'left' as const, writingDirection: 'ltr' as const } : {}) }}>{meta}</Text> : null}
+                      {facts ? <Text variant="bodySm" style={{ color: colors.text, ...(factsLtr ? { textAlign: 'left' as const, writingDirection: 'ltr' as const } : {}) }}>{facts}</Text> : null}
                       {g.used ? (
                         <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{t(lang, 'mrHaveCopy')}</Text>
                       ) : (
@@ -551,6 +580,7 @@ const styles = StyleSheet.create({
   sep: { borderTopWidth: 1, paddingTop: spacing.xs },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', justifyContent: 'space-between' },
   panel: { padding: spacing.md, gap: spacing.xs },
+  libPlaceholder: { height: 96, borderRadius: radius.sm, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, marginBottom: spacing.xs, paddingHorizontal: spacing.md },
   libHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
   libStatus: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.sm, alignSelf: 'flex-start' },
   flex: { flex: 1 },

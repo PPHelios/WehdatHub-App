@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { FONT_BOLD, FONT_SEMIBOLD } from '../fonts';
@@ -39,6 +39,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           const color = focused ? colors.onPrimary : colors.muted;
           const label = typeof options.title === 'string' ? options.title : route.name;
           const press = () => {
+            Keyboard.dismiss();
             const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (!e.defaultPrevented) {
               tick();
