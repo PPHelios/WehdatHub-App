@@ -4,7 +4,7 @@ import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AppText as Text } from '../components/AppText';
 import { BusySwitch } from '../components/BusySwitch';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,7 +25,9 @@ import { Field } from '../components/Field';
 import { GrowBar } from '../components/charts/BarBreakdown';
 import { Icon } from '../components/Icon';
 import { CopyButton } from '../components/CopyButton';
-import { ErrorView, Loading } from '../components/StateViews';
+import { EmptyView, ErrorView, Loading } from '../components/StateViews';
+import { Pager } from '../components/ProjectList';
+import { useDebounced } from '../useDebounced';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { enter, layout } from '../motion';
@@ -55,30 +57,104 @@ function Gate<T>({ q, children }: { q: { isPending: boolean; isError: boolean; e
   return children(q.data);
 }
 
-/** The shared project library: managers copy a project into their own. */
+/** The shared project library: managers search published projects and copy one into their own. */
 export function LibraryScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
-  const query = useQuery({ queryKey: ['library'], queryFn: () => api.library() });
+  const qc = useQueryClient();
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [copyingId, setCopyingId] = useState<string | null>(null);
+  const debouncedQ = useDebounced(q.trim(), 350);
+  const query = useQuery({
+    queryKey: ['library', debouncedQ, page],
+    placeholderData: keepPreviousData,
+    queryFn: () => api.library(debouncedQ || undefined, page),
+  });
+  const onSearchChange = (v: string) => { setQ(v); setPage(1); };
   const use = async (id: string) => {
-    try { const r = await api.useLibrary(id); nav.navigate('Project', { id: r.projectId, name: '' }); } catch (e) { toast(errorText(e, lang), true); }
+    if (copyingId !== null) return;
+    setCopyingId(id);
+    try {
+      const r = await api.useLibrary(id);
+      await qc.invalidateQueries({ queryKey: ['library'] });
+      nav.navigate('Project', { id: r.projectId, name: '' });
+    } catch (e) {
+      toast(errorText(e, lang), true);
+    } finally {
+      setCopyingId(null);
+    }
   };
   return (
-    <Gate q={query}>
-      {(d) => (
-        <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad}>
-          {d.items.map((g, i) => (
-            <Animated.View key={str(g.id)} entering={enter(Math.min(i, 8))} layout={layout}>
-              <Panel testID={`lib-${str(g.id)}`}>
-                <Text variant="body" weight="bold" style={{ color: colors.text }}>{str(g.name)}</Text>
-                {g.used ? <Text style={{ color: colors.muted }}>{t(lang, 'mrHaveCopy')}</Text> : <Button testID={`lib-use-${str(g.id)}`} variant="secondary" label={t(lang, 'mrCopyToMine')} onPress={() => use(str(g.id))} />}
-              </Panel>
-            </Animated.View>
-          ))}
-        </ScrollView>
-      )}
-    </Gate>
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <Text variant="bodySm" style={{ color: colors.muted }}>{t(lang, 'libIntro')}</Text>
+      <Field label={t(lang, 'libSearch')} placeholder={t(lang, 'libSearch')} value={q} onChangeText={onSearchChange} testID="library-search" />
+      <Gate q={query}>
+        {(d) => (
+          <View style={styles.gap}>
+            {d.items.length === 0 ? (
+              debouncedQ ? (
+                <EmptyView
+                  icon="book"
+                  title={t(lang, 'libNoMatchTitle')}
+                  hint={t(lang, 'libNoMatchHint')}
+                  actionLabel={t(lang, 'libClearSearch')}
+                  onAction={() => onSearchChange('')}
+                />
+              ) : (
+                <EmptyView
+                  icon="book"
+                  title={t(lang, 'libEmptyTitle')}
+                  hint={t(lang, 'libEmptyHint')}
+                />
+              )
+            ) : (
+              d.items.map((g, i) => {
+                const id = str(g.id);
+                const status = str(g.status);
+                const meta = [
+                  str(g.developer),
+                  str(g.region),
+                  str(g.unit_types),
+                  g.area_acres ? `${str(g.area_acres)} ${t(lang, 'libFeddan')}` : '',
+                ].filter(Boolean).join(' · ');
+                const facts = str(g.facts);
+                return (
+                  <Animated.View key={id} entering={enter(Math.min(i, 8))} layout={layout}>
+                    <Panel testID={`lib-${id}`}>
+                      <View style={styles.libHead}>
+                        <Text variant="body" weight="bold" style={[styles.flex, styles.shrink, { color: colors.text }]}>{str(g.name)}</Text>
+                        {status ? (
+                          <View style={[styles.libStatus, { backgroundColor: colors.primarySoft }]}>
+                            <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{status}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      {meta ? <Text variant="bodySm" style={{ color: colors.muted }}>{meta}</Text> : null}
+                      {facts ? <Text variant="bodySm" style={{ color: colors.text }}>{facts}</Text> : null}
+                      {g.used ? (
+                        <Text variant="bodySm" weight="bold" style={{ color: colors.muted }}>{t(lang, 'mrHaveCopy')}</Text>
+                      ) : (
+                        <Button
+                          testID={`lib-use-${id}`}
+                          variant="secondary"
+                          label={t(lang, 'mrCopyToMine')}
+                          loading={copyingId === id}
+                          disabled={copyingId !== null}
+                          onPress={() => use(id)}
+                        />
+                      )}
+                    </Panel>
+                  </Animated.View>
+                );
+              })
+            )}
+            <Pager page={page} pages={d.pages} onPage={setPage} lang={lang} />
+          </View>
+        )}
+      </Gate>
+    </ScrollView>
   );
 }
 
@@ -475,6 +551,8 @@ const styles = StyleSheet.create({
   sep: { borderTopWidth: 1, paddingTop: spacing.xs },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', justifyContent: 'space-between' },
   panel: { padding: spacing.md, gap: spacing.xs },
+  libHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  libStatus: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.sm, alignSelf: 'flex-start' },
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
   note: { padding: spacing.md, borderRadius: radius.sm, overflow: 'hidden' },
