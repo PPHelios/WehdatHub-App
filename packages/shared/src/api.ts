@@ -2001,6 +2001,7 @@ export function createApiClient(opts: ApiClientOptions) {
     savedSearches: () => request<{ items: { id: string; name: string; total: number; fresh: number; alerts?: boolean }[]; max: number; max_alerts?: number }>('GET', '/saved-searches'),
     saveSearch: (f: string, name: string, alerts = false) => request<{ ok: true; id: string; alertsBlocked?: string[] }>('POST', '/saved-searches', { f, name, ...(alerts ? { alerts: true } : {}) }),
     savedSearch: (id: string) => request<{ name: string; total: number; items: ApiUnitListItem[] }>('GET', `/saved-searches/${id}`),
+    renameSavedSearch: (id: string, name: string) => request<{ ok: true; name: string }>('POST', `/saved-searches/${id}/rename`, { name }),
     deleteSavedSearch: (id: string) => request<{ ok: true }>('POST', `/saved-searches/${id}/delete`, {}),
     saveDeveloper: (b: Record<string, string>, id?: string) => request<{ ok: true; id: string | null }>('POST', id ? `/catalogue/developers/${id}` : '/catalogue/developers', b),
     savePhase: (projectId: string, b: PhaseInput) => request<{ ok: true; id: string | null }>('POST', `/catalogue/projects/${projectId}/phases`, b),

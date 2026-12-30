@@ -471,7 +471,7 @@ export function RootNavigation() {
           <Stack.Screen name="OwnerNewAgency" getComponent={lazyScreens.OwnerNewAgency} options={{ title: odt(currentLang(), 'newAgency') }} />
           <Stack.Screen name="OwnerDeletions" getComponent={lazyScreens.OwnerDeletions} options={{ title: odt(currentLang(), 'deletions') }} />
           <Stack.Screen name="OwnerSupport" getComponent={lazyScreens.OwnerSupport} options={{ title: currentLang() === 'en' ? 'Support Desk' : 'الدعم الفني' }} />
-          <Stack.Screen name="Support" getComponent={lazyScreens.Support} options={{ title: currentLang() === 'en' ? 'Support & Suggestions' : 'الدعم والاقتراحات' }} />
+          <Stack.Screen name="Support" getComponent={lazyScreens.Support} options={{ title: currentLang() === 'en' ? 'Support' : 'الدعم' }} />
           <Stack.Screen name="SupportTicket" getComponent={lazyScreens.SupportTicket} options={({ route }) => ({ title: `#${route.params.id}` })} />
           <Stack.Screen name="UnitsConfirm" getComponent={lazyScreens.UnitsConfirm} options={{ title: t(currentLang(), 'fxTitle'), ...help('owner-confirm') }} />
           <Stack.Screen name="UnitReports" getComponent={lazyScreens.UnitReports} options={{ title: t(currentLang(), 'urTitle') }} />
