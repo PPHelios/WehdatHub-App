@@ -90,7 +90,7 @@ function SettingsRow({ label, testID, rtl, last, onPress, icon, hint }: { label:
       {icon ? <Icon name={icon} color={colors.primaryInk} size={22} /> : null}
       <View style={styles.hubCopy}>
         <Text variant="body" style={{ color: colors.text }}>{label}</Text>
-        {hint ? <Text variant="caption" numberOfLines={1} style={{ color: colors.muted }}>{hint}</Text> : null}
+        {hint ? <Text variant="caption" numberOfLines={2} style={{ color: colors.muted }}>{hint}</Text> : null}
       </View>
       <Chevron rtl={rtl} color={colors.muted} />
     </Pressable>
