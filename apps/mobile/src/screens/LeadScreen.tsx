@@ -45,7 +45,7 @@ import { toast } from '../components/Toast';
 import { ShowingReason } from '../components/ShowingReason';
 import { eventText } from '../leadEvents';
 import type { RootStackParams } from '../navigation';
-import { useRights, useRightsState } from '../rights';
+import { isSoloWorkspace, useRights, useRightsState } from '../rights';
 import { radius, spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
 
@@ -252,7 +252,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
       toast(e instanceof ApiClientError && e.status === 429 ? t(lang, 'exportLimit') : e instanceof ApiClientError && e.status === 404 ? t(lang, failKey) : t(lang, 'exportFail'), true);
     }
   };
-  const team = useQuery(teamOptions(rights.team));
+  const team = useQuery(teamOptions(!isSoloWorkspace(workspace) && (rights.team || rights.manager || rights.agencyOwner || rights.teamLead)));
   const { confirm, sheet: confirmSheet } = useConfirmAction();
 
   /** Every quick action: send it with the version the screen shows; a 409 means it changed elsewhere, so show the latest. */
