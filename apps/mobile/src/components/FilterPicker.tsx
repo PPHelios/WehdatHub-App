@@ -155,7 +155,7 @@ export function periodLabel(p: PeriodChoice, lang: Lang): string {
       const month = monthPeriod(back);
       if (month.from === p.from && month.to === p.to) return t(lang, back ? 'pdLastMonth' : 'pdThisMonth');
     }
-    return [displayedDate(p.from), displayedDate(p.to, true)].join(' → ');
+    return [displayedDate(p.from), displayedDate(p.to, true)].join(lang === 'ar' ? ' ← ' : ' → ');
   }
   if (p.days === '1') return t(lang, 'pdToday');
   if (p.days === '7') return t(lang, 'pd7');

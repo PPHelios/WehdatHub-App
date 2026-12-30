@@ -47,6 +47,10 @@ export function ColdCallImportSheet({ lang, onClose, onImported }: {
         setPickError(label('اختار ملف Excel أو CSV.', 'Choose an Excel or CSV file.'));
         return;
       }
+      if (selected.size === 0) {
+        setPickError(label('الملف فاضي ومفيهوش بيانات.', 'The file is empty and has no rows.'));
+        return;
+      }
       if ((selected.size ?? 0) > MAX_MB * 1024 * 1024) {
         setPickError(label(`الملف أكبر من ${MAX_MB} ميجا. قسّمه أو احذف الأعمدة الزيادة.`, `The file is larger than ${MAX_MB} MB. Split it or remove extra columns.`));
         return;

@@ -41,7 +41,7 @@ const BLOCK: Record<string, Pair> = {
 };
 const POSITION: Record<AdLogoPosition, Pair> = { tl: ['فوق شمال', 'Top left'], tr: ['فوق يمين', 'Top right'], bl: ['تحت شمال', 'Bottom left'], br: ['تحت يمين', 'Bottom right'], center: ['في النص', 'Centre'] };
 const SIZE: Record<AdLogoSize, Pair> = { s: ['صغير', 'Small'], m: ['وسط', 'Medium'], l: ['كبير', 'Large'] };
-const FILTER: Record<AdCompoundFilter, Pair> = { ours: ['فيها وحدات لينا', 'Our units'], custom: ['نسختنا', 'Customized'], missing: ['مفيش وصف', 'No description'], all: ['الكل', 'All'] };
+const FILTER: Record<AdCompoundFilter, Pair> = { ours: ['فيها وحدات', 'Our units'], custom: ['وصف مخصص', 'Customized'], missing: ['مفيش وصف', 'No description'], all: ['الكل', 'All'] };
 const STYLE_TEXT: Record<AdTextKey, Pair> = {
   intro_ar: ['مقدمة (عربي)', 'Intro (Arabic)'], intro_en: ['مقدمة (إنجليزي)', 'Intro (English)'], outro_ar: ['خاتمة (عربي)', 'Closing line (Arabic)'], outro_en: ['خاتمة (إنجليزي)', 'Closing line (English)'],
   bio_ar: ['سطر عن الشركة (عربي)', 'Agency bio (Arabic)'], bio_en: ['سطر عن الشركة (إنجليزي)', 'Agency bio (English)'],

@@ -31,10 +31,20 @@ export function errorText(err: unknown, lang: Lang, kind?: 'voice' | 'unit' | 's
         ? 'الرقم ده اتحوّل قبل كده ومينفعش يتعدل.'
         : 'This row was already converted and cannot be modified.';
     }
+    if (err.code === 'cold_call_file_empty') {
+      return lang === 'ar'
+        ? 'الملف فاضي ومفيهوش بيانات.'
+        : 'The file is empty and has no rows.';
+    }
+    if (err.code === 'cold_call_no_phone_column') {
+      return lang === 'ar'
+        ? 'ملقيناش عمود لأرقام الموبايل في الملف. اتأكد إن فيه عمود أرقام.'
+        : 'No phone number column was found in the file. Make sure it includes a phone column.';
+    }
     if (err.code === 'cold_call_file_unreadable') {
       return lang === 'ar'
-        ? 'مفيش أرقام تليفونات في الملف ده. اتأكد إنه مش فاضي وفيه عمود للأرقام.'
-        : 'No phone numbers found in this file. Check that it isn\'t empty and has a phone column.';
+        ? 'الملف مش مقري. اتأكد إنه ملف Excel أو CSV سليم.'
+        : 'The file could not be read. Make sure it is a valid Excel or CSV file.';
     }
     if (err.code === 'previous_broker_suspended') {
       return lang === 'ar'

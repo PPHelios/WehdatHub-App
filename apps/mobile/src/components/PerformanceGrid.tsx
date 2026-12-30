@@ -18,8 +18,8 @@ export function PerformanceGrid({ lang, cards }: {
   if (!used.length) return null;
   return (
     <View style={styles.grid}>
-      {used.map((card) => (
-        <View key={card.key} style={styles.cell}>
+      {used.map((card, i) => (
+        <View key={card.key} style={[styles.cell, used.length % 2 === 1 && i === used.length - 1 ? styles.fullCell : null]}>
           <Card style={styles.card}>
             <View style={styles.heading}>
               <Text weight="bold" style={styles.title}>{card.title}</Text>
@@ -49,6 +49,7 @@ export function PerformanceGrid({ lang, cards }: {
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm, marginHorizontal: -spacing.xs },
   cell: { width: '50%', paddingHorizontal: spacing.xs },
+  fullCell: { width: '100%' },
   card: { flex: 1, padding: spacing.sm, gap: spacing.xs },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
   title: { flex: 1 },

@@ -76,14 +76,16 @@ export function StarterCard() {
     api.checklist('close').catch((e) => { toast(errorText(e, lang), true); refresh(); });
   };
 
-  const count = t(lang, 'starterCount').replace('{done}', String(list.done)).replace('{total}', String(list.total));
+  const doneCount = steps.length === list.steps.length ? list.done : steps.filter((s) => s.done).length;
+  const totalCount = steps.length === list.steps.length ? list.total : steps.length;
+  const count = t(lang, 'starterCount').replace('{done}', String(doneCount)).replace('{total}', String(totalCount));
   return (
     <Animated.View entering={enter()} exiting={exit} layout={layout}>
       <SectionCard testID="starter-card" title={t(lang, 'starterTitle')} subtitle={list.finished ? t(lang, 'starterAllDone') : t(lang, 'starterBack')}
         action={<Button testID="starter-dismiss" size="sm" variant="secondary" label={t(lang, 'starterDismiss')} onPress={hide} />}>
         <View style={styles.progress} accessible accessibilityLabel={count}>
           <View style={[styles.track, { backgroundColor: colors.border }]}>
-            <View style={[styles.fill, { backgroundColor: colors.primary, width: `${Math.round(((list.done ?? 0) / Math.max(1, list.total ?? 1)) * 100)}%` }]} />
+            <View style={[styles.fill, { backgroundColor: colors.primary, width: `${Math.round(((doneCount ?? 0) / Math.max(1, totalCount ?? 1)) * 100)}%` }]} />
           </View>
           <Text variant="caption" weight="bold" style={{ color: colors.text }}>{count}</Text>
         </View>

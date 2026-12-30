@@ -29,6 +29,7 @@ import { errorText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
 import { radius, spacing, useTheme } from '../theme';
+import { sx } from '../sharedStyles';
 
 const KINDS: ApiLead['kind'][] = ['buyer', 'tenant', 'seller', 'landlord'];
 /** The "leave unassigned" choice in the assignee chips (a broker id is never this). */
@@ -177,11 +178,12 @@ export function NewLeadScreen() {
   };
 
   return (
-    <KeyboardAwareScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" bottomOffset={spacing.xl + 48}>
+    <View style={[sx.flex1, { backgroundColor: colors.bg }]}>
+      <KeyboardAwareScrollView style={sx.flex1} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" bottomOffset={spacing.xl + 48}>
       <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.card }]}>
         <Button testID="from-contacts" size="sm" variant="secondary" label={t(lang, 'fromContacts')} onPress={() => nav.navigate('Contacts')} />
         <Field label={t(lang, 'pasteFrom')} value={paste} onChangeText={setPaste} multiline testID="lead-paste" placeholder={t(lang, 'pasteHint')} />
-        <Button testID="lead-fill" size="sm" variant="secondary" label={`${t(lang, 'pasteFill')} (${lang === 'ar' ? '١ رصيد' : '1 credit'})`} onPress={fill} disabled={filling || !paste.trim()} />
+        <Button testID="lead-fill" size="sm" variant="secondary" label={`${t(lang, 'pasteFill')} (${lang === 'ar' ? '1 رصيد' : '1 credit'})`} onPress={fill} disabled={filling || !paste.trim()} />
         {notice ? <Text style={{ color: colors.primaryInk }}>{notice}</Text> : null}
       </View>
       <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.card }]}>
@@ -207,18 +209,22 @@ export function NewLeadScreen() {
         </> : null}
       </View>
       {message ? <Text testID="lead-form-message" style={{ color: colors.danger }}>{message}</Text> : null}
-      <Button testID="lead-save" label={t(lang, 'save')} onPress={() => save()} loading={saving} />
       <ChoiceSheet ask={ask} onClose={() => {
         setAsk(null);
         const leave = onDismiss.current;
         // A choice closes the sheet first and then runs, so wait a tick to see whether one was made.
         if (leave) setTimeout(() => { if (onDismiss.current === leave) leave(); }, 0);
       }} cancelLabel={t(lang, 'cancel')} testID="lead-erased-sheet" />
-    </KeyboardAwareScrollView>
+      </KeyboardAwareScrollView>
+      <View style={[styles.footer, { backgroundColor: colors.bg, borderTopColor: colors.border }]}>
+        <Button testID="lead-save" label={t(lang, 'save')} onPress={() => save()} loading={saving} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md },
+  footer: { padding: spacing.md, borderTopWidth: 1 },
   panel: { borderRadius: radius.card, borderWidth: 1, padding: spacing.md, gap: spacing.sm },
 });

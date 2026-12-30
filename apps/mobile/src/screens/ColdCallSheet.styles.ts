@@ -26,7 +26,7 @@ export const styles = StyleSheet.create({
   footerBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   quietRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   modalBody: { gap: spacing.sm, marginTop: spacing.sm },
-  pickerScroll: { maxHeight: 340 },
+  pickerScroll: { maxHeight: 520 },
   routeRow: { flexDirection: 'row', gap: spacing.sm },
   routeBtn: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1 },
 });

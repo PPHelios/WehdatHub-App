@@ -62,6 +62,7 @@ export function HubPages({ rows, first, testID, tabsID = 'section-hub-tabs' }: {
   const tabs: readonly HubTabItem<string>[] = tabRows.map((r) => ({ id: r.id, label: r.label[lang], testID: `hub-tab-${r.id}` }));
   const [tab, setTab] = useState<string>(first ?? tabRows[0]?.id ?? '');
   const active = tabRows.find((r) => r.id === tab) ?? tabRows[0];
+  useEffect(() => { if (active) navigation.setOptions({ headerTitle: active.label[lang] }); }, [active, lang, navigation]);
   const open = (screen: MoreScreenName) => (screen === 'Ask' ? openPrimarySearch(navigation) : navigation.navigate(screen as never));
   const Inline = active ? INLINE[active.screen]?.() : undefined;
   return (

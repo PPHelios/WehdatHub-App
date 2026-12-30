@@ -356,7 +356,10 @@ export function AddUnitScreen() {
 
   const save = async (force = false) => {
     if (saveDisabled) return;
-    if (saveBlocked) return goToFirst();
+    if (saveBlocked) {
+      toast(lang === 'ar' ? 'كمّل البيانات المطلوبة الأول.' : 'Complete the required fields first.', true);
+      return goToFirst();
+    }
     // A look-alike unit asks before anything is uploaded; accepting it once (the switch or Save anyway) is never asked again.
     const accepted = force || dupAck;
     if (!editCode && !accepted && review?.duplicate) {
@@ -541,8 +544,8 @@ export function AddUnitScreen() {
           <Field testID="describe" label={importId ? (lang === 'en' ? '💬 Original message (to compare with the fields below)' : '💬 الرسالة الأصلية (للمقارنة مع البيانات تحت)') : t(lang, 'describePlaceholder')} value={describe} onChangeText={onDescribe} multiline style={importId ? { maxHeight: 160 } : undefined} />
           {importId ? null : (
             <>
-              <Button testID="fill" label={`${t(lang, 'fillBtn')} (${lang === 'ar' ? '١ رصيد' : '1 credit'})`} onPress={() => runFill({ describe })} disabled={!describe.trim()} />
-              <VoiceBar compact id="unit" label={`${t(lang, 'micUnit')} (${lang === 'ar' ? '٣ رصيد' : '3 credits'})`} onFile={onVoice} onError={setError} />
+              <Button testID="fill" label={`${t(lang, 'fillBtn')} (${lang === 'ar' ? '1 رصيد' : '1 credit'})`} onPress={() => runFill({ describe })} disabled={!describe.trim()} />
+              <VoiceBar compact id="unit" label={`${t(lang, 'micUnit')} (${lang === 'ar' ? '3 رصيد' : '3 credits'})`} onFile={onVoice} onError={setError} />
             </>
           )}
           {notice ? (

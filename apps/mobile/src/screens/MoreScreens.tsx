@@ -22,6 +22,7 @@ import { Card } from '../components/Card';
 import { PressableScale } from '../components/PressableScale';
 import { ChoiceSheet } from '../components/Sheet';
 import { Field } from '../components/Field';
+import { UnitCodePicker } from '../components/UnitCodePicker';
 import { GrowBar } from '../components/charts/BarBreakdown';
 import { Icon } from '../components/Icon';
 import { CopyButton } from '../components/CopyButton';
@@ -218,7 +219,7 @@ export function CompareScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
       <Text style={{ color: colors.muted }}>{t(lang, 'slMax')}</Text>
-      {codes.map((c, i) => <Field key={i} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} autoCapitalize="characters" testID={`compare-code-${i}`} />)}
+      {codes.map((c, i) => <UnitCodePicker key={i} lang={lang} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} testID={`compare-code-${i}`} />)}
       {msg ? <Text testID="compare-msg" style={{ color: colors.danger }}>{msg}</Text> : null}
       {url ? <View style={styles.row}><Text testID="compare-url" selectable style={[styles.flex, { color: colors.text }]}>{url}</Text><CopyButton testID="compare-copy" text={url} kind="compare_link" /></View> : null}
       {url ? <Button testID="compare-send" variant="secondary" label={t(lang, 'shareLink')} onPress={() => { if (!sampleStop()) Share.share({ message: url }).catch(() => {}); }} /> : null}

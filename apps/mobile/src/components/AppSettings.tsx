@@ -318,7 +318,7 @@ export function AppSettings({ section = 'all' }: { section?: AppSettingsSection 
             <Text testID="logo-none" style={{ color: colors.muted }}>{t(lang, 'logoNone')}</Text>
           )}
           <Button testID="logo-pick" variant="secondary" label={t(lang, 'logoPick')} onPress={async () => { const [file] = await pickPhotos(1); if (!file) return; try { await api.uploadLogo(file); qc.invalidateQueries({ queryKey: ['app-settings'] }); setMsg(t(lang, 'notifSaved')); setMsgBad(false); } catch (e) { setMsg(errorText(e, lang)); setMsgBad(true); } }} />
-          {saved.logoUrl !== null ? <Button testID="logo-remove" variant="secondary" label={t(lang, 'logoRemove')} onPress={confirmRemoveLogo} /> : null}
+          {saved.logoUrl ? <Button testID="logo-remove" variant="secondary" label={t(lang, 'logoRemove')} onPress={confirmRemoveLogo} /> : null}
           <ChoiceSheet ask={logoRemoveAsk} onClose={() => setLogoRemoveAsk(null)} cancelLabel={t(lang, 'cancel')} testID="logo-remove-sheet" />
         </View>
       ) : null}

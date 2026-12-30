@@ -18,6 +18,13 @@ import { radius, spacing, useTheme } from '../theme';
 import { toastError } from '../components/Toast';
 import { sx } from '../sharedStyles';
 
+const fmtHour = (h: string, lang: 'ar' | 'en') => {
+  const n = Number(h);
+  if (!Number.isFinite(n) || n < 0 || n > 24) return '';
+  const hh = n % 12 || 12;
+  const pm = n >= 12 && n < 24;
+  return lang === 'ar' ? `${hh} ${pm ? 'م' : 'ص'}` : `${hh} ${pm ? 'PM' : 'AM'}`;
+};
 const day = (plus: number) => new Date(Date.now() + plus * 86400000).toISOString().slice(0, 10);
 
 /** Managers: the "no reply, move the lead" rule, round robin for new leads, and who is away. */
@@ -80,8 +87,8 @@ export function LeadRulesScreen() {
           <View style={styles.row}><Text style={[{ color: colors.text }, sx.flex1]}>{t(lang, 'ruleOn')}</Text><BusySwitch testID="rule-switch" value={on} onValueChange={setOn} /></View>
           <Field label={t(lang, 'ruleWait')} value={wait} onChangeText={setWait} keyboardType="number-pad" testID="rule-wait" />
           <View style={styles.row}>
-            <View style={styles.flex}><Field label={t(lang, 'ruleFrom')} value={start} onChangeText={setStart} keyboardType="number-pad" /></View>
-            <View style={styles.flex}><Field label={t(lang, 'ruleTo')} value={end} onChangeText={setEnd} keyboardType="number-pad" /></View>
+            <View style={styles.flex}><Field label={t(lang, 'ruleFrom')} value={start} onChangeText={setStart} keyboardType="number-pad" hint={fmtHour(start, lang)} /></View>
+            <View style={styles.flex}><Field label={t(lang, 'ruleTo')} value={end} onChangeText={setEnd} keyboardType="number-pad" hint={fmtHour(end, lang)} /></View>
           </View>
         </>
       ) : null}

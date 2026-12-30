@@ -4,6 +4,7 @@ import type { LayoutChangeEvent } from 'react-native';
 import { currencyLabel, formatEgp, formatUnitPrice } from '@wehdathub/shared';
 import type { ApiUnit, ApiUnitListItem, Lang } from '@wehdathub/shared';
 import { t } from '../i18n';
+import { isSoloAccount } from '../soloAccount';
 import { featureChip } from '../featureLabels';
 import { ALL_TYPES, FINISHING, FURNISHING, labelOf } from '../unitOptions';
 import { floorFact } from '../unitRules';
@@ -172,6 +173,7 @@ function SideTag({ label, testID, check }: { label: string; testID: string; chec
  */
 export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons }: { unit: ApiUnitListItem & { features?: string[] }; lang: Lang; onPress: (code: string) => void; reasons?: string[] }) {
   const { colors, elev } = useTheme();
+  const solo = isSoloAccount();
   const glide = usePhotoGlide(`unit:${unit.code}`, unit.photo);
   const placeParts = [unit.district, unit.city].filter((p): p is string => Boolean(p));
   const place = placeParts.filter((p, i) => i === 0 || p.toLowerCase() !== placeParts[0].toLowerCase()).join(' · ');
@@ -220,7 +222,7 @@ export const UnitCard = memo(function UnitCardRow({ unit, lang, onPress, reasons
             </View>
             <View style={styles.tags}>
               <SideTag label={unit.code} testID={`code-${unit.code}`} />
-              {unit.mine ? <SideTag label={t(lang, 'mine')} testID={`owner-${unit.code}`} check /> : null}
+              {unit.mine && !solo ? <SideTag label={t(lang, 'mine')} testID={`owner-${unit.code}`} check /> : null}
             </View>
           </View>
           <View style={styles.priceRow}>

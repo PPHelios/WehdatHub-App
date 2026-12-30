@@ -141,6 +141,8 @@ export default function App() {
     if (status !== 'signedIn') return;
     const take = (s: SharedItems) => {
       if (s.tooBig) toast(t(useAuth.getState().broker?.lang === 'en' ? 'en' : 'ar', 'shareTooBig'), true);
+      if (s.voicesDropped) toast(useAuth.getState().broker?.lang === 'en' ? `Only the first 2 voice notes are read. Ignored ${s.voicesDropped}.` : `قرينا أول صوتين بس (الحد الأقصى 2). تجاهلنا ${s.voicesDropped}.`, true);
+      if (s.duplicatePhotos) toast(useAuth.getState().broker?.lang === 'en' ? `${s.duplicatePhotos} shared photos look like duplicates — review them before saving.` : `في ${s.duplicatePhotos} صور شكلها مكررة — راجعها قبل الحفظ.`, true);
       if (!s.zip && !s.voices?.length && !s.text && !s.photos?.length) return;
       // A WhatsApp chat export (a zip) opens the import screen. An old server without the review list still gets Add unit.
       if (s.zip) { usage('wa_import_share', true); usage('share_in', true, undefined, { kind: 'zip' }); }

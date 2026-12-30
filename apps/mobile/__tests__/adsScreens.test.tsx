@@ -54,7 +54,8 @@ describe('Compounds tab', () => {
     expect(mocked.adCompounds).toHaveBeenCalledWith({ q: undefined, filter: 'ours', page: 1 });
     expect(screen.getByText('31 كمبوند')).toBeTruthy();
     expect(screen.getByText('وحدات هب حدّث الوصف')).toBeTruthy();
-    expect(screen.getAllByText('نسختنا')).toHaveLength(2); // the filter chip and p2's badge
+    expect(screen.getByText('وصف مخصص')).toBeTruthy(); // filter chip
+    expect(screen.getByText('نسختنا')).toBeTruthy(); // p2's badge
     expect(screen.getAllByText('مفيش وصف')).toHaveLength(2);
 
     await fireEvent(screen.getByTestId('ads-compounds'), 'endReached');
