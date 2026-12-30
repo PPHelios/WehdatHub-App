@@ -200,6 +200,7 @@ export function LogOutcomeSheet({
   onStatus,
   onAskDnc,
   onOpenCallback,
+  onOpenConvert,
 }: {
   logRow: ColdCallRow | null;
   lang: Lang;
@@ -209,6 +210,7 @@ export function LogOutcomeSheet({
   onStatus: (row: ColdCallRow, next: ColdCallStatus) => void;
   onAskDnc: (row: ColdCallRow) => void;
   onOpenCallback: (row: ColdCallRow) => void;
+  onOpenConvert?: (row: ColdCallRow) => void;
 }) {
   return (
     <Sheet visible={Boolean(logRow)} onClose={onClose} title={t(lang, 'cc_logOutcome')} testID="cc-log-sheet">
@@ -231,6 +233,9 @@ export function LogOutcomeSheet({
           />
         ))}
         <Button testID="cc-log-call_back" variant="secondary" label={t(lang, 'cc_call_back')} onPress={() => { const row = logRow; onClose(); if (row) onOpenCallback(row); }} />
+        {onOpenConvert && logRow ? (
+          <Button testID="cc-log-convert" variant="tonal" icon="user-plus" label={t(lang, 'cc_addAsLead')} onPress={() => { const row = logRow; onClose(); onOpenConvert(row); }} />
+        ) : null}
         <Button variant="quiet" home label={t(lang, 'cancel')} onPress={onClose} />
       </View>
     </Sheet>
@@ -383,7 +388,7 @@ export function ConvertLeadSheet({
   const { colors } = useTheme();
   return (
     <Sheet visible={Boolean(convertRow)} onClose={onClose} title={t(lang, 'cc_addAsLead')} testID="cc-convert-modal">
-      <View style={styles.modalBody}>
+      <ScrollView style={styles.pickerScroll} contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
         <Field testID="cc-conv-name" label={t(lang, 'leadName')} value={convName} onChangeText={onChangeName} />
         <Chips value={convKind} onChange={onChangeKind} options={[
           { value: 'buyer', label: t(lang, 'requestBuyer') },
@@ -433,7 +438,7 @@ export function ConvertLeadSheet({
           />
         ) : null}
         <Button variant="secondary" label={t(lang, 'cancel')} onPress={onClose} />
-      </View>
+      </ScrollView>
     </Sheet>
   );
 }

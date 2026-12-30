@@ -124,7 +124,7 @@ export function RangePhase({
       ) : null}
       {err ? <Text accessibilityRole="alert" testID="wa-range-error" style={{ color: colors.danger }}>{err}</Text> : null}
       {inRange !== null ? <Text testID="wa-range-count" style={{ color: colors.muted }}>{fill(W.rangeCount, { n: inRange })}</Text> : null}
-      <Button testID="wa-range-read" label={inRange !== null ? fill(W.readN, { n: inRange }) : W.read} onPress={onRead} />
+      <Button testID="wa-range-read" label={inRange !== null ? fill(W.readN, { n: inRange }) : W.read} disabled={inRange === 0} onPress={onRead} />
     </ScrollView>
   );
 }

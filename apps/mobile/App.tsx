@@ -20,6 +20,9 @@ import { NextShowing } from './src/components/NextShowing';
 import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
 import { BiometricOfferSheet } from './src/components/BiometricOfferSheet';
+import { AppText as Text } from './src/components/AppText';
+import { Button } from './src/components/Button';
+import { Sheet } from './src/components/Sheet';
 import { isOutdated } from '@wehdathub/shared';
 import type { ApiBroker, AppConfig, Nav } from '@wehdathub/shared';
 import { configOptions, meOptions, resetForRole } from './src/queries';
@@ -87,6 +90,7 @@ export default function App() {
   const scheme = appearance === 'system' ? systemScheme : appearance;
   const opening = useSplash((s) => s.playing);
   const [tooOld, setTooOld] = useState<AppConfig | null>(null);
+  const [restartPrompt, setRestartPrompt] = useState(false);
 
   useEffect(() => {
     useLock.getState().load();
@@ -102,7 +106,7 @@ export default function App() {
   // The layout direction follows the app language; a change only shows after the app is reopened.
   const lang = useAuth((s) => s.broker?.lang);
   useEffect(() => {
-    if (status === 'signedIn' && lang && syncDirection(lang)) toast(t(lang, 'restartForLayout'));
+    if (status === 'signedIn' && lang && syncDirection(lang)) setRestartPrompt(true);
     // A restored or new session means this install has been used: the first-visit choices never show again.
     if (status === 'signedIn') markIntroSeen();
   }, [status, lang]);
@@ -348,6 +352,15 @@ export default function App() {
           <NextShowing />
           <PlanLockSheet onOpenPlan={() => navigationRef.isReady() && navigationRef.navigate('Plan')} />
           <BiometricOfferSheet />
+          <Sheet
+            visible={restartPrompt}
+            onClose={() => setRestartPrompt(false)}
+            title={lang === 'en' ? 'Reopen the app' : 'افتح التطبيق تاني'}
+            testID="restart-layout-sheet"
+          >
+            <Text>{t(lang ?? 'ar', 'restartForLayout')}</Text>
+            <Button testID="restart-layout-ok" label={lang === 'en' ? 'Got it' : 'تمام'} onPress={() => setRestartPrompt(false)} />
+          </Sheet>
           <StagingBar onMain={() => queries.clear()} />
           <ToastHost />
           <KeypadDoneBar />

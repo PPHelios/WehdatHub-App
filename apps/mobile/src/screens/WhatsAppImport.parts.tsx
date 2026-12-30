@@ -20,7 +20,7 @@ import { fill, wi } from '../whatsappImportText';
 import { styles } from './WhatsAppImport.styles';
 
 /** Photos drawn per card before the "+N" chip (the rest load when it is tapped). */
-const THUMB_CAP = 4;
+const THUMB_CAP = 3;
 
 type SummaryColors = { text: string; muted: string; border: string; danger: string; card: string; badSoft: string; badInk: string; primary: string; primarySoft: string; primaryInk: string };
 

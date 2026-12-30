@@ -192,11 +192,10 @@ export function LoginScreen() {
   useEffect(() => () => { waAttempt.current = null; }, []);
 
   const finishSignIn = useCallback(async (session: LoginResult, { fromBiometric = false }: { fromBiometric?: boolean } = {}) => {
-    await signIn(session);
-    if (langOverride && langOverride !== session.broker.lang) {
-      api.setLang(langOverride).catch(() => undefined);
-      useAuth.getState().setLang(langOverride).catch(() => undefined);
-    }
+    const changedLang = Boolean(langOverride && langOverride !== session.broker.lang);
+    const effective = changedLang ? { ...session, broker: { ...session.broker, lang: langOverride! } } : session;
+    await signIn(effective);
+    if (changedLang) api.setLang(langOverride!).catch(() => undefined);
     if (!fromBiometric) {
       Promise.all([lockAvailable(), getBiometricHint(), wasBiometricPrompted()])
         .then(([canLock, hint, prompted]) => {

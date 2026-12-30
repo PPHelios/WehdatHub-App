@@ -12,6 +12,7 @@ import { PressableScale } from '../components/PressableScale';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { Sheet } from '../components/Sheet';
 import { StatusBanner } from '../components/StatusBanner';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { useTheme } from '../theme';
 import { importCounts, lacksDealType, lacksOwnerPhone, withDealType, withOwnerPhone } from '../whatsappImport';
 import type { ImportPost } from '../whatsappImport';
@@ -120,6 +121,7 @@ export function ReviewHeader({
   bringBack: (id: string) => void;
 }) {
   const { colors, fills } = useTheme();
+  const solo = isSoloWorkspace(useRightsState().workspace);
   return (
     <View style={styles.headerBox}>
       <Text testID="wa-summary" weight="bold" style={{ color: colors.text }}>{fill(W.readyLine, { n: counts.willSave, m: counts.errors })}</Text>
@@ -157,8 +159,7 @@ export function ReviewHeader({
           {bulkCount.owner > 0 ? (
             <View style={styles.gap}>
               <Text variant="bodySm" style={{ color: colors.text }}>{fill(W.bulkOwner, { n: bulkCount.owner })}</Text>
-              <PhoneField lang={lang} testID="wa-owner-all" label="" value={ownerAll} onChangeText={onChangeOwnerAll} placeholder={W.bulkOwnerPlaceholder} />
-              {ownerBad ? <StatusBanner tone="danger" testID="wa-owner-bad" message={W.bulkBadPhone} /> : null}
+              <PhoneField lang={lang} testID="wa-owner-all" label="" value={ownerAll} onChangeText={onChangeOwnerAll} placeholder={W.bulkOwnerPlaceholder} invalid={ownerBad} />
               <Button testID="wa-owner-apply" label={W.bulkOwnerApply} variant="secondary" loading={bulkBusy === 'owner'} disabled={adding || Boolean(bulkBusy)} onPress={() => {
                 const ok = contactPhoneSchema.safeParse(ownerAll.trim());
                 if (!ok.success) { setOwnerBad(true); return undefined; }
@@ -166,9 +167,9 @@ export function ReviewHeader({
               }} />
             </View>
           ) : null}
-          {bulkNote ? <StatusBanner tone="success" testID="wa-bulk-done" message={bulkNote} /> : null}
+          {bulkNote && counts.remaining > 0 ? <StatusBanner tone="success" testID="wa-bulk-done" message={bulkNote} /> : null}
         </Card>
-      ) : bulkNote ? <StatusBanner tone="success" testID="wa-bulk-done" message={bulkNote} /> : null}
+      ) : bulkNote && counts.remaining > 0 ? <StatusBanner tone="success" testID="wa-bulk-done" message={bulkNote} /> : null}
       {counts.errors + counts.unchanged > 0 ? <Button testID="wa-discard-errors" label={fill(W.discardErrors, { x: counts.errors, y: counts.unchanged })} variant="secondary" size="sm" disabled={adding} onPress={discardErrors} /> : null}
       {counts.remaining > 0 ? <Button testID="wa-select-valid" label={W.selectValid} variant="secondary" size="sm" disabled={adding} onPress={selectValid} /> : null}
       {viewCounts.unchanged > 0 ? (
@@ -179,8 +180,8 @@ export function ReviewHeader({
           <Text style={[styles.flex, { color: colors.text }]}>{W.hideUnchanged}</Text>
         </PressableScale>
       ) : null}
-      {memCount > 0 ? <PressableScale soft testID="wa-forget" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={confirmForget}><Text style={[styles.underline, { color: colors.muted }]}>{W.forget}</Text></PressableScale> : null}
-      {forgotNote === 'ok' ? <StatusBanner tone="success" testID="wa-forgot-note" message={W.forgotten} /> : null}
+      {memCount > 0 ? <PressableScale soft testID="wa-forget" accessibilityRole="button" disabled={adding} style={styles.hit} onPress={confirmForget}><Text style={[styles.underline, { color: colors.muted }]}>{solo ? W.forgetSolo : W.forget}</Text></PressableScale> : null}
+      {forgotNote === 'ok' ? <StatusBanner tone="success" testID="wa-forgot-note" message={solo ? W.forgottenSolo : W.forgotten} /> : null}
       {forgotNote === 'fail' ? <StatusBanner tone="danger" testID="wa-forgot-failed" message={W.forgetFailed} /> : null}
       </View>
       </Expandable>

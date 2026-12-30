@@ -1,6 +1,7 @@
 // Split out of ColdCallSheetScreen: individual row card.
 import React from 'react';
 import { Linking, View } from 'react-native';
+import { AR_LOCALE } from '@wehdathub/shared';
 import type { ColdCallRow, ColdCallStatus, Lang } from '@wehdathub/shared';
 import { AppText as Text } from '../components/AppText';
 import { Avatar } from '../components/Avatar';
@@ -10,7 +11,6 @@ import { PhoneText } from '../components/PhoneText';
 import { Pill } from '../components/Pill';
 import { PressableScale } from '../components/PressableScale';
 import { toast } from '../components/Toast';
-import { rowDate } from '../dates';
 import { t } from '../i18n';
 import { useTheme } from '../theme';
 import { QUICK_OUTCOMES, STATUS_KEY, STATUS_TONE, unitSummary } from './ColdCallSheet.parts';
@@ -36,6 +36,7 @@ export function ColdCallRowCard({
   onOpenConvert,
   onConvertOwner,
   onOpenLead,
+  onOpenCreateUnit,
   onMore,
   onAssignRow,
 }: {
@@ -58,6 +59,7 @@ export function ColdCallRowCard({
   onOpenConvert: (row: ColdCallRow) => void;
   onConvertOwner: (row: ColdCallRow, stay?: boolean) => void;
   onOpenLead: (ref: string) => void;
+  onOpenCreateUnit?: (row: ColdCallRow) => void;
   onMore: (row: ColdCallRow) => void;
   onAssignRow?: (row: ColdCallRow) => void;
 }) {
@@ -115,7 +117,7 @@ export function ColdCallRowCard({
           )
         ) : null}
         {item.status === 'call_back' && item.callback_at ? (
-          <Pill label={`${t(lang, 'cc_call_back')}: ${rowDate(lang, item.callback_at)}`} tone="warn" />
+          <Pill label={`${t(lang, 'cc_call_back')}: ${new Intl.DateTimeFormat(lang === 'ar' ? AR_LOCALE : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', hour12: true, timeZone: 'Africa/Cairo' }).format(new Date(item.callback_at))}`} tone="warn" />
         ) : null}
       </View>
       {item.unit_fields ? (
@@ -204,7 +206,16 @@ export function ColdCallRowCard({
               onPress={() => onUnblock(item)}
             />
           ) : null}
-          {canConvertLead && (sheetKind !== 'owners' || !canConvertOwner) ? (
+          {item.status === 'need_unit' && item.canWork && onOpenCreateUnit ? (
+            <Button
+              testID={`cc-create-unit-primary-${item.id}`}
+              size="sm"
+              variant="tonal"
+              icon="units"
+              label={t(lang, 'cc_createUnit')}
+              onPress={() => onOpenCreateUnit(item)}
+            />
+          ) : canConvertLead && (sheetKind !== 'owners' || !canConvertOwner) ? (
             <Button
               testID={`cc-convert-btn-${item.id}`}
               size="sm"
