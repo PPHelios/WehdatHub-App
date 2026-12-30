@@ -47,6 +47,10 @@ export function ColdCallImportSheet({ lang, onClose, onImported }: {
         setPickError(label('اختار ملف Excel أو CSV.', 'Choose an Excel or CSV file.'));
         return;
       }
+      if (selected.size === 0) {
+        setPickError(label('الملف فاضي ومفيهوش بيانات.', 'The file is empty and has no rows.'));
+        return;
+      }
       if ((selected.size ?? 0) > MAX_MB * 1024 * 1024) {
         setPickError(label(`الملف أكبر من ${MAX_MB} ميجا. قسّمه أو احذف الأعمدة الزيادة.`, `The file is larger than ${MAX_MB} MB. Split it or remove extra columns.`));
         return;
@@ -69,13 +73,27 @@ export function ColdCallImportSheet({ lang, onClose, onImported }: {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md }}>
         {step ? (
           <>
-            <Text>{label('أرقام جاهزة', 'Rows ready')} · {(counts?.ready ?? 0) + (counts?.existing_lead_flagged ?? 0)}</Text>
-            <Text>{label('أرقام مكررة في شيتات تانية', 'Cross-sheet duplicates')} · {counts?.cross_sheet_dupes ?? 0}</Text>
-            <Text>{label('ليدز موجودة بالفعل', 'Existing leads')} · {(counts?.existing_lead ?? 0) + (counts?.existing_lead_flagged ?? 0)}</Text>
-            <Text>{label('أرقام فيها أخطاء', 'Invalid rows')} · {counts?.invalid ?? 0}</Text>
-            {counts?.do_not_contact ? <Text>{label('ممنوع الاتصال (مستبعدة)', 'Do not contact (excluded)')} · {counts.do_not_contact}</Text> : null}
-            {counts?.with_unit_details ? <Text>{label('فيها بيانات وحدة', 'With unit details')} · {counts.with_unit_details}</Text> : null}
-            {!solo ? <Text>{label('صفوف متوزعة من الملف', 'Rows assigned by the file')} · {step.assigned}</Text> : null}
+            {(() => {
+              const row = (text: string, n: number) => (
+                <Text key={text} weight={n > 0 ? 'bold' : undefined} style={{ color: n > 0 ? colors.text : colors.muted }}>
+                  {text} · {n}
+                </Text>
+              );
+              const ready = (counts?.ready ?? 0) + (counts?.existing_lead_flagged ?? 0);
+              const existing = (counts?.existing_lead ?? 0) + (counts?.existing_lead_flagged ?? 0);
+              return (
+                <>
+                  {row(label('أرقام جاهزة', 'Rows ready'), ready)}
+                  {(counts?.repeated ?? 0) > 0 ? row(label('أرقام مكررة جوه نفس الملف', 'Duplicates in this file'), counts?.repeated ?? 0) : null}
+                  {row(label('أرقام مكررة في شيتات تانية', 'Cross-sheet duplicates'), counts?.cross_sheet_dupes ?? 0)}
+                  {row(label('ليدز موجودة بالفعل', 'Existing leads'), existing)}
+                  {row(label('أرقام فيها أخطاء', 'Invalid rows'), counts?.invalid ?? 0)}
+                  {counts?.do_not_contact ? row(label('ممنوع الاتصال (مستبعدة)', 'Do not contact (excluded)'), counts.do_not_contact) : null}
+                  {counts?.with_unit_details ? row(label('فيها بيانات وحدة', 'With unit details'), counts.with_unit_details) : null}
+                  {!solo ? row(label('صفوف متوزعة من الملف', 'Rows assigned by the file'), step.assigned) : null}
+                </>
+              );
+            })()}
             <Button label={solo ? label('استورد الشيت', 'Import sheet') : label('استورد من غير توزيع', 'Import unassigned')} loading={apply.isPending && apply.variables?.unassigned} disabled={busy} onPress={() => apply.mutate({ id: step.id, unassigned: true, acceptChanges: changed })} />
             {!solo && step.assigned > 0 ? <Button label={label('استورد ووزّع', 'Import & assign')} loading={apply.isPending && !apply.variables?.unassigned} disabled={busy} onPress={() => apply.mutate({ id: step.id, unassigned: false, acceptChanges: changed })} /> : null}
             <Button label={label('ارجع للتعديل', 'Back to edit')} variant="secondary" disabled={busy} onPress={() => { preview.reset(); apply.reset(); }} />

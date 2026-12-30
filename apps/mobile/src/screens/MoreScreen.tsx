@@ -31,7 +31,6 @@ import { usePrefs } from '../prefs';
 import { APP_BUILD, APP_VERSION, isStaging } from '../config';
 import { switchServer } from '../switchServer';
 import { fixLabel } from '../hotUpdater';
-import { syncDirection } from '../direction';
 import { toast } from '../components/Toast';
 import { enter, layout } from '../motion';
 
@@ -130,7 +129,6 @@ export function MoreScreen({ onOpen, onOpenSection, mode = 'menu' }: { onOpen?: 
     if (sampleStop()) return;
     await api.setLang(l).catch(() => undefined);
     await setLang(l);
-    if (syncDirection(l)) toast(t(l, 'restartForLayout'));
   };
 
   const [busy, setBusy] = useState(false);

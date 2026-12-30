@@ -14,14 +14,14 @@ import { errorText } from '../errors';
 import { t } from '../i18n';
 import { spacing, useTheme } from '../theme';
 import { sx } from '../sharedStyles';
-import { useRights } from '../rights';
+import { isSoloWorkspace, useRightsState } from '../rights';
 
 /** Pick a team member and hand every selected lead to them, one by one (each carries its own version). A team lead can also send them back to the managers (null). */
 export function BulkAssign({ leads, onDone, onCancel, onPartial }: { leads: ApiLead[]; onDone: () => void; onCancel: () => void; onPartial?: (failedRefs: string[]) => void }) {
   const { colors } = useTheme();
   const lang = currentLang();
-  const rights = useRights();
-  const team = useQuery(teamOptions());
+  const { rights, workspace } = useRightsState();
+  const team = useQuery(teamOptions(!isSoloWorkspace(workspace) && (rights.team || rights.manager || rights.agencyOwner || rights.teamLead)));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 

@@ -26,7 +26,7 @@ import { uploadPhoto } from '../photoUpload';
 import { withRetries } from '../retry';
 import { compressAhead, compressPhotos, inLanes, UPLOAD_LANES } from '../compress';
 import { reportError } from '../errorReport';
-import { useRights } from '../rights';
+import { isSoloWorkspace, useRights, useRightsState } from '../rights';
 import { newSaveKey, withSaveCheck } from '../saveKey';
 import { useSelectionHighlight } from '../components/SelectionHighlight';
 import { spacing, useTheme } from '../theme';
@@ -75,6 +75,7 @@ export function WhatsAppImportScreen() {
   const route = useRoute<RouteProp<RootStackParams, 'WhatsAppImport'>>();
   const qc = useContext(QueryClientContext);
   const rights = useRights();
+  const solo = isSoloWorkspace(useRightsState().workspace);
   const routeReviewItems = route.params?.reviewItems;
   const allowed = Boolean(routeReviewItems?.length ? rights.addUnits : (rights.manager || rights.agencyOwner || rights.dataEntry));
   const brokerId = String(useAuth.getState().broker?.id ?? 'me');
@@ -180,7 +181,12 @@ export function WhatsAppImportScreen() {
       noRecord.current = false;
       setInfo(o.info);
       setLastImportAt(remembered.lastImportAt);
-      setKind(remembered.lastImportAt ? 'last' : '30');
+      const defaultKind: SinceKind = remembered.lastImportAt
+        ? 'last'
+        : o.info.lastAt !== null && Date.now() - o.info.lastAt > 30 * 86400 * 1000
+          ? 'all'
+          : '30';
+      setKind(defaultKind);
       setRangeError(null);
       setPhase('range');
     } catch (e) {
@@ -472,7 +478,7 @@ export function WhatsAppImportScreen() {
     setMemCount(0);
     setForgotNote('ok');
   };
-  const confirmForget = () => setAsk({ title: W.forget, body: W.forgetBody, cancel: W.cancel, go: W.forgetGo, destructive: true, onGo: () => { forget(); } });
+  const confirmForget = () => setAsk({ title: solo ? W.forgetSolo : W.forget, body: solo ? W.forgetBodySolo : W.forgetBody, cancel: W.cancel, go: W.forgetGo, destructive: true, onGo: () => { forget(); } });
   // A post that was imported before comes back to the list (not ticked).
   const bringBack = (id: string) => {
     const p = priorSaved.find((x) => x.id === id);
@@ -712,7 +718,7 @@ export function WhatsAppImportScreen() {
   const counts = importCounts(list, badges);
   const canSave = counts.willSave > 0;
   const hasTools = bulkCount.deal + bulkCount.owner > 0 || Boolean(bulkNote) || counts.errors + counts.unchanged > 0 || counts.remaining > 0 || viewCounts.unchanged > 0 || memCount > 0 || Boolean(forgotNote);
-  const buttonLabel = fill(W.saveN, { n: counts.willSave });
+  const buttonLabel = counts.willSave === 1 ? W.saveOne : fill(W.saveN, { n: counts.willSave });
   const willSaveLine = `${fill(W.willSave, { n: counts.willSave, a: counts.newCount, b: counts.updated, m: counts.skipped, x: counts.errors, y: counts.unchanged, z: counts.discarded })}${counts.unticked > 0 ? fill(W.willSaveUnticked, { u: counts.unticked }) : ''}`;
   const confirmSave = () => setAsk({ title: W.confirmTitle, body: counts.updated > 0 ? `${willSaveLine}\n${W.overwriteNote}` : willSaveLine, cancel: W.cancel, go: W.confirmGo, onGo: () => { addSelected(); } });
 
@@ -837,10 +843,12 @@ export function WhatsAppImportScreen() {
           </PressableScale>
         ) : undefined}
       />
+      {counts.remaining > 0 || adding ? (
       <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={[styles.bottom, { borderColor: colors.border, backgroundColor: colors.bg, paddingBottom: spacing.md + insets.bottom }]}>
         <Button testID="wa-add" label={buttonLabel} progress={adding ? progress : undefined} disabled={adding || !canSave} onPress={confirmSave} />
         {adding ? <Text style={[styles.tc, { color: colors.muted }]}>{fill(W.savingLine, { d: Math.round(progress * saveTotal), t: saveTotal })} · {W.leaveWarn}</Text> : null}
       </View>
+      ) : null}
       <AskSheet ask={ask} onClose={() => setAsk(null)} />
     </View>
   );

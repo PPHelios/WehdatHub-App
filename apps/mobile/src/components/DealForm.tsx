@@ -12,6 +12,7 @@ import { Button } from './Button';
 import { Chips } from './Chips';
 import { Field } from './Field';
 import { Section } from './Section';
+import { UnitCodePicker } from './UnitCodePicker';
 import { toastError } from './Toast';
 
 const hex = () => Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
@@ -36,6 +37,11 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
   const [failed, setFailed] = useState(false);
   const { guard, sheet } = useConfirmWarning(lang);
   const save = async (draft: boolean) => {
+    if (!f.lead.trim() || (!draft && !(f.commission.trim() || f.buyer_commission.trim() || f.seller_commission.trim()))) {
+      setMsg(toastError(lang === 'ar' ? 'كمّل البيانات المطلوبة الأول.' : 'Complete the required fields first.'));
+      setFailed(true);
+      return;
+    }
     try {
       await guard([f.lead.trim(), f.unit.trim()].filter(Boolean).join(' · '),
         t(lang, draft ? 'dealSaveDraft' : 'dealConfirmSigned'), async (yes) => {
@@ -75,7 +81,7 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
     <>
       <View pointerEvents={busy ? 'none' : 'auto'} style={{ gap: spacing.md }}>
         <Field editable={!busy} testID="deal-lead" label={t(lang, 'dealLead')} value={f.lead} onChangeText={(v) => setF({ ...f, lead: v })} autoCapitalize="characters" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => unitRef.current?.focus()} />
-        <Field ref={unitRef} editable={!busy} testID="deal-unit" label={t(lang, 'dealUnit')} value={f.unit} onChangeText={(v) => setF({ ...f, unit: v })} autoCapitalize="characters" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => priceRef.current?.focus()} />
+        <UnitCodePicker ref={unitRef} lang={lang} editable={!busy} testID="deal-unit" label={t(lang, 'dealUnit')} value={f.unit} onChangeText={(v) => setF({ ...f, unit: v })} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => priceRef.current?.focus()} />
         <Field ref={priceRef} editable={!busy} testID="deal-price" label={t(lang, 'fPrice')} value={f.price} onChangeText={(v) => setF({ ...f, price: v })} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => commRef.current?.focus()} />
         <Field ref={commRef} editable={!busy} testID="deal-commission" label={t(lang, 'dealCommission')} value={f.commission} onChangeText={(v) => setF({ ...f, commission: v })} returnKeyType="done" />
         {Object.values(presets).some(Boolean) ? <Chips disabled={Boolean(busy)} value=""
@@ -93,8 +99,8 @@ export function DealForm({ lead, unit }: { lead?: string; unit?: string }) {
           { value: '0', label: t(lang, 'dealKeepUnit') }, { value: '1', label: t(lang, f.deal_type === 'rent' ? 'dealMarkRented' : f.deal_type === 'sale' ? 'dealMarkSold' : 'dealMarkClosed') },
         ]} value={f.mark_sold} onChange={(v) => setF({ ...f, mark_sold: v })} /> : null}
       </View>
-      <Button testID="deal-save" label={t(lang, 'dealConfirmSigned')} onPress={() => save(false)} loading={busy === 'signed'} disabled={Boolean(busy) || !(f.commission.trim() || f.buyer_commission.trim() || f.seller_commission.trim()) || !f.lead.trim()} />
-      <Button testID="deal-save-draft" variant="secondary" label={t(lang, 'dealSaveDraft')} onPress={() => save(true)} loading={busy === 'draft'} disabled={Boolean(busy) || !f.lead.trim()} />
+      <Button testID="deal-save" label={t(lang, 'dealConfirmSigned')} onPress={() => save(false)} loading={busy === 'signed'} disabled={Boolean(busy)} />
+      <Button testID="deal-save-draft" variant="secondary" label={t(lang, 'dealSaveDraft')} onPress={() => save(true)} loading={busy === 'draft'} disabled={Boolean(busy)} />
       {sheet}
       {msg ? <Text testID="deal-msg" accessibilityRole={failed ? 'alert' : undefined} style={{ color: failed ? colors.danger : colors.accentText }}>{msg}</Text> : null}
     </>

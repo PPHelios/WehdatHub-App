@@ -24,12 +24,15 @@ export function PaymentResultBar({ result: r, message, lang, option, children }:
     <View testID="payment-bar" accessibilityLiveRegion="polite" style={[styles.bar, { backgroundColor: colors.card, borderTopColor: colors.border }]}>
       {option ? <Text variant="caption" weight="bold" style={{ color: colors.primaryInk }}>{pf(lang, 'option', { n: option })}</Text> : null}
       {r ? (
-        <View style={styles.figures}>
-          {figure(r.rows.some((row) => row.kind === 'cash') ? s.cash : s.down, money(lang, r.down, r.currency), 'bar-down')}
-          {r.installments ? figure(s.installment, installmentsLine(lang, r, r.currency), 'bar-installment') : null}
-          {figure(s.first12, first12Line(lang, r), 'bar-first12')}
-          {figure(s.total, money(lang, r.grand_total, r.currency), 'bar-total')}
-        </View>
+        <>
+          {r.discount ? <Text testID="bar-discount-note" variant="caption" style={{ color: colors.muted }}>{`${s.netPrice}: ${money(lang, r.net, r.currency)}`}</Text> : null}
+          <View style={styles.figures}>
+            {figure(r.rows.some((row) => row.kind === 'cash') ? s.cash : s.down, money(lang, r.down, r.currency), 'bar-down')}
+            {r.installments ? figure(s.installment, installmentsLine(lang, r, r.currency), 'bar-installment') : null}
+            {figure(s.first12, first12Line(lang, r), 'bar-first12')}
+            {figure(s.total, money(lang, r.grand_total, r.currency), 'bar-total')}
+          </View>
+        </>
       ) : <Text testID="bar-message" variant="bodySm" style={{ color: colors.badInk }}>{message}</Text>}
       {typing ? null : children}
     </View>

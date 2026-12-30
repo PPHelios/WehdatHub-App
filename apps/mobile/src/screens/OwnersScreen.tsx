@@ -113,7 +113,7 @@ export function OwnersScreen() {
                     {item.code ? <Pill tone="primary" label={item.code} /> : null}
                     {item.is_private ? <Pill tone="accent" label={ot(lang, 'vip')} /> : null}
                   </View>
-                  <Text style={[styles.caption, { color: colors.muted }]}>{item.unit_count} {ot(lang, 'unit')}</Text>
+                  <Text style={[styles.caption, { color: colors.muted }]}>{lang === 'ar' ? (item.unit_count === 0 ? 'مفيش وحدات' : item.unit_count === 1 ? 'وحدة واحدة' : `${item.unit_count} وحدات`) : `${item.unit_count} ${ot(lang, 'unit')}`}</Text>
                   {item.phones?.length ? <Text style={[styles.caption, { color: colors.muted }]}>{item.phones.map((phone) => item.phones_masked ? phone : ltr(phone.startsWith('+') ? phone : `+${phone}`)).join(' · ')}</Text> : null}
                   {item.flag ? <Text style={[styles.caption, { color: colors.danger }]}>{item.flag}</Text> : null}
                   {rights.addUnits && item.pending_rows?.length ? item.pending_rows.map((p) => (

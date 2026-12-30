@@ -126,7 +126,7 @@ test("Home draws the server's tiles in its order, urgent first, and an unknown k
   try {
     const result = await wrap();
     await screen.findByTestId('home-attention-title');
-    expect(screen.getByText('What needs attention · Me')).toBeTruthy();
+    expect(screen.getByText('What needs attention')).toBeTruthy();
     const urgent = within(screen.getByTestId('home-urgent'));
     expect(urgent.getByTestId('home-metric-overdue_calls')).toBeTruthy();
     expect(urgent.getByTestId('home-metric-hot')).toBeTruthy();

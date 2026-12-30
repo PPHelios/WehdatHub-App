@@ -19,7 +19,7 @@ import { ToastHost } from './Toast';
 import { errorText } from '../errors';
 import { stageLabel, t } from '../i18n';
 import { teamOptions } from '../queries';
-import { useRights, useRightsState } from '../rights';
+import { isSoloWorkspace, useRights, useRightsState } from '../rights';
 import { LeadScreen } from '../screens/LeadScreen';
 import { useSelectionHighlight } from './SelectionHighlight';
 import { radius, spacing, useTheme } from '../theme';
@@ -83,7 +83,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
     setPrimaryRequest(undefined);
     shareMatch.reset();
   };
-  const team = useQuery(teamOptions(rights.manager || rights.agencyOwner || rights.teamLead));
+  const team = useQuery(teamOptions(!isSoloWorkspace(workspace) && (rights.manager || rights.agencyOwner || rights.teamLead)));
   const matchesAssignee = requestedAssignee ? team.data?.items.filter((x) => normalizeSearchWords(x.name) === requestedAssignee || normalizeSearchWords(x.name).split(' ')[0] === requestedAssignee) : undefined;
   const singleAssignee = matchesAssignee?.length === 1 ? matchesAssignee[0].id : undefined;
   useEffect(() => { if (singleAssignee) setBroker(singleAssignee); }, [singleAssignee]);

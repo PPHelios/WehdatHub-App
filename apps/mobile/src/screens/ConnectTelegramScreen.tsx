@@ -6,6 +6,7 @@ import { currentLang } from '../auth';
 import { AppText as Text } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { Icon } from '../components/Icon';
 import { toast } from '../components/Toast';
 import { t } from '../i18n';
 import { meOptions } from '../queries';
@@ -37,6 +38,9 @@ export function ConnectTelegramScreen() {
   return (
     <View style={[styles.wrap, { backgroundColor: colors.bg }]}>
       <Card style={styles.card}>
+        <View style={[styles.badge, { backgroundColor: colors.primarySoft }]}>
+          <Icon name="send" size={24} color={colors.primaryInk} />
+        </View>
         <Text variant="heading" style={{ color: colors.text }}>{t(lang, 'connectTgTitle')}</Text>
         <Text variant="body" style={{ color: colors.muted }}>{t(lang, 'connectTgBody')}</Text>
         {connected
@@ -49,5 +53,6 @@ export function ConnectTelegramScreen() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, padding: spacing.lg, justifyContent: 'center' },
-  card: { padding: spacing.lg, gap: spacing.md },
+  card: { padding: spacing.xl, gap: spacing.md, alignItems: 'center' },
+  badge: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
 });

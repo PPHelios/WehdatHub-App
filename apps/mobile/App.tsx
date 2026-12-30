@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { startUsage, usage } from './src/usage';
 import { markIntroSeen } from './src/firstVisit';
-import { Alert, AppState, I18nManager, Linking, StatusBar, useColorScheme } from 'react-native';
+import { AppState, I18nManager, Linking, StatusBar, useColorScheme } from 'react-native';
 import { BusyProvider } from './src/busy';
 import { ToastHost, toast } from './src/components/Toast';
 import { KeypadDoneBar } from './src/components/KeypadDoneBar';
@@ -20,6 +20,9 @@ import { NextShowing } from './src/components/NextShowing';
 import { PlanBlockedGate } from './src/components/PlanBlockedGate';
 import { PlanLockSheet } from './src/components/PlanLockSheet';
 import { BiometricOfferSheet } from './src/components/BiometricOfferSheet';
+import { AppText as Text } from './src/components/AppText';
+import { Button } from './src/components/Button';
+import { Sheet } from './src/components/Sheet';
 import { isOutdated } from '@wehdathub/shared';
 import type { ApiBroker, AppConfig, Nav } from '@wehdathub/shared';
 import { configOptions, meOptions, resetForRole } from './src/queries';
@@ -87,6 +90,7 @@ export default function App() {
   const scheme = appearance === 'system' ? systemScheme : appearance;
   const opening = useSplash((s) => s.playing);
   const [tooOld, setTooOld] = useState<AppConfig | null>(null);
+  const [restartPrompt, setRestartPrompt] = useState(false);
 
   useEffect(() => {
     useLock.getState().load();
@@ -102,7 +106,7 @@ export default function App() {
   // The layout direction follows the app language; a change only shows after the app is reopened.
   const lang = useAuth((s) => s.broker?.lang);
   useEffect(() => {
-    if (status === 'signedIn' && lang && syncDirection(lang)) Alert.alert(t(lang, 'restartForLayout'));
+    if (status === 'signedIn' && lang && syncDirection(lang)) setRestartPrompt(true);
     // A restored or new session means this install has been used: the first-visit choices never show again.
     if (status === 'signedIn') markIntroSeen();
   }, [status, lang]);
@@ -137,6 +141,8 @@ export default function App() {
     if (status !== 'signedIn') return;
     const take = (s: SharedItems) => {
       if (s.tooBig) toast(t(useAuth.getState().broker?.lang === 'en' ? 'en' : 'ar', 'shareTooBig'), true);
+      if (s.voicesDropped) toast(useAuth.getState().broker?.lang === 'en' ? `Only the first 2 voice notes are read. Ignored ${s.voicesDropped}.` : `قرينا أول صوتين بس (الحد الأقصى 2). تجاهلنا ${s.voicesDropped}.`, true);
+      if (s.duplicatePhotos) toast(useAuth.getState().broker?.lang === 'en' ? `${s.duplicatePhotos} shared photos look like duplicates — review them before saving.` : `في ${s.duplicatePhotos} صور شكلها مكررة — راجعها قبل الحفظ.`, true);
       if (!s.zip && !s.voices?.length && !s.text && !s.photos?.length) return;
       // A WhatsApp chat export (a zip) opens the import screen. An old server without the review list still gets Add unit.
       if (s.zip) { usage('wa_import_share', true); usage('share_in', true, undefined, { kind: 'zip' }); }
@@ -348,6 +354,15 @@ export default function App() {
           <NextShowing />
           <PlanLockSheet onOpenPlan={() => navigationRef.isReady() && navigationRef.navigate('Plan')} />
           <BiometricOfferSheet />
+          <Sheet
+            visible={restartPrompt}
+            onClose={() => setRestartPrompt(false)}
+            title={lang === 'en' ? 'Reopen the app' : 'افتح التطبيق تاني'}
+            testID="restart-layout-sheet"
+          >
+            <Text>{t(lang ?? 'ar', 'restartForLayout')}</Text>
+            <Button testID="restart-layout-ok" label={lang === 'en' ? 'Got it' : 'تمام'} onPress={() => setRestartPrompt(false)} />
+          </Sheet>
           <StagingBar onMain={() => queries.clear()} />
           <ToastHost />
           <KeypadDoneBar />

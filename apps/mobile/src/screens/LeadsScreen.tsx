@@ -290,7 +290,7 @@ function LeadsList({ onOpen, single = false }: { onOpen: (ref: string) => void; 
       </Sheet>
       <View style={styles.chipsBox}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.chips, styles.chipsAlign]}>
-          {manager ? (
+          {manager && !isSoloWorkspace(workspace) ? (
             <FilterChip testID="chip-unassigned" label={t(lang, 'unassigned')} selected={unassigned} onPress={() => setUnassigned((u) => !u)} />
           ) : null}
           {helpItems.length > 0 ? (

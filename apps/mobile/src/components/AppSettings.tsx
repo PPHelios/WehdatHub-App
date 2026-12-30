@@ -139,7 +139,7 @@ export function AppSettings({ section = 'all' }: { section?: AppSettingsSection 
               </PressableScale>
             </View>
             {me?.avatarUrl ? <Button testID="avatar-remove" size="sm" variant="secondary" label={t(lang, 'avatarRemove')} onPress={removeAvatar} /> : null}
-            {!hidesAvatar(me?.role) ? <Text variant="caption" style={{ color: colors.muted, textAlign: 'center' }}>{t(lang, 'avatarHint')}</Text> : null}
+            {!hidesAvatar(me?.role) ? <Text variant="caption" style={[styles.flex, { color: colors.muted }]}>{t(lang, 'avatarHint')}</Text> : null}
           </View>
           <Text style={[styles.h, { color: colors.text }]}>⚙️ {t(lang, 'myDefaults')}</Text>
           <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.card }]} testID="quiet-section">
@@ -318,7 +318,7 @@ export function AppSettings({ section = 'all' }: { section?: AppSettingsSection 
             <Text testID="logo-none" style={{ color: colors.muted }}>{t(lang, 'logoNone')}</Text>
           )}
           <Button testID="logo-pick" variant="secondary" label={t(lang, 'logoPick')} onPress={async () => { const [file] = await pickPhotos(1); if (!file) return; try { await api.uploadLogo(file); qc.invalidateQueries({ queryKey: ['app-settings'] }); setMsg(t(lang, 'notifSaved')); setMsgBad(false); } catch (e) { setMsg(errorText(e, lang)); setMsgBad(true); } }} />
-          {saved.logoUrl !== null ? <Button testID="logo-remove" variant="secondary" label={t(lang, 'logoRemove')} onPress={confirmRemoveLogo} /> : null}
+          {saved.logoUrl ? <Button testID="logo-remove" variant="secondary" label={t(lang, 'logoRemove')} onPress={confirmRemoveLogo} /> : null}
           <ChoiceSheet ask={logoRemoveAsk} onClose={() => setLogoRemoveAsk(null)} cancelLabel={t(lang, 'cancel')} testID="logo-remove-sheet" />
         </View>
       ) : null}

@@ -9,7 +9,11 @@ const mockParams = { message: 'new enquiry on Nawy', enquiry: { portal: 'Nawy', 
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ replace: mockReplace }), useRoute: () => ({ params: mockParams }) }));
 jest.mock('../src/api', () => ({ api: { team: jest.fn(), readPortalEnquiry: jest.fn(), savePortalEnquiry: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
-const wrap = async (ui: React.ReactElement) => await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+const wrap = async (ui: React.ReactElement) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc.setQueryData(['me'], { rights: { team: true, manager: true }, workspace: null });
+  return await render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+};
 
 beforeEach(() => {
   jest.clearAllMocks();

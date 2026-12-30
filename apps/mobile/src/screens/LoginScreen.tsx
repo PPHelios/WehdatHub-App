@@ -93,6 +93,7 @@ export function LoginScreen() {
   const [showReferral, setShowReferral] = useState(false);
   const [showCreditsInfo, setShowCreditsInfo] = useState(false);
   const [code, setCode] = useState('');
+  const [resendIn, setResendIn] = useState(0);
   const [busy, setBusy] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
   const [bioAvailable, setBioAvailable] = useState(false);
@@ -192,11 +193,10 @@ export function LoginScreen() {
   useEffect(() => () => { waAttempt.current = null; }, []);
 
   const finishSignIn = useCallback(async (session: LoginResult, { fromBiometric = false }: { fromBiometric?: boolean } = {}) => {
-    await signIn(session);
-    if (langOverride && langOverride !== session.broker.lang) {
-      api.setLang(langOverride).catch(() => undefined);
-      useAuth.getState().setLang(langOverride).catch(() => undefined);
-    }
+    const changedLang = Boolean(langOverride && langOverride !== session.broker.lang);
+    const effective = changedLang ? { ...session, broker: { ...session.broker, lang: langOverride! } } : session;
+    await signIn(effective);
+    if (changedLang) api.setLang(langOverride!).catch(() => undefined);
     if (!fromBiometric) {
       Promise.all([lockAvailable(), getBiometricHint(), wasBiometricPrompted()])
         .then(([canLock, hint, prompted]) => {
@@ -300,6 +300,11 @@ export function LoginScreen() {
     const id = setTimeout(() => setLate(true), NO_CODE_MS);
     return () => clearTimeout(id);
   }, [step, activeChannel]);
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const id = setTimeout(() => setResendIn((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [resendIn]);
 
   // What works right now, from the server. Until it answers (or on an older server) Telegram is assumed.
   const waOn = Boolean(trialOpts?.waAvailable);
@@ -396,6 +401,8 @@ export function LoginScreen() {
       setActiveChannel('telegram');
       setWaAttempt(null);
       setVerifyUrl(null);
+      setCode('');
+      setResendIn(30);
       setStep('code');
       setMessage({ text: (lang) => t(lang, 'codeSent'), bad: false });
     } catch (e) {
@@ -619,7 +626,7 @@ export function LoginScreen() {
             {tgOn && (late || !waPollToken) ? (
               <Button testID="wa-to-telegram" label={t(LANG, 'keepTelegram')} onPress={() => { setWaAttempt(null); if (mode === 'signup') startSignup('telegram'); else requestCode(); }} variant={waOn ? 'secondary' : 'primary'} disabled={busy} />
             ) : null}
-            <Button testID="wa-change-number" label={t(LANG, 'changeNumber')} onPress={() => { setWaAttempt(null); setStep('phone'); setVerifyUrl(null); setActiveChannel('telegram'); setMessage(null); }} variant="secondary" disabled={busy} />
+            <Button testID="wa-change-number" label={t(LANG, 'changeNumber')} onPress={() => { setWaAttempt(null); setStep('phone'); setCode(''); setVerifyUrl(null); setActiveChannel('telegram'); setMessage(null); }} variant="secondary" disabled={busy} />
           </View>
         ) : (
           <View style={styles.form}>
@@ -628,11 +635,11 @@ export function LoginScreen() {
             <Button testID="verify" label={t(LANG, 'verify')} onPress={verify} loading={busy} />
             {mode === 'signup' && verifyUrl ? (
               <>
-                <Button testID="resend-signup-code" label={t(LANG, 'resend')} onPress={requestCode} variant="secondary" disabled={busy} />
+                <Button testID="resend-signup-code" label={resendIn > 0 ? (LANG === 'ar' ? `${t(LANG, 'resend')} (${resendIn} ث)` : `${t(LANG, 'resend')} (${resendIn}s)`) : t(LANG, 'resend')} onPress={requestCode} variant="secondary" disabled={busy || resendIn > 0} />
                 <Button testID="reopen-tg" label={t(LANG, 'reopenTg')} onPress={() => { Linking.openURL(verifyUrl).catch(() => undefined); }} variant="secondary" disabled={busy} />
               </>
             ) : (
-              <Button label={t(LANG, 'resend')} onPress={requestCode} variant="secondary" disabled={busy} />
+              <Button label={resendIn > 0 ? (LANG === 'ar' ? `${t(LANG, 'resend')} (${resendIn} ث)` : `${t(LANG, 'resend')} (${resendIn}s)`) : t(LANG, 'resend')} onPress={requestCode} variant="secondary" disabled={busy || resendIn > 0} />
             )}
             {late && mode === 'signin' ? noCodeCard('noCodeTelegram') : null}
             {late && waOn ? <Button testID="tg-to-whatsapp" label={t(LANG, mode === 'signup' ? 'continueWhatsapp' : 'waLoginLink')} onPress={() => (mode === 'signup' ? startSignup('whatsapp') : startWaLogin())} variant="secondary" disabled={busy} /> : null}

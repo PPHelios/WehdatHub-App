@@ -183,8 +183,11 @@ export function SupportScreen() {
           testID="support-submit"
           label={L(lang, 'ابعت الطلب', 'Send request')}
           loading={createM.isPending}
-          disabled={!canSend}
-          onPress={() => createM.mutate()}
+          disabled={createM.isPending}
+          onPress={() => {
+            if (!canSend) { toast(L(lang, 'اكتب التفاصيل الأول.', 'Enter the details first.'), true); return; }
+            createM.mutate();
+          }}
         />
       </SectionCard>
 

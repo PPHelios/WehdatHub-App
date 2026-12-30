@@ -562,7 +562,7 @@ export function VoiceBar({ id, label, onFile, onError, onNote, disabled = false,
     </View>
   ) : (
     <GlassSurface elevation={false} style={[styles.pill, pillHeight, styles.input, sx.justifyContentCenter]}>
-      <Text style={{ color: colors.muted, textAlign: lang === 'ar' ? 'right' : 'left' }}>{label}</Text>
+      <Text style={{ color: colors.muted, width: '100%', textAlign: lang === 'ar' ? 'right' : 'left', writingDirection: lang === 'ar' ? 'rtl' : 'ltr' }}>{label}</Text>
     </GlassSurface>
   );
 

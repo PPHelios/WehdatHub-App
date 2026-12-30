@@ -385,10 +385,11 @@ export function SearchScreen({ initialMode, modeStamp }: { initialMode?: Assista
   const canMarkUpdate = rights.leads && !report && last?.status === 'done' && Boolean(last.response?.units)
     // Offered only when the words are about a person; on a plain unit search it covered the results.
     && (readLeadCommand(last.question) !== null || /عميل|ليد|عايز|عاوز|client|lead|wants/i.test(last.question));
+  const isUnlimited = Boolean(credits.data?.personal && credits.data.personal.limit === null && (!credits.data.agency || credits.data.agency.limit === null));
   // On Home the voice price waits until the box or a voice note is opened: there it lay over the first card's buttons.
-  const costKey = voiceConfirmOrigin !== null ? null : text.trim() ? 'costTyped' : turns.length || popoverOpen || noteOpen ? 'costVoice' : null;
+  const costKey = isUnlimited || voiceConfirmOrigin !== null ? null : text.trim() ? 'costTyped' : turns.length || popoverOpen || noteOpen ? 'costVoice' : null;
   const composer = (
-      <Animated.View style={[styles.composerStack, barSlide]}>
+      <Animated.View style={[styles.composerStack, { backgroundColor: colors.bg, paddingBottom: keyboardVisible ? 58 : 12 }, barSlide]}>
         <ComposerPopover
           visible={popoverOpen}
           mode={mode}
@@ -504,7 +505,7 @@ const styles = StyleSheet.create({
   invitation: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   toolsSheet: { flexGrow: 0 },
   composerFrame: { overflow: 'hidden' },
-  composerStack: { position: 'absolute', start: 22, end: 22, bottom: 12 },
+  composerStack: { position: 'absolute', start: 0, end: 0, bottom: 0, paddingHorizontal: 22, paddingTop: spacing.xs, paddingBottom: 12 },
   cost: { alignSelf: 'flex-end', paddingHorizontal: spacing.sm },
   modeChipRow: { flexDirection: 'row', marginBottom: spacing.xs },
   barBox: { padding: 4, borderRadius: 26, borderWidth: 1, shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 8 },

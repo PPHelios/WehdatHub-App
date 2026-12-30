@@ -20,7 +20,7 @@ export const OwnerMoneyScreen = ownerOnly(function OwnerMoney() {
   const agency = (id: string, name: string) => navigate('OwnerAgency', { id, name });
   const q = useQuery({ queryKey: ['platform', 'money'], queryFn: ({ signal }) => api.platformMoney(signal) });
   // The server sends each move as a positive amount; what went down shows with a minus.
-  const signed = (v: number, sign: 1 | -1) => egp(lang, sign * Math.abs(v));
+  const signed = (v: number, sign: 1 | -1) => egp(lang, v ? sign * Math.abs(v) : 0);
   return (
     <OwnerPage q={q} testID="owner-money">
       {(d) => (
@@ -29,8 +29,8 @@ export const OwnerMoneyScreen = ownerOnly(function OwnerMoney() {
           <Renewals d={d} lang={lang} onAgency={agency} />
           <SectionCard title={monthText(lang, d.month)}>
             <AmountHero label={odt(lang, 'trendCollected')} value={egp(lang, d.collected)} />
-            <MoneyRow label={odt(lang, 'aiCost')} value={egp(lang, -Math.abs(d.aiEgp))} />
-            <MoneyRow label={odt(lang, 'fixedCost')} value={egp(lang, -Math.abs(d.fixedEgp))} />
+            <MoneyRow label={odt(lang, 'aiCost')} value={egp(lang, d.aiEgp ? -Math.abs(d.aiEgp) : 0)} />
+            <MoneyRow label={odt(lang, 'fixedCost')} value={egp(lang, d.fixedEgp ? -Math.abs(d.fixedEgp) : 0)} />
             <MoneyRow label={odt(lang, 'profit')} value={egp(lang, d.profit)} tone={d.profit < 0 ? 'warn' : 'ok'} />
             {d.monthlyProfit === undefined ? null : <MoneyRow label={odt(lang, 'monthlyProfit')} value={egp(lang, d.monthlyProfit)} tone={d.monthlyProfit < 0 ? 'warn' : 'ok'} />}
           </SectionCard>

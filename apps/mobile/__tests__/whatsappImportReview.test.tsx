@@ -18,7 +18,7 @@ jest.mock('../src/usage', () => ({ usage: jest.fn() }));
 jest.mock('../src/errorReport', () => ({ reportError: jest.fn() }));
 jest.mock('../src/photoUpload', () => ({ uploadPhoto: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/planState', () => ({ ...jest.requireActual('../src/planState'), usePlanState: () => ({ phase: 'none', daysLeft: 30, manager: true, allowance: undefined }) }));
-jest.mock('../src/rights', () => ({ useRights: () => ({ manager: true, agencyOwner: false, dataEntry: false, addUnits: true }) }));
+jest.mock('../src/rights', () => ({ isSoloWorkspace: () => false, useRights: () => ({ manager: true, agencyOwner: false, dataEntry: false, addUnits: true }), useRightsState: () => ({ rights: { manager: true, agencyOwner: false, dataEntry: false, addUnits: true }, workspace: null }) }));
 jest.mock('../src/components/SmartImage', () => ({ SmartImage: () => null }));
 const mockAddListener = jest.fn((_ev: string, _fn: unknown) => jest.fn());
 const mockZip = { uri: 'file:///cache/chat.zip', name: 'chat.zip', type: 'application/zip' };
@@ -100,10 +100,10 @@ describe('the range step', () => {
     expect(readChat).not.toHaveBeenCalled();
     expect(screen.getByTestId('wa-chat-span').props.children).toMatch(/2026-09-01.*2026-10-24.*120|120/);
     expect(screen.queryByTestId('wa-range-last')).toBeNull();
-    expect(screen.getByTestId('wa-range-30').props.accessibilityState.selected).toBe(true);
-    expect(screen.getByTestId('wa-range-7').props.accessibilityState.selected).toBe(false);
-    await act(async () => { fireEvent.press(screen.getByTestId('wa-range-all')); });
+    // Fixture lastAt is 2026-10-24 (>30 days ago), so All is the default with no watermark.
     expect(screen.getByTestId('wa-range-all').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('wa-range-30').props.accessibilityState.selected).toBe(false);
+    expect(screen.getByTestId('wa-range-7').props.accessibilityState.selected).toBe(false);
     expect(screen.getByTestId('wa-range-count').props.children).toMatch(/18/);
     expect(screen.getByText(/Read 18 messages|اقرأ 18 رسالة/)).toBeTruthy();
     await act(async () => { fireEvent.press(screen.getByTestId('wa-range-read')); });

@@ -17,7 +17,7 @@ jest.mock('../src/usage', () => ({ usage: jest.fn() }));
 jest.mock('../src/errorReport', () => ({ reportError: jest.fn() }));
 jest.mock('../src/photoUpload', () => ({ uploadPhoto: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/planState', () => ({ ...jest.requireActual('../src/planState'), usePlanState: () => ({ phase: 'none', daysLeft: 30, manager: true, allowance: undefined }) }));
-jest.mock('../src/rights', () => ({ useRights: () => ({ manager: true, agencyOwner: false, dataEntry: false, addUnits: true }) }));
+jest.mock('../src/rights', () => ({ isSoloWorkspace: () => false, useRights: () => ({ manager: true, agencyOwner: false, dataEntry: false, addUnits: true }), useRightsState: () => ({ rights: { manager: true, agencyOwner: false, dataEntry: false, addUnits: true }, workspace: null }) }));
 jest.mock('../src/components/SmartImage', () => ({ SmartImage: () => null }));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), replace: jest.fn(), popTo: jest.fn(), dispatch: jest.fn(), addListener: jest.fn(() => jest.fn()) }),
@@ -117,7 +117,7 @@ describe('the Fix many at once card', () => {
     await open();
     await act(async () => { fireEvent.changeText(screen.getByTestId('wa-owner-all'), '123'); });
     await act(async () => { fireEvent.press(screen.getByTestId('wa-owner-apply')); });
-    expect(screen.getByTestId('wa-owner-bad')).toBeTruthy();
+    expect(screen.getByText(/موبايل بس|Mobile only/i)).toBeTruthy();
     expect(m.reviewUnit).not.toHaveBeenCalled();
   });
 });

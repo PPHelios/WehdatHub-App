@@ -21,6 +21,7 @@ import { toast } from '../components/Toast';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import { teamOptions } from '../queries';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import type { RootStackParams } from '../navigation';
 import { spacing, useTheme } from '../theme';
 
@@ -39,7 +40,8 @@ export function PortalEnquiryScreen() {
   const [brokerId, setBrokerId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const team = useQuery(teamOptions());
+  const { rights, workspace } = useRightsState();
+  const team = useQuery(teamOptions(!isSoloWorkspace(workspace) && (rights.team || rights.manager || rights.agencyOwner || rights.teamLead)));
 
   useEffect(() => {
     if (enquiry) return;

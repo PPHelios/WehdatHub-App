@@ -70,7 +70,7 @@ export function ColdCallsScreen() {
           <View style={styles.body}>
             <Text variant="body" weight="bold" style={{ color: colors.text }} numberOfLines={1}>{item.title}</Text>
             <View style={styles.metaRow}>
-              <Pill label={item.source_label} tone="primary" />
+              <Pill label={lang === 'ar' && item.source_label === 'Cold Call' ? 'قائمة مكالمات' : item.source_label} tone="primary" />
               {item.sheet_kind && item.sheet_kind !== 'leads' ? <Pill label={t(lang, item.sheet_kind === 'owners' ? 'cc_kind_owners' : 'cc_kind_mixed')} /> : null}
               {item.status !== 'active' ? <Pill label={t(lang, 'archived')} /> : null}
             </View>
@@ -119,13 +119,23 @@ export function ColdCallsScreen() {
             onRefresh={() => q.refetch()}
             onEndReached={() => { if (q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage(); }}
             ListEmptyComponent={
-              <EmptyView
-                icon="phone"
-                title={t(lang, 'cc_emptySheets')}
-                actionLabel={canUpload ? (lang === 'ar' ? 'ضيف شيت' : 'Add sheet') : status !== 'all' ? t(lang, 'tabAll') : undefined}
-                actionVariant={canUpload ? 'primary' : 'secondary'}
-                onAction={canUpload ? () => setShowImport(true) : status !== 'all' ? () => setStatus('all') : undefined}
-              />
+              status === 'archived' ? (
+                <EmptyView
+                  icon="phone"
+                  title={lang === 'ar' ? 'مفيش شيتات في الأرشيف' : 'No archived sheets'}
+                  actionLabel={t(lang, 'active')}
+                  actionVariant="secondary"
+                  onAction={() => setStatus('active')}
+                />
+              ) : (
+                <EmptyView
+                  icon="phone"
+                  title={t(lang, 'cc_emptySheets')}
+                  actionLabel={canUpload ? (lang === 'ar' ? 'ضيف شيت' : 'Add sheet') : status !== 'all' ? t(lang, 'tabAll') : undefined}
+                  actionVariant={canUpload ? 'primary' : 'secondary'}
+                  onAction={canUpload ? () => setShowImport(true) : status !== 'all' ? () => setStatus('all') : undefined}
+                />
+              )
             }
           />
         )}

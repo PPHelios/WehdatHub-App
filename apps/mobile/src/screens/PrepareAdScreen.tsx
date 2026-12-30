@@ -218,7 +218,7 @@ export function PrepareAdScreen() {
           <BusySwitch testID="ad-logo" accessibilityLabel={s.logo} value={Boolean(opts.logo)} onValueChange={(v) => pick('logo', v)} />
         </View>
         {opts.logo && !ad.hasLogo ? <Text testID="ad-no-logo" variant="caption" style={{ color: colors.muted }}>{s.noLogo}</Text> : null}
-        {canEditLogo ? <Button testID="ad-logo-settings" variant="secondary" size="sm" label={s.logoSettings} onPress={() => nav.navigate('Ads', { initialTab: 'logo' })} /> : null}
+        {canEditLogo && ad.hasLogo ? <Button testID="ad-logo-settings" variant="secondary" size="sm" label={s.logoSettings} onPress={() => nav.navigate('Ads', { initialTab: 'logo' })} /> : null}
         {ad.hooks.length ? (
           <View style={styles.section}>
             <Text variant="caption" style={{ color: colors.muted }}>{s.hooks}</Text>

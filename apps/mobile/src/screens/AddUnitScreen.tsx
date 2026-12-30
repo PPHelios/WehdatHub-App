@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PressableScale } from '../components/PressableScale';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../components/AppText';
 import type { ScrollViewInstance } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -108,6 +108,12 @@ export function AddUnitScreen() {
   const [failedCheck, setFailedCheck] = useState(Boolean(route.params?.importId));
   const [ack, setAck] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const [progress, setProgress] = useState(0);
   const saveKey = useRef(newSaveKey());
   const dirty = useRef(false);
@@ -350,7 +356,10 @@ export function AddUnitScreen() {
 
   const save = async (force = false) => {
     if (saveDisabled) return;
-    if (saveBlocked) return goToFirst();
+    if (saveBlocked) {
+      toast(lang === 'ar' ? 'كمّل البيانات المطلوبة الأول.' : 'Complete the required fields first.', true);
+      return goToFirst();
+    }
     // A look-alike unit asks before anything is uploaded; accepting it once (the switch or Save anyway) is never asked again.
     const accepted = force || dupAck;
     if (!editCode && !accepted && review?.duplicate) {
@@ -532,11 +541,11 @@ export function AddUnitScreen() {
 
         <View style={panel} {...anchor(1)}>
           <SectionHead title={L.step1} />
-          <Field testID="describe" label={importId ? (lang === 'en' ? '💬 Original message (to compare with the fields below)' : '💬 الرسالة الأصلية (للمقارنة مع البيانات تحت)') : t(lang, 'describePlaceholder')} value={describe} onChangeText={onDescribe} multiline />
+          <Field testID="describe" label={importId ? (lang === 'en' ? '💬 Original message (to compare with the fields below)' : '💬 الرسالة الأصلية (للمقارنة مع البيانات تحت)') : t(lang, 'describePlaceholder')} value={describe} onChangeText={onDescribe} multiline style={importId ? { maxHeight: 160 } : undefined} />
           {importId ? null : (
             <>
-              <Button testID="fill" label={`${t(lang, 'fillBtn')} (${lang === 'ar' ? '١ رصيد' : '1 credit'})`} onPress={() => runFill({ describe })} disabled={!describe.trim()} />
-              <VoiceBar compact id="unit" label={`${t(lang, 'micUnit')} (${lang === 'ar' ? '٣ رصيد' : '3 credits'})`} onFile={onVoice} onError={setError} />
+              <Button testID="fill" label={`${t(lang, 'fillBtn')} (${lang === 'ar' ? '1 رصيد' : '1 credit'})`} onPress={() => runFill({ describe })} disabled={!describe.trim()} />
+              <VoiceBar compact id="unit" label={`${t(lang, 'micUnit')} (${lang === 'ar' ? '3 رصيد' : '3 credits'})`} onFile={onVoice} onError={setError} />
             </>
           )}
           {notice ? (
@@ -632,6 +641,7 @@ export function AddUnitScreen() {
         {editCode ? null : <Button label={t(lang, 'discardDraft')} variant="secondary" onPress={discard} />}
       </ScrollView>
 
+      {!keyboardVisible ? (
       <View style={[styles.bar, { backgroundColor: colors.card, borderColor: colors.border }]} testID="unit-bar">
         {failedCheck && saveBlocked && !saving ? (
           <PressableScale soft testID="save-summary" accessibilityRole="button" onPress={goToFirst} hitSlop={8}>
@@ -640,6 +650,7 @@ export function AddUnitScreen() {
         ) : null}
         <Button testID="save-unit" label={saving ? `${t(lang, 'saving')} ${Math.round(progress * 100)}%` : t(lang, 'saveUnit')} progress={saving ? progress : undefined} onPress={() => save(false)} loading={saving} disabled={saveDisabled} />
       </View>
+      ) : null}
       <Sheet visible={Boolean(leaveAsk)} onClose={() => setLeaveAsk(null)} title={t(lang, 'leaveTitle')} testID="leave-sheet">
         <Text style={{ color: colors.muted }}>{t(lang, 'leaveBody')}</Text>
         <Button testID="leave-stay" variant="secondary" label={t(lang, 'stay')} onPress={() => setLeaveAsk(null)} />

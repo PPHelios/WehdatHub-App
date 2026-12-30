@@ -3,7 +3,7 @@ import { PressableScale } from '../components/PressableScale';
 import { ScrollView, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiClientError } from '@wehdathub/shared';
@@ -68,7 +68,7 @@ export function ColdCallSheetScreen() {
   const [noteRow, setNoteRow] = useState<ColdCallRow | null>(null);
   const [inlineNote, setInlineNote] = useState('');
   const [undoRow, setUndoRow] = useState<ColdCallRow | null>(null);
-  const [undoDnc, setUndoDnc] = useState(false);
+  const [undoKind, setUndoKind] = useState<'wrong' | 'dnc' | 'no_answer'>('wrong');
   const [ask, setAsk] = useState<ChoiceAsk | null>(null);
   // Calling: the row to log an outcome for after Call, and a row kept open by "Save and stay" / the unit question.
   const [logRow, setLogRow] = useState<ColdCallRow | null>(null);
@@ -113,11 +113,18 @@ export function ColdCallSheetScreen() {
     [qc, queryKey],
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!sheetId) return;
+      void qc.invalidateQueries({ queryKey: ['coldCalls', 'next', sheetId] });
+      void qc.invalidateQueries({ queryKey: ['coldCalls', 'sheet', sheetId] });
+    }, [qc, sheetId]),
+  );
+
   const handleMutationError = useCallback(
     (err: unknown) => {
       const msg = errorText(err, lang);
       setErrorMsg(msg);
-      toast(msg, true);
       if (err instanceof ApiClientError && err.status === 409) {
         void qc.invalidateQueries({ queryKey: ['coldCalls', 'next', sheetId] });
         const latest = err.extra?.row as ColdCallRow | undefined;
@@ -162,7 +169,7 @@ export function ColdCallSheetScreen() {
       setCallbackRow(null);
       applyRowUpdate(res.row);
       setUndoRow(res.undoable ? res.row : null);
-      setUndoDnc(res.undoKind === 'dnc');
+      setUndoKind(res.undoKind === 'dnc' ? 'dnc' : res.undoKind === 'no_answer' ? 'no_answer' : 'wrong');
       setLogRow(null);
       setStayRow(null);
       if (res.callbackCancelled) toast(t(lang, 'cc_callbackCancelled'), true);
@@ -191,6 +198,7 @@ export function ColdCallSheetScreen() {
     mutationFn: (row: ColdCallRow) => api.unblockColdCallRow(row.id),
     onSuccess: async (res) => {
       tick();
+      setUndoRow(null);
       applyRowUpdate(res.row);
       toast(t(lang, 'cc_unblocked'));
       await qc.invalidateQueries({ queryKey: ['coldCalls'] });
@@ -201,12 +209,12 @@ export function ColdCallSheetScreen() {
   const assignRowMut = useMutation({
     mutationFn: ({ row, assigneeId }: { row: ColdCallRow; assigneeId: string | null }) =>
       api.assignColdCallRow(row.id, assigneeId, row.version),
-    onSuccess: async (res) => {
+    onSuccess: async (res, vars) => {
       tick();
       setErrorMsg(null);
       setAssignTarget(null);
       applyRowUpdate(res.row);
-      toast(t(lang, 'cc_rowAssigned'));
+      toast(vars.assigneeId ? t(lang, 'cc_rowAssigned') : (lang === 'ar' ? 'اتشال التوزيع' : 'Row unassigned'));
       await qc.invalidateQueries({ queryKey: ['coldCalls'] });
     },
     onError: handleMutationError,
@@ -310,6 +318,7 @@ export function ColdCallSheetScreen() {
             ...(prefill.ownerPhone ? { owner_phone: prefill.ownerPhone } : {}),
             ...(prefill.ownerName ? { owner_name: prefill.ownerName } : {}),
             ...(prefill.compound ? { compound: prefill.compound } : {}),
+            ...(prefill.notes ? { notes: prefill.notes } : {}),
             ...(f.property_type ? { property_type: f.property_type } : {}),
             ...(f.area_value != null ? { area_value: String(f.area_value) } : {}),
             ...(f.bedrooms != null ? { bedrooms: String(f.bedrooms) } : {}),
@@ -386,19 +395,24 @@ export function ColdCallSheetScreen() {
         onOpenConvert={openConvert}
         onConvertOwner={(row, stay) => convertOwnerMut.mutate({ row, ...(stay ? { stay } : {}) })}
         onOpenLead={(ref) => nav.navigate('Lead', { ref })}
+        onOpenCreateUnit={openCreateUnit}
         onMore={setMoreRow}
+        onAssignRow={(row) => setAssignTarget({ kind: 'row', row })}
       />
     ),
-    [brokers.length, calling, convertOwnerMut, isDataEntry, lang, nav, openCallback, openConvert, rights.manager, sheet?.sheet_kind, solo, statusMut, unblockMut],
+    [brokers.length, calling, convertOwnerMut, isDataEntry, lang, nav, openCallback, openConvert, openCreateUnit, rights.manager, sheet?.sheet_kind, solo, statusMut, unblockMut],
   );
+
+  React.useLayoutEffect(() => {
+    nav.setOptions({ title: sheet?.title || route.params?.title || t(lang, 'coldCalls') });
+  }, [lang, nav, route.params?.title, sheet?.title]);
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <View style={[styles.topBar, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
-        {sheet?.title ? <Text weight="bold">{sheet.title}</Text> : null}
         {sheet ? <View style={styles.topRow}>
           <View style={styles.flex}>
-            <Text variant="caption" style={{ color: colors.muted }}>{sheet.source_label} · {t(lang, 'cc_unworked')} ({counts?.unworked ?? 0})</Text>
+            <Text variant="caption" style={{ color: colors.muted }}>{lang === 'ar' && sheet.source_label === 'Cold Call' ? 'قائمة مكالمات' : sheet.source_label} · {t(lang, 'cc_unworked')} ({counts?.unworked ?? 0})</Text>
           </View>
           {(rights.manager || sheet.canManage) ? <Button home testID="cc-sheet-menu" size="sm" variant="secondary" label={t(lang, 'cc_manageSheet')} onPress={() => setSheetMenu(true)} /> : null}
         </View> : null}
@@ -419,7 +433,7 @@ export function ColdCallSheetScreen() {
         {undoRow ? (
           <View testID="cc-undo-banner" style={[styles.errorBanner, { backgroundColor: colors.cardSubtle, borderColor: colors.border }]}>
             <Icon name="alert" color={colors.text} size={16} />
-            <Text variant="caption" style={[styles.flex, { color: colors.text }]}>{t(lang, undoDnc ? 'cc_dncSaved' : 'cc_wrongSaved')}</Text>
+            <Text variant="caption" style={[styles.flex, { color: colors.text }]}>{t(lang, undoKind === 'dnc' ? 'cc_dncSaved' : undoKind === 'no_answer' ? 'cc_noAnswerSaved' : 'cc_wrongSaved')}</Text>
             <Button testID="cc-undo" size="sm" variant="secondary" label={t(lang, 'cc_undo')} loading={undoMut.isPending} onPress={() => undoMut.mutate(undoRow)} />
           </View>
         ) : null}
@@ -528,13 +542,13 @@ export function ColdCallSheetScreen() {
         onShowReview={() => setShowReview(true)}
         onShowBlocked={() => setShowBlocked(true)}
         onAssignSheet={() => setAssignTarget({ kind: 'sheet' })}
-        onAskArchive={(archived) => setAsk({ title: t(lang, archived ? 'cc_archiveSheet' : 'cc_restoreSheet'), body: t(lang, 'cc_archiveConfirm'), actions: [{ label: t(lang, 'save'), variant: 'primary', onPress: () => archiveSheetMut.mutate(archived) }] })}
+        onAskArchive={(archived) => setAsk({ title: t(lang, archived ? 'cc_archiveSheet' : 'cc_restoreSheet'), body: t(lang, 'cc_archiveConfirm'), actions: [{ label: t(lang, archived ? 'cc_archiveSheet' : 'cc_restoreSheet'), variant: 'primary', onPress: () => archiveSheetMut.mutate(archived) }] })}
       />
       {showRuns && sheet && rights.manager ? <ColdCallRunsSheet sheetId={sheetId} archived={sheet.status === 'archived'} lang={lang} onClose={() => setShowRuns(false)} /> : null}
       <ChoiceSheet ask={ask} onClose={() => setAsk(null)} cancelLabel={t(lang, 'cancel')} testID="cc-confirm-sheet" />
       {showResults && sheet ? <ColdCallResultsSheet sheetId={sheetId} lang={lang} onClose={() => setShowResults(false)} /> : null}
       {showReview && sheet ? <ColdCallReviewSheet sheetId={sheetId} lang={lang} onClose={() => setShowReview(false)} /> : null}
-      {showBlocked ? <ColdCallBlockedSheet lang={lang} onClose={() => setShowBlocked(false)} /> : null}
+      {showBlocked ? <ColdCallBlockedSheet lang={lang} onClose={() => { setShowBlocked(false); setUndoRow(null); }} /> : null}
       <LogOutcomeSheet
         logRow={logRow}
         lang={lang}
@@ -544,6 +558,7 @@ export function ColdCallSheetScreen() {
         onStatus={(row, next) => statusMut.mutate({ row, next })}
         onAskDnc={(row) => setAsk({ title: t(lang, 'cc_dncAsk'), body: t(lang, 'cc_dncAskBody'), actions: [{ label: t(lang, 'cc_do_not_contact'), variant: 'danger', testID: 'cc-dnc-confirm', onPress: () => statusMut.mutate({ row, next: 'do_not_contact' }) }] })}
         onOpenCallback={openCallback}
+        onOpenConvert={openConvert}
       />
       <CallbackSheet
         callbackRow={callbackRow}
@@ -560,6 +575,7 @@ export function ColdCallSheetScreen() {
       />
       <AssignSheet
         assignTarget={assignTarget}
+        sheetRowCount={allRowsCount}
         lang={lang}
         brokers={brokers}
         assignPending={assignRowMut.isPending || assignSheetMut.isPending}

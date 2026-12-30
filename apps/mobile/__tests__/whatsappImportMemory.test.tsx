@@ -18,7 +18,7 @@ jest.mock('../src/usage', () => ({ usage: jest.fn() }));
 jest.mock('../src/errorReport', () => ({ reportError: jest.fn() }));
 jest.mock('../src/photoUpload', () => ({ uploadPhoto: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/planState', () => ({ ...jest.requireActual('../src/planState'), usePlanState: () => ({ phase: 'none', daysLeft: 30, manager: true, allowance: undefined }) }));
-jest.mock('../src/rights', () => ({ useRights: () => ({ manager: true, agencyOwner: false, dataEntry: false, addUnits: true }) }));
+jest.mock('../src/rights', () => ({ isSoloWorkspace: () => false, useRights: () => ({ manager: true, agencyOwner: false, dataEntry: false, addUnits: true }), useRightsState: () => ({ rights: { manager: true, agencyOwner: false, dataEntry: false, addUnits: true }, workspace: null }) }));
 jest.mock('../src/components/SmartImage', () => ({ SmartImage: () => null }));
 const mockAddListener = jest.fn((_ev: string, _fn: unknown) => jest.fn());
 const mockZip = { uri: 'file:///cache/chat.zip', name: 'chat.zip', type: 'application/zip' };

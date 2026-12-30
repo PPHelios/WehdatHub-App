@@ -8,6 +8,7 @@ import { deliveryOf, developerOf, factPills, pageWindow, placeOf, projectName, S
 import { t } from '../i18n';
 import { fill, pt } from '../projectText';
 import { radius, spacing, useTheme } from '../theme';
+import { Icon } from './Icon';
 import { Pill } from './Pill';
 import { usePhotoGlide } from './SharedPhoto';
 import { SmartImage } from './SmartImage';
@@ -51,8 +52,14 @@ export function ProjectCardView({ p, lang, onOpen, onSend }: { p: ProjectCard; l
   return (
     <View testID="project-card" style={[styles.card, elev('md'), { backgroundColor: colors.card, borderColor: colors.border }]}>
       <PressableScale soft accessibilityRole="button" accessibilityLabel={projectName(p, lang)} onPress={onOpen ? () => { glide.remember(); onOpen(); } : undefined} disabled={!onOpen} style={styles.top} testID={p.id ? `project-${p.id}` : undefined}>
-        <View style={[styles.cover, { backgroundColor: colors.border }]}>
-          {p.cover_url ? <SmartImage uri={p.cover_url} style={styles.coverImg} sharedTag={glide.tag} /> : null}
+        <View style={[styles.cover, { backgroundColor: p.cover_url ? colors.border : colors.primarySoft }]}>
+          {p.cover_url ? (
+            <SmartImage uri={p.cover_url} style={styles.coverImg} sharedTag={glide.tag} />
+          ) : (
+            <View style={styles.coverPlaceholder}>
+              <Icon name="building" color={colors.primaryInk} size={36} />
+            </View>
+          )}
           {status ? <View style={styles.badge}><Pill solid tone="primary" label={status} /></View> : null}
         </View>
         <View style={styles.body}>
@@ -125,6 +132,7 @@ const styles = StyleSheet.create({
   top: { gap: 0 },
   cover: { height: 150, justifyContent: 'flex-start', alignItems: 'flex-start' },
   coverImg: { ...StyleSheet.absoluteFill },
+  coverPlaceholder: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   badge: { margin: spacing.sm },
   body: { padding: spacing.md, gap: spacing.xs },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },

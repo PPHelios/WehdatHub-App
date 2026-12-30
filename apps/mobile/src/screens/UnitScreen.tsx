@@ -331,7 +331,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     currency: u.currency,
     lang,
     dealType: u.dealType,
-    rentPeriod: u.rentPeriod,
+    rentPeriod: u.rentPeriod ?? (u.dealType === 'rent' ? 'monthly' : null),
     fallbackText: u.priceText,
   });
   const floor = floorFact(u, lang);

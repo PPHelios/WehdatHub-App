@@ -11,6 +11,7 @@ import { waitDuration } from '../dates';
 import { stageLabel, t } from '../i18n';
 import { reminderLine } from '../reminderLine';
 import { sampleStop } from '../sample';
+import { isSoloAccount } from '../soloAccount';
 import { useTheme } from '../theme';
 import { AppText as Text } from './AppText';
 import { Avatar, hidesAvatar, useRoleRing } from './Avatar';
@@ -132,11 +133,11 @@ function StuckLeadsCard({ card, lang, ar, collapsible, hideOpenList, num, reassi
                     {!item.when && vState && vState !== 'planned' ? <UrgencyBadge testID={`viewing-state-${item.ref}`} tone="ok" label={t(lang, vState === 'booked' ? 'vs_booked' : 'vs_confirmed')} /> : null}
                   </View>
                 </PressableScale>
-                {/* A call on the asker's own list carries no id: their name is not repeated on every row. */}
-                {item.when && !item.assigneeId ? null : <View style={styles.leadMeta}>
+                {/* A call on the asker's own list carries no id, and solo brokers own every lead: their name is not repeated on every row. */}
+                {(item.when && !item.assigneeId) || (isSoloAccount() && !doneTo && !Number.isFinite(minutes)) ? null : <View style={styles.leadMeta}>
                   {doneTo ? (
                     <Pill tone="ok" label={`→ ${doneTo}`} />
-                  ) : item.assignee ? (
+                  ) : isSoloAccount() ? null : item.assignee ? (
                     <View style={styles.assigneeInline}>
                       {/* A hidden face keeps its place, so names stay in one column. */}
                       <View style={styles.face}><Avatar name={item.assignee} uri={item.avatarUrl} size={28} hidden={item.avatarHidden} /></View>

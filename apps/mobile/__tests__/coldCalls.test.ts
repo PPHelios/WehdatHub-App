@@ -17,6 +17,7 @@ const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn(), setOptions: jest.fn() }),
   useRoute: () => ({ params: mockRouteParams }),
+  useFocusEffect: () => {},
 }));
 
 jest.mock('../src/layout', () => ({

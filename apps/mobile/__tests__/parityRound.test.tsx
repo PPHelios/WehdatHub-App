@@ -9,7 +9,7 @@ import { api } from '../src/api';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
-jest.mock('../src/api', () => ({ api: { createDeal: jest.fn(), saveSearch: jest.fn(), savedSearches: jest.fn(), savedSearch: jest.fn(), deleteSavedSearch: jest.fn(), saveDeveloper: jest.fn(), saveProject: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { createDeal: jest.fn(), saveSearch: jest.fn(), savedSearches: jest.fn(), savedSearch: jest.fn(), renameSavedSearch: jest.fn(), deleteSavedSearch: jest.fn(), saveDeveloper: jest.fn(), saveProject: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
@@ -42,13 +42,19 @@ test('a saved search can alert on new matches (a client request)', async () => {
   await waitFor(() => expect(m.saveSearch).toHaveBeenCalledWith('tok', 'Client A', true));
 });
 
-test('saved searches list, open and delete', async () => {
+test('saved searches list, open, rename and delete', async () => {
   m.savedSearches.mockResolvedValue({ items: [{ id: 's1', name: 'Hyde Park', total: 4, fresh: 1 }], max: 50 });
   m.savedSearch.mockResolvedValue({ name: 'Hyde Park', total: 4, items: [] });
+  m.renameSavedSearch.mockResolvedValue({ ok: true, name: 'New Cairo' });
   m.deleteSavedSearch.mockResolvedValue({ ok: true });
   await wrap(<SavedSearchesScreen />);
   await fireEvent.press(await screen.findByTestId('saved-s1'));
   await waitFor(() => expect(m.savedSearch).toHaveBeenCalledWith('s1'));
+  await fireEvent.press(screen.getByTestId('saved-rename-s1'));
+  await fireEvent.changeText(screen.getByTestId('saved-rename-input-s1'), 'New Cairo');
+  await fireEvent.press(screen.getByTestId('saved-rename-save-s1'));
+  await waitFor(() => expect(m.renameSavedSearch).toHaveBeenCalledWith('s1', 'New Cairo'));
+  await waitFor(() => expect(screen.getByTestId('saved-delete-s1')).toBeTruthy());
   await fireEvent.press(screen.getByTestId('saved-delete-s1'));
   await waitFor(() => expect(m.deleteSavedSearch).toHaveBeenCalledWith('s1'));
 });

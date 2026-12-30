@@ -16,7 +16,7 @@ jest.mock('../src/usage', () => ({ usage: jest.fn() }));
 jest.mock('../src/errorReport', () => ({ reportError: jest.fn() }));
 jest.mock('../src/photoUpload', () => ({ uploadPhoto: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/planState', () => ({ ...jest.requireActual('../src/planState'), usePlanState: () => ({ phase: 'none', daysLeft: 30, manager: true, allowance: undefined }) }));
-jest.mock('../src/rights', () => ({ useRights: () => ({ manager: true, agencyOwner: false, dataEntry: false, addUnits: true }) }));
+jest.mock('../src/rights', () => ({ isSoloWorkspace: () => false, useRights: () => ({ manager: true, agencyOwner: false, dataEntry: false, addUnits: true }), useRightsState: () => ({ rights: { manager: true, agencyOwner: false, dataEntry: false, addUnits: true }, workspace: null }) }));
 jest.mock('../src/components/SmartImage', () => ({ SmartImage: () => null }));
 const mockNavigate = jest.fn();
 const mockAddListener = jest.fn(() => jest.fn());
@@ -95,7 +95,7 @@ const ready = async () => {
   return t;
 };
 const summary = () => screen.getByTestId('wa-summary').props.children as string;
-const saveLabel = (n: number) => screen.getByText(new RegExp(`^(Save ${n} units|احفظ ${n} وحدة)$`));
+const saveLabel = (n: number) => screen.getByText(n === 1 ? /^(Save 1 unit|احفظ وحدة واحدة)$/ : new RegExp(`^(Save ${n} units|احفظ ${n} وحدة)$`));
 const ticked = (id: string) => screen.getByTestId(`wa-pick-${id}`).props.accessibilityState.checked as boolean;
 
 test('the codes are checked once after the read: update, taken and new show their badge; videos are counted', async () => {
@@ -415,11 +415,11 @@ test('a failed code check says so and Try again runs it again', async () => {
   expect(screen.getByTestId('wa-badge-taken')).toBeTruthy();
 });
 
-test('a card draws at most 4 photos and a +N chip; the chip shows the rest', async () => {
+test('a card draws at most 3 photos and a +N chip; the chip shows the rest', async () => {
   await open();
-  expect(screen.getByTestId('wa-photo-1-3')).toBeTruthy();
-  expect(screen.queryByTestId('wa-photo-1-4')).toBeNull();
-  expect(screen.getByText('+16')).toBeTruthy();
+  expect(screen.getByTestId('wa-photo-1-2')).toBeTruthy();
+  expect(screen.queryByTestId('wa-photo-1-3')).toBeNull();
+  expect(screen.getByText('+17')).toBeTruthy();
   await act(async () => { fireEvent.press(screen.getByTestId('wa-more-1')); });
   expect(screen.getByTestId('wa-photo-1-19')).toBeTruthy();
 });

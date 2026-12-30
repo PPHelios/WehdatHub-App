@@ -63,7 +63,7 @@ export function LeasesScreen() {
         {expired ? <Text weight="bold">{t(lang, 'leaseActionExpired')}</Text> : null}
         {soon ? <Text weight="bold">{t(lang, 'leaseActionSoon')}</Text> : null}
       </View> : undefined}
-      ListEmptyComponent={<EmptyView title={t(lang, unassigned ? 'leasesAllAssigned' : 'leasesEmpty')} icon="key" actionLabel={t(lang, 'openUnits')} onAction={() => nav.navigate('UnitsList')} />}
+      ListEmptyComponent={<EmptyView title={t(lang, unassigned ? 'leasesAllAssigned' : 'leasesEmpty')} icon="key" actionLabel={lang === 'ar' ? 'افتح الصفقات' : 'Open deals'} onAction={() => nav.navigate('DealsHub')} />}
       renderItem={({ item: z }) => {
         const days = z.daysLeft;
         const status = z.done ? (t(lang, 'leaseActionHandled'))

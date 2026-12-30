@@ -7,7 +7,7 @@ import { api } from '../src/api';
 
 jest.mock('../src/api', () => ({ api: { team: jest.fn(), assignLead: jest.fn() } }));
 let mockRights: Record<string, boolean> = {};
-jest.mock('../src/rights', () => ({ useRights: () => mockRights }));
+jest.mock('../src/rights', () => ({ isSoloWorkspace: () => false, useRights: () => mockRights, useRightsState: () => ({ rights: mockRights, workspace: null }) }));
 
 const m = api as unknown as Record<string, jest.Mock>;
 const leads = [{ ref: 'L-1', version: 2 }, { ref: 'L-2', version: 5 }] as unknown as ApiLead[];

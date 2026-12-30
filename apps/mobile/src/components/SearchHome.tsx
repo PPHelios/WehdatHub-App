@@ -59,7 +59,7 @@ const arMinutes = (m: number) => (m === 1 ? 'دقيقة' : m === 2 ? 'دقيقت
 export const defaultHomeScope = (role?: string): HomeScope => (role === 'team_lead' ? 'team' : ['owner', 'manager', 'admin'].includes(role ?? '') ? 'agency' : 'me');
 
 /** The room the floating search box takes at the bottom of the page. */
-const DOCK_SPACE = 90;
+const DOCK_SPACE = 136;
 
 export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, children, onHomeContext, leadWindow, setLeadWindow, scope, setScope, scrollRef, onViewportHeight, onScrollY }: {
   // Held by the parent: Home is unmounted while a chat shows and must come back with the same window and scope.
@@ -497,7 +497,7 @@ export function SearchHome({ openQueue: _openQueue, onTryPrompt, invitation, chi
       options={scopes.map((s) => ({ value: s, label: t(lang, s === 'agency' ? 'scopeAgency' : s === 'team' ? 'scopeTeam' : 'scopeMe') }))} />
   ) : null;
   const ready = !all && !loading && !failed;
-  const restTitle = attention ? `${t(lang, 'hxAttention')} · ${attention.scopeName}` : t(lang, 'sh_rightNow');
+  const restTitle = attention ? (scopes.length > 1 ? `${t(lang, 'hxAttention')} · ${attention.scopeName}` : t(lang, 'hxAttention')) : t(lang, 'sh_rightNow');
   const titles: Record<SectionId, string | null> = {
     today: todayShown ? t(lang, 'sh_secToday') : null,
     urgent: ready && sections.urgent.length ? t(lang, 'pc_urgent') : null,

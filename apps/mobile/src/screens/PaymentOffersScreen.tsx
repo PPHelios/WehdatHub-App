@@ -12,6 +12,7 @@ import { EmptyView, ErrorView, Loading } from '../components/StateViews';
 import { errorText } from '../errors';
 import { t } from '../i18n';
 import type { RootStackParams } from '../navigation';
+import { isSoloWorkspace, useRightsState } from '../rights';
 import { py } from '../paymentText';
 import { spacing, useTheme } from '../theme';
 
@@ -22,7 +23,9 @@ export function PaymentOffersScreen() {
   const s = py(lang);
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const params = useRoute<RouteProp<RootStackParams, 'PaymentOffers'>>().params;
-  const [filter, setFilter] = useState<'all' | 'needs_approval'>(params?.status === 'needs_approval' ? 'needs_approval' : 'all');
+  const { workspace } = useRightsState();
+  const solo = isSoloWorkspace(workspace);
+  const [filter, setFilter] = useState<'all' | 'needs_approval'>(params?.status === 'needs_approval' && !solo ? 'needs_approval' : 'all');
   const filters = { lead: params?.lead, unit: params?.unit, project: params?.project, ...(filter === 'all' ? {} : { status: filter }) };
   const q = useInfiniteQuery({
     queryKey: ['paymentOffers', 'list', filters],
@@ -33,9 +36,11 @@ export function PaymentOffersScreen() {
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
-      <View style={styles.pad}>
-        <Chips<'all' | 'needs_approval'> testID="offers-filter" value={filter} onChange={setFilter} options={[{ value: 'all', label: s.all }, { value: 'needs_approval', label: s.waiting }]} />
-      </View>
+      {!solo ? (
+        <View style={styles.pad}>
+          <Chips<'all' | 'needs_approval'> testID="offers-filter" value={filter} onChange={setFilter} options={[{ value: 'all', label: s.all }, { value: 'needs_approval', label: s.waiting }]} />
+        </View>
+      ) : null}
       {q.isPending ? <Loading kind="lines" label={t(lang, 'loading')} /> : q.isError && !q.data ? <ErrorView message={errorText(q.error, lang)} retryLabel={t(lang, 'retry')} onRetry={async () => { await q.refetch(); }} /> : (
         <FlashList
           data={items}
