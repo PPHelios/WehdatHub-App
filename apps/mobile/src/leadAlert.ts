@@ -1,5 +1,5 @@
 import { Linking } from 'react-native';
-import notifee, { AndroidImportance, EventType, type Event } from '@notifee/react-native';
+import notifee, { AndroidImportance, AndroidVisibility, EventType, type Event } from '@notifee/react-native';
 import { PALETTE } from '@wehdathub/shared';
 import { api } from './api';
 import { useAuth } from './auth';
@@ -25,7 +25,7 @@ export function leadAlertOf(data: Record<string, unknown> | undefined): LeadAler
 
 export async function showLeadAlert(a: LeadAlert): Promise<void> {
   try {
-    const channelId = await notifee.createChannel({ id: CHANNEL, name: 'ليدز جديدة · New leads', importance: AndroidImportance.HIGH });
+    const channelId = await notifee.createChannel({ id: CHANNEL, name: 'ليدز جديدة · New leads', importance: AndroidImportance.HIGH, visibility: AndroidVisibility.PUBLIC });
     await notifee.displayNotification({
       id: `lead-${a.ref}`,
       title: a.title,
@@ -37,6 +37,7 @@ export async function showLeadAlert(a: LeadAlert): Promise<void> {
         smallIcon: 'ic_notification',
         color: PALETTE.light['action-1'],
         importance: AndroidImportance.HIGH,
+        visibility: AndroidVisibility.PUBLIC,
         pressAction: { id: 'default', launchActivity: 'default' },
         actions: [
           { title: a.call, pressAction: { id: 'call', launchActivity: 'default' } },

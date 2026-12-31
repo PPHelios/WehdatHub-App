@@ -14,6 +14,14 @@ test('an alert opens the lead or the unit it names, and nothing else', () => {
   expect(screenFor('/app/cold-calls/abc-1')).toEqual({ name: 'ColdCallSheet', params: { id: 'abc-1' } });
   expect(screenFor('/app/review')).toEqual({ name: 'ReviewList', params: undefined });
   expect(screenFor('/app/deals/D-0007')).toEqual({ name: 'Deals', params: { moneyRef: 'D-0007' } });
+  expect(screenFor('/app/links')).toEqual({ name: 'Links', params: {} });
+  expect(screenFor('/app/links?status=opened&q=NH-V12')).toEqual({ name: 'Links', params: { opened: true, search: 'NH-V12' } });
+  expect(screenFor('/app/links?q=PUB+1&days=30')).toEqual({ name: 'Links', params: { search: 'PUB 1', days: 30 } });
+  expect(screenFor('/app/compare')).toEqual({ name: 'Compare', params: undefined });
+  expect(screenFor('/app/searches')).toEqual({ name: 'SavedSearches', params: undefined });
+  expect(screenFor('/app/catalogue/projects/proj-1')).toEqual({ name: 'Project', params: { id: 'proj-1', name: '' } });
+  expect(screenFor('/app/catalogue/projects/proj-1/sheets/sh-2')).toEqual({ name: 'PriceSheet', params: { projectId: 'proj-1', sheetId: 'sh-2' } });
+  expect(screenFor('/app/owners/11111111-2222-3333-4444-555555555555')).toEqual({ name: 'Owner', params: { id: '11111111-2222-3333-4444-555555555555', name: '' } });
   expect(screenFor('/app/notifications')).toEqual({ name: 'Inbox', params: undefined });
   expect(screenFor('/app/usage#plan')).toEqual({ name: 'Usage', params: undefined });
   expect(screenFor('/app/dashboard?days=7')).toEqual({ name: 'Dashboard', params: undefined });

@@ -4,6 +4,7 @@ import { getApps, initializeApp } from '@react-native-firebase/app';
 import { getCrashlytics, recordError, setAttribute, setCrashlyticsCollectionEnabled } from '@react-native-firebase/crashlytics';
 import { fixLabel } from './hotUpdater';
 import { getInitialNotification, getMessaging, getToken, onMessage, onNotificationOpenedApp, onTokenRefresh, requestPermission, setBackgroundMessageHandler } from '@react-native-firebase/messaging';
+import notifee, { AndroidImportance, AndroidVisibility } from '@notifee/react-native';
 import type { AppConfig, LeadTab } from '@wehdathub/shared';
 import { api } from './api';
 import { forgetPushToken, pushToken, pushTokenForgotten, setPushToken } from './pushToken';
@@ -25,6 +26,12 @@ export type Screen =
   | { name: 'Leases'; params: undefined }
   | { name: 'Sources'; params: undefined }
   | { name: 'ReviewList'; params: undefined }
+  | { name: 'Links'; params: { search?: string; opened?: boolean; days?: number } }
+  | { name: 'Compare'; params: undefined }
+  | { name: 'SavedSearches'; params: undefined }
+  | { name: 'Owner'; params: { id: string; name: string } }
+  | { name: 'Project'; params: { id: string; name: string } }
+  | { name: 'PriceSheet'; params: { projectId: string; sheetId: string } }
   | { name: 'SupportTicket'; params: { id: number } }
   | { name: 'OwnerSupport'; params: undefined }
   | PaymentPlace
@@ -54,6 +61,24 @@ export function screenFor(url: unknown): Screen | null {
   if (list) return { name: 'LeadsList', params: list[1] ? { tab: list[1] as LeadTab } : {} };
   const sheet = /\/cold-calls\/([A-Za-z0-9-]{1,60})(?:[/?#]|$)/.exec(s);
   if (sheet) return { name: 'ColdCallSheet', params: { id: sheet[1] } };
+  const priceSheet = /\/app\/catalogue\/projects\/([A-Za-z0-9-]{1,60})\/sheets\/([A-Za-z0-9-]{1,60})(?:[/?#]|$)/.exec(s);
+  if (priceSheet) return { name: 'PriceSheet', params: { projectId: priceSheet[1], sheetId: priceSheet[2] } };
+  const project = /\/app\/catalogue\/projects\/([A-Za-z0-9-]{1,60})(?:[/?#]|$)/.exec(s);
+  if (project) return { name: 'Project', params: { id: project[1], name: '' } };
+  const ownerRow = /\/app\/owners\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i.exec(s);
+  if (ownerRow) return { name: 'Owner', params: { id: ownerRow[1], name: '' } };
+  const links = /\/app\/links(?:\?([^#]*))?(?:#.*)?$/.exec(s);
+  if (links) {
+    const query = links[1] ?? '';
+    const q = /(?:^|&)q=([^&]+)/.exec(query)?.[1];
+    const search = q ? decodeURIComponent(q.replace(/\+/g, ' ')) : undefined;
+    const opened = /(?:^|&)status=opened(?:&|$)/.test(query) || undefined;
+    const daysMatch = /(?:^|&)days=(7|30|90)(?:&|$)/.exec(query)?.[1];
+    const days = daysMatch ? Number(daysMatch) : undefined;
+    return { name: 'Links', params: { ...(search ? { search } : {}), ...(opened ? { opened } : {}), ...(days ? { days } : {}) } };
+  }
+  if (/\/app\/compare(?:[/?#]|$)/.test(s)) return { name: 'Compare', params: undefined };
+  if (/\/app\/searches(?:[/?#]|$)/.test(s)) return { name: 'SavedSearches', params: undefined };
   const deal = /\/deals\/(D-\d+)/i.exec(s);
   if (deal) return { name: 'Deals', params: { moneyRef: deal[1].toUpperCase() } };
   const page = /\/app\/(notifications|usage|dashboard|leases|sources)(?:[?#]|$)/.exec(s);
@@ -159,10 +184,29 @@ export async function onBackgroundMessage(msg: { data?: Record<string, unknown> 
   if (alert) await showLeadAlert(alert);
 }
 
+export const GENERAL_CHANNEL = 'general';
+
+/** Creates the high-importance default channel used for standard alerts so they show on the lock screen with sound. */
+async function ensureGeneralChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    await notifee.createChannel({
+      id: GENERAL_CHANNEL,
+      name: 'تنبيهات عامة · Alerts',
+      importance: AndroidImportance.HIGH,
+      visibility: AndroidVisibility.PUBLIC,
+      sound: 'default',
+    });
+  } catch {
+    /* channel creation is best effort; the OS still delivers with defaults */
+  }
+}
+
 /** Asks for permission, saves this phone's token on the server, keeps it fresh and opens the screen an alert points to. */
 export async function startPush(open: (s: Screen) => void, received: (text: string, screen: Screen | null) => void | Promise<void>, tapped?: (notificationId: string) => void): Promise<() => void> {
   const stops: Array<() => void> = [];
   try {
+    await ensureGeneralChannel();
     if (!(await allowed())) {
       setPushStatus('denied');
       return () => undefined;

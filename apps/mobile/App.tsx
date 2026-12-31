@@ -186,7 +186,7 @@ export default function App() {
     const open = (url?: string | null) => {
       const s = screenFor(url);
       if (!s) return;
-      const go = () => navigationRef.navigate(s.name, s.params as never);
+      const go = () => openPlace(navigationRef.navigate as never, s);
       whenNavReady(go);
     };
     Linking.getInitialURL().then(open).catch(() => undefined);
