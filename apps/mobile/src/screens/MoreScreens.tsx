@@ -196,6 +196,7 @@ export function CompareScreen() {
   const { colors } = useTheme();
   const lang = currentLang();
   const qc = useQueryClient();
+  const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const recent = useQuery({ queryKey: ['recentComparisons'], queryFn: api.recentComparisons });
   const [stopHash, setStopHash] = useState<string | null>(null);
   const stop = async (hash: string) => {
@@ -207,6 +208,7 @@ export function CompareScreen() {
     } catch (e) { toast(errorText(e, lang), true); }
   };
   const params = useRoute<RouteProp<RootStackParams, 'Compare'>>().params;
+  const focus = params?.focus;
   const [codes, setCodes] = useState(() => Array.from({ length: 5 }, (_, i) => params?.codes?.[i] ?? ''));
   const [url, setUrl] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -218,24 +220,30 @@ export function CompareScreen() {
   };
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
-      <Text style={{ color: colors.muted }}>{t(lang, 'slMax')}</Text>
-      {codes.map((c, i) => <UnitCodePicker key={i} lang={lang} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} testID={`compare-code-${i}`} />)}
-      {msg ? <Text testID="compare-msg" style={{ color: colors.danger }}>{msg}</Text> : null}
-      {url ? <View style={styles.row}><Text testID="compare-url" selectable style={[styles.flex, { color: colors.text }]}>{url}</Text><CopyButton testID="compare-copy" text={url} kind="compare_link" /></View> : null}
-      {url ? <Button testID="compare-send" variant="secondary" label={t(lang, 'shareLink')} onPress={() => { if (!sampleStop()) Share.share({ message: url }).catch(() => {}); }} /> : null}
-      <Button testID="compare-make" label={t(lang, 'mrMakeLink')} loading={busy} disabled={busy} onPress={make} />
+      {!focus ? <>
+        <Text style={{ color: colors.muted }}>{t(lang, 'slMax')}</Text>
+        {codes.map((c, i) => <UnitCodePicker key={i} lang={lang} label={`${t(lang, 'mrCode')} ${i + 1}`} value={c} onChangeText={(v) => setCodes(codes.map((x, j) => (j === i ? v : x)))} testID={`compare-code-${i}`} />)}
+        {msg ? <Text testID="compare-msg" style={{ color: colors.danger }}>{msg}</Text> : null}
+        {url ? <View style={styles.row}><Text testID="compare-url" selectable style={[styles.flex, { color: colors.text }]}>{url}</Text><CopyButton testID="compare-copy" text={url} kind="compare_link" /></View> : null}
+        {url ? <Button testID="compare-send" variant="secondary" label={t(lang, 'shareLink')} onPress={() => { if (!sampleStop()) Share.share({ message: url }).catch(() => {}); }} /> : null}
+        <Button testID="compare-make" label={t(lang, 'mrMakeLink')} loading={busy} disabled={busy} onPress={make} />
+      </> : null}
       <Gate q={recent}>
-        {(d) => <Panel>
-          <Text weight="bold">{lang === 'ar' ? 'مقارناتك السابقة' : 'Your earlier comparisons'}</Text>
-          {d.items.length ? d.items.map((link) => <View key={link.token_hash}>
+        {(d) => {
+          const items = focus ? d.items.filter((link) => link.token_hash === focus) : d.items;
+          return <Panel>
+            <Text weight="bold">{focus ? t(lang, 'linksOpenComparison') : lang === 'ar' ? 'مقارناتك السابقة' : 'Your earlier comparisons'}</Text>
+            {items.length ? items.map((link) => <View key={link.token_hash}>
               <View style={styles.row}>
-            <Text style={styles.flex}>{link.codes.join(' · ')}{'\n'}{dayText(lang, link.created_at)} · {fill(t(lang, 'dlOpens'), { n: link.open_count })}</Text>
-            <Button testID={`compare-stop-${link.token_hash}`} variant="secondary" label={t(lang, 'dlStop')} onPress={() => setStopHash(link.token_hash)} />
-          </View>
+                <Text style={styles.flex}>{link.codes.join(' · ')}{'\n'}{dayText(lang, link.created_at)} · {fill(t(lang, 'dlOpens'), { n: link.open_count })}</Text>
+                <Button testID={`compare-stop-${link.token_hash}`} variant="secondary" label={t(lang, 'dlStop')} onPress={() => setStopHash(link.token_hash)} />
+              </View>
+              <Button testID={`compare-activity-${link.token_hash}`} variant="quiet" label={t(lang, 'linksViewActivity')} onPress={() => nav.navigate('SentLinks', { focus: `compare:${link.token_hash}` })} />
               {link.answers?.length ? <Text testID={`compare-answers-${link.token_hash}`} style={{ color: colors.muted }}>{link.answers.map((x) => `${x.code}: ${t(lang, ANSWER_KEY[x.answer])}${x.reason ? ` (${t(lang, REASON_KEY[x.reason])})` : ''}`).join('\n')}</Text> : null}
               <RecordAnswer id={link.token_hash} codes={link.codes} onSaved={() => { void qc.invalidateQueries({ queryKey: ['recentComparisons'] }); }} />
-            </View>) : <Text>{t(lang, 'ixNone')}</Text>}
-        </Panel>}
+            </View>) : <Text>{t(lang, focus ? 'linksFocusMissing' : 'ixNone')}</Text>}
+          </Panel>;
+        }}
       </Gate>
       <ChoiceSheet ask={stopHash ? { title: t(lang, 'dlStopAsk'), actions: [{ label: t(lang, 'dlStop'), testID: 'compare-stop-confirm', variant: 'danger', onPress: () => { stop(stopHash); } }] } : null} onClose={() => setStopHash(null)} cancelLabel={t(lang, 'cancel')} />
     </ScrollView>

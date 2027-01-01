@@ -61,7 +61,7 @@ function LinkOpensSheet({ hash, title, lang, onClose }: { hash: string; title: s
 
 const KIND_LABEL = { unit: 'units', compare: 'linksCompare', offer: 'linksOffers' } as const;
 
-const LinkItem = memo(function LinkItemView({ x, lang, index }: { x: SentLinkRow; lang: Lang; index: number }) {
+const LinkItem = memo(function LinkItemView({ x, lang, index, comparisonDetails }: { x: SentLinkRow; lang: Lang; index: number; comparisonDetails: boolean }) {
   const { colors } = useTheme();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const [open, setOpen] = useState(false);
@@ -107,6 +107,7 @@ const LinkItem = memo(function LinkItemView({ x, lang, index }: { x: SentLinkRow
         <View style={styles.wrapRow}>
           {Array.from(new Set(codes)).map((code) => <Button key={code} variant="quiet" label={`${t(lang, 'unit')} · ${code}`} disabled={revoke.isPending} onPress={() => nav.push('Unit', { code })} />)}
           {leadRef ? <Button variant="quiet" label={`${t(lang, 'leadsTab')} · ${leadRef}`} disabled={revoke.isPending} onPress={() => nav.push('Lead', { ref: leadRef })} /> : null}
+          {comparisonDetails && id ? <Button testID="link-comparison-details" variant="quiet" label={t(lang, 'linksOpenComparison')} disabled={revoke.isPending} onPress={() => nav.navigate('Compare', { focus: id })} /> : null}
           {kind === 'offer' && x.can_view_offer && id ? <Button variant="quiet" label={t(lang, 'linksOpenOffer')} disabled={revoke.isPending} onPress={() => nav.push('PaymentOffer', { id })} /> : null}
           {canStop ? <Button testID="link-stop" variant="quiet" label={t(lang, 'dlStop')} loading={revoke.isPending} onPress={stop} /> : null}
         </View>
@@ -160,7 +161,13 @@ function SentLinksList({ picked }: { picked?: SentLinksParams }) {
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.rows) ?? [], [list.data]);
   const total = list.data?.pages[0]?.total ?? 0;
   const summary = list.data?.pages[0]?.summary;
-  const renderItem = useCallback(({ item, index }: { item: SentLinkRow; index: number }) => <LinkItem x={item} lang={lang} index={index} />, [lang]);
+  const comparisons = useQuery({
+    queryKey: ['recentComparisons'],
+    queryFn: api.recentComparisons,
+    enabled: rows.some((row) => row.kind === 'compare'),
+  });
+  const comparisonIds = useMemo(() => new Set(comparisons.data?.items.map((item) => item.token_hash)), [comparisons.data]);
+  const renderItem = useCallback(({ item, index }: { item: SentLinkRow; index: number }) => <LinkItem x={item} lang={lang} index={index} comparisonDetails={item.kind === 'compare' && Boolean(item.id && comparisonIds.has(item.id))} />, [lang, comparisonIds]);
   const activeFilters = status !== 'all' || sort !== 'activity' || broker !== 'all' || team !== 'all' || channel !== 'all';
   const clear = () => {
     setStatus('all'); setSort('activity'); setBroker('all'); setTeam('all'); setChannel('all');

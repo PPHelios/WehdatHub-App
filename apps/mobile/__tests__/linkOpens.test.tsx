@@ -9,7 +9,7 @@ import { api } from '../src/api';
 const mockNavigate = jest.fn();
 const mockRoute = { params: undefined as { focus: string } | undefined };
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useRoute: () => mockRoute }));
-jest.mock('../src/api', () => ({ api: { sentLinkHistory: jest.fn(), linkOpens: jest.fn(), revokeLink: jest.fn(), notificationsInbox: jest.fn(), notificationRead: jest.fn() } }));
+jest.mock('../src/api', () => ({ api: { sentLinkHistory: jest.fn(), linkOpens: jest.fn(), revokeLink: jest.fn(), recentComparisons: jest.fn(), notificationsInbox: jest.fn(), notificationRead: jest.fn() } }));
 const m = api as unknown as Record<string, jest.Mock>;
 const HASH = 'a'.repeat(64);
 
@@ -80,4 +80,32 @@ test('an inbox alert opens the exact row independently of date and open filters'
   expect(m.sentLinkHistory).toHaveBeenLastCalledWith({ focus, page: 0 }, expect.anything());
   expect(screen.queryByTestId('link-stop')).toBeNull();
   mockRoute.params = undefined;
+});
+
+test('a comparison in Sent Links opens its permitted matching detail', async () => {
+  const focus = `compare:${HASH}`;
+  mockRoute.params = { focus };
+  m.sentLinkHistory.mockResolvedValue({ rows: [{ kind: 'compare', id: HASH, token_hash: HASH, codes: ['A-1', 'B-2'] }], total: 1, pages: 1, page: 0 });
+  m.recentComparisons.mockResolvedValue({ items: [{ token_hash: HASH }] });
+  await render(
+    <SafeAreaInsetsContext.Provider value={{ top: 0, bottom: 0, left: 0, right: 0 }}>
+      <QueryClientProvider client={new QueryClient()}><LinksScreen /></QueryClientProvider>
+    </SafeAreaInsetsContext.Provider>,
+  );
+  await fireEvent.press(await screen.findByTestId('link-comparison-details'));
+  expect(mockNavigate).toHaveBeenCalledWith('Compare', { focus: HASH });
+  mockRoute.params = undefined;
+});
+
+test('Most opened requests the corresponding server sort', async () => {
+  m.sentLinkHistory.mockResolvedValue({ rows: [], total: 0, pages: 1, page: 0 });
+  await render(
+    <SafeAreaInsetsContext.Provider value={{ top: 0, bottom: 0, left: 0, right: 0 }}>
+      <QueryClientProvider client={new QueryClient()}><LinksScreen /></QueryClientProvider>
+    </SafeAreaInsetsContext.Provider>,
+  );
+  await fireEvent.press(await screen.findByTestId('links-filters'));
+  await fireEvent.press(await screen.findByTestId('links-sort'));
+  await fireEvent.press(await screen.findByTestId('links-sort-opt-most-opened'));
+  await waitFor(() => expect(m.sentLinkHistory).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'most-opened' }), expect.anything()));
 });

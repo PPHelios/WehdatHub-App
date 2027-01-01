@@ -12,7 +12,8 @@ import { useAuth } from '../src/auth';
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../src/api', () => ({ api: { me: jest.fn(), catalogue: jest.fn(), compare: jest.fn(), recentComparisons: jest.fn().mockResolvedValue({ items: [] }), revokeLink: jest.fn(), dashboard: jest.fn().mockResolvedValue({ days: 30, weekly: [], sources: [], pipeline: {}, unassigned: 0, uncontacted: 0, overdue: 0, units: { active: 0, stale: 0 }, deals: { n: 0, commission: 0, value: 0 }, leads: 0, board: [] }), team: jest.fn().mockResolvedValue({ items: [] }), calendar: jest.fn().mockResolvedValue({ items: [] }), leads: jest.fn().mockResolvedValue({ items: [], more: false, total: 0, offset: 0, limit: 20 }), portalEnquiries: jest.fn().mockResolvedValue({ items: [] }) } }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }), useRoute: () => ({ params: { id: 'p1', name: 'P' } }) }));
+const mockMoreNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockMoreNavigate, goBack: jest.fn() }), useRoute: () => ({ params: { id: 'p1', name: 'P' } }) }));
 const m = api as unknown as Record<string, jest.Mock>;
 const wrap = async (ui: React.ReactElement, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
   await render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
@@ -30,7 +31,9 @@ test('earlier comparisons can be stopped after confirmation', async () => {
   m.recentComparisons.mockResolvedValueOnce({ items: [{ token_hash: 'old', codes: ['A-1', 'B-2'], open_count: 2, created_at: '2026-12-10T08:00:00Z' }] });
   m.revokeLink.mockResolvedValue({ ok: true });
   await wrap(<CompareScreen />);
-  await fireEvent.press(await screen.findByTestId('compare-stop-old'));
+  await fireEvent.press(await screen.findByTestId('compare-activity-old'));
+  expect(mockMoreNavigate).toHaveBeenCalledWith('SentLinks', { focus: 'compare:old' });
+  await fireEvent.press(screen.getByTestId('compare-stop-old'));
   expect(m.revokeLink).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('compare-stop-confirm'));
   await waitFor(() => expect(screen.queryByTestId('compare-stop-old')).toBeNull());

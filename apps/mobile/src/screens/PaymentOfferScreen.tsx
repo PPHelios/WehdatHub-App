@@ -89,6 +89,7 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
         <Text variant="heading" accessibilityRole="header" style={{ color: colors.text }}>{o.title || o.code}</Text>
         <Text variant="display" style={{ color: colors.primaryInk }}>{money(lang, o.price, o.currency)}</Text>
         <OfferStatusPills offer={o} lang={lang} />
+        {o.sent_at ? <Button testID="offer-activity" variant="quiet" label={t(lang, 'linksViewActivity')} onPress={() => nav.navigate('SentLinks', { focus: `offer:${o.id}` })} /> : null}
         {who && o.lead ? <Button size="sm" variant="quiet" testID="offer-lead" label={who} onPress={() => nav.navigate('Lead', { ref: o.lead!.ref })} /> : who ? <Text style={{ color: colors.text }}>{who}</Text> : null}
         {o.price_date ? <Text variant="caption" style={{ color: colors.muted }}>{pf(lang, 'priceAt', { d: day(o.price_date) })}</Text> : null}
       </SectionCard>

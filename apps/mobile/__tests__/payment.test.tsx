@@ -180,3 +180,11 @@ test('the payment offers tab renders the list inline instead of a button', async
   expect(await screen.findByTestId('offers-filter')).toBeTruthy();
   expect(screen.queryByTestId('hub-open-payment-offers')).toBeNull();
 });
+
+test('a sent payment offer opens its exact link activity', async () => {
+  mockParams = { id: 'o1' };
+  m.paymentOffer.mockResolvedValue({ offer: { ...offer, sent_at: '2026-12-30T10:00:00Z' } });
+  await show(<PaymentOfferScreen />);
+  await fireEvent.press(await screen.findByTestId('offer-activity'));
+  expect(mockNavigate).toHaveBeenCalledWith('SentLinks', { focus: 'offer:o1' });
+});
