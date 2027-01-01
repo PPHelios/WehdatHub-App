@@ -11,7 +11,8 @@ import { forgetPushToken, pushToken, pushTokenForgotten, setPushToken } from './
 import { applyReadSync } from './tray';
 import { leadAlertOf, showLeadAlert } from './leadAlert';
 import { ownerPlace, type OwnerPlace } from './ownerDash';
-import { paymentPlace, type PaymentPlace } from './navFromServer';
+import type { SentLinksParams } from './navigation';
+import { linksPlace, paymentPlace, type PaymentPlace } from './navFromServer';
 
 export type Screen =
   | { name: 'Lead'; params: { ref: string } }
@@ -26,7 +27,7 @@ export type Screen =
   | { name: 'Leases'; params: undefined }
   | { name: 'Sources'; params: undefined }
   | { name: 'ReviewList'; params: undefined }
-  | { name: 'Links'; params: { search?: string; opened?: boolean; days?: number } }
+  | { name: 'Links'; params: SentLinksParams }
   | { name: 'Compare'; params: undefined }
   | { name: 'SavedSearches'; params: undefined }
   | { name: 'Owner'; params: { id: string; name: string } }
@@ -47,6 +48,8 @@ export function screenFor(url: unknown): Screen | null {
   if (owner) return owner;
   const payment = paymentPlace(s);
   if (payment) return payment;
+  const links = linksPlace(s);
+  if (links) return links;
   const lead = /\/leads?\/(L-\d{3,})/i.exec(s);
   if (lead) return { name: 'Lead', params: { ref: lead[1].toUpperCase() } };
   const unit = /\/units?\/([A-Za-z0-9][A-Za-z0-9-]{0,39})(?:[/?#]|$)/.exec(s);
@@ -67,16 +70,6 @@ export function screenFor(url: unknown): Screen | null {
   if (project) return { name: 'Project', params: { id: project[1], name: '' } };
   const ownerRow = /\/app\/owners\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i.exec(s);
   if (ownerRow) return { name: 'Owner', params: { id: ownerRow[1], name: '' } };
-  const links = /\/app\/links(?:\?([^#]*))?(?:#.*)?$/.exec(s);
-  if (links) {
-    const query = links[1] ?? '';
-    const q = /(?:^|&)q=([^&]+)/.exec(query)?.[1];
-    const search = q ? decodeURIComponent(q.replace(/\+/g, ' ')) : undefined;
-    const opened = /(?:^|&)status=opened(?:&|$)/.test(query) || undefined;
-    const daysMatch = /(?:^|&)days=(7|30|90)(?:&|$)/.exec(query)?.[1];
-    const days = daysMatch ? Number(daysMatch) : undefined;
-    return { name: 'Links', params: { ...(search ? { search } : {}), ...(opened ? { opened } : {}), ...(days ? { days } : {}) } };
-  }
   if (/\/app\/compare(?:[/?#]|$)/.test(s)) return { name: 'Compare', params: undefined };
   if (/\/app\/searches(?:[/?#]|$)/.test(s)) return { name: 'SavedSearches', params: undefined };
   const deal = /\/deals\/(D-\d+)/i.exec(s);
@@ -186,7 +179,7 @@ export async function onBackgroundMessage(msg: { data?: Record<string, unknown> 
 
 export const GENERAL_CHANNEL = 'general';
 
-/** Creates the high-importance default channel used for standard alerts so they show on the lock screen with sound. */
+/** Creates the high-importance default channel used for standard alerts so they can show on the lock screen with sound and system privacy controls. */
 async function ensureGeneralChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   try {
@@ -194,7 +187,7 @@ async function ensureGeneralChannel(): Promise<void> {
       id: GENERAL_CHANNEL,
       name: 'تنبيهات عامة · Alerts',
       importance: AndroidImportance.HIGH,
-      visibility: AndroidVisibility.PUBLIC,
+      visibility: AndroidVisibility.PRIVATE,
       sound: 'default',
     });
   } catch {

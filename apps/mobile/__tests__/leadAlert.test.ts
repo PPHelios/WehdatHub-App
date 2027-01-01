@@ -14,6 +14,8 @@ test('a lead alert shows with Call and I reached them; other messages are not le
   const shown = (notifee.displayNotification as jest.Mock).mock.calls[0][0];
   expect(shown.android.actions.map((a: { title: string }) => a.title)).toEqual(['Call', 'I reached them']);
   expect(shown.android.smallIcon).toBe('ic_notification');
+  expect(notifee.createChannel).toHaveBeenCalledWith(expect.objectContaining({ importance: 4, visibility: 0, sound: 'default' }));
+  expect(shown.android).toEqual(expect.objectContaining({ importance: 4, visibility: 0, sound: 'default' }));
   expect(shown.data).toEqual({ ref: 'L-0007', url: '/app/leads/L-0007' });
 });
 

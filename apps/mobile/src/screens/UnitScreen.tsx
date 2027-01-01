@@ -40,6 +40,7 @@ import { DURATION } from '../motion';
 import { PhoneText } from '../components/PhoneText';
 import { Pill } from '../components/Pill';
 import { Chip } from '../components/Chip';
+import { PreviousShare, SentLinkHistory, sentLinkFocus } from '../components/SentLinkHistory';
 import { Section, SectionGroup } from '../components/Section';
 import { sharePhotos } from '../sharePhotos';
 import { authHeaders, sampleStop } from '../sample';
@@ -221,6 +222,12 @@ export function UnitScreen({ code }: { code?: string } = {}) {
   const [pickLead, setPickLead] = useState(false);
   const [recipient, setRecipient] = useState<ApiLead | null>(null);
   const [leadSharing, setLeadSharing] = useState(false);
+  const previousShare = useQuery({
+    queryKey: ['sentLinks', 'previous', unitCode, recipient?.ref],
+    queryFn: ({ signal }) => api.sentLinkHistory({ unit: unitCode, leadRef: recipient?.ref, kind: 'unit', sort: 'sent' }, signal),
+    enabled: pickLead && Boolean(recipient),
+    retry: false,
+  }).data?.rows[0];
   const sendToLead = async () => {
     if (!recipient || leadSharing) return;
     setLeadSharing(true);
@@ -281,6 +288,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
     setClientErr(null);
     try {
       const { url } = await timed('client_link', () => api.unitShareLink(unitCode, clientLang(), to || undefined), { kind: to ? 'to_client' : 'open' });
+      void qc.invalidateQueries({ queryKey: ['sentLinks'] });
       setPickClient(false);
       const shared = await Share.share({ message: url });
       if (shared.action === Share.sharedAction) track('link_shared');
@@ -463,6 +471,7 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           </View>
         ) : null}
         <SectionGroup testID="unit-rows">
+          {!rights.dataEntry ? <SentLinkHistory key={u.code} unit={u.code} /> : null}
           {active && !u.isPrimary ? <OwnerConfirm code={u.code} mode="pending" /> : null}
           {paymentFacts.length ? <Section testID="sec-payment" title={t(lang, 'unitPayPlan')} value={`${paymentFacts[0].label} ${paymentFacts[0].value}`}>
             <View testID="unit-payment" style={styles.section}>
@@ -516,7 +525,11 @@ export function UnitScreen({ code }: { code?: string } = {}) {
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.leadSheet} contentContainerStyle={styles.leadModal}>
             {recipient ? <>
               <Text style={{ color: colors.text }}>{[unitCode, recipient.name, recipient.ref, recipient.phones[0] ? '•••' + recipient.phones[0].slice(-4) : null].filter(Boolean).join(' · ')}</Text>
-              <Button testID="unit-confirm-lead-send" label={lang === 'ar' ? 'افتح واتساب لليد ده' : 'Open WhatsApp for this lead'} loading={leadSharing} onPress={sendToLead} />
+              {previousShare ? <PreviousShare row={previousShare} disabled={leadSharing} onActivity={() => {
+                setPickLead(false);
+                afterSheet(() => nav.push('SentLinks', { focus: sentLinkFocus(previousShare), unit: unitCode, leadRef: recipient.ref, leadLabel: recipient.name ?? undefined }))();
+              }} /> : null}
+              <Button testID="unit-confirm-lead-send" label={previousShare ? t(lang, 'linksSendAgain') : lang === 'ar' ? 'افتح واتساب لليد ده' : 'Open WhatsApp for this lead'} loading={leadSharing} onPress={sendToLead} />
               <Button variant="secondary" label={lang === 'ar' ? 'اختار ليد تاني' : 'Choose another lead'} disabled={leadSharing} onPress={() => setRecipient(null)} />
             </> : <LeadPicker onPick={setRecipient} />}
             <Button variant="secondary" label={t(lang, 'cancel')} disabled={leadSharing} onPress={() => setPickLead(false)} />

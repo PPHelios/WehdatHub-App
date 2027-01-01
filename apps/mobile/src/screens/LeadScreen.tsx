@@ -23,6 +23,7 @@ import { TimelineEntry } from '../components/TimelineEntry';
 import { Pill } from '../components/Pill';
 import { stageTone } from '../components/LeadCard';
 import { Field } from '../components/Field';
+import { SentLinkHistory } from '../components/SentLinkHistory';
 import { Section, SectionGroup } from '../components/Section';
 import { ActionDock } from '../components/ActionDock';
 import { HubTabs } from '../components/HubTabs';
@@ -210,7 +211,7 @@ function LeadRequests({ lead, canWork, initialAdding = false }: { lead: ApiLead;
   </>;
 }
 
-export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
+export function LeadScreen({ leadRef, onHistoryNavigate }: { leadRef?: string; onHistoryNavigate?: () => void } = {}) {
   const { colors } = useTheme();
   const lang = currentLang();
   const routeParams = useRoute<RouteProp<RootStackParams, 'Lead'>>().params;
@@ -522,6 +523,7 @@ export function LeadScreen({ leadRef }: { leadRef?: string } = {}) {
         ) : <Button testID="fu-pick" variant="secondary" label={t(lang, 'addFollowUp')} disabled={act.isPending} onPress={() => openSchedule('call')} />}
       {Boolean(q.data.showingAt) ? <Button testID="lead-calendar" variant="secondary" label={t(lang, 'addToCalendar')} onPress={() => shareFile(() => api.leadCalendar(lead.ref), 'noOpenViewing')} /> : null}
       </>) : null}
+      {rights.leads ? <SentLinkHistory key={lead.ref} leadRef={lead.ref} leadLabel={lead.name ?? undefined} onNavigate={onHistoryNavigate} /> : null}
       {(canCollaborate && !isClosed) || canAssign || rights.agencyOwner || canManage ? <SectionGroup testID="lead-rows">
         {!isSolo && canWork && !isClosed ? <LeadHelpAskRow lead={lead} lang={lang} onUpdated={() => { void qc.invalidateQueries({ queryKey: ['lead', lead.ref] }); }} /> : null}
         {canCollaborate && !isClosed ? <Section testID="sec-note" title={t(lang, 'addNote')}>

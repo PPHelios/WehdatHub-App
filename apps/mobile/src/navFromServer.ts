@@ -1,3 +1,4 @@
+import type { SentLinksParams } from './navigation';
 import type { Nav, NavItem, NavLabel, Rights } from '@wehdathub/shared';
 import { ICON_NAMES } from './components/Icon';
 import type { IconName } from './components/Icon';
@@ -38,6 +39,25 @@ export function paymentPlace(url: string): PaymentPlace | null {
   const target = { ...of('unit'), ...of('project') };
   // With neither there is nothing to calculate on: the offers of that lead, or all of them.
   return Object.keys(target).length ? { name: 'PaymentCalculator', params: { ...target, ...of('lead') } } : { name: 'PaymentOffers', params: of('lead') };
+}
+
+export function linksPlace(s: string): { name: 'Links'; params: SentLinksParams } | null {
+  const links = /\/app\/links(?:\?([^#]*))?(?:#.*)?$/.exec(s);
+  if (links) {
+    let query: URLSearchParams;
+    try {
+      query = new URLSearchParams(links[1]);
+    } catch {
+      return { name: 'Links', params: {} };
+    }
+    const focus = query.get('focus');
+    if (focus && /^(unit|compare|offer):[A-Za-z0-9-]{1,128}$/.test(focus)) return { name: 'Links', params: { focus } };
+    const search = query.get('q');
+    const opened = query.get('status') === 'opened';
+    const days = Number(query.get('days'));
+    return { name: 'Links', params: { ...(search && !search.includes('\uFFFD') ? { search } : {}), ...(opened ? { opened } : {}), ...([7, 30, 90].includes(days) ? { days } : {}) } };
+  }
+  return null;
 }
 
 /** The website's icon names the app draws under another name. */

@@ -56,7 +56,7 @@ function Offer({ offer: o }: { offer: PaymentOffer }) {
   const [commission, setCommission] = useState(() => (o.commission?.pct ? `${o.commission.pct}%` : String(o.commission?.amount ?? '')));
   const [currency, setCurrency] = useState(o.commission?.currency || o.currency);
 
-  const refresh = () => Promise.all([['paymentOffer', o.id], ['paymentOffers'], ...(o.lead ? [['lead', o.lead.ref]] : [])].map((queryKey) => qc.invalidateQueries({ queryKey })));
+  const refresh = () => Promise.all([['paymentOffer', o.id], ['paymentOffers'], ['sentLinks'], ...(o.lead ? [['lead', o.lead.ref]] : [])].map((queryKey) => qc.invalidateQueries({ queryKey })));
   const act = async (run: () => Promise<unknown>) => {
     try {
       await run();

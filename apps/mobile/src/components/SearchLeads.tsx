@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParams } from '../navigation';
 import { AskResults } from './AskResults';
+import { PreviousShare, sentLinkFocus } from './SentLinkHistory';
 import { Field } from './Field';
 import { normalizeSearchWords } from '../searchCapabilities';
 import { useDebounced } from '../useDebounced';
@@ -51,7 +52,9 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
   const [matchRef, setMatchRef] = useState<string>();
   const [adjustments, setAdjustments] = useState<LeadMatchAdjustments>();
   const [editing, setEditing] = useState<LeadMatchAdjustments>();
+  const [sharePick, setSharePick] = useState<{ requestId: string; code: string }>();
   const selectMatch = (ref: string) => {
+    setSharePick(undefined);
     setAdjustments(undefined);
     setEditing(undefined);
     setPrimaryRequest(undefined);
@@ -66,6 +69,12 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
       await sendUnitToClient(queries, ref, code, lang);
     },
   });
+  const previousShare = useQuery({
+    queryKey: ['sentLinks', 'previous', sharePick?.code, matchRef],
+    queryFn: ({ signal }) => api.sentLinkHistory({ unit: sharePick?.code, leadRef: matchRef, kind: 'unit', sort: 'sent' }, signal),
+    enabled: Boolean(sharePick && matchRef),
+    retry: false,
+  }).data?.rows[0];
   const rights = useRights();
   const { workspace } = useRightsState();
   const reduceMotion = useReducedMotion();
@@ -79,6 +88,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
   const [broker, setBroker] = useState('');
   const [ref, setRef] = useState<string>();
   const closeMatches = () => {
+    setSharePick(undefined);
     setMatchRef(undefined);
     setPrimaryRequest(undefined);
     shareMatch.reset();
@@ -191,7 +201,16 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
           <Text style={{ color: colors.muted }}>{t(lang, 'sl_inventory')} · {number.format(request.total)}</Text>
           {request.items.map((unit) => <View key={unit.code} style={styles.tools}>
             <Button variant="secondary" label={unit.code + (unit.title ? ' · ' + unit.title : '')} onPress={() => { closeMatches(); setRef(undefined); nav.navigate('Unit', { code: unit.code }); }} />
-            <Button variant="secondary" label={t(lang, 'sl_share').replace('{c}', unit.code)} disabled={shareMatch.isPending} onPress={() => shareMatch.mutate({ ref: matchRef, code: unit.code })} />
+            {sharePick?.requestId === request.id && sharePick.code === unit.code ? <>
+              {previousShare ? <PreviousShare row={previousShare} disabled={shareMatch.isPending} onActivity={() => {
+                closeMatches();
+                setRef(undefined);
+                nav.push('SentLinks', { focus: sentLinkFocus(previousShare), unit: unit.code, leadRef: matchRef });
+              }} /> : null}
+              <Button label={t(lang, previousShare ? 'linksSendAgain' : 'sendToClient')} loading={shareMatch.isPending}
+                onPress={() => shareMatch.mutate({ ref: matchRef, code: unit.code }, { onSuccess: () => setSharePick(undefined) })} />
+              <Button variant="quiet" label={t(lang, 'cancel')} disabled={shareMatch.isPending} onPress={() => setSharePick(undefined)} />
+            </> : <Button variant="secondary" label={t(lang, 'sl_share').replace('{c}', unit.code)} disabled={shareMatch.isPending} onPress={() => setSharePick({ requestId: request.id, code: unit.code })} />}
           </View>)}
           <Button variant="secondary" label={t(lang, 'sl_devSearch')} onPress={() => setPrimaryRequest(primaryRequest === request.id ? undefined : request.id)} />
           {primaryRequest === request.id ? <AskResults showStatus q={request.summary} onOpenProject={(id, name) => { closeMatches(); setRef(undefined); nav.navigate('Project', { id, name }); }} /> : null}
@@ -206,7 +225,7 @@ export function SearchLeads({ assignedInitially, initialQueue, lookup, matching 
               <Button variant="secondary" label={t(lang, 'closePanel')} onPress={() => setRef(undefined)} />
               {ref ? <Button testID="lead-detail-matches" variant="secondary" label={t(lang, 'matches')} onPress={() => selectMatch(ref)} /> : null}
             </View>
-            {ref ? <LeadScreen leadRef={ref} key={ref} /> : null}
+            {ref ? <LeadScreen leadRef={ref} key={ref} onHistoryNavigate={() => setRef(undefined)} /> : null}
           </>}
           {/* The app's own toast sits under this modal (an Undo would be unreachable), so it shows its own. */}
           <ToastHost />

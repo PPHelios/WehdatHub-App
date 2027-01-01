@@ -788,6 +788,39 @@ export interface PriceRow { place: string; listing_type: 'sale' | 'rent'; units:
 export interface WinLossGroup { key: string; name?: string; won: number; lost: number; rate: number | null; top: string | null }
 export interface WinLossData { days: number; won: number; lost: number; rate: number | null; reasons: { key: string; n: number; pct: number }[]; brokers: WinLossGroup[]; sources: WinLossGroup[]; showings?: { key: ShowingReaction; n: number }[] }
 export type Row = Record<string, unknown>;
+
+export type SentLinkKind = 'unit' | 'compare' | 'offer';
+export interface SentLinkFilters {
+  kind?: SentLinkKind;
+  unit?: string;
+  leadRef?: string;
+  focus?: string;
+  q?: string;
+  status?: string;
+  days?: number;
+  sort?: string;
+  broker?: string;
+  team?: string;
+  channel?: string;
+  page?: number;
+}
+export interface SentLinkRow extends Row {
+  id?: string;
+  kind?: SentLinkKind;
+  codes?: string[];
+  state?: 'active' | 'stopped' | 'expired';
+  can_stop?: boolean;
+  can_view_offer?: boolean;
+  lead?: { name?: string | null; ref?: number | string | null; phone?: string | null; hidden?: boolean } | null;
+}
+export interface SentLinkPage {
+  rows: SentLinkRow[];
+  total: number;
+  page: number;
+  pages: number;
+  summary?: { opened: number; stopped: number; sent7: number; opened48: number; never: number; repeat: number; total: number };
+}
+
 export interface DealsFilterOpts {
   bookedOnly?: boolean;
   shareOnly?: boolean;
@@ -1894,8 +1927,9 @@ export function createApiClient(opts: ApiClientOptions) {
     assignEnquiry: (id: string, b: { phone: string; brokerId?: string }) => request<{ ok: true; outcome: string }>('POST', `/portal-enquiries/${id}/assign`, b),
     linkEnquiry: (id: string, unitCode: string) => request<{ ok: true }>('POST', `/portal-enquiries/${id}/link`, { unitCode }),
     openedLinks: (status?: string, page?: number, q?: string, days?: number, leadRef?: string) => request<{ rows: Row[]; total: number; pages: number; page: number }>('GET', '/opened-links', undefined, { status, page, q, days, leadRef }),
+    sentLinkHistory: (filters: SentLinkFilters = {}, signal?: AbortSignal) => request<SentLinkPage>('GET', '/opened-links', undefined, { unified: 1, ...filters }, signal),
     revokeLink: (hash: string) => request<{ ok: true }>('POST', `/opened-links/${encodeURIComponent(hash)}/revoke`, {}),
-    linkOpens: (hash: string) => request<{ opens: LinkOpen[] }>('GET', `/opened-links/${encodeURIComponent(hash)}/opens`),
+    linkOpens: (hash: string, unified?: boolean) => request<{ opens: LinkOpen[] }>('GET', `/opened-links/${encodeURIComponent(hash)}/opens`, undefined, { unified: unified ? 1 : undefined }),
     catalogue: (c: CatalogueQuery = {}) => request<CatalogueList>('GET', '/catalogue', undefined, { q: c.q, page: c.page, pl: c.place, f: c.features?.length ? c.features : undefined, dev: c.developer, bed: c.bed, max: c.max, archived: c.archived ? 1 : undefined }),
     /** The catalogue box's developers and projects (the answer also carries places and features, as the website's). */
     catalogueSearch: (q: string) => request<{ items: CatalogueBoxItem[] }>('GET', '/catalogue/search-box', undefined, { q }),

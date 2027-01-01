@@ -9,7 +9,7 @@ import { leaveSample } from './sample';
 /**
  * A new lead for the person who holds it arrives as a quiet message the app shows itself, with two buttons: Call and
  * "I reached them". Only the lead's ref and the button words come in the message; the client's name and number are
- * fetched with the broker's own session when a button is pressed.
+ * fetched with the broker's own session when a button is pressed. Android controls whether the title and body are visible when locked.
  */
 export interface LeadAlert { ref: string; url: string; title: string; body: string; call: string; reached: string; nid?: string }
 
@@ -25,7 +25,7 @@ export function leadAlertOf(data: Record<string, unknown> | undefined): LeadAler
 
 export async function showLeadAlert(a: LeadAlert): Promise<void> {
   try {
-    const channelId = await notifee.createChannel({ id: CHANNEL, name: 'ليدز جديدة · New leads', importance: AndroidImportance.HIGH, visibility: AndroidVisibility.PUBLIC });
+    const channelId = await notifee.createChannel({ id: CHANNEL, name: 'ليدز جديدة · New leads', importance: AndroidImportance.HIGH, visibility: AndroidVisibility.PRIVATE, sound: 'default' });
     await notifee.displayNotification({
       id: `lead-${a.ref}`,
       title: a.title,
@@ -37,7 +37,8 @@ export async function showLeadAlert(a: LeadAlert): Promise<void> {
         smallIcon: 'ic_notification',
         color: PALETTE.light['action-1'],
         importance: AndroidImportance.HIGH,
-        visibility: AndroidVisibility.PUBLIC,
+        visibility: AndroidVisibility.PRIVATE,
+        sound: 'default',
         pressAction: { id: 'default', launchActivity: 'default' },
         actions: [
           { title: a.call, pressAction: { id: 'call', launchActivity: 'default' } },

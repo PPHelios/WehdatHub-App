@@ -202,7 +202,7 @@ export function CompareScreen() {
     try {
       await api.revokeLink(hash);
       setUrl(null);
-      await qc.invalidateQueries({ queryKey: ['recentComparisons'] });
+      await Promise.all([['recentComparisons'], ['sentLinks']].map((queryKey) => qc.invalidateQueries({ queryKey })));
       toast(t(lang, 'dlStopped'));
     } catch (e) { toast(errorText(e, lang), true); }
   };
@@ -214,7 +214,7 @@ export function CompareScreen() {
   const make = async () => {
     if (busy) return; // a second tap while the first is still going would make a second link
     setBusy(true); setMsg(null); setUrl(null);
-    try { const r = await api.compare(codes.map((c) => c.trim()).filter(Boolean), clientLang(), params?.lead); setUrl(r.url); await qc.invalidateQueries({ queryKey: ['recentComparisons'] }); } catch (e) { setMsg(toastError(errorText(e, lang))); } finally { setBusy(false); }
+    try { const r = await api.compare(codes.map((c) => c.trim()).filter(Boolean), clientLang(), params?.lead); setUrl(r.url); await Promise.all([['recentComparisons'], ['sentLinks']].map((queryKey) => qc.invalidateQueries({ queryKey }))); } catch (e) { setMsg(toastError(errorText(e, lang))); } finally { setBusy(false); }
   };
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>

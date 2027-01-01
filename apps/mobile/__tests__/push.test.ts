@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { onMessage, requestPermission, setBackgroundMessageHandler } from '@react-native-firebase/messaging';
+import { getInitialNotification, onNotificationOpenedApp, onMessage, requestPermission, setBackgroundMessageHandler } from '@react-native-firebase/messaging';
 import { screenFor, startFirebase, startPush, usePushStatus } from '../src/push';
 
 jest.mock('../src/api', () => ({ api: { registerDevice: jest.fn().mockResolvedValue(undefined), removeDevice: jest.fn() } }));
@@ -14,6 +14,8 @@ test('an alert opens the lead or the unit it names, and nothing else', () => {
   expect(screenFor('/app/cold-calls/abc-1')).toEqual({ name: 'ColdCallSheet', params: { id: 'abc-1' } });
   expect(screenFor('/app/review')).toEqual({ name: 'ReviewList', params: undefined });
   expect(screenFor('/app/deals/D-0007')).toEqual({ name: 'Deals', params: { moneyRef: 'D-0007' } });
+  expect(screenFor('/app/links?focus=compare%3Aabc123&status=opened&q=old')).toEqual({ name: 'Links', params: { focus: 'compare:abc123' } });
+  expect(screenFor('/app/links?q=%E0%A4')).toEqual({ name: 'Links', params: {} });
   expect(screenFor('/app/links')).toEqual({ name: 'Links', params: {} });
   expect(screenFor('/app/links?status=opened&q=NH-V12')).toEqual({ name: 'Links', params: { opened: true, search: 'NH-V12' } });
   expect(screenFor('/app/links?q=PUB+1&days=30')).toEqual({ name: 'Links', params: { search: 'PUB 1', days: 30 } });
@@ -85,4 +87,17 @@ test('owner alerts open the matching owner page, and only their own addresses', 
   expect(screenFor('/app/owner/agencies/0b1c-22')).toEqual({ name: 'OwnerAgency', params: { id: '0b1c-22' } });
   expect(screenFor('/app/owners')).toBeNull();
   expect(screenFor('/app/owners/5')).toBeNull();
+});
+
+test('cold and warm push taps keep the exact sent link target', async () => {
+  const open = jest.fn();
+  const mark = jest.fn();
+  jest.mocked(getInitialNotification).mockResolvedValueOnce({ data: { url: '/app/links?focus=offer%3Afirst-uuid', nid: '10' } } as never);
+  const stop = await startPush(open, jest.fn(), mark);
+  expect(open).toHaveBeenCalledWith({ name: 'Links', params: { focus: 'offer:first-uuid' } });
+  const tap = jest.mocked(onNotificationOpenedApp).mock.calls.at(-1)![1];
+  tap({ data: { url: '/app/links?focus=unit%3Asecond-hash', nid: '11' } } as never);
+  expect(open).toHaveBeenLastCalledWith({ name: 'Links', params: { focus: 'unit:second-hash' } });
+  expect(mark.mock.calls).toEqual([['10'], ['11']]);
+  stop();
 });

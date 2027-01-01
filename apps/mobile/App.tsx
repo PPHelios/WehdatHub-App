@@ -236,6 +236,7 @@ export default function App() {
           const keys = [['inbox'], ['leads'], ['units'], ['today']];
           if (s?.name === 'Lead') keys.push(['lead', s.params.ref]);
           if (s?.name === 'Unit') keys.push(['unit', s.params.code]);
+          if (s?.name === 'Links') keys.push(['sentLinks']);
           if (s && isOwnerPlace(s)) keys.push(['platform']);
           await Promise.all(keys.map((queryKey) => queries.invalidateQueries({ queryKey })));
         }, (nid) => markTapped(nid));

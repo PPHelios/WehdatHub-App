@@ -13,6 +13,7 @@ let pending: { remove: () => void } | undefined;
  */
 export async function sendUnitToClient(queries: QueryClient, ref: string, code: string, messageLang: 'ar' | 'en'): Promise<void> {
   const { url } = await api.leadSend(ref, code, messageLang);
+  void queries.invalidateQueries({ queryKey: ['sentLinks'] });
   pending?.remove();
   const sub = AppState.addEventListener('change', (state) => {
     if (state !== 'active') return;
